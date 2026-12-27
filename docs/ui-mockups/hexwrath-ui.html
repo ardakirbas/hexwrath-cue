@@ -420,6 +420,14 @@ h2,h3,p{margin:0}
 .rprice{display:inline-flex;align-items:center;gap:3px;font-size:clamp(7px,.68vw,11px);font-weight:700;letter-spacing:.08em;color:#ffd97d}
 .rprice.no{color:#a79a9d}
 .rprice.open{color:#d8b184}
+.rtile.equip{border-color:#ffd97d;background:linear-gradient(180deg,rgba(58,42,20,.7),rgba(11,9,14,.65));box-shadow:0 0 18px rgba(255,217,125,.16),inset 0 0 0 1px rgba(255,217,125,.35)}
+.rtile.owned{cursor:pointer;border-color:rgba(216,177,132,.55)}
+.rtile .rst{display:block;font-size:clamp(6px,.54vw,8.5px);letter-spacing:.12em;font-weight:700;color:#ffd97d}
+.rtile.owned .rst{color:#d8b184}
+.rstamp{position:absolute;left:50%;top:64%;transform:translate(-50%,-50%) scale(.92);opacity:0;pointer-events:none;padding:7px 18px;border-radius:99px;background:rgba(11,9,14,.92);border:1px solid #ffd97d;color:#ffd97d;font-size:clamp(9px,.9vw,14px);font-weight:700;letter-spacing:.1em;white-space:nowrap;z-index:6;box-shadow:0 0 22px rgba(255,217,125,.25)}
+.rstamp.on{animation:stampIn 1.2s ease forwards}
+@keyframes stampIn{0%{opacity:0;transform:translate(-50%,-50%) scale(.92)}12%{opacity:1;transform:translate(-50%,-50%) scale(1.04)}22%{transform:translate(-50%,-50%) scale(1)}78%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) scale(1)}}
+.hp-panel{position:relative}
 /* Craft · sağ el silah kuşanmış */
 .pv-toggle{position:static;flex:0 0 auto;display:flex;align-items:center;gap:3px;padding:2px;border-radius:99px;border:1px solid rgba(164,124,83,.4);background:rgba(11,9,14,.75)}
 .pv-toggle span{font-size:clamp(6px,.58vw,9px);letter-spacing:.16em;color:#d8b184;font-weight:700;padding:0 .35em 0 .6em}
@@ -721,10 +729,11 @@ h2,h3,p{margin:0}
           </div>
           <div class="panel hp-panel">
             <div class="hp-head">
-              <div class="hp-title"><h3>SİLAH RAFI</h3><div class="hp-sub">7 silah · Kör Pala açık · ilk hedef: Paslı Pala ◆4 · sonrası kırıkla ya da run içinde bulunur</div></div>
+              <div class="hp-title"><h3>SİLAH RAFI</h3><div class="hp-sub">7 silah · satın alınca kuşanılır · altın çerçeve: kuşanılan · bronz: rafta (seçmek için dokun)</div></div>
               <span class="tag" id="rackTag"></span>
             </div>
             <div class="raf" id="rack"></div>
+            <div class="rstamp" id="rackStamp" role="status" aria-live="polite"></div>
           </div>
         </div>
       </div>
@@ -906,7 +915,7 @@ HUB.find(s=>s.id==='fire').carved=2;HUB.find(s=>s.id==='frost').carved=1;
 let krik=9, hubSel='fire', hubFirst=false;
 const FIRST_ESSENCE='fire'; // son run'da sol elde kullanılan öz → ilk açılışta işaretli dilim
 const HUB_BEST={floor:3,loop:1}; // en iyi: K3 · Döngü 1
-const HUB_DEFAULT={krik:9,sel:'fire',carved:{fire:2,frost:1},ocak:[true,true,false,false],rack:['korPala']};
+const HUB_DEFAULT={krik:9,sel:'fire',carved:{fire:2,frost:1},ocak:[true,true,false,false],rack:['korPala','pala'],equip:'pala'};
 const OCAK=[
  {n:'Aşılama',c:3,d:'Sol el özü silahın vuruşuna işler (12 öz)'},
  {n:'Mühür Taşıma',c:5,d:'Sol el mührü ağır vuruşa biner (6 mühür)'},
@@ -918,13 +927,30 @@ const RACK=[
  {id:'korPala',name:'Kör Pala',cost:0},{id:'pala',name:'Paslı Pala',cost:4},{id:'spear',name:'Kırık Mızrak',cost:5},
  {id:'battleaxe',name:'Savaş Baltası',cost:6},{id:'flail',name:'Zincirli Topuz',cost:7},{id:'sickle',name:'Kemik Orak',cost:8},{id:'hammer',name:'Taş Çekiç',cost:10}
 ];
-const rackOpen=new Set(['korPala']);
+const rackOpen=new Set(['korPala','pala']);
+let rackEquip='pala';
+// Her özün 3 oymasının uyandırdığı şey: 1 = elit sıfatı, 2 = düşman havuza girer, 3 = yeni düşman + sıfat (öneri ad havuzu, tek tablo)
+const AWAKEN={
+ light:['Kör Eden','Süzülen Kâhin','Işık Muhafızı · Kör Eden'],
+ fire:['Hızlı Koşucu','Kül Yarasası','Kemik Avcı · Kırık İzi'],
+ stone:['Kalkanlı Koşucu','Mezar Muhafızı','Taş Muhafız · Kalkanlı'],
+ lightning:['Sıçrayan Koşucu','Kemik Arbaletçisi','Yıldırım Avcısı · Sıçrayan'],
+ wind:['Savrulan Koşucu','Kül Yarasası','Rüzgâr Çığlığı · Savrulan'],
+ water:['Boğulan Brute','Kemik Arbaletçisi','Su Cini · Boğulan'],
+ blood:['Kan Emen Koşucu','Kemik Sürüsü','Kan Avcısı · Kan Emen'],
+ acid:['Zehirli Brute','Küf Anası','Asit Damlası · Zehirli'],
+ bone:['Kanayan Koşucu','Kemik Çağırıcı','Kemik Avcı · Kırık İzi'],
+ void:['Solan Koşucu','Sessiz Suikastçı','Boşluk Eli · Solan'],
+ frost:['Donan Koşucu','Kırağı Kristali','Kırağı Arısı · Donan'],
+ time:['Geciken Brute','Rün Fıçısı','Zaman Çığlığı · Geciken']
+};
 function applyHubState(first){
   hubFirst=!!first;
   HUB.forEach(s=>s.carved=first?0:(HUB_DEFAULT.carved[s.id]||0));
   krik=first?4:HUB_DEFAULT.krik;
   ocakOpen.splice(0,4,...(first?[false,false,false,false]:HUB_DEFAULT.ocak));
   rackOpen.clear();(first?['korPala']:HUB_DEFAULT.rack).forEach(id=>rackOpen.add(id));
+  rackEquip=first?'korPala':HUB_DEFAULT.equip;
   hubSel=first?FIRST_ESSENCE:HUB_DEFAULT.sel;
   $$('#hubToggle button').forEach(b=>b.classList.toggle('on',(b.dataset.first==='1')===hubFirst));
   renderHub();
@@ -1024,7 +1050,7 @@ function renderHub(){
   DEFS.forEach((o,i)=>{
     const k=i+1,done=s.carved>=k,can=!done&&s.carved===i&&krik>=o.c,rc=!!rec&&rec.t==='carve'&&rec.i===i;
     const r=document.createElement('div');r.className='crow'+(done?' done':'')+(rc?' rec':'');
-    r.innerHTML=`<span class="cnum">${done?'✦':k}</span><div class="cinfo"><strong>${rc?'<i class="rm">◆</i>':''}${o.t}</strong><small>${o.d} · Uyandırır: ${s.name} düşmanı ya da elit sıfatı havuza girer.</small></div><span class="cost${done||can?'':' no'}"><i>◆</i>${o.c} kırık</span>`;
+    r.innerHTML=`<span class="cnum">${done?'✦':k}</span><div class="cinfo"><strong>${rc?'<i class="rm">◆</i>':''}${o.t}</strong><small>${o.d} · Uyandırır: ${AWAKEN[s.id][i]}</small></div><span class="cost${done||can?'':' no'}"><i>◆</i>${o.c} kırık</span>`;
     const b=document.createElement('button');b.className='obtn'+(done?' done':can?'':' no');
     b.textContent=done?'OYULDU':s.carved===i?'OY':'KİLİTLİ';
     if(can)b.onclick=()=>{krik-=o.c;s.carved=k;renderHub();toast(`${s.name} dilimi · oyma ${k} açıldı`)};else b.disabled=true;
@@ -1043,14 +1069,16 @@ function renderHub(){
     r.appendChild(b);oc.appendChild(r);
   });
   $('#ocakTag').innerHTML=`<i class="dot" style="color:${ocakOpen.filter(Boolean).length===4?'#ffd97d':'#d8b184'}"></i>${ocakOpen.filter(Boolean).length} / 4 AÇIK`;
-  // Silah Rafı
+  // Silah Rafı — kilitli / alınmış (rafta) / kuşanılan (satın alma = kuşanma, §14c)
   const rk=$('#rack');rk.innerHTML='';
   RACK.forEach(w=>{
-    const open=rackOpen.has(w.id),can=!open&&krik>=w.cost,rc=!!rec&&rec.t==='rack'&&rec.id===w.id;
-    const t=document.createElement(open||!can?'div':'button');t.className='rtile '+(open?'open':can?'avail lock':'lock')+(rc?' rec':'');
+    const owned=rackOpen.has(w.id),eq=owned&&rackEquip===w.id,can=!owned&&krik>=w.cost,rc=!!rec&&rec.t==='rack'&&rec.id===w.id;
+    const t=document.createElement(owned||can?'button':'div');t.className='rtile '+(eq?'equip':owned?'owned':can?'avail lock':'lock')+(rc?' rec':'');
     t.style.setProperty('--wm',`url("icons/weapons/weapon_${w.id}.png")`);
-    t.innerHTML=`<span class="wi" style="--wc:${open?'#ffd97d':can?'#d8b184':'#4f485c'}"></span><span>${rc?'<i class="rm">◆</i>':''}${w.name}</span><span class="rprice ${open?'open':can?'':'no'}">${open?'AÇIK':'◆ '+w.cost}</span>`;
-    if(can)t.onclick=()=>{krik-=w.cost;rackOpen.add(w.id);renderHub();toast(`${w.name} açıldı · Silah Rafı`)};
+    const st=eq?'<span class="rst">KUŞANILDI</span>':owned?'<span class="rst">SEÇ</span>':`<span class="rprice ${can?'':'no'}">◆ ${w.cost}</span>`;
+    t.innerHTML=`<span class="wi" style="--wc:${eq?'#ffd97d':owned||can?'#d8b184':'#4f485c'}"></span><span>${rc?'<i class="rm">◆</i>':''}${w.name}</span>${st}`;
+    if(can)t.onclick=()=>{krik-=w.cost;rackOpen.add(w.id);rackEquip=w.id;renderHub();stamp(`${w.name} kuşandı`)};
+    else if(owned&&!eq)t.onclick=()=>{rackEquip=w.id;renderHub();stamp(`${w.name} kuşandı`)};
     rk.appendChild(t);
   });
   $('#rackTag').innerHTML=`<i class="dot" style="color:#ffd97d"></i>${rackOpen.size} / 7 AÇIK`;
@@ -1059,6 +1087,7 @@ function renderHub(){
   $('#lgMark').style.display=marked?'':'none';
   $('#hubNote').innerHTML=s.carved===0?(marked&&s.id===FIRST_ESSENCE?`<b>${s.name}</b> dilimi ◆ ile işaretli: son run'da sol elindeydi · ilk oyma <b>2 kırık</b>.`:`<b>${s.name}</b> dilimi kilitli taş; ilk oyma <b>2 kırık</b>.`):(s.carved===3?`<b>${s.name}</b> dilimi tam oyuldu · çemberin ortasında alevi yanıyor. ${fullN===12?'<b>Döngü 2 açıldı.</b>':''}`:`<b>${s.name}</b> dilimi öz rengiyle yanıyor · ${s.carved}/3 oyma.`);
 }
+function stamp(t){const e=$('#rackStamp');e.textContent=t;e.classList.remove('on');void e.offsetWidth;e.classList.add('on')}
 $$('#hubToggle button').forEach(b=>b.onclick=()=>applyHubState(b.dataset.first==='1'));
 // Craft · silah kuşanmış hâl
 const ASILAMA={light:'Kör eder · isabet −%40, 1,5 sn',fire:'Yakar · 6 hasar/sn, 3 sn',stone:'Sarsar · 0,5 sn',lightning:'Şimşek · hasarın %40\'ı atlar',wind:'Geri iter · domino başlatır',water:'Islatır · 1 sn',blood:'Can çalar · %15',acid:'Zırhı eritir · −%25',bone:'Kanatır · 4 hasar/sn',void:'Zırhı deler · %50',frost:'Yavaşlatır · %30',time:'Hazırlık uzar · %25'};

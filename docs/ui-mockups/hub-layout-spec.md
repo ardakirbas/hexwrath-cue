@@ -95,3 +95,17 @@ Kart içeriği (Kör Pala örneği): ikon · "SAĞ EL · KUŞANILMIŞ" · **Kör
 - İlk açılış durumu: 0 oyma, 4 kırık, 0/4 Eldiven Ocağı, yalnız Kör Pala açık; Ateş dilimi ◆ ile seçili (son run'da sol eldeydi). Oyamalı örnek durum (Ateş 2/3, Buz 1/3, 9 kırık, Aşılama + Mühür Taşıma açık) `preview-cember.png`; ilk açılış `preview-cember-ilk.png`.
 - 1280×800'de sığması için yeni `@media (max-height:830px) and (min-height:521px)` kuralı: `.hub-right` boşluk 6, `.hp-panel` 8/12, `.crow` 5/10 (oyma satırı 43 → 39 px), `.carve` 5. Diğer ölçüler (çember 397, sayaç 120×33, silah yuvası 98×96) değişmedi.
 
+## 10. İlk silah değişimi — satın alma = kuşanma (spec §14c; mockup güncel)
+| Öğe | 1600×900 | 1280×800 | 844×390 |
+|---|---|---|---|
+| Silah yuvası (7 eşit) | 126 × 113 px | 98 × 96 px | 55 × 57 px |
+| Durum yazısı (KUŞANILDI / SEÇ / ◆ fiyat) | 8.5 px kalın, harf aralığı .12em | 6.8 px | 5.8 px |
+| Kuşanılan yuva | `gold` #ffd97d kenar + `gold` %35 iç çizgi + altın zemin; ikon `gold` | aynı | aynı |
+| Alınmış (rafta) yuva | `bronzeLight` #d8b184 kenar + ikon; "SEÇ" `bronzeLight`; dokunulabilir | aynı | aynı |
+| Kilitli yuva | `locked` #4f485c ikon; fiyat `muted` (kırık yetmiyor) ya da `gold` (alınabilir, ◆ + `bronzeLight` ikon) | aynı | aynı |
+| Damga "Paslı Pala kuşandı" (`#rackStamp`) | raf paneli ortası, 14 px `gold`, `panel` %92 zemin, `gold` kenar, 1,2 sn | 11 px | 7 px |
+| Panel alt başlığı | "7 silah · satın alınca kuşanılır · altın çerçeve: kuşanılan · bronz: rafta (seçmek için dokun)" | aynı | gizli (`.hp-sub` kapalı) |
+| Oyma satırı "Uyandırır" metni | Ateş 1/3: "Uyandırır: Hızlı Koşucu"; 2/3: "Uyandırır: Kül Yarasası"; 3/3: "Uyandırır: Kemik Avcı · Kırık İzi" | aynı | gizli (`.cinfo small` kapalı) |
+| Sağ sütun toplam / görünen | 795 / 795 | 630 / 630 | 332 / 332 |
+- Önizlemeler: `preview-cember.png` (Paslı Pala kuşanılmış, Kör Pala rafta "SEÇ"), `preview-cember-kusan.png` (Kırık Mızrak alınırken damga), `preview-cember-ilk.png` (ilk açılış: yalnız Kör Pala, kırık 4, 0/4 ocak).
+- `AWAKEN` tablosu (12 öz × 3 oyma) mockup JS'inde; ad havuzu öneridir, Unity `docs/models/enemy-roster.md` adlarını kullanır (Kül Yarasası, Süzülen Kâhin, Kemik Arbaletçisi, Kemik Çağırıcı, Kemik Sürüsü, Küf Anası, Sessiz Suikastçı, Mezar Muhafızı, Kırağı Kristali, Rün Fıçısı + sıfatlar Hızlı Koşucu, Kırık İzi, Kalkanlı, Kan Emen, Zehirli, Donan, Solan, Geciken, Kör Eden, Sıçrayan, Savrulan, Boğulan).

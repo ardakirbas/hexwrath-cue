@@ -759,3 +759,28 @@ Kaynak: `roguelite-progression.md` §B (kat×2, elit +1, boss +3, ölümde yarı
 | M7 | Oyma 2 bildirimi | "{Öz} 2/3 oyuldu · Başlangıç havuzuna sabitlendi" | "Ateş 2/3 oyuldu · Başlangıç havuzuna sabitlendi" |
 | M8 | Oyma 3 / Eldiven Ocağı / silah bildirimi | "Ateş 3/3 · Uyandı: {düşman} + {sıfat}" · "Aşılama açıldı · silah sol el özünden beslenir" · "Paslı Pala rafa eklendi" | "Ateş 3/3 · Uyandı: Kemik Avcı + Kırık İzi" |
 Kurallar: kırık yoksa M1 yerine "K{kat} · kırık yok · toplam {T}" (0 kırıkla ölüm imkânsız ama ilk oda ölümünde 1); sayılar yuvarlanmış tam sayı; artı işareti "+" her zaman yazılır; toplam hiçbir zaman azalmaz. Bildirimler O1 animasyonu bitmeden gösterilmez.
+
+### 14c. İlk silah değişimi — satın alma = kuşanma (Ordis onayı 23:55: seçenek A)
+| Öğe | Kural | Sayı / renk |
+|---|---|---|
+| Satın alma | Silah Rafı'nda kırığı yeten yuva alınınca silah anında sağ ele kuşanılır; ek onay yok | 1 dokunuş |
+| Damga | Raf panelinin ortasında "{Silah} kuşandı" damgası: %92→%104→%100 ölçek, 0,15 sn giriş, 0,4 sn sabit, 0,65 sn sönüm | toplam 1,2 sn; `gold` #ffd97d, `panel` zemin %92 |
+| Sağ el ikonu | Hub'da sağ eldeki ikon 0,3 sn söner, yeni silahın ikonu gelir; Kör Pala rafda kalır | 0,3 sn |
+| Raf yuvası durumları | Kuşanılan: `gold` #ffd97d çerçeve + iç ışık + "KUŞANILDI"; alınmış ama seçili değil: `bronzeLight` #d8b184 çerçeve/ikon + "SEÇ"; kilitli: `locked` #4f485c ikon + "◆ fiyat"; kırığı yeten: `bronzeLight` ikon + `gold` ◆ fiyat | 3 durum + 1 |
+| Geri seçme | Rafta alınmış herhangi bir yuvaya dokunmak onu kuşanır (Kör Pala dahil); kırık harcanmaz | 1 dokunuş, 0 kırık |
+| Yazı kuralı | "Run başında sağ el" gibi bir açıklama yazılmaz; kuşanılan silah zaten sağ elde görünür | — |
+| Hub alt başlığı | "7 silah · satın alınca kuşanılır · altın çerçeve: kuşanılan · bronz: rafta (seçmek için dokun)" | 1 satır |
+Denge: silah fiyatı artan sıra korunur (§12b); kuşanma ücretsiz olduğundan "önce en pahalıyı al" teşviki yok, her silah aynı yolla açılır. O6 animasyonu (Paslı Pala ilk açılış) bu damganın ilk kez oynadığı hâldir.
+
+## 15. Silah karakteri — 7 silah (Byte 23:58, öneri; hub kartı metni + özel kural + denge notu)
+§6g tablosuyla karşılaştırma: çelişen satır yok. Verilen altı örnek kural §6g'de zaten var (Baltası "kalkanı tek vuruşta kırar, yük 2 katı dolar", Mızrak "%60 geçer", Çekiç "yere çarpar, çevreyi savurur", Topuz "kendini savurur, domino", Orak "kanatma, geniş yay", Pala "en hızlı yük"); burada tek fark Kör Pala'ya "3'lü seri, ham" kuralının açıkça yazılması (§6g'de 3'lü seri tüm silahların temeli, Kör Pala'da özel kural yok). Tek düzeltme: §6g "Altı silah" tablosuna Kör Pala ayrı satır olarak eklenir (aşağıda). Hub kartı: raf yuvasına dokununca alt satırda tek satır tarif; craft kartında "Özel" satırı.
+| Silah | Fiyat | Hub kartı tek satır | Özel kural (sayı) | Denge notu |
+|---|---|---|---|---|
+| **Kör Pala** | 0 (baştan) | "Çıplak çelik · 3'lü seri · özel kuralı yok" | Seri tamamı 3 vuruş; 3. vuruş +%20 savurma | Katmanlar kapalıyken bile en güvenilir; K1–K2 taşıyıcısı, K4 sonrası zayıflar |
+| **Paslı Pala** | 4 | "Hızlı kesik · her vuruş Öz Yükü'nü en çok o doldurur" | Öz Yükü +1,5 yük/vuruş (yuvarlanır: 2 vuruş = 3 yük); taban hasar Kör Pala'nın %80'i | Öz Yükü açıkken en yüksek büyü çıkışı; ham hâlde en düşük hasar |
+| **Savaş Baltası** | 6 | "Ağır · kalkanı tek vuruşta kırar, yük iki katı dolar" | Kalkan kırma 1 vuruş (diğerleri 2–3); Öz Yükü 2 yük/vuruş; bekleme ×1,4 | Mühür Taşıma ile ağır vuruşun en çok tetiklendiği silah |
+| **Kırık Mızrak** | 5 | "Uzun saplama · hattaki düşmanlara geçer" | İlk hedefin %100'ü, hattaki sonraki her düşmana %60 (en çok 2 ek); menzil 3,2 m | En güvenli menzil; kalabalıkta en yüksek toplam hasar, tek hedefte düşük |
+| **Zincirli Topuz** | 7 | "Dönerek vurur · kendini savurur, domino başlatır" | Dönme saldırısı 360°, %30 kendine savurma; çarpan düşman ragdoll olup diğerlerine çarpar | Domino ile en çok kırık kazandıran silah; kontrolsüz, savrulma riski |
+| **Kemik Orak** | 8 | "Geniş hilal · kanatır, kalabalığı biçer" | 120° yay, isabet eden her düşmana 4 hasar/sn kanatma (3 sn) | Kanatma Aşılama Kemik ile üst üste binmez, süre uzar (en çok 6 sn) |
+| **Taş Çekiç** | 10 | "En ağır · ağır vuruş yere çarpar, çevreyi savurur" | Ağır vuruş 2,5 m yarıçap; merkezde 1,2 sn sarsma; bekleme ×1,6 | En yüksek tek vuruş; en yavaş Öz Yükü, Fırlatma'da en çok hasar |
+§6g düzeltmesi: "Altı silah" tablosunun başına satır ekle — **Kör Pala** (`korPala`): "Ham, 3'lü seri · Özel kuralı yok (3. vuruş +%20 savurma) · Başlangıç silahı, fiyat 0".
