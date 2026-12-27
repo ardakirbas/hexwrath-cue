@@ -25,6 +25,7 @@ namespace Hexwrath.Gameplay
         public HudController Hud { get; private set; }
         public TouchControls Controls { get; private set; }
         public RunManager Rooms { get; private set; }
+        public MenuScreens Menu { get; private set; }
         public readonly List<EnemyRagdoll> Enemies = new List<EnemyRagdoll>();
 
         public bool AutoWaves = true;
@@ -80,13 +81,17 @@ namespace Hexwrath.Gameplay
 
             Controls = TouchControls.Build(Player, Combat);
             Hud = HudController.Build(Controls, Player, Combat);
+            Menu = MenuScreens.Build(Controls);
             AutoShot.TryEnable(this);
 
             // Oda/kat döngüsü: kayıt varsa oradan devam, yoksa yeni run.
+            bool hadSave = AutoWaves && RunSaveSystem.HasSave;
             Rooms = gameObject.AddComponent<RunManager>();
             Rooms.Init(this);
             Rooms.AutoAdvance = AutoWaves;
             Rooms.StartOrResume();
+            // Başlangıç ekranı: ilk açılışta yalnız OYNA, kayıt varsa DEVAM ET + kayıt satırı.
+            if (AutoWaves) Menu.OpenStart(hadSave);
         }
 
         // ------------------------------------------------------------------ Odalar

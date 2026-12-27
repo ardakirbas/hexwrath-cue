@@ -12,6 +12,40 @@ namespace Hexwrath.Audio
         public static Sfx Instance { get; private set; }
         public static bool Muted;
         public static float MasterVolume = 0.85f;
+        /// <summary>Efekt ses seviyesi (0..1) — duraklatma menüsündeki EFEKT sürgüsü.</summary>
+        public static float FxVolume = 0.8f;
+        /// <summary>Ortam sesi seviyesi (0..1) — duraklatma menüsündeki AMBİYANS sürgüsü.</summary>
+        public static float AmbienceVolume = 0.6f;
+
+        const string PrefFx = "hex_fx_volume", PrefAmb = "hex_amb_volume", PrefMuted = "hex_muted";
+        static bool settingsLoaded;
+
+        /// <summary>Kayıtlı ses ayarlarını yükler (PlayerPrefs). İlk çağrıda varsayılanlar: EFEKT %80, AMBİYANS %60.</summary>
+        public static void LoadSettings()
+        {
+            if (settingsLoaded) return;
+            settingsLoaded = true;
+            FxVolume = Mathf.Clamp01(PlayerPrefs.GetFloat(PrefFx, 0.8f));
+            AmbienceVolume = Mathf.Clamp01(PlayerPrefs.GetFloat(PrefAmb, 0.6f));
+            Muted = PlayerPrefs.GetInt(PrefMuted, 0) == 1;
+        }
+
+        /// <summary>Geçerli ses ayarlarını kalıcı olarak yazar.</summary>
+        public static void SaveSettings()
+        {
+            settingsLoaded = true;
+            PlayerPrefs.SetFloat(PrefFx, Mathf.Clamp01(FxVolume));
+            PlayerPrefs.SetFloat(PrefAmb, Mathf.Clamp01(AmbienceVolume));
+            PlayerPrefs.SetInt(PrefMuted, Muted ? 1 : 0);
+            PlayerPrefs.Save();
+        }
+
+        /// <summary>Sessiz aç/kapat ve kalıcı yaz (HUD, başlangıç ekranı ve duraklatma menüsü aynı yolu kullanır).</summary>
+        public static void ToggleMute()
+        {
+            Muted = !Muted;
+            SaveSettings();
+        }
 
         const int Voices = 12;
         AudioSource[] voices;
@@ -31,6 +65,7 @@ namespace Hexwrath.Audio
         void Awake()
         {
             Instance = this;
+            LoadSettings();
             voices = new AudioSource[Voices];
             baseVolume = new float[Voices];
             for (int i = 0; i < Voices; i++)
@@ -79,7 +114,6 @@ namespace Hexwrath.Audio
         void Update()
         {
             if (voices == null) return;
-            if (duckTimer <= 0f && duckLevel <= 0f) return;
             if (duckTimer > 0f)
             {
                 duckTimer -= Time.unscaledDeltaTime;
@@ -96,7 +130,7 @@ namespace Hexwrath.Audio
             for (int i = 0; i < voices.Length; i++)
             {
                 if (voices[i] != null && voices[i].isPlaying)
-                    voices[i].volume = Mathf.Clamp01(baseVolume[i] * MasterVolume * level);
+                    voices[i].volume = Mathf.Clamp01(baseVolume[i] * MasterVolume * FxVolume * level);
             }
         }
 
@@ -113,7 +147,7 @@ namespace Hexwrath.Audio
             src.pitch = Mathf.Clamp(pitch, 0.5f, 2f);
             baseVolume[idx] = Mathf.Clamp01(volume);
             float level = duckTimer > 0f ? Mathf.Lerp(1f, duckLevel > 0f ? duckLevel : duckFactor, 0.5f) : 1f;
-            src.volume = Mathf.Clamp01(volume * MasterVolume * level);
+            src.volume = Mathf.Clamp01(volume * MasterVolume * FxVolume * level);
             src.Play();
         }
     }

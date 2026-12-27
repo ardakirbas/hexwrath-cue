@@ -671,6 +671,8 @@ namespace Hexwrath.Rendering
                 ambience.spatialBlend = 0f;
                 ambience.volume = 0.34f;
             }
+            // AMBİYANS sürgüsü + SESSİZ anahtarı (duraklatma menüsü) canlı uygulanır
+            ambience.volume = 0.34f * Hexwrath.Audio.Sfx.AmbienceVolume * (Hexwrath.Audio.Sfx.Muted ? 0f : 1f);
             string want = AmbienceNames[((themeIndex % AmbienceNames.Length) + AmbienceNames.Length) % AmbienceNames.Length];
             if (want == ambienceName && ambience.isPlaying) return;
             var clip = GameArt.Clip(want);

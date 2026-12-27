@@ -492,6 +492,60 @@ namespace Hexwrath.Gameplay
             };
         }
 
+        /// <summary>Run sonu ekranının yapılandırılmış verisi (mockup: preview-runend).</summary>
+        public struct RunEndSummary
+        {
+            public bool Victory;
+            public string Eyebrow;
+            public string Title;
+            public string Subtitle;
+            public string[] TileLabels;
+            public string[] TileValues;
+            public int Spells;
+            public int Parries;
+            public int Bashes;
+            public string Signature;
+            public bool WheelBroken;
+            public string Primary;
+            public string Secondary;
+            public string Hint;
+        }
+
+        public RunEndSummary GetRunEndSummary()
+        {
+            var combat = Boot != null ? Boot.Combat : null;
+            bool v = Victory;
+            string[] names = ArenaBuilder.ThemeNames;
+            string biome = names != null && names.Length > 0 ? names[ArenaBuilder.ThemeIndex(Floor) % names.Length] : "";
+            string sig = "";
+            if (combat != null)
+            {
+                if (SpellSignatures.IsApocalypse(combat.RightSpell) || SpellSignatures.IsApocalypse(combat.LeftSpell)) sig = SpellSignatures.ApocalypseName;
+                else if (SpellSignatures.IsSilentSpear(combat.RightSpell) || SpellSignatures.IsSilentSpear(combat.LeftSpell)) sig = SpellSignatures.SilentSpearName;
+            }
+            return new RunEndSummary
+            {
+                Victory = v,
+                Eyebrow = (v ? "DÖNGÜ TAMAMLANDI" : "RUN SONU") + (biome.Length > 0 ? " · " + biome : ""),
+                Title = RunEndTitle,
+                Subtitle = RunEndSubtitle,
+                TileLabels = new[] { "KAT", "DÖNGÜ", "ÖLDÜRME", "KOR", "ESER", "ANLAŞMA" },
+                TileValues = new[]
+                {
+                    Floor.ToString(), Mathf.Max(1, Loop).ToString(), Kills.ToString(), Embers.ToString(),
+                    RunMods.Relics.Count.ToString(), RunMods.Deals.Count.ToString()
+                },
+                Spells = combat != null ? combat.CastCount : 0,
+                Parries = combat != null ? combat.ParryCount : 0,
+                Bashes = combat != null ? combat.BashCount : 0,
+                Signature = sig,
+                WheelBroken = RunMods.WheelBroken,
+                Primary = "YENİ RUN",
+                Secondary = v ? "DÖNGÜYE DEVAM" : "DİRİL",
+                Hint = v ? "R: yeni run · Boşluk: döngüye devam" : "R: yeni run · Boşluk: diril",
+            };
+        }
+
         /// <summary>Zafer ekranını doğrudan gösterir (ekran görüntüsü / test kancası).</summary>
         public void ShowVictoryScreen()
         {

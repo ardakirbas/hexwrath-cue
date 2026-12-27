@@ -1,5 +1,6 @@
 using System.Collections;
 using System.IO;
+using Hexwrath.Audio;
 using Hexwrath.Core;
 using Hexwrath.Enemies;
 using Hexwrath.Magic;
@@ -53,6 +54,17 @@ namespace Hexwrath.Gameplay
 
         IEnumerator Start()
         {
+            var menu = MenuScreens.Instance;
+            if (mode == "start" && !panelMode)
+            {
+                // Başlangıç ekranı: açılıştaki haliyle (menü kapatılmadan) görüntülenir
+                yield return new WaitForSecondsRealtime(0.9f);
+                yield return StartShots();
+                Application.Quit();
+                yield break;
+            }
+            // Diğer modlar doğrudan oyuna girer: başlangıç ekranı kapatılır
+            if (menu != null && menu.StartVisible) menu.ForceGameplay();
             yield return new WaitForSecondsRealtime(1.6f);
             if (panelMode)
             {
@@ -61,6 +73,12 @@ namespace Hexwrath.Gameplay
             }
             switch (mode)
             {
+                case "start":
+                    yield return StartShots();
+                    break;
+                case "pause":
+                    yield return PauseShots();
+                    break;
                 case "biomes":
                     yield return BiomeShots();
                     break;
@@ -78,6 +96,65 @@ namespace Hexwrath.Gameplay
                     break;
             }
             Application.Quit();
+        }
+
+        IEnumerator StartShots()
+        {
+            var menu = MenuScreens.Instance;
+            if (menu == null) { Debug.Log("[Hexwrath] AutoShot start: MenuScreens yok"); yield break; }
+            // 1) Kayıt varken: DEVAM ET + "KAYIT · KAT 3 · ODA 2 · DÖNGÜ 1"
+            RunSaveSystem.Save(new RunSaveData { floorIndex = 3, roomIndex = 1, loopCount = 0, floorSeed = 12345 });
+            menu.OpenStart(true);
+            yield return new WaitForSecondsRealtime(0.45f);
+            Shot("start_1_menu.png");
+            yield return new WaitForSecondsRealtime(0.3f);
+            // 2) Kayıt yokken: yalnız OYNA
+            RunSaveSystem.Clear();
+            menu.OpenStart(false);
+            yield return new WaitForSecondsRealtime(0.4f);
+            Shot("start_2_nosave.png");
+            yield return new WaitForSecondsRealtime(0.3f);
+            // 3) OYNA → oyun başlar (start ekranı kapanır, HUD gelir)
+            menu.OnPlayPressed();
+            yield return new WaitForSecondsRealtime(0.8f);
+            Shot("start_3_played.png");
+            yield return new WaitForSecondsRealtime(0.25f);
+            Debug.Log("[Hexwrath] AutoShot start done. startVisible=" + menu.StartVisible + " paused=" + GameFeel.Paused + " ts=" + Time.timeScale);
+        }
+
+        IEnumerator PauseShots()
+        {
+            PrepareShowcase();
+            if (boot.Arena != null) boot.Arena.ApplyTheme(1);
+            yield return new WaitForSecondsRealtime(0.4f);
+            var menu = MenuScreens.Instance;
+            if (menu == null) { Debug.Log("[Hexwrath] AutoShot pause: MenuScreens yok"); yield break; }
+            menu.OpenPause();
+            yield return new WaitForSecondsRealtime(0.45f);
+            Shot("pause_1_menu.png");
+            yield return new WaitForSecondsRealtime(0.25f);
+            // Sürgüler: EFEKT %55, AMBİYANS %30 → değerler canlı değişir
+            menu.SetVolume(false, 0.55f);
+            menu.SetVolume(true, 0.30f);
+            yield return new WaitForSecondsRealtime(0.3f);
+            Shot("pause_2_sliders.png");
+            yield return new WaitForSecondsRealtime(0.25f);
+            // Sessiz açık: dolgular griye döner, değerler korunur
+            Sfx.Muted = true;
+            menu.RefreshSound();
+            yield return new WaitForSecondsRealtime(0.3f);
+            Shot("pause_3_muted.png");
+            yield return new WaitForSecondsRealtime(0.25f);
+            // Eski değerlere dön, sessizi kapat, devam et
+            Sfx.Muted = false;
+            menu.SetVolume(false, 0.8f);
+            menu.SetVolume(true, 0.6f);
+            menu.CommitVolume();
+            menu.ClosePause();
+            yield return new WaitForSecondsRealtime(0.5f);
+            Shot("pause_4_resumed.png");
+            yield return new WaitForSecondsRealtime(0.25f);
+            Debug.Log("[Hexwrath] AutoShot pause done. fx=" + Sfx.FxVolume + " amb=" + Sfx.AmbienceVolume + " paused=" + GameFeel.Paused + " ts=" + Time.timeScale);
         }
 
         IEnumerator PanelShots()

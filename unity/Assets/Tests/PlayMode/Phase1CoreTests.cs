@@ -1,6 +1,7 @@
 using System.Collections;
 using System.IO;
 using Hexwrath.Core;
+using Hexwrath.UI;
 using Hexwrath.Enemies;
 using Hexwrath.Gameplay;
 using Hexwrath.Magic;
@@ -48,6 +49,8 @@ namespace Hexwrath.Tests
             yield return null;
             boot = Phase1Bootstrap.Instance;
             Assert.IsNotNull(boot, "Phase1Bootstrap sahnesi yüklenmedi");
+            // Başlangıç ekranı açılışta dünyayı duraklatır; testler doğrudan oyuna girer
+            if (MenuScreens.Instance != null) MenuScreens.Instance.ForceGameplay();
             Assert.IsNotNull(boot.Rooms, "RunManager yok");
             boot.SetAutoWaves(false);
             boot.Rooms.StartNewRun(); // RunMods/ustalıklar sıfır, kat 1 oda 1

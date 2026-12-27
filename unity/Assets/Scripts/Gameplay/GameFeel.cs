@@ -50,6 +50,13 @@ namespace Hexwrath.Gameplay
 
         void Update()
         {
+            // Duraklatma / başlangıç ekranı açıkken dünya tamamen durur (hitstop birikmesin)
+            if (Paused)
+            {
+                hitstopTimer = 0f;
+                if (Time.timeScale != 0f) Time.timeScale = 0f;
+                return;
+            }
             if (hitstopTimer > 0f)
             {
                 hitstopTimer -= Time.unscaledDeltaTime;
