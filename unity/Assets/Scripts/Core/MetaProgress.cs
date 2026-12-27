@@ -91,6 +91,7 @@ namespace Hexwrath.Core
         public static void ResetAll(bool save = true)
         {
             data = new MetaData();
+            PlayerPrefs.DeleteKey("tut_b5");   // §20a: ilk run öğreticisi yeniden açılır
             if (save) Save();
         }
 

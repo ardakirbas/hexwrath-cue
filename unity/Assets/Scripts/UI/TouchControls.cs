@@ -326,6 +326,8 @@ namespace Hexwrath.UI
         /// <summary>Dokunma büyümesi için el taşı kökleri ve düğme bileşenleri.</summary>
         RectTransform leftHandRoot;
         RectTransform rightHandRoot;
+        Image rightPulseRing;      // §20b O2: sağ el düğmesinde altın nabız
+        float rightPulse;
         SpellButtonWidget leftButton;
         SpellButtonWidget rightButton;
         public Text SoundText;
@@ -590,6 +592,9 @@ namespace Hexwrath.UI
                 // Öz Yükü: taşın üstünde 3 nokta (dolu = yük) ve 3 yükte altın dış halka; katman açıkken görünür.
                 rightChargeRing = UiFactory.MakeImage("ChargeRing", hit.transform, c, c, c, Vector2.zero, Vector2.one * (D * 1.1f), UiTheme.A(UiTheme.Gold, 0.9f), UiTheme.RingSprite, false);
                 rightChargeRing.enabled = false;
+                // §20b O2: ipucu sırasında sağ el düğmesinde altın nabız halkası
+                rightPulseRing = UiFactory.MakeImage("TipPulseRing", hit.transform, c, c, c, Vector2.zero, Vector2.one * (D * 1.28f), UiTheme.A(UiTheme.Gold, 0.8f), UiTheme.RingSprite, false);
+                rightPulseRing.enabled = false;
                 rightChargeDots = new Image[3];
                 for (int i = 0; i < 3; i++)
                 {
@@ -692,7 +697,7 @@ namespace Hexwrath.UI
         void RefreshChargeDots()
         {
             if (rightChargeDots == null) return;
-            bool show = combat != null && combat.WeaponEquipped;
+            bool show = combat != null && combat.WeaponEquipped && !combat.EssenceChargeSuppressed;   // §20a: öğreticide 3 nokta gizli
             bool flying = show && combat.WeaponFlying;
             bool layer = show && RunMods.HasLayer(WeaponData.LayerEssenceCharge);
             for (int i = 0; i < rightChargeDots.Length; i++)
@@ -846,11 +851,34 @@ namespace Hexwrath.UI
             combat.CastHand(hand);
         }
 
+        /// <summary>§20b O2: sağ el düğmesinde belirli süre altın nabız (öğretici ipucu eşlikçisi).</summary>
+        public void PulseHand(HandSide hand, float duration)
+        {
+            if (hand != HandSide.Right) return;
+            rightPulse = Mathf.Max(rightPulse, Mathf.Max(0.1f, duration));
+        }
+
+        void UpdatePulse()
+        {
+            if (rightPulseRing == null) return;
+            if (rightPulse > 0f)
+            {
+                rightPulse -= Time.unscaledDeltaTime;
+                float k = Mathf.PingPong(Time.unscaledTime * 3.0f, 1f);
+                rightPulseRing.enabled = true;
+                rightPulseRing.color = UiTheme.A(UiTheme.Gold, 0.30f + 0.65f * k);
+                float s = 1f + 0.05f * k;
+                rightPulseRing.rectTransform.localScale = new Vector3(s, s, 1f);
+            }
+            else if (rightPulseRing.enabled) rightPulseRing.enabled = false;
+        }
+
         void Update()
         {
             if (player == null || combat == null) return;
             AnimateHand(leftHandRoot, leftButton);
             AnimateHand(rightHandRoot, rightButton);
+            UpdatePulse();
             // Büyü herhangi bir yoldan değiştiyse (çark, klavye, kod) el mühürleri kendiliğinden yenilenir.
             int sig = SpellSignature();
             if (sig != lastSpellSignature) { lastSpellSignature = sig; RefreshEssenceLabels(); }

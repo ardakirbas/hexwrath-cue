@@ -519,10 +519,10 @@ namespace Hexwrath.UI
         }
 
         /// <summary>İpucu kutusu: ekranı kilitlemez, dokunmayı yutmaz; süre sonunda kendiliğinden söner.</summary>
-        public void ShowTip(string text, float duration, float cx = 960f, float topY = 40f)
+        public void ShowTip(string text, float duration, float cx = 960f, float topY = 40f, bool arrowDown = false)
         {
             if (tipRoot == null) return;
-            tipText.text = "<color=#ffd97d>◆</color>  " + text;
+            tipText.text = "<color=#ffd97d>◆</color>  " + text + (arrowDown ? "  <color=#ffd97d>▼</color>" : "");
             tipText.rectTransform.sizeDelta = new Vector2(1000f, 30f);
             float w = Mathf.Clamp(tipText.preferredWidth + 60f, 260f, 1100f);
             tipText.rectTransform.sizeDelta = new Vector2(w - 30f, 30f);

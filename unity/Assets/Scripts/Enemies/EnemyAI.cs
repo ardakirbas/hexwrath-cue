@@ -113,6 +113,9 @@ namespace Hexwrath.Enemies
             attackCooldown = 0.7f + Random.value * 0.6f;
         }
 
+        /// <summary>§20a öğretici koşucusu: hız %85 (4,25 m/s), hasar %60 (3).</summary>
+        public void ApplyTutorialWeakness() { moveSpeed = 4.25f; attackDamage = 3f; }
+
         void Update()
         {
             if (ragdoll == null || ragdoll.Dead) return;

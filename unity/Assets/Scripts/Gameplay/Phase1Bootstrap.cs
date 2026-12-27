@@ -172,6 +172,7 @@ namespace Hexwrath.Gameplay
         /// <summary>Düşman duvara/sütuna çarptı: ek hasar, moloz, sarsıntı, yazı.</summary>
         public void OnWallSlam(EnemyRagdoll enemy, float dmg, Vector3 point, float strength)
         {
+            if (Rooms != null) Rooms.NotifyWallSlam(enemy);   // §20b O3: öğreticide duvar çarpması
             if (Palette != null)
             {
                 SpellEffects.SpawnDebris(Palette, point, Mathf.Clamp(Mathf.RoundToInt(3 + strength * 0.4f), 3, 10), 3.2f + strength * 0.18f, 0.07f, 0.2f);

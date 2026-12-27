@@ -27,6 +27,8 @@ namespace Hexwrath.Gameplay
         public int EssenceCharges { get; private set; }
         /// <summary>§20d: dirilme / yeni oda başlangıcı için Öz Yükü sıfırlama.</summary>
         public void ResetEssenceCharge() { EssenceCharges = 0; }
+        /// <summary>§20a: öğretici odasında Öz Yükü kapalı (yük birikmez, noktalar gizli, sesler çalmaz).</summary>
+        public bool EssenceChargeSuppressed;
         public bool WeaponFlying { get; private set; }
         public float ChargeFlash => chargeFlash;
 
@@ -136,6 +138,7 @@ namespace Hexwrath.Gameplay
 
         public void AddEssenceCharge(int n)
         {
+            if (EssenceChargeSuppressed) return;
             if (!WeaponEquipped || !RunMods.HasLayer(WeaponData.LayerEssenceCharge)) return;
             if (EssenceCharges >= 3) return;
             int before = EssenceCharges;

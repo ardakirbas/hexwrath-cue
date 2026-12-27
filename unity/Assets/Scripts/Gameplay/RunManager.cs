@@ -117,6 +117,22 @@ namespace Hexwrath.Gameplay
         float clearTimer;
         float pedestalTimer;
 
+        // ── §20a–c: B5 ilk oda öğreticisi + ilk run ipuçları (T1–T4, T8) ────────────
+        /// <summary>Öğretici kapısı (testler kapatabilir).</summary>
+        public bool TutorialEnabled = true;
+        /// <summary>Şu anki oda öğretici odası mı (2 zayıf Koşucu, Öz Yükü kapalı, kor yok).</summary>
+        public bool TutorialRoomActive { get; private set; }
+        bool tutorialPending;
+        float tutClock;
+        bool tutSpawnedA, tutSpawnedB;
+        EnemyRagdoll tutFirstRunner;
+        bool tutO2Done, tutO3Done;
+        float tutO2Timer = -1f, tutO3Timer = -1f;
+        const float TutO1At = 0.8f, TutSpawnAAt = 1.6f, TutRunnerGap = 1.2f;
+        // İlk run ipuçları (T1, T2, T4, T8)
+        float roomClock;
+        float tipT1At = -1f, tipT2At = -1f, tipT8At = -1f;
+
         public static string KindLabel(RoomKind kind)
         {
             switch (kind)
@@ -218,6 +234,7 @@ namespace Hexwrath.Gameplay
             RunEndTitle = "";
             RunEndSubtitle = "";
             BuildMap();
+            tutorialPending = ShouldStartTutorial();
             LoadRoom(Map.Current, false);
             if (AutoAdvance) SaveNow();
             Boot?.Hud?.ShowBanner(ArenaBuilder.FloorName(Floor), 1.8f);
@@ -285,6 +302,8 @@ namespace Hexwrath.Gameplay
             waitingClear = false;
             clearTimer = 0f;
             pedestalTimer = 0f;
+            TutorialRoomActive = false;
+            if (Boot != null && Boot.Combat != null) Boot.Combat.EssenceChargeSuppressed = false;
             if (room == null) return;
             var arena = Boot != null ? Boot.Arena : null;
             if (arena != null)
@@ -323,7 +342,157 @@ namespace Hexwrath.Gameplay
             {
                 BuildSpecialRoom(room.kind);
             }
+            ArmRoomTips(TutorialRoomActive);
             UpdateStage();
+        }
+
+        // ── §20a–c: öğretici oda + ilk run ipuçları ────────────────────────────────
+
+        /// <summary>§20a: öğretici yalnız ilk run (hiç bitmiş run yok, kırık/oyma/ocak/raf yok, kayıt yok).</summary>
+        bool ShouldStartTutorial()
+        {
+            if (!TutorialEnabled) return false;
+            if (PlayerPrefs.GetInt("tut_b5", 0) == 1) return false;
+            var m = MetaProgress.Data;
+            return m.runsFinished == 0 && m.bestFloor == 0 && m.shards == 0 && m.pendingShards == 0
+                && MetaProgress.TotalCarved() == 0 && m.forgeLayers == 0
+                && (m.unlockedWeapons == null || m.unlockedWeapons.Count <= 1);
+        }
+
+        void StartTutorialRoom()
+        {
+            tutorialPending = false;
+            TutorialRoomActive = true;
+            PlayerPrefs.SetInt("tut_b5", 1);
+            PlayerPrefs.Save();
+            tutClock = 0f;
+            tutSpawnedA = tutSpawnedB = false;
+            tutFirstRunner = null;
+            tutO2Done = tutO3Done = false;
+            tutO2Timer = tutO3Timer = -1f;
+            var c = Boot != null ? Boot.Combat : null;
+            if (c != null) { c.EssenceChargeSuppressed = true; c.ResetEssenceCharge(); }
+        }
+
+        void SpawnTutorialRunner(int index)
+        {
+            if (Boot == null) return;
+            // tek sıra: önce biri, 1,2 sn sonra diğeri — oyuncunun karşısında orta mesafe
+            Vector3 pos = new Vector3(index == 0 ? -1.3f : 1.3f, 0.05f, 2.4f + index * 1.4f);
+            var e = Boot.SpawnEnemyKind(EnemyKind.Runner, pos, false, -1, 0);
+            if (e == null) return;
+            e.ScaleHp(41f / 68f);                        // can %60 → 41
+            if (e.AI != null) e.AI.ApplyTutorialWeakness(); // hız 4,25 m/s · hasar 3
+            if (index == 0) tutFirstRunner = e;
+        }
+
+        void TickTutorial()
+        {
+            float dt = Time.deltaTime;
+            tutClock += dt;
+            var hud = Boot != null ? Boot.Hud : null;
+            if (!tutSpawnedA && tutClock >= TutSpawnAAt) { tutSpawnedA = true; SpawnTutorialRunner(0); }
+            if (!tutSpawnedB && tutClock >= TutSpawnAAt + TutRunnerGap) { tutSpawnedB = true; SpawnTutorialRunner(1); }
+            if (hud == null) return;
+            // O1: oda açılışından 0,8 sn sonra, ilk koşucu görünmeden (ekran ortasının 56 px üstü)
+            if (tutClock >= TutO1At && tutClock < TutSpawnAAt && !hud.TipVisible && Hexwrath.Core.Tips.First("tut_savur"))
+                hud.ShowTip("Savur, duvara çarptır", 2.5f, 960f, 435f);
+            // O2: ilk koşucuya ilk vuruştan 0,4 sn sonra (sağ el düğmesinin 28 px üstü, ok aşağı, altın nabız)
+            if (!tutO2Done && tutO2Timer < 0f && tutFirstRunner != null && tutFirstRunner.Hp < tutFirstRunner.MaxHp) tutO2Timer = 0.4f;
+            if (!tutO2Done && tutO2Timer >= 0f)
+            {
+                tutO2Timer -= dt;
+                if (tutO2Timer <= 0f)
+                {
+                    tutO2Done = true;
+                    if (Hexwrath.Core.Tips.First("tut_agir"))
+                    {
+                        hud.ShowTip("Basılı tut: ağır vuruş", 2.2f, 1705f, 667f, true);
+                        if (Boot.Controls != null) Boot.Controls.PulseHand(HandSide.Right, 1.4f);
+                    }
+                    Hexwrath.Core.Tips.Mark("agirVurus");   // T8 ↔ O2 aynı metin
+                }
+            }
+            // O3: ilk koşucu duvara çarptıktan 0,3 sn sonra
+            if (!tutO3Done && tutO3Timer >= 0f)
+            {
+                tutO3Timer -= dt;
+                if (tutO3Timer <= 0f)
+                {
+                    tutO3Done = true;
+                    if (Hexwrath.Core.Tips.First("tut_duvar")) hud.ShowTip("Sırtını duvara verme", 2.2f, 960f, 435f);
+                }
+            }
+        }
+
+        /// <summary>Duvar çarpması (Phase1Bootstrap.OnWallSlam): öğreticide O3'ü 0,3 sn sonra tetikler.</summary>
+        public void NotifyWallSlam(EnemyRagdoll enemy)
+        {
+            if (!TutorialRoomActive) return;
+            if (enemy == null || enemy.IsBoss) return;
+            if (!tutO3Done && tutO3Timer < 0f) tutO3Timer = 0.3f;
+        }
+
+        /// <summary>Odaya girişte ipucu zamanlayıcılarını kurar (T1/T2: K1 savaş odası; T8: silah kuşanmış giriş).</summary>
+        void ArmRoomTips(bool tutorialRoom)
+        {
+            roomClock = 0f;
+            tipT1At = tipT2At = tipT8At = -1f;
+            if (tutorialRoom) return;   // §20b: öğretici odada T1–T8 gösterilmez
+            if (Floor == 1 && Loop == 0 && CurrentKind == RoomKind.Combat && (!Hexwrath.Core.Tips.Seen("korPala") || !Hexwrath.Core.Tips.Seen("solEl")))
+                tipT1At = 0.8f;
+            if (!Hexwrath.Core.Tips.Seen("agirVurus") && Boot != null && Boot.Combat != null && Boot.Combat.WeaponEquipped)
+                tipT8At = 3f;
+        }
+
+        void TickFirstRunTips()
+        {
+            roomClock += Time.deltaTime;
+            var hud = Boot != null ? Boot.Hud : null;
+            var c = Boot != null ? Boot.Combat : null;
+            if (hud == null) return;
+            bool busy = hud.TipVisible;
+            if (tipT1At >= 0f && roomClock >= tipT1At && !busy)
+            {
+                tipT1At = -1f;
+                if (Hexwrath.Core.Tips.First("korPala")) hud.ShowTip("Sağ el: Kör Pala", 2.5f, 1705f, 667f, true);
+                tipT2At = roomClock + 2.5f + 0.5f;
+            }
+            if (tipT2At >= 0f && roomClock >= tipT2At && !busy)
+            {
+                tipT2At = -1f;
+                if (Hexwrath.Core.Tips.First("solEl")) hud.ShowTip("Sol el: büyün", 2.5f, 1465f, 667f, true);
+            }
+            if (tipT8At >= 0f && roomClock >= tipT8At && !busy)
+            {
+                tipT8At = -1f;
+                if (Hexwrath.Core.Tips.First("agirVurus"))
+                {
+                    hud.ShowTip("Basılı tut: ağır vuruş", 2.2f, 1705f, 667f, true);
+                    if (Boot.Controls != null) Boot.Controls.PulseHand(HandSide.Right, 1.4f);
+                }
+                Hexwrath.Core.Tips.Mark("tut_agir");
+            }
+            // T3: ilk kez Öz Yükü 3/3 (yalnız Öz Yükü katmanı açıkken)
+            if (c != null && !busy && c.EssenceCharges >= 3 && RunMods.HasLayer(WeaponData.LayerEssenceCharge)
+                && !Hexwrath.Core.Tips.Seen("ozYuku") && Hexwrath.Core.Tips.First("ozYuku"))
+                hud.ShowTip("Sol büyün güçlendi", 1.8f, 1465f, 658f);
+            // T4: ilk düşman saldırı penceresi (öğretici odası hariç, savaş odası)
+            if (!busy && CurrentKind == RoomKind.Combat && !Hexwrath.Core.Tips.Seen("parry") && AnyEnemyWindup() && Hexwrath.Core.Tips.First("parry"))
+                hud.ShowTip("İsabet anında savun", 2.0f, 960f, 447f);
+        }
+
+        bool AnyEnemyWindup()
+        {
+            if (Boot == null || Boot.Enemies == null) return false;
+            var list = Boot.Enemies;
+            for (int i = 0; i < list.Count; i++)
+            {
+                var e = list[i];
+                if (e == null || e.Dead || e.IsBoss || e.AI == null) continue;
+                if (e.AI.State == EnemyAI.AiState.Windup) return true;
+            }
+            return false;
         }
 
         /// <summary>Bağlantılı bütün kapıları açar (hedef odaların ikonları görünür, geçiş serbest).</summary>
@@ -351,6 +520,12 @@ namespace Hexwrath.Gameplay
 
         void SpawnCombatRoom(MapRoom room)
         {
+            // §20a: ilk run, 1. katın ilk savaş odası → öğretici oda
+            if (tutorialPending && Floor == 1 && Loop == 0 && room != null && !room.cleared && room.layer <= 1)
+            {
+                StartTutorialRoom();
+                return;
+            }
             int layer = Mathf.Max(1, room != null ? room.layer : 1);
             int total = Mathf.Min(8, 3 + Mathf.FloorToInt((Floor - 1) * 0.55f + layer * 0.45f) + Loop);
             if (total < 1) total = 1;
@@ -497,6 +672,15 @@ namespace Hexwrath.Gameplay
             if (enemy.IsBoss) BossKills++;
             else if (enemy.IsElite) ElitesKilled++;
             var combat = Boot != null ? Boot.Combat : null;
+            if (TutorialRoomActive)
+            {
+                // §20a: öğreticide kor verilmez; kapı son koşucudan 0,6 sn sonra açılır
+                if (!AutoAdvance || RoomCleared) return;
+                if (Boot.AliveEnemies > 0) return;
+                waitingClear = true;
+                clearTimer = 0.6f;
+                return;
+            }
             if (!enemy.IsBoss)
             {
                 float emberBase = enemy.Archetype == EnemyArchetype.Bomber
@@ -532,6 +716,14 @@ namespace Hexwrath.Gameplay
         {
             RoomCleared = true;
             MarkRoomCleared();
+            if (TutorialRoomActive)
+            {
+                // §20a: öğretici bitti — kor yok, Öz Yükü yeniden açık, sonraki oda normal akış
+                TutorialRoomActive = false;
+                if (Boot != null && Boot.Combat != null) Boot.Combat.EssenceChargeSuppressed = false;
+                OpenGateAndSave("ODA TEMİZLENDİ");
+                return;
+            }
             GainEmbers(6f + (Floor - 1));
             if (RunMods.HasDeal("mend") && Boot != null && Boot.Combat != null) Boot.Combat.Heal(12f);
             OpenGateAndSave("ODA TEMİZLENDİ");
@@ -595,6 +787,8 @@ namespace Hexwrath.Gameplay
         {
             if (Boot == null) return;
             if (RunOver) return;
+            if (TutorialRoomActive) TickTutorial();
+            TickFirstRunTips();
             if (waitingClear)
             {
                 clearTimer -= Time.deltaTime;
@@ -645,6 +839,11 @@ namespace Hexwrath.Gameplay
                 : "Kat " + Floor + " · Oda " + (Map != null ? Map.ClearedCount : 0) + "/" + Mathf.Max(1, RoomCount) + " — " + KindLabel(CurrentKind) + " odasında düştün";
             RunEndVersion++;
             waitingClear = false;
+            if (TutorialRoomActive)
+            {
+                TutorialRoomActive = false;
+                if (Boot != null && Boot.Combat != null) Boot.Combat.EssenceChargeSuppressed = false;
+            }
             if (!runAwarded)
             {
                 // §7b: Kor Kırığı kalıcı ilerlemeye yazılır (ölümde yarısı, zaferde tam); hub'da O1 yağmuru için bekler.

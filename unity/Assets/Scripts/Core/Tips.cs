@@ -10,7 +10,9 @@ namespace Hexwrath.Core
     {
         public static readonly string[] AllIds =
         {
-            "korPala", "solEl", "ozYuku", "parry", "ilkOlum", "hubHarca", "ilkSilah", "agirVurus"
+            "korPala", "solEl", "ozYuku", "parry", "ilkOlum", "hubHarca", "ilkSilah", "agirVurus",
+            // §20b: öğretici ipuçları (O1–O3)
+            "tut_savur", "tut_agir", "tut_duvar"
         };
 
         public static bool Seen(string id) => PlayerPrefs.GetInt("tip_" + id, 0) == 1;
@@ -22,6 +24,14 @@ namespace Hexwrath.Core
             PlayerPrefs.SetInt("tip_" + id, 1);
             PlayerPrefs.Save();
             return true;
+        }
+
+        /// <summary>Bayrağı "gösterildi" yazar (başka bir ipucuyla paylaşılan metinler için: T8 ↔ O2).</summary>
+        public static void Mark(string id)
+        {
+            if (PlayerPrefs.GetInt("tip_" + id, 0) == 1) return;
+            PlayerPrefs.SetInt("tip_" + id, 1);
+            PlayerPrefs.Save();
         }
 
         /// <summary>Test / sıfırlama: tüm ipucu bayraklarını temizler.</summary>

@@ -55,6 +55,7 @@ namespace Hexwrath.Tests
             if (MenuScreens.Instance != null) MenuScreens.Instance.ForceGameplay();
             Assert.IsNotNull(boot.Rooms, "RunManager yok");
             boot.SetAutoWaves(false);
+            boot.Rooms.TutorialEnabled = false;   // §20a öğreticisi yalnız ilk run; kendi testinde açılır
             boot.Rooms.StartNewRun(); // RunMods/ustalıklar sıfır, kat 1 oda 1
             player = boot.Player;
             combat = boot.Combat;
@@ -581,6 +582,72 @@ namespace Hexwrath.Tests
             Assert.AreEqual(100f, combat.Hp, 0.01f, "eski modda anında yeniden doğuş");
             Assert.IsFalse(boot.Rooms.RunOver);
             boot.Rooms.RunEndEnabled = true;
+        }
+
+
+        [UnityTest]
+        public IEnumerator TutorialRoom_FirstRun_WeakRunners_NoChargeNoEmbers_TipsO1O2O3()
+        {
+            RunSaveSystem.Clear();
+            MetaProgress.ResetAll(false);
+            Tips.ResetAll();
+            boot.Rooms.TutorialEnabled = true;
+            boot.SetAutoWaves(false);
+            boot.Rooms.AutoAdvance = true;
+            boot.Rooms.StartNewRun();
+            yield return null;
+            int idx = -1;
+            for (int i = 0; i < boot.Rooms.Map.Count; i++) { var r = boot.Rooms.Map.rooms[i]; if (r.kind == RoomKind.Combat && r.layer <= 1) { idx = i; break; } }
+            Assert.GreaterOrEqual(idx, 0, "K1'de savaş odası olmalı");
+            boot.Rooms.JumpToRoom(idx);
+            yield return null;
+            Assert.IsTrue(boot.Rooms.TutorialRoomActive, "ilk run ilk savaş odası öğretici olmalı");
+            Assert.IsTrue(boot.Combat.EssenceChargeSuppressed, "Öz Yükü kapalı");
+            Assert.AreEqual(0, boot.AliveEnemies, "koşucular gecikmeli gelir");
+            // O1: oda açılışından 0,8 sn sonra, ilk koşucu görünmeden
+            yield return new WaitForSeconds(0.9f);
+            Assert.IsTrue(Tips.Seen("tut_savur"), "O1 bayrağı yazılmalı");
+            Assert.IsTrue(boot.Hud.TipVisible, "O1 görünmeli");
+            Assert.AreEqual(0, boot.AliveEnemies, "0,9 sn'de henüz koşucu yok");
+            yield return new WaitForSeconds(0.9f);   // ~1,8 sn: ilk koşucu
+            Assert.AreEqual(1, boot.AliveEnemies, "ilk koşucu tek başına");
+            var r0 = boot.Enemies[0];
+            Assert.AreEqual(41f, r0.MaxHp, 0.6f, "koşucu canı %60 (41)");
+            yield return new WaitForSeconds(1.3f);   // ~3,1 sn: ikinci koşucu 2,8'de
+            Assert.AreEqual(2, boot.AliveEnemies, "ikinci koşucu 1,2 sn sonra");
+            // Öz Yükü kapalı: katman açık olsa bile yük birikmez
+            RunMods.WeaponLayers |= WeaponData.LayerEssenceCharge;
+            boot.Combat.AddEssenceCharge(1);
+            Assert.AreEqual(0, boot.Combat.EssenceCharges, "öğreticide yük birikmez");
+            RunMods.WeaponLayers &= ~WeaponData.LayerEssenceCharge;
+            // O2: ilk koşucuya ilk vuruştan 0,4 sn sonra
+            r0.TakeHit(5f, Vector3.back, 1f, r0.AimPoint, 1f);
+            yield return new WaitForSeconds(0.6f);
+            Assert.IsTrue(Tips.Seen("tut_agir"), "O2 bayrağı yazılmalı");
+            Assert.IsTrue(Tips.Seen("agirVurus"), "T8 bayrağı da yazılır (aynı metin)");
+            // O3: duvar çarpmasından 0,3 sn sonra
+            boot.Rooms.NotifyWallSlam(r0);
+            yield return new WaitForSeconds(0.45f);
+            Assert.IsTrue(Tips.Seen("tut_duvar"), "O3 bayrağı yazılmalı");
+            // Temizlik: kor yok, kapı 0,6 sn sonra, Öz Yükü yeniden açık
+            int embers = boot.Rooms.Embers;
+            var snap = new System.Collections.Generic.List<EnemyRagdoll>(boot.Enemies);
+            foreach (var e in snap) if (e != null && !e.Dead) e.TakeHit(999f, Vector3.forward, 3f, e.AimPoint, 1f);
+            yield return new WaitForSeconds(0.9f);
+            Assert.IsTrue(boot.Rooms.RoomCleared, "oda temizlendi");
+            Assert.AreEqual(embers, boot.Rooms.Embers, "öğreticide kor verilmez");
+            Assert.IsFalse(boot.Rooms.TutorialRoomActive, "öğretici bitti");
+            Assert.IsFalse(boot.Combat.EssenceChargeSuppressed, "Öz Yükü yeniden açık");
+            // İkinci run: öğretici tekrar etmez (normal savaş odası)
+            boot.Rooms.StartNewRun();
+            yield return null;
+            Assert.IsFalse(boot.Rooms.TutorialRoomActive, "öğretici odası yok");
+            int idx2 = -1;
+            for (int i = 0; i < boot.Rooms.Map.Count; i++) { var r = boot.Rooms.Map.rooms[i]; if (r.kind == RoomKind.Combat) { idx2 = i; break; } }
+            boot.Rooms.JumpToRoom(idx2);
+            yield return null;
+            Assert.IsFalse(boot.Rooms.TutorialRoomActive, "ikinci run normal savaş odası");
+            Assert.GreaterOrEqual(boot.AliveEnemies, 3, "normal oda kalabalık doğar");
         }
 
         [UnityTest]

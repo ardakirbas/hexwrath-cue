@@ -65,6 +65,7 @@ namespace Hexwrath.Gameplay
             }
             // Diğer modlar doğrudan oyuna girer: başlangıç ekranı kapatılır
             if (menu != null && menu.StartVisible) menu.ForceGameplay();
+            if (mode != "tut" && boot != null && boot.Rooms != null) boot.Rooms.TutorialEnabled = false;   // §20a: öğretici yalnız ilk run
             yield return new WaitForSecondsRealtime(1.6f);
             if (panelMode || mode == "map")
             {
@@ -102,6 +103,9 @@ namespace Hexwrath.Gameplay
                     break;
                 case "boss":
                     yield return BossShots();
+                    break;
+                case "tut":
+                    yield return TutShots();
                     break;
                 default:
                     yield return BasicShots();
@@ -608,6 +612,50 @@ namespace Hexwrath.Gameplay
             Debug.Log("[Hexwrath] AutoShot hub done: " + hub.DebugState);
             hub.CloseHub();
             yield return new WaitForSecondsRealtime(0.4f);
+        }
+
+        /// <summary>§20a–c: B5 öğretici odası — O1 → O2 → O3, zayıf koşucular, Öz Yükü kapalı, korsuz temizlik.</summary>
+        IEnumerator TutShots()
+        {
+            RunSaveSystem.Clear();
+            MetaProgress.ResetAll(false);
+            Tips.ResetAll();
+            boot.Rooms.TutorialEnabled = true;
+            boot.SetAutoWaves(false);
+            boot.Rooms.AutoAdvance = true;
+            boot.Rooms.StartNewRun();
+            yield return null;
+            int idx = -1;
+            for (int i = 0; i < boot.Rooms.Map.Count; i++)
+            {
+                var r = boot.Rooms.Map.rooms[i];
+                if (r.kind == RoomKind.Combat && r.layer <= 1) { idx = i; break; }
+            }
+            boot.Rooms.JumpToRoom(idx);
+            yield return new WaitForSecondsRealtime(0.98f);
+            Shot("tut_1_o1.png");
+            Debug.Log("[Hexwrath] TUT o1 active=" + boot.Rooms.TutorialRoomActive + " enemies=" + boot.AliveEnemies + " tip=" + boot.Hud.TipVisible + " chargeSuppressed=" + boot.Combat.EssenceChargeSuppressed);
+            yield return new WaitForSecondsRealtime(1.05f);
+            EnemyRagdoll r0 = boot.Enemies.Count > 0 ? boot.Enemies[0] : null;
+            Debug.Log("[Hexwrath] TUT runner hp=" + (r0 != null ? r0.Hp + "/" + r0.MaxHp : "yok") + " enemies=" + boot.AliveEnemies);
+            Shot("tut_2_runner.png");
+            if (r0 != null) r0.TakeHit(6f, Vector3.back, 2f, r0.AimPoint, 1f);
+            yield return new WaitForSecondsRealtime(0.55f);
+            Shot("tut_3_o2.png");
+            Debug.Log("[Hexwrath] TUT o2 tip=" + boot.Hud.TipVisible + " seen=" + Tips.Seen("tut_agir") + " t8=" + Tips.Seen("agirVurus"));
+            yield return new WaitForSecondsRealtime(1.2f);
+            boot.Rooms.NotifyWallSlam(r0);
+            yield return new WaitForSecondsRealtime(0.4f);
+            Shot("tut_4_o3.png");
+            Debug.Log("[Hexwrath] TUT o3 seen=" + Tips.Seen("tut_duvar"));
+            yield return new WaitForSecondsRealtime(0.6f);
+            int embersBefore = boot.Rooms.Embers;
+            var snapshot = new System.Collections.Generic.List<EnemyRagdoll>(boot.Enemies);
+            foreach (var e in snapshot) if (e != null && !e.Dead) e.TakeHit(999f, Vector3.forward, 4f, e.AimPoint, 1f);
+            yield return new WaitForSecondsRealtime(1.3f);
+            Shot("tut_5_cleared.png");
+            Debug.Log("[Hexwrath] TUT cleared=" + boot.Rooms.RoomCleared + " embersGain=" + (boot.Rooms.Embers - embersBefore) + " active=" + boot.Rooms.TutorialRoomActive + " suppress=" + boot.Combat.EssenceChargeSuppressed);
+            Debug.Log("[Hexwrath] AutoShot tut done.");
         }
 
         IEnumerator EndShots()
