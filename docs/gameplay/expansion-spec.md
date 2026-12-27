@@ -1018,7 +1018,7 @@ Mevcut: yürüme hızı 1,9 (öfke 2,6); `attackCooldown` 1,5 (başlangıç 1,8)
 | USTALIK | Rastgele form + mühür | `form_heavyOrb` |
 | ÖZ AÇILIŞI (yalnız kilitli öz varsa, 4. seçenek; web'de var) | Kilitli bir özü açar | — |
 
-- §8b (C-3) "Boss sonrası üçlü pedestal" (eser / mühür-form / kırık kesesi 3–5 kırık (öneri)) yukarıdaki mevcut 3 kaideden farklı bir öneri; hangisinin geçerli olacağı Arda/Ordis kararı — ikisi aynı anda gösterilmez.
+- **Karar (Ordis 00:57):** mevcut 3 boss ödül kaidesi (KADİM ÖFKE / MUHAFIZ KALBİ / USTALIK) geçerli; kilitli öz varsa 4. kaide ÖZ AÇILIŞI (web'deki gibi). §8b'deki üçlü pedestal (eser / mühür-form / kırık kesesi) uygulanmayacak; kırık run sonunda zaten veriliyor.
 
 ### 18g. Arena (3 boss için ortak kabuk + boss'a özel giydirme)
 
