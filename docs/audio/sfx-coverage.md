@@ -3,7 +3,8 @@
 Tarama anı: **28 Aralık 2026, 02:00** (main `0a1683c` + o an çalışma ağacındaki C# değişiklikleri).
 Güncelleme 02:06: eski 6 `amb_*` dosyası silindi (`e287ff3`), `music_combat_loop.wav` eklendi.
 **Yeniden tarama 02:24, main `74f531a`** (§18 üç boss + düşman modelleri paleti; 53 C# dosyası): sayılar değişmedi — 81 WAV: 70 bağlı, 11 bağsız, eksik 0.
-Güncelleme 02:26: iki yeni ses eklendi (`weapon_infuse_1`, `weak_open_1`, commit `b984028`) → **83 WAV: 70 bağlı, 13 bağsız, eksik 0**. Yeni commit'te ses tarafına dokunulmamış: `BossFx.cs` ve `EnemyAI.cs` boss sesleri zaten bağlıydı (satırlar aynı), `Sfx.cs` hâlâ fade parametresi almıyor (`PlayMusic(name, vol)` satır 140), öncelikli 9 bağlamanın hiçbiri henüz yapılmamış, `music_combat_loop` bağlanmamış. Bir tek yeni ses çağrısı: `Sfx.PlayAt(SfxId.BossSlam, ...)` (EnemyAI.cs:655 ve 711; Recorded'da yok, sentez) — eksik dosya değil.
+Güncelleme 02:26: iki yeni ses eklendi (`weapon_infuse_1`, `weak_open_1`, commit `3a122d3`) → 83 WAV: 70 bağlı, 13 bağsız, eksik 0.
+**Yeniden tarama 02:34, main `c117272`** (DİRİL + run sonu; 53 C# dosyası): **83 WAV: 70 bağlı, 13 bağsız, eksik 0.** 12 maddelik bağlama listesinin hiçbiri henüz yapılmamış. Değişenler: `RunManager.cs:832`'de `Sfx.Play(SfxId.Altar)` → `Sfx.PlayNamed("corruption_rise_1", 0.7f)` (artık iki yerde); `HudController.cs` 435→438; `PlayerCombat.Weapon.cs` silah satırları +2 (440–462 → 442–464); `EnemyAI.cs:694` `boss_ash_ring_1` ve `elite_roar_1` (0.6) hâlâ yerinde. Yeni commit'te ses tarafına dokunulmamış: `BossFx.cs` ve `EnemyAI.cs` boss sesleri zaten bağlıydı (satırlar aynı), `Sfx.cs` hâlâ fade parametresi almıyor (`PlayMusic(name, vol)` satır 140), öncelikli 9 bağlamanın hiçbiri henüz yapılmamış, `music_combat_loop` bağlanmamış. Bir tek yeni ses çağrısı: `Sfx.PlayAt(SfxId.BossSlam, ...)` (EnemyAI.cs:655 ve 711; Recorded'da yok, sentez) — eksik dosya değil.
 C# dosyaları Ordis/Unity tarafından sürekli değişiyor; **satır numaraları kayabilir**, bu yüzden her satırda dosya:satır + olay adı birlikte verildi. Bir satır kaydıysa aynı dosyada dosya adını (tırnak içindeki `"..."`) ara.
 Tüm yollar `unity/Assets/Scripts/` altına göredir; dosyalar `unity/Assets/Resources/Audio/` içindedir.
 
@@ -21,31 +22,31 @@ Nasıl tarandı: `Resources/Audio/*.wav` adları, `Scripts/**/*.cs` içindeki t�
 
 | Dosya | Çağrı yeri | Olay |
 |---|---|---|
-| hit_melee_1 | SfxSynth.cs:552 (`SfxId.Impact`); EnemyProjectile.cs:79, 126; PlayerCombat.Weapon.cs:344, 462; SpellEffects.cs:243, 368; SpellProjectile.cs:223, 331 | Yakın dövüş / mermi / büyü isabeti |
+| hit_melee_1 | SfxSynth.cs:552 (`SfxId.Impact`); EnemyProjectile.cs:79, 126; PlayerCombat.Weapon.cs:346, 464; SpellEffects.cs:243, 368; SpellProjectile.cs:223, 331 | Yakın dövüş / mermi / büyü isabeti |
 | parry_1 | SfxSynth.cs:553 (`SfxId.Parry`); PlayerCombat.cs:526, 573 | Başarılı parry (yakın) / mermi yansıtma |
 | orb_apocalypse_1 | SfxSynth.cs:554–555 (`ApocalypseCast`/`ApocalypseHit`); PlayerCombat.cs:341; SpellProjectile.cs:221, 318 | Kıyamet Küresi çıkışı ve isabeti |
 | spear_silent_cast | SfxSynth.cs:556 (`SilentSpearCast`); PlayerCombat.cs:346 | Sessiz Mızrak çıkışı (Duck 0.12 / 0.26 eşliğinde) |
 | spear_silent_hit | SfxSynth.cs:557 (`SilentSpearHit`); SpellProjectile.cs:222 | Sessiz Mızrak isabeti |
-| death_1 | SfxSynth.cs:558–559 (`Kill` ve `PlayerDeath`); PlayerCombat.cs:590; RunManager.cs:651 | Oyuncu ölümü |
-| weapon_swing_1 | SfxSynth.cs:560 (`WeaponSwing`); PlayerCombat.Weapon.cs:444 (orak 1.14), 445 (pala 1.08), 447 (diğer silahlar) | Silah savurma |
-| weapon_hit_heavy_1 | SfxSynth.cs:561 (`WeaponHeavy`); PlayerCombat.Weapon.cs:455, 456, 458, 462, 616 | Ağır silah isabeti (çekiç normal, balta, zincirli topuz) |
-| weapon_throw_1 | SfxSynth.cs:562 (`WeaponThrow`); PlayerCombat.Weapon.cs:516 | Silah fırlatma ıslığı |
-| essence_charge_1 | SfxSynth.cs:563 (`EssenceCharge`); PlayerCombat.Weapon.cs:145 (pitch 0.90 / 1.00 / 1.12) | Öz Yükü 1/2/3 |
-| essence_full_1 | SfxSynth.cs:564 (`EssenceFull`); PlayerCombat.Weapon.cs:149; EnemyRagdoll.cs:867, 1284 | Öz Yükü doldu / öldüren vuruş (2 yerde ayrıca dosya adıyla) |
+| death_1 | SfxSynth.cs:558–559 (`Kill` ve `PlayerDeath`); PlayerCombat.cs:590; RunManager.cs:658 | Oyuncu ölümü |
+| weapon_swing_1 | SfxSynth.cs:560 (`WeaponSwing`); PlayerCombat.Weapon.cs:446 (orak 1.14), 447 (pala 1.08), 449 (diğer silahlar) | Silah savurma |
+| weapon_hit_heavy_1 | SfxSynth.cs:561 (`WeaponHeavy`); PlayerCombat.Weapon.cs:457, 458, 460, 464, 618 | Ağır silah isabeti (çekiç normal, balta, zincirli topuz) |
+| weapon_throw_1 | SfxSynth.cs:562 (`WeaponThrow`); PlayerCombat.Weapon.cs:518 | Silah fırlatma ıslığı |
+| essence_charge_1 | SfxSynth.cs:563 (`EssenceCharge`); PlayerCombat.Weapon.cs:147 (pitch 0.90 / 1.00 / 1.12) | Öz Yükü 1/2/3 |
+| essence_full_1 | SfxSynth.cs:564 (`EssenceFull`); PlayerCombat.Weapon.cs:151; EnemyRagdoll.cs:867, 1284 | Öz Yükü doldu / öldüren vuruş (2 yerde ayrıca dosya adıyla) |
 | charged_cast_1 | SfxSynth.cs:565 (`ChargedCast`); PlayerCombat.cs:383 | Yüklü büyü çıkışı |
 
 ### 1b. Silah varyantları (PlayerCombat.Weapon.cs, `WeaponSwing`/`WeaponHit` switch'leri)
 
 | Dosya | Çağrı yeri | Olay |
 |---|---|---|
-| weapon_axe_swing_1 | PlayerCombat.Weapon.cs:440 | Savaş Baltası savurma |
-| weapon_spear_thrust_1 | PlayerCombat.Weapon.cs:441 | Kırık Mızrak saplama |
-| weapon_flail_swing_1 | PlayerCombat.Weapon.cs:442 | Zincirli Topuz savurma |
-| weapon_hammer_swing_1 | PlayerCombat.Weapon.cs:443 | Taş Çekiç savurma |
-| weapon_hammer_slam_1 | PlayerCombat.Weapon.cs:454 | Taş Çekiç ağır vuruş |
-| weapon_pierce_hit_1 | PlayerCombat.Weapon.cs:457 | Mızrak isabeti |
-| weapon_sickle_hit_1 | PlayerCombat.Weapon.cs:459 | Kemik Orak isabeti |
-| weapon_rust_hit_1 | PlayerCombat.Weapon.cs:460 | Paslı Pala isabeti |
+| weapon_axe_swing_1 | PlayerCombat.Weapon.cs:442 | Savaş Baltası savurma |
+| weapon_spear_thrust_1 | PlayerCombat.Weapon.cs:443 | Kırık Mızrak saplama |
+| weapon_flail_swing_1 | PlayerCombat.Weapon.cs:444 | Zincirli Topuz savurma |
+| weapon_hammer_swing_1 | PlayerCombat.Weapon.cs:445 | Taş Çekiç savurma |
+| weapon_hammer_slam_1 | PlayerCombat.Weapon.cs:456 | Taş Çekiç ağır vuruş |
+| weapon_pierce_hit_1 | PlayerCombat.Weapon.cs:459 | Mızrak isabeti |
+| weapon_sickle_hit_1 | PlayerCombat.Weapon.cs:461 | Kemik Orak isabeti |
+| weapon_rust_hit_1 | PlayerCombat.Weapon.cs:462 | Paslı Pala isabeti |
 
 ### 1c. Düşman ve boss sesleri
 
@@ -80,7 +81,7 @@ Nasıl tarandı: `Resources/Audio/*.wav` adları, `Scripts/**/*.cs` içindeki t�
 | boss_time_lord_cast_1 | EnemyAI.cs:167, 168 (hamle 0/1), 172 (hamle 6, 1.15); EnemyAI.cs:739 (1.15); BossFx.cs:167 | Zaman yavaşlatma başlangıcı / zaman bölgesi |
 | boss_phase2_1 | EnemyAI.cs:814 | Boss 2. faz geçişi (+ `SyncBossMusic(true, true)`) |
 | boss_rewind_1 | EnemyAI.cs:863 | Zaman Hükümdarı geri sarma |
-| corruption_rise_1 | EnemyAI.cs:862 | Çarpıklaşma yükselişi (geri sarma ile aynı blok) |
+| corruption_rise_1 | EnemyAI.cs:862; RunManager.cs:832 (0.7) | Çarpıklaşma yükselişi (geri sarma ile aynı blok); DİRİL/run sonu sunak (eski `SfxId.Altar` yerine) |
 
 ### 1d. Ambiyans, müzik, kapanış, arayüz, hub
 
@@ -90,7 +91,7 @@ Nasıl tarandı: `Resources/Audio/*.wav` adları, `Scripts/**/*.cs` içindeki t�
 | amb_hub_loop | HubScreen.cs:532 `PlayMusic(..., 0.45f)` | Çember ambiyansı |
 | music_boss_loop | Sfx.cs:177 (`SyncBossMusic`) | Boss savaşı ritim yatağı |
 | music_boss_phase2_loop | Sfx.cs:178 (`PlayMusicLayer`) | Boss 2. faz öfke katmanı |
-| sting_death / sting_victory | HudController.cs:435 (0.70) | Run sonu ölüm / zafer tınısı |
+| sting_death / sting_victory | HudController.cs:438 (0.70) | Run sonu ölüm / zafer tınısı |
 | ui_hub_open_1 | HubScreen.cs:531 | Çember'e giriş |
 | ui_click_1 | HubScreen.cs:541, 555, 716, 718 | Genel tık / yağmur kaydırma / silah seçimi |
 | ui_tab_1 | HubScreen.cs:664; MenuScreens.cs:187 | Sekme geçişi |
@@ -129,7 +130,7 @@ Silindi: eski 6 ölü ambiyans (`amb_cathedral/crypt/belltower/bonebridges/acid/
 **Yok. Eksik dosya yok.** Taranan adların hepsi `Resources/Audio/` içinde mevcut.
 
 - `enemy_death_alt_` taraması tek başına "eksik" görünür; `"enemy_death_alt_" + 1|2` dinamik birleştirme, `enemy_death_alt_1.wav` ve `enemy_death_alt_2.wav` diskte var.
-- `SfxId.Kill` → `death_1` Recorded'da bağlı (SfxSynth.cs:558) ama kodda `SfxId.Kill` çağrısı yok; ölüm sesi `PlayerDeath` üzerinden aynı dosyayı çalıyor (PlayerCombat.cs:590, RunManager.cs:651). Hata değil, ölü enum girişi.
+- `SfxId.Kill` → `death_1` Recorded'da bağlı (SfxSynth.cs:558) ama kodda `SfxId.Kill` çağrısı yok; ölüm sesi `PlayerDeath` üzerinden aynı dosyayı çalıyor (PlayerCombat.cs:590, RunManager.cs:658). Hata değil, ölü enum girişi.
 
 ---
 
