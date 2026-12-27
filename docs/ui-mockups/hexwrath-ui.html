@@ -158,6 +158,41 @@ h2,h3,p{margin:0}
 .reject:hover{border-color:#ff9f85;color:#ffd0c4}
 .toast{position:absolute;left:50%;bottom:3%;transform:translate(-50%,10px);opacity:0;pointer-events:none;padding:7px 14px;border-radius:99px;background:#171018;border:1px solid rgba(255,190,110,.4);color:var(--gold);font-size:clamp(8px,.76vw,12px);letter-spacing:.08em;transition:.22s;z-index:20;white-space:nowrap}
 .toast.on{opacity:1;transform:translate(-50%,0)}
+/* Run Sonu */
+.runend{position:relative;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(7px,1vw,15px);overflow:hidden;border-radius:14px;background:radial-gradient(ellipse at 50% 110%,rgba(224,73,69,.22),transparent 54%),radial-gradient(ellipse at 50% 44%,#2c2024 0%,#171117 46%,#0a080c 86%);border:1px solid rgba(164,124,83,.35);box-shadow:inset 0 0 80px #050406}
+.runend.victory{background:radial-gradient(ellipse at 50% 110%,rgba(255,217,125,.22),transparent 56%),radial-gradient(ellipse at 50% 44%,#2c2024 0%,#171117 46%,#0a080c 86%)}
+.re-bands:before,.re-bands:after{content:"";position:absolute;left:0;right:0;height:clamp(4px,.5vw,8px);background:linear-gradient(90deg,transparent,#a47c53 18%,#d8b184 50%,#a47c53 82%,transparent);opacity:.6}
+.re-bands:before{top:0}.re-bands:after{bottom:0}
+.re-sigil{position:absolute;top:50%;left:50%;width:clamp(240px,32vw,520px);aspect-ratio:1;transform:translate(-50%,-58%);opacity:.13;pointer-events:none}
+.re-sigil svg{width:100%;height:100%}
+.re-eyebrow{font-size:clamp(8px,.78vw,12px);letter-spacing:.32em;color:#d8b184;font-weight:700;text-transform:uppercase}
+.re-title{font-size:clamp(34px,5.6vw,90px);letter-spacing:.24em;padding-left:.24em;font-weight:700;line-height:1;color:#ffd97d;text-shadow:0 0 36px rgba(255,217,125,.45),0 6px 0 rgba(5,4,6,.6)}
+.runend.defeat .re-title{color:#e04945;text-shadow:0 0 36px rgba(224,73,69,.5),0 6px 0 rgba(5,4,6,.6)}
+.re-rule{display:flex;align-items:center;gap:12px;width:min(58%,620px);color:#d8b184;font-size:clamp(9px,.85vw,13px)}
+.re-rule:before,.re-rule:after{content:"";flex:1;height:1px;background:linear-gradient(90deg,transparent,rgba(216,177,132,.75))}
+.re-rule:after{transform:scaleX(-1)}
+.re-sub{font-size:clamp(10px,1.06vw,17px);letter-spacing:.08em;color:#f0e9dd;text-align:center;max-width:86%}
+.re-stats{width:min(86%,1000px);padding:clamp(9px,1.2vw,20px) clamp(10px,1.5vw,24px);border-radius:14px;border:1px solid rgba(164,124,83,.45);background:linear-gradient(180deg,rgba(27,21,32,.92),rgba(20,16,24,.95));box-shadow:0 16px 40px rgba(5,4,6,.6),inset 0 1px 0 rgba(216,177,132,.08);display:flex;flex-direction:column;gap:clamp(7px,.9vw,14px)}
+.re-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(5px,.8vw,12px)}
+.re-tile{padding:clamp(5px,.8vw,12px) clamp(6px,1vw,14px);border-radius:10px;background:rgba(11,9,14,.6);border:1px solid rgba(164,124,83,.22);display:flex;flex-direction:column;gap:2px;align-items:center;text-align:center}
+.re-tile span{font-size:clamp(7px,.64vw,10px);letter-spacing:.2em;color:#a79a9d;font-weight:700}
+.re-tile b{font-size:clamp(15px,1.9vw,30px);color:#f0e9dd;letter-spacing:.06em;line-height:1.1}
+.re-tile.gold{border-color:rgba(255,217,125,.38);background:rgba(58,42,20,.35)}
+.re-tile.gold b{color:#ffd97d}
+.re-foot{display:flex;align-items:center;justify-content:center;gap:clamp(6px,1.2vw,18px);flex-wrap:wrap;border-top:1px solid rgba(164,124,83,.25);padding-top:clamp(6px,.8vw,12px)}
+.re-foot span{font-size:clamp(8px,.78vw,13px);letter-spacing:.12em;color:#f0e9dd;font-weight:700;white-space:nowrap}
+.re-foot span i{font-style:normal;color:#a79a9d;font-weight:400;margin-right:.45em}
+.re-sig{display:inline-flex;align-items:center;gap:6px;padding:.3em .8em;border-radius:99px;border:1px solid rgba(255,217,125,.5);background:rgba(58,42,20,.6);color:#ffd97d;font-size:clamp(8px,.76vw,12px);letter-spacing:.14em;font-weight:700;box-shadow:0 0 16px rgba(255,217,125,.18);white-space:nowrap}
+.re-sig.warn{border-color:rgba(255,127,63,.55);background:rgba(126,44,28,.4);color:#ffad6a;box-shadow:none}
+.re-actions{display:flex;gap:clamp(8px,1vw,14px);align-items:center;margin-top:clamp(1px,.3vw,5px)}
+.re-btn{min-width:clamp(130px,14vw,230px);padding:clamp(8px,.95vw,15px) clamp(14px,2vw,32px);border-radius:12px;font-size:clamp(9px,.92vw,15px);letter-spacing:.18em;font-weight:700;text-transform:uppercase;border:1px solid rgba(164,124,83,.6);background:rgba(20,16,24,.85);color:#f0e9dd;transition:transform .15s,box-shadow .15s,border-color .15s}
+.re-btn:hover{transform:translateY(-2px);border-color:rgba(216,177,132,.85)}
+.re-btn.primary{border-color:rgba(255,217,125,.85);background:linear-gradient(180deg,#3a2a14,#141018);color:#ffd97d;box-shadow:0 0 22px rgba(255,217,125,.18),inset 0 1px 0 rgba(255,217,125,.25)}
+.runend.victory .re-btn.primary{background:linear-gradient(180deg,rgba(255,217,125,.28),#141018)}
+.re-hint{font-size:clamp(7px,.66vw,11px);letter-spacing:.1em;color:rgba(167,154,157,.85)}
+.re-toggle{position:absolute;top:clamp(8px,.9vw,14px);right:clamp(10px,1.1vw,18px);display:flex;gap:4px;padding:3px;border-radius:99px;border:1px solid rgba(164,124,83,.35);background:rgba(11,9,14,.72);z-index:3}
+.re-toggle button{border:0;background:transparent;color:#a79a9d;border-radius:99px;padding:.35em .85em;font-size:clamp(7px,.66vw,11px);letter-spacing:.14em;font-weight:700}
+.re-toggle button.on{background:rgba(58,42,20,.85);color:#ffd97d;box-shadow:inset 0 0 0 1px rgba(255,217,125,.3)}
 @media (max-height:520px) and (min-aspect-ratio:4/3){
   .brand{font-size:13px}
   .tabs button{font-size:8px;padding:.35em .7em}
@@ -197,6 +232,26 @@ h2,h3,p{margin:0}
   .card h3{font-size:12px;margin-bottom:3px}.card p{font-size:7.5px}.card .pick{font-size:6.5px;padding-top:5px}
   .altar-foot small{font-size:6px}.reject{font-size:7px;padding:.45em .9em}
 }
+@media (max-height:520px) and (min-aspect-ratio:4/3){
+  .runend{gap:5px;border-radius:9px}
+  .re-title{font-size:34px}
+  .re-eyebrow{font-size:6.5px}
+  .re-rule{font-size:7px;width:min(60%,420px)}
+  .re-sub{font-size:8.5px}
+  .re-stats{width:min(92%,640px);padding:6px 8px;gap:5px;border-radius:9px}
+  .re-grid{gap:4px}
+  .re-tile{padding:3px 5px;border-radius:6px}
+  .re-tile span{font-size:5.8px}
+  .re-tile b{font-size:12px}
+  .re-foot{padding-top:4px;gap:6px}
+  .re-foot span{font-size:6.5px}
+  .re-sig{font-size:6px;padding:.2em .5em}
+  .re-btn{min-width:110px;padding:5px 12px;font-size:7.5px;border-radius:7px}
+  .re-hint{font-size:6px}
+  .re-toggle{top:6px;right:8px;padding:2px}
+  .re-toggle button{font-size:6px;padding:.25em .55em}
+  .re-sigil{width:220px}
+}
 @media (max-aspect-ratio:4/3){
   html,body{overflow:auto;align-items:flex-start}
   .stage{width:100vw;aspect-ratio:auto;height:auto;min-height:100vh}
@@ -221,6 +276,7 @@ h2,h3,p{margin:0}
         <button class="tab on" data-view="hudView">Savaş HUD</button>
         <button class="tab" data-view="craftView">Büyü Çemberi</button>
         <button class="tab" data-view="altarView">Sunak</button>
+        <button class="tab" data-view="runendView">Run Sonu</button>
       </nav>
     </header>
 
@@ -334,6 +390,30 @@ h2,h3,p{margin:0}
         </div>
       </div>
     </section>
+    <!-- 04 · RUN SONU -->
+    <section class="view" id="runendView">
+      <div class="runend defeat" id="runend">
+        <div class="re-bands"></div>
+        <div class="re-sigil" aria-hidden="true"><svg viewBox="0 0 320 320"><g fill="none" stroke="#d8b184" stroke-width="1.6"><circle cx="160" cy="160" r="142"/><circle cx="160" cy="160" r="96" stroke-opacity=".6"/><circle cx="160" cy="160" r="40" stroke-opacity=".7"/><path d="M160 128 L192 160 L160 192 L128 160 Z"/><path d="M160 18 V58 M160 262 V302 M18 160 H58 M262 160 H302 M60 60 L86 86 M234 234 L260 260 M260 60 L234 86 M86 234 L60 260"/><g fill="#0a080c"><circle cx="160" cy="32" r="9"/><circle cx="252" cy="64" r="9"/><circle cx="288" cy="160" r="9"/><circle cx="252" cy="256" r="9"/><circle cx="160" cy="288" r="9"/><circle cx="68" cy="256" r="9"/><circle cx="32" cy="160" r="9"/><circle cx="68" cy="64" r="9"/></g></g></svg></div>
+        <div class="re-toggle" role="tablist" aria-label="Run sonu önizleme durumu">
+          <button class="on" data-end="defeat">ÖLÜM</button><button data-end="victory">ZAFER</button>
+        </div>
+        <div class="re-eyebrow" id="reEyebrow">RUN SONU · KÜLLÜ KATEDRAL</div>
+        <div class="re-title" id="reTitle">ÖLDÜN</div>
+        <div class="re-rule">◆</div>
+        <div class="re-sub" id="reSub"></div>
+        <div class="re-stats">
+          <div class="re-grid" id="reGrid"></div>
+          <div class="re-foot" id="reFoot"></div>
+        </div>
+        <div class="re-actions">
+          <button class="re-btn primary" id="rePrimary">YENİ RUN</button>
+          <button class="re-btn" id="reSecondary">DİRİL</button>
+        </div>
+        <div class="re-hint" id="reHint"></div>
+      </div>
+    </section>
+
     <div class="toast" id="toast"></div>
   </div>
 </main>
@@ -450,10 +530,32 @@ function selectEssence(id){
 }
 $$('.hand').forEach(b=>b.onclick=()=>{state.hand=b.dataset.hand;renderCraft()});
 $('#closeCraft').onclick=()=>toast('Mockup: büyü çemberi kapanır, savaşa dönülür');
+const RUNEND={
+  defeat:{title:'ÖLDÜN',eyebrow:'RUN SONU · KÜLLÜ KATEDRAL',sub:'Kat 3 · Oda 2 — Savaş odasında düştün',
+    tiles:[['KAT','3',1],['DÖNGÜ','1',0],['ÖLDÜRME','47',0],['KOR','48',0],['ESER','2',0],['ANLAŞMA','1',0]],
+    spells:'132',parry:'9',bash:'4',sig:'KIYAMET GÜLLESİ',broken:false,primary:'YENİ RUN',secondary:'DİRİL',hint:'R: yeni run · Boşluk: diril'},
+  victory:{title:'ZAFER',eyebrow:'DÖNGÜ TAMAMLANDI · KÜLLÜ KATEDRAL',sub:'Döngü 1 tamamlandı — 6. katın muhafızı düştü',
+    tiles:[['KAT','6',1],['DÖNGÜ','1',0],['ÖLDÜRME','118',0],['KOR','164',0],['ESER','5',0],['ANLAŞMA','2',0]],
+    spells:'246',parry:'31',bash:'12',sig:'SESSİZ MIYZRAK',broken:true,primary:'YENİ RUN',secondary:'DÖNGÜYE DEVAM',hint:'R: yeni run · Boşluk: döngüye devam'}
+};
+let endKind='defeat';
+function renderRunEnd(){
+  const d=RUNEND[endKind], root=$('#runend');
+  root.classList.toggle('victory',endKind==='victory');root.classList.toggle('defeat',endKind==='defeat');
+  $('#reEyebrow').textContent=d.eyebrow;$('#reTitle').textContent=d.title;$('#reSub').textContent=d.sub;
+  $('#reGrid').innerHTML=d.tiles.map(([k,v,g])=>`<div class="re-tile${g?' gold':''}"><span>${k}</span><b>${v}</b></div>`).join('');
+  $('#reFoot').innerHTML=`<span><i>BÜYÜ</i>${d.spells}</span><span><i>PARRY</i>${d.parry}</span><span><i>ATILMA</i>${d.bash}</span><span class="re-sig">✦ İMZA: ${d.sig}</span>`+(d.broken?'<span class="re-sig warn">DAİRE KIRIK</span>':'');
+  $('#rePrimary').textContent=d.primary;$('#reSecondary').textContent=d.secondary;$('#reHint').textContent=d.hint;
+  $$('.re-toggle button').forEach(b=>b.classList.toggle('on',b.dataset.end===endKind));
+}
+$$('.re-toggle button').forEach(b=>b.onclick=()=>{endKind=b.dataset.end;renderRunEnd()});
+$('#rePrimary').onclick=()=>toast('Yeni run başlar · Mockup');
+$('#reSecondary').onclick=()=>toast(endKind==='victory'?'Döngüye devam · Mockup':'Diril · Mockup');
 $$('.tab').forEach(t=>t.onclick=()=>{
   $$('.tab').forEach(x=>x.classList.toggle('on',x===t));
   $$('.view,#hudView').forEach(v=>v.classList.toggle('on',v.id===t.dataset.view));
   if(t.dataset.view==='craftView')renderCraft();
+  if(t.dataset.view==='runendView')renderRunEnd();
   history.replaceState(null,'','#'+t.dataset.view.replace('View',''));
 });
 $$('.card').forEach(c=>c.onclick=()=>{$$('.card').forEach(x=>x.classList.remove('sel'));c.classList.add('sel');toast('Seçim: '+c.querySelector('h3').textContent+' · Onayla')});
