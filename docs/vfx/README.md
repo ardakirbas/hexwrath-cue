@@ -133,3 +133,17 @@ Notlar: Altın Rün'deki H rünü 28–32 px'te de okunur (tek harf, kalın çiz
 | `arch_bonebridges_ribs.png` | Yüzen Kemik Köprüleri | kaburga kemeri | `#e6d9a8` | 9 eklemli fildişi kemik yay, içeride 4 sarkan kaburga, tepe omurunda bronz madalyon; kemerin altında mor (void) sis. |
 | `arch_acidpit_pipe.png` | Asit Kuyusu | çatlak boru + kanal | `#8ef02c` | Dövme bronz boru, flanşlar + perçinler, sol yanda vana çarkı, gövdede zikzak çatlak + akan asit, altta kabarcıklı asit havuzu; ağızdan yükselen damlalar. |
 | `arch_timefracture_gear.png` | Zaman Çöküğü | kırık çark | `#e6b8ff` | 14 dişli bronz çark, 6 kol, sağ alttan kırık kama (mor ışıma), 2 kopmuş parça, çark üzerinde aksan çatlakları, göbekte mor parıltı. |
+
+## Özel oda zemin mühürleri (Sigils)
+`unity/Assets/Resources/Art/Env/Sigils/` · 10 dosya (5 mühür × 2 sürüm) · **512×512 RGBA**, `RuneCircle` çerçevesi (merkez doku ortasında, r = 1 doku kenarı). Önizleme: `_contact-sheet-sigils.png`.
+- `sigil_<ad>.png` — **beyaz + alfa**, `RuneCircleMat._BaseMap`'e doğrudan takılır; `_BaseColor` ile tint'lenir (`sigil_altar`: `gold`, `sigil_deal`: `exception`/`ember`, `sigil_forge`: `ember`, `sigil_secret`: `void`, `sigil_boss`: `bossHigh`).
+- `sigil_<ad>_colored.png` — hazır renkli (Alpha Blend decal / sabit tint'li Unlit). Aynı alfa, renk rampası dosyada.
+`Resources.Load<Texture2D>("Art/Env/Sigils/sigil_<ad>")`.
+| Dosya | Oda | İçerik | Öneri |
+|---|---|---|---|
+| `sigil_altar` | Sunak odası | İç içe iki kare (elmas + eksen), 3 kaide noktası (r=0.50, 120° arayla) + ışın, merkez üçgen + üç nokta | Bronz-altın, sabit parlaklık (pulse yok ya da çok yavaş). |
+| `sigil_deal` | Bedel odası | Tepede 56° açık çatallı halka, Y biçimli çatal (iki diş + sap), merkezde iç içe iki eşkenar dörtgen (anlaşan taraflar), çekirdek | Kırmızı-turuncu aksan (exception → ember); nabız 0.8↔1.1. |
+| `sigil_forge` | Ocak | Örs + çekiç silueti (dolgu + çizgi), kor halkası (kesikli halka + 8 alev tırnağı), 3 kıvılcım | Ember → gold; kor nabzı 1.0↔1.25. |
+| `sigil_secret` | Gizli oda | Kapalı kalın çift halka + 16 elmas düğüm, asma kilit (kanca + gövde), anahtar deliği | Koyu mor (void → time), sabit parlak. |
+| `sigil_boss` | Boss kapısı eşiği | Boss mührünün küçük hâli: altıgen çift halka, sağ üstten kopan parça + 4 kırık, 12 rün, altı köşeli yıldız, hagalaz çekirdeği | `bossHigh` → gold; boss odasındayken tam parlak, dışarıda 0.55. |
+Dış halkalar r=0.955; kenarlarda kesilme yok (sigil_boss dış halkası 0.80'e çekildi ki kopan parça ve kıvılcımlar doku içinde kalsın). `sigil_boss` aynı dili paylaşır: `Env/BossFloor/boss_seal_broken` (hex halkalar, kopan parça, hagalaz).
