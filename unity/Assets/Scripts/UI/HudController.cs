@@ -41,6 +41,7 @@ namespace Hexwrath.UI
         PlayerCombat combat;
         GameObject promptRoot;
         Image vignette;
+        float emberVignette;
         Image crosshair;
         Image hitmarker;
         Image hpFill;
@@ -82,6 +83,7 @@ namespace Hexwrath.UI
         Text runEndPrimaryLabel;
         Text runEndSecondaryLabel;
         GameObject runEndSecondaryObj;
+        Image runEndSecondaryFrame;
         Text runEndTertiaryLabel;
         GameObject runEndTertiaryObj;
         Text runEndShards;
@@ -413,6 +415,7 @@ namespace Hexwrath.UI
             };
             runEndSecondaryLabel = UiFactory.MakeText("Label", secondary, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(292f, 56f), "DİRİL", 20, UiTheme.Ink, TextAnchor.MiddleCenter, true);
             runEndSecondaryObj = secondary.parent.gameObject;
+            runEndSecondaryFrame = secondary.parent.GetComponent<Image>();
 
             // Üçüncül: ÇEMBER — bronz çerçeve, bronz açık yazı → ölümden hub'a (§11, §14)
             var tertiary = UiTheme.TopFrameAt(end, "TertiaryButton", 322f, 848f, 304f, 64f, UiTheme.A(UiTheme.Panel, 0.9f), UiTheme.A(UiTheme.Bronze, 0.62f), true);
@@ -456,7 +459,7 @@ namespace Hexwrath.UI
             // Alt satır: ölçülen genişliklere göre ortalanmış akış
             bool hasSig = !string.IsNullOrEmpty(s.Signature);
             bool broken = s.WheelBroken;
-            if (footStats != null) footStats.text = "BÜYÜ " + s.Spells + "      PARRY " + s.Parries + "      ATILMA " + s.Bashes;
+            if (footStats != null) footStats.text = "ATIŞ " + s.Spells + "      PARRY " + s.Parries + "      ATILMA " + s.Bashes;
             if (sigText != null) sigText.text = "◆ İMZA: " + s.Signature;
             if (sigPill != null) sigPill.SetActive(hasSig);
             if (brokenPill != null) brokenPill.SetActive(broken);
@@ -490,8 +493,14 @@ namespace Hexwrath.UI
             }
 
             if (runEndPrimaryLabel != null) runEndPrimaryLabel.text = UiTheme.SpacedWide(s.Primary);
-            if (runEndSecondaryLabel != null) runEndSecondaryLabel.text = UiTheme.SpacedWide(s.Secondary);
-            if (runEndSecondaryObj != null) runEndSecondaryObj.SetActive(true);
+            // §20d: DİRİL ◆5 — kullanıldıysa gizli, kırık yetmiyorsa soluk+kilitli (basılamaz)
+            if (runEndSecondaryLabel != null)
+            {
+                runEndSecondaryLabel.text = UiTheme.SpacedWide(s.Secondary);
+                runEndSecondaryLabel.color = s.SecondaryLocked ? UiTheme.Muted : UiTheme.Ink;
+            }
+            if (runEndSecondaryFrame != null) runEndSecondaryFrame.color = s.SecondaryLocked ? UiTheme.A(UiTheme.Hex("#4f485c"), 0.85f) : UiTheme.A(UiTheme.Bronze, 0.6f);
+            if (runEndSecondaryObj != null) runEndSecondaryObj.SetActive(s.ShowSecondary);
             if (runEndTertiaryLabel != null) runEndTertiaryLabel.text = UiTheme.SpacedWide("ÇEMBER");
             if (runEndTertiaryObj != null) runEndTertiaryObj.SetActive(true);
             if (runEndShards != null) runEndShards.text = s.ShardLine;
@@ -548,6 +557,12 @@ namespace Hexwrath.UI
             BannerText.text = text;
             bannerDuration = Mathf.Max(0.1f, duration);
             bannerTimer = bannerDuration;
+        }
+
+        /// <summary>§20d: ekran kenarında kısa kor (ember) vinyeti (dirilme anı).</summary>
+        public void EmberVignette(float duration)
+        {
+            emberVignette = Mathf.Max(emberVignette, Mathf.Max(0.05f, duration));
         }
 
         public void PulseHitmarker(float unused = 0f)
@@ -624,12 +639,19 @@ namespace Hexwrath.UI
             if (HpText != null) HpText.text = Mathf.CeilToInt(Mathf.Max(0f, combat.Hp)) + " / " + Mathf.RoundToInt(combat.MaxHp);
 
             // Vinyet ve nişangâh
+            emberVignette = Mathf.Max(0f, emberVignette - udt);
             if (vignette != null)
             {
                 float a = Mathf.Clamp01(combat.DamageFlash * 0.55f + (ratio < 0.3f ? (0.3f - ratio) * 0.8f : 0f));
-                var c = vignette.color;
-                c.a = a;
-                vignette.color = c;
+                Color vc = new Color(0.8f, 0.06f, 0.06f, 1f);
+                if (emberVignette > 0f)
+                {
+                    // §20d: dirilme anı 0,4 sn kor (ember) vinyeti
+                    float ea = 0.5f * Mathf.Clamp01(emberVignette / 0.4f);
+                    if (ea > a) { a = ea; vc = new Color(1f, 0.70f, 0.43f, 1f); }
+                }
+                vc.a = a;
+                vignette.color = vc;
             }
             hitmarkerPulse = Mathf.Max(0f, hitmarkerPulse - udt * 4.5f);
             if (hitmarker != null)

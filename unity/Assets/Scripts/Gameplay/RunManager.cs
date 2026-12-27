@@ -75,6 +75,12 @@ namespace Hexwrath.Gameplay
         public int RunShardsGained { get; private set; }
         public int RunShardsTotal { get; private set; }
         bool runAwarded;
+        /// <summary>§20d "Bir Oda Daha": dirilme bedeli (Kor Kırığı), run başına 1 kez.</summary>
+        public const int ReviveCost = 5;
+        public bool ReviveUsed { get; private set; }
+        /// <summary>Run sonu ekranındaki kat: zaferde döngünün son katı (K6), ölümde mevcut kat (§19a #1).</summary>
+        public int RunEndFloor => Victory ? Mathf.Min(Floor, SpellData.FloorsPerLoop * Mathf.Max(1, Loop)) : Floor;
+        public bool CanRevive => RunOver && !Victory && !ReviveUsed && RunShardsGained >= ReviveCost;
         /// <summary>Katın dallanan oda haritası (başlangıç → savaş katmanları → boss).</summary>
         public FloorMap Map { get; private set; }
         public bool RoomCleared { get; private set; }
@@ -204,6 +210,7 @@ namespace Hexwrath.Gameplay
             RunShardsGained = 0;
             RunShardsTotal = 0;
             runAwarded = false;
+            ReviveUsed = false;
             RunMods.Embers = 0;
             RoomCleared = false;
             RunOver = false;
@@ -644,7 +651,7 @@ namespace Hexwrath.Gameplay
                 runAwarded = true;
                 var cmb = Boot != null ? Boot.Combat : null;
                 if (cmb != null) MetaProgress.Data.lastEssence = (int)cmb.LeftSpell.essence;
-                RunShardsGained = MetaProgress.AwardRun(victory, Floor, ElitesKilled, BossKills, Loop);
+                RunShardsGained = MetaProgress.AwardRun(victory, RunEndFloor, ElitesKilled, BossKills, Loop);
                 RunShardsTotal = MetaProgress.Data.shards;
             }
             if (!victory && AutoAdvance) RunSaveSystem.Clear();
@@ -671,10 +678,10 @@ namespace Hexwrath.Gameplay
             }
             return new[]
             {
-                "KAT " + Floor + "  ·  DÖNGÜ " + Loop,
-                "ÖLDÜRME " + Kills + "  ·  KOR " + Embers,
+                "KAT " + RunEndFloor + "  ·  DÖNGÜ " + Mathf.Max(1, Loop) + "/" + SpellData.FloorsPerLoop,
+                "ÖLDÜRME " + Kills + "  ·  KOR (RUN İÇİ) " + Embers,
                 "ESER " + RunMods.Relics.Count + "  ·  ANLAŞMA " + RunMods.Deals.Count + (RunMods.WheelBroken ? "  ·  DAİRE KIRIK" : ""),
-                "BÜYÜ " + casts + "  ·  PARRY " + parries + "  ·  ATILMA " + bashes + sig,
+                "ATIŞ " + casts + "  ·  PARRY " + parries + "  ·  ATILMA " + bashes + sig,
             };
         }
 
@@ -694,6 +701,8 @@ namespace Hexwrath.Gameplay
             public bool WheelBroken;
             public string Primary;
             public string Secondary;
+            public bool ShowSecondary;
+            public bool SecondaryLocked;
             public string Hint;
             /// <summary>§14b M1–M4: kırık satırı (zengin metin: sayılar altın, "ölümde yarısı" soluk).</summary>
             public string ShardLine;
@@ -705,7 +714,7 @@ namespace Hexwrath.Gameplay
             const string gold = "#ffd97d", muted = "#a79a9d";
             int total = RunShardsTotal;
             int gained = RunShardsGained;
-            if (gained <= 0) return "K" + Floor + " · kırık yok · toplam <color=" + gold + ">" + total + "</color>";
+            if (gained <= 0) return "K" + RunEndFloor + " · kırık yok · toplam <color=" + gold + ">" + total + "</color>";
             string reason;
             if (victory) reason = "(tam)";
             else
@@ -715,7 +724,7 @@ namespace Hexwrath.Gameplay
                 if (ElitesKilled > 0) parts.Add(ElitesKilled + " elit");
                 reason = parts.Count == 0 ? "(kat ödülü)" : "(" + string.Join(" · ", parts) + ")";
             }
-            string line = "K" + Floor + " · <color=" + gold + "><b>+" + gained + " kırık</b></color> " + reason;
+            string line = "K" + RunEndFloor + " · <color=" + gold + "><b>+" + gained + " kırık</b></color> " + reason;
             if (!victory) line += " · <color=" + muted + ">ölümde yarısı</color>";
             line += " · toplam <color=" + gold + ">" + total + "</color>";
             return line;
@@ -752,10 +761,10 @@ namespace Hexwrath.Gameplay
                 Eyebrow = (v ? "DÖNGÜ TAMAMLANDI" : "RUN SONU") + (biome.Length > 0 ? " · " + biome : ""),
                 Title = RunEndTitle,
                 Subtitle = RunEndSubtitle,
-                TileLabels = new[] { "KAT", "DÖNGÜ", "ÖLDÜRME", "KOR", "ESER", "ANLAŞMA" },
+                TileLabels = new[] { "KAT", "DÖNGÜ", "ÖLDÜRME", "KOR (RUN İÇİ)", "ESER", "ANLAŞMA" },
                 TileValues = new[]
                 {
-                    Floor.ToString(), Mathf.Max(1, Loop).ToString(), Kills.ToString(), Embers.ToString(),
+                    RunEndFloor.ToString(), Mathf.Max(1, Loop) + "/" + SpellData.FloorsPerLoop, Kills.ToString(), Embers.ToString(),
                     RunMods.Relics.Count.ToString(), RunMods.Deals.Count.ToString()
                 },
                 Spells = combat != null ? combat.CastCount : 0,
@@ -764,8 +773,11 @@ namespace Hexwrath.Gameplay
                 Signature = sig,
                 WheelBroken = RunMods.WheelBroken,
                 Primary = "YENİ RUN",
-                Secondary = v ? "DÖNGÜYE DEVAM" : "DİRİL",
-                Hint = v ? "R: yeni run · Boşluk: döngüye devam" : "R: yeni run · Boşluk: diril",
+                Secondary = v ? "DÖNGÜYE DEVAM" : "DİRİL ◆" + ReviveCost,
+                ShowSecondary = v || !ReviveUsed,
+                SecondaryLocked = !v && RunShardsGained < ReviveCost,
+                Hint = v ? "DÖNGÜYE DEVAM: " + (Mathf.Max(1, Loop) + 1) + ". döngü"
+                    : (ReviveUsed ? "" : (RunShardsGained >= ReviveCost ? "DİRİL: ◆" + ReviveCost + " · aynı oda, %50 can" : "DİRİL için en az ◆" + ReviveCost + " kırık gerek")),
                 ShardLine = BuildShardLine(v),
             };
         }
@@ -778,47 +790,49 @@ namespace Hexwrath.Gameplay
             ShowRunEnd(true);
         }
 
-        /// <summary>Ölüm ekranından "DİRİL": aynı odada tam canla doğuş, ilerleme korunur.</summary>
-        public void ReviveRun()
+        /// <summary>§20d "Bir Oda Daha": 5 kırık karşılığında aynı oda baştan, %50 canla; run başına 1 kez.</summary>
+        public bool ReviveRun()
         {
-            if (!RunOver || Victory) return;
+            if (!CanRevive) return false;
+            ReviveUsed = true;
+            // Kırık hesabı: elde edilen kazançtan 5 düşülür; runAwarded sıfırlanmaz (ikinci ölümde mükerrer yazım yok)
+            MetaProgress.Data.shards = Mathf.Max(0, MetaProgress.Data.shards - ReviveCost);
+            MetaProgress.Data.pendingShards = Mathf.Max(0, MetaProgress.Data.pendingShards - ReviveCost);
+            MetaProgress.Save();
+            RunShardsGained = Mathf.Max(0, RunShardsGained - ReviveCost);
+            RunShardsTotal = MetaProgress.Data.shards;
             RunOver = false;
-            runAwarded = false;
             RunEndTitle = "";
             RunEndSubtitle = "";
             RunEndVersion++;
+            // Aynı oda baştan: aynı tohum → aynı düşman dizilimi, oda durumu sıfır
+            if (Map != null && Map.Current != null) Map.Current.cleared = false;
+            LoadRoom(Map.Current, false);
             var combat = Boot != null ? Boot.Combat : null;
             if (combat != null)
             {
                 combat.ResetHealth();
+                combat.Hp = combat.MaxHp * 0.5f;
+                combat.ResetEssenceCharge();
                 combat.ReleaseHeldStone();
                 combat.ResetCooldowns();
             }
             if (Boot != null && Boot.Player != null)
             {
                 Vector3 spawn = Boot.PlayerSpawnPoint;
-                Boot.Player.Teleport(spawn, Boot.PlayerSpawnYaw);
-                for (int i = 0; i < Boot.Enemies.Count; i++)
-                {
-                    var e = Boot.Enemies[i];
-                    if (e == null || e.Dead) continue;
-                    Vector3 away = e.TorsoPosition - spawn;
-                    away.y = 0f;
-                    if (away.sqrMagnitude < 0.01f) away = Vector3.back;
-                    e.ExtendStun(1.4f);
-                    e.ApplyKnockback(away.normalized, 15f, 4f, 1.2f);
-                }
                 if (Boot.Palette != null)
                 {
-                    RingVfx.Spawn(Boot.Palette.FxGlow, new Vector3(spawn.x, 0.1f, spawn.z), new Color(1f, 0.85f, 0.5f), 0.4f, 4.5f, 0.5f, Vector3.up, 0.16f);
-                    FlashLightVfx.Spawn(spawn + Vector3.up * 1.2f, new Color(1f, 0.85f, 0.5f), 14f, 8f, 0.3f);
+                    RingVfx.Spawn(Boot.Palette.FxGlow, new Vector3(spawn.x, 0.1f, spawn.z), new Color(1f, 0.55f, 0.3f), 0.4f, 4.5f, 0.5f, Vector3.up, 0.16f);
+                    FlashLightVfx.Spawn(spawn + Vector3.up * 1.2f, new Color(1f, 0.6f, 0.35f), 14f, 8f, 0.3f);
                 }
-                Boot.DoShake(0.4f);
-                Boot.Hud?.ShowBanner("DİRİLDİN", 1.3f);
+                Boot.DoShake(0.35f);
+                Boot.Hud?.ShowBanner("BİR ODA DAHA", 1.3f);
+                Boot.Hud?.EmberVignette(0.4f);
             }
-            Sfx.Play(SfxId.Altar, 0.85f);
+            Sfx.PlayNamed("corruption_rise_1", 0.7f);
             if (AutoAdvance) SaveNow();
             UpdateStage();
+            return true;
         }
 
         /// <summary>Zafer ekranından "DÖNGÜYE DEVAM": bir sonraki döngü (daha sert) başlar.</summary>

@@ -612,6 +612,9 @@ namespace Hexwrath.Gameplay
 
         IEnumerator EndShots()
         {
+            // §19a #1/#3: K6'da ölüm → kazanç 6 (DİRİL ◆5 açık); zafer gerçek NextFloor akışıyla (Floor 6 → 7, ekranda K6)
+            boot.Rooms.ApplySave(new RunSaveData { floorIndex = 6, floorSeed = 12345, playerHealth = 100f, playerMaxHealth = 100f });
+            yield return null;
             PrepareShowcase();
             if (boot.Arena != null) boot.Arena.ApplyTheme(1);
             yield return new WaitForSecondsRealtime(0.3f);
@@ -630,7 +633,9 @@ namespace Hexwrath.Gameplay
             yield return new WaitForSecondsRealtime(0.5f);
             Shot("end_2_revived.png");
             yield return new WaitForSecondsRealtime(0.3f);
-            boot.Rooms.ShowVictoryScreen();
+            boot.Rooms.AutoAdvance = true;
+            boot.Rooms.ForceClearRoom();
+            boot.Rooms.NextFloor();
             yield return new WaitForSecondsRealtime(0.9f);
             Shot("end_3_victory.png");
             yield return new WaitForSecondsRealtime(0.3f);

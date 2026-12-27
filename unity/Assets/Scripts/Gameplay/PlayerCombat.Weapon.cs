@@ -25,6 +25,8 @@ namespace Hexwrath.Gameplay
         public readonly List<WeaponId> Rack = new List<WeaponId>();
         /// <summary>Öz Yükü 0..3 (her yük sol el beklemesi −%15; 3 yükte sıradaki sol büyü ×1.5).</summary>
         public int EssenceCharges { get; private set; }
+        /// <summary>§20d: dirilme / yeni oda başlangıcı için Öz Yükü sıfırlama.</summary>
+        public void ResetEssenceCharge() { EssenceCharges = 0; }
         public bool WeaponFlying { get; private set; }
         public float ChargeFlash => chargeFlash;
 
