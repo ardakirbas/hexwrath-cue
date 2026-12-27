@@ -1,0 +1,48 @@
+{
+  "note": "Hexwrath biyom sis renkleri — docs/ui-mockups/palette.json aksan (öz) renginin ~%15 parlaklığı. Unity: RenderSettings.fogColor / Volume fog tint. accent = palet aksanı; fog = aksan × 0.15; fogDense = aksan × 0.08 (uzak sis/derinlik).",
+  "fogStrength": 0.15,
+  "biomes": {
+    "cathedral": {
+      "name": "KÜLLÜ KATEDRAL",
+      "accentEssence": "fire",
+      "accent": "#ff6429",
+      "fog": "#260f06",
+      "fogDeep": "#140803"
+    },
+    "crypt": {
+      "name": "ZİNCİRLİ MAHZEN",
+      "accentEssence": "blood",
+      "accent": "#d92638",
+      "fog": "#210608",
+      "fogDeep": "#110304"
+    },
+    "belltower": {
+      "name": "DONMUŞ ÇAN KULESİ",
+      "accentEssence": "frost",
+      "accent": "#5ef2ff",
+      "fog": "#0e2426",
+      "fogDeep": "#081314"
+    },
+    "bonebridges": {
+      "name": "YÜZEN KEMİK KÖPRÜLERİ",
+      "accentEssence": "void",
+      "accent": "#a65eff",
+      "fog": "#190e26",
+      "fogDeep": "#0d0814"
+    },
+    "acidpit": {
+      "name": "ASİT KUYUSU",
+      "accentEssence": "acid",
+      "accent": "#8ef02c",
+      "fog": "#152407",
+      "fogDeep": "#0b1304"
+    },
+    "timefracture": {
+      "name": "ZAMAN ÇÖKÜĞÜ",
+      "accentEssence": "time",
+      "accent": "#e6b8ff",
+      "fog": "#221c26",
+      "fogDeep": "#120f14"
+    }
+  }
+}
