@@ -654,3 +654,33 @@ Kod zaten öz rengini kullanıyor (`palette.json` → `essences`); bu tablo "han
 | Buz | `#5ef2ff` `frost` | 1,40 · cam çınlaması | Satır 0 kıvılcım `frost` + 3–4 kristal kırığı | Düşman ayaklarında 1,5 sn kırağı; zeminde 2 sn don lekesi (`frost` %25) |
 | Zaman | `#e6b8ff` `time` | 0,50 · ters çınlama (kısa reverb) | Satır 2 ince halka `time` + radyal çizgiler | 1 sn düşmanın çevresinde saat ibresi gibi kapanan halka; hazırlık uzarken düşmanın gölgesi geri kayar |
 Denge notu: ses katmanı +%10 ses seviyesini geçmez; 12 öz aynı `EssenceHit` ailesinden geldiği için art arda atışta tiz birikmesi olmaz (pitch 1,40 üst sınır). Renkler `palette.json` `essences` ile birebir; yeni renk yok. Görsel ihtiyaç: yok (prosedürel + mevcut dosyalar).
+## 12. Çember hub — ilk 10 dakika (Ordis 23:31 → Byte önerisi, uygulandı; mockup `preview-cember.png`, `preview-cember-ilk.png`)
+Amaç: oyuncu ilk kez Çember'i açtığında (0 oyma, 4 kırık) ne yapacağını tek bakışta görsün. Üç kural, üçü de mevcut ekranın üstüne tek bayrak/tek satır ekler; yeni ekran yok.
+### 12a. İlk açılışta işaretli dilim
+| Öğe | Kural | Sayı |
+|---|---|---|
+| Ne zaman | Çember hiç oyulmamışken (toplam 0/36 oyma) ve hub açıldığında | Yalnız 0/36 durumunda |
+| Hangi dilim | Son run'da sol elde kullanılan özün dilimi (run sonu kaydından); hiç run yoksa başlangıç özü Ateş | 1 dilim |
+| Nasıl görünür | Dilim otomatik seçili gelir; kenarı `gold` #ffd97d 2,2 kalınlık + hafif glow, dışına ◆ altın elmas işareti (r 4,2 birim), lejantta "Başlangıç işareti", not satırı "Ateş dilimi ◆ ile işaretli: son run'da sol elindeydi · ilk oyma 2 kırık." | 1 işaret |
+| Ne zaman kalkar | İlk oyma yapılınca (1/36) işaret ve lejant satırı kaybolur; o dilim zaten öz rengiyle yanar | 1 oyma sonrası |
+| Sınır | Başka dilime tıklamak seçimi değiştirir, işaret o dilimde kalır; işaret bir kilit değil, yalnız öneri | — |
+Neden: "rastgele çekilişte bana ne çıktı" hissini hub'a taşır; oyuncu ilk kırığını hangi öze harcayacağını düşünmeden görür (1. oyma 2 kırık = ilk run'da ölüp gelen 4 kırığın yarısı).
+### 12b. Silah Rafı sırası ve ilk silah
+| Öğe | Kural | Sayı |
+|---|---|---|
+| Sıra | Soldan sağa fiyat artan: Kör Pala 0 (açık) → Paslı Pala 4 → Kırık Mızrak 5 → Savaş Baltası 6 → Zincirli Topuz 7 → Kemik Orak 8 → Taş Çekiç 10 | 7 yuva |
+| İlk hedef | Paslı Pala 4 kırık — doğru: ilk run'da K3'te ölmek ≈ 4 kırık (§7b), yani ilk Çember ziyaretinde hemen alınabilir; hızlı (3'lü geniş kesik) ve Öz Yükü'nü en hızlı dolduran silah, yeni oyuncuya "silah + büyü ritmi"ni ilk elde öğretir | 4 kırık |
+| Fiyatlar | Değişmiyor (§7c: 4–10); Savaş Baltası 6 ikinci sırada değil, 4. sıradadır (fiyat sırası korunur) | — |
+| Görsel | Alınabilir (kırık yeter) yuva `bronzeLight` #d8b184 kenar ve ikon; öneri satırındaki silah ayrıca ◆ altın + `gold` kenar; kilitli yuva `locked` #4f485c ikon + fiyat | — |
+| Panel alt başlığı | "7 silah · Kör Pala açık · ilk hedef: Paslı Pala ◆4 · sonrası kırıkla ya da run içinde bulunur" | 1 satır |
+### 12c. "Bu koşu hedefi" şeridi
+| Öğe | Kural | Sayı |
+|---|---|---|
+| Yer | Sağ sütunun en üstünde, panellerin üstünde ince şerit (panel değil): sol tarafta "BU KOŞU HEDEFİ · K(hedef)i gör · ◆ N kırık", sağda "◆ önerilen: …", en sağda "en iyi: K3 · Döngü 1" | 1 şerit |
+| Hedef | Sıradaki kat = en iyi ulaşılan kat + 1; ödül = hedef kat × 2 kırık (§7b kat×2). Örnek: en iyi K3 → "K4'ü gör · ◆ 8 kırık". Hiç koşu yoksa "K1'i gör · ◆ 2 kırık", rekor yerine "ilk koşu" | 1 kat, kat×2 kırık |
+| Öneri | Tek öneri, sırayla: (1) seçili dilimin 3. oyması kırıkla yapılabiliyorsa (dilim 2/3 ve kırık ≥ 7), (2) Eldiven Ocağı'nın sıradaki katmanı kırıkla açılabiliyorsa, (3) seçili dilimin sıradaki oyması kırıkla yapılabiliyorsa, (4) Silah Rafı'ndaki kırıkla alınabilir ilk silah; hiçbiri yoksa "koşuya çık" | 1 öneri |
+| Görsel | Şerit: `panel` zemin, `bronze` %30 kenar, köşe 11; "BU KOŞU HEDEFİ" `bronzeLight` #d8b184 10 px harf aralıklı; hedef `ink` #f0e9dd 13 px; kırık `gold` #ffd97d 13 px kalın; öneri `gold` 11 px sağa yaslı; rekor `muted` #a79a9d 10 px. Öneri satırı ve Eldiven Ocağı/Silah Rafı'ndaki karşılığı ◆ altın + `gold` %72 kenar | — |
+| Boyut | 1600×900: 961×32 px · 1280×800: 762×24 px · 844×390: 425×18 px (rekor gizli, öneri kalır; 6 px metin) | — |
+| Ses/etki | Yok; yalnız yönlendirme. Kırık harcandıkça öneri kendiliğinden sonraki adıma kayar | — |
+Neden: hub "kırık harca" diyen bir dükkân değil, "şu koşuda şunu gör" diyen bir hedef tahtası olur; oyuncu ilk 10 dakikada (1) işaretli dilimi oyar, (2) Paslı Pala'yı alır ya da Eldiven Ocağı'nı açar, (3) K4 hedefini görür. Mockup: `#hubView` sağ sütun başı `#hubGoal`, sol panelde `OYAMALI / İLK AÇILIŞ` anahtarı (`#hubToggle`), ilk açılış durumu `preview-cember-ilk.png`.
+

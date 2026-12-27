@@ -78,3 +78,20 @@ Kart içeriği (Kör Pala örneği): ikon · "SAĞ EL · KUŞANILMIŞ" · **Kör
 - 1600×900 ve 1280×800'de taşma yok.
 ## 8. Referans dosyalar
 `preview-cember.png` (Çember, 1600×900; Ateş 2/3, Buz 1/3), `preview-cember-canli.png` (Ateş 3/3 — merkezde alev), `preview-cember-dongu2.png` (12/12 — altın çember, Döngü 2) ve `preview-craft-silah.png` (craft · Kör Pala kuşanmış, 1600×900). Renkler `palette.json`; ikonlar `icons/weapons/weapon_*.png` (7) ve `icons/map/mark_lock.png`. Mockup'taki örnek durum: Kor Kırığı 9, Ateş dilimi 2/3, Buz dilimi 1/3, Eldiven Ocağı 2/4 açık (Aşılama, Mühür Taşıma), Silah Rafı 1/7 açık.
+
+## 9. İlk 10 dakika öğeleri (spec §12; mockup `OYAMALI / İLK AÇILIŞ` anahtarı `#hubToggle`)
+| Öğe | 1600×900 | 1280×800 | 844×390 |
+|---|---|---|---|
+| "Bu koşu hedefi" şeridi (`#hubGoal`, sağ sütunun en üstü) | 961 × 32 px, köşe 11, `panel` zemin, `bronze` %30 kenar | 762 × 24 px | 425 × 18 px (rekor gizli) |
+| — başlık "BU KOŞU HEDEFİ" | 10 px `#d8b184`, harf aralığı .16em | 7.9 px | 5.8 px |
+| — hedef "K4'ü gör" / kırık "◆ 8 kırık" | 13 px `#f0e9dd` / 13 px `#ffd97d` kalın | 10.5 px | 7.2 px |
+| — öneri "◆ önerilen: …" (sağa yaslı) | 11 px `#ffd97d` | 8.7 px | 6 px |
+| — rekor "en iyi: K3 · Döngü 1" | 10 px `#a79a9d` | 7.9 px | gizli |
+| Öneri işareti ◆ (satır/silah yuvası) | `#ffd97d`, 6 px glow; satır/yuvanın kenarı `gold` %72 | aynı oran | aynı oran |
+| Önizleme anahtarı (`#hubToggle`, sol panel sağ üst) | 154 × 24 px; düğme 69 × 18 px, 10 px | 128 × 21 px; düğme 56 × 15 px, 8.2 px | 90 × 15 px; düğme 39 × 11 px, 6 px |
+| İlk açılışta dilim işareti (◆ dış r 4,2 birim) | dilim kenarı `gold` 2,2 + glow; ◆ ≈ 12 px | ≈ 10 px | ≈ 4 px |
+| Lejant "Başlangıç işareti" (yalnız 0/36 oyma) | 9.9 px, ◆ dönük kare | 7.9 px | 6 px |
+| Sağ sütun toplam / görünen (taşma) | 795 / 795 | 630 / 630 (≤830 yükseklikte sıkıştırma: boşluk 6, panel iç boşluk 8/12, satır 5/10) | 332 / 332 (boşluk 4) |
+- İlk açılış durumu: 0 oyma, 4 kırık, 0/4 Eldiven Ocağı, yalnız Kör Pala açık; Ateş dilimi ◆ ile seçili (son run'da sol eldeydi). Oyamalı örnek durum (Ateş 2/3, Buz 1/3, 9 kırık, Aşılama + Mühür Taşıma açık) `preview-cember.png`; ilk açılış `preview-cember-ilk.png`.
+- 1280×800'de sığması için yeni `@media (max-height:830px) and (min-height:521px)` kuralı: `.hub-right` boşluk 6, `.hp-panel` 8/12, `.crow` 5/10 (oyma satırı 43 → 39 px), `.carve` 5. Diğer ölçüler (çember 397, sayaç 120×33, silah yuvası 98×96) değişmedi.
+
