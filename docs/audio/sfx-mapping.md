@@ -99,3 +99,28 @@ Ordis'in onayladığı 7 fikir. Sentez gerektirenlerde C# tarafını Unity yapar
 | 7 | Sessiz Mızrak'ın gerçek sessizliği | Parametre | `PlayerCombat.cs:293` `Sfx.Duck(0.12f, 0.26f)` → `Sfx.Duck(0.10f, 0.40f)`; `spear_silent_cast` 0.85 ses, 1.0 pitch; kuyrukta tek cam çınlaması zaten `spear_silent_hit` içinde var |
 
 Ayrıca ikinci turda üretilen dosyalar: `parry_perfect_1`, `carve_1`, `corruption_rise_1`, `player_hurt_1`, `kor_ember_pickup_1`, `enemy_death_alt_1`, `enemy_death_alt_2`, `weapon_throw_1`, `door_open_1`.
+
+## 6. Silah varyantları (Ordis onayı — 4. tur)
+
+7 silahın savurma/isabet karakteri. Mevcut 40 WAV'dan kullanılanlar + 8 yeni dosya (üretim sırası: Taş Çekiç → Zincirli Topuz → Savaş Baltası → Kırık Mızrak → Kemik Orak → Paslı Pala). Tüm yeni dosyalar aynı biçim: 44.1 kHz mono PCM16, tepe −3 dBFS.
+
+| Silah | Savurma | İsabet | Özel | Not |
+|---|---|---|---|---|
+| **Kör Pala** (başlangıç; ham, 3'lü seri, taban hasar 10) | `weapon_swing_1` 0.95 pitch (0.30 sn) | `weapon_hit_heavy_1` 1.0 pitch | — | Yeni dosya yok; `hit_melee_1` yerine `weapon_hit_heavy_1` |
+| **Paslı Pala** (hızlı, 3'lü geniş kesik, en hızlı Öz Yükü) | `weapon_swing_1` 1.15 pitch (0.26 sn) | `hit_melee_1` 1.08 pitch + `weapon_rust_hit_1` 0.85 ses üstüne bindirme | Yeni: `weapon_rust_hit_1` (0.45 sn, paslı metalin pürüzlü kesiği + cızırtı kuyruğu) | |
+| **Savaş Baltası** (yavaş, ağır; kalkanı tek vuruşta kırar, yük 2 katı dolar) | Yeni: `weapon_axe_swing_1` 0.78 pitch (0.45 sn, kalın yavaş hava kesme) | `weapon_hit_heavy_1` 0.85 pitch + `enemy_shield_break_1` 0.9 pitch (kalkan kırma) | — | "Kalkanı tek vuruşta kırar" özelliği spec'te yoksa fikir olarak kalır |
+| **Kırık Mızrak** (orta, düz saplama; hattaki düşmanlara %60 geçer) | Yeni: `weapon_spear_thrust_1` (0.28 sn, ince boğuk ileri fışkırma) | Yeni: `weapon_pierce_hit_1` (0.50 sn, delme + metal-kemik çınlaması) + `weapon_throw_1` 0.9 pitch kısa | — | "%60 geçer" özelliği spec'te yoksa fikir olarak kalır |
+| **Zincirli Topuz** (dönme saldırısı; kendini savurur, domino) | Yeni: `weapon_flail_swing_1` (0.55 sn, dönen zincir şakırtısı + artan uğultu) | `weapon_hit_heavy_1` 0.95 pitch + `enemy_swarm_1` 0.7 pitch kısa | Zincir için mevcut `chain_*` SfxId'leri destekler | |
+| **Kemik Orak** (orta, hilal kesik; kanatma, geniş yay) | `weapon_swing_1` 1.25 pitch (0.28 sn, ince kavisli) | Yeni: `weapon_sickle_hit_1` (0.50 sn, kuru kemik tıkırtısı + kısa kesme ıslığı) | Kanatma için sona `enemy_swarm_1` 0.6 ses | |
+| **Taş Çekiç** (en ağır; ağır vuruş yere çarpar, çevreyi savurur) | Yeni: `weapon_hammer_swing_1` (0.50 sn, çok ağır kalın hava kesme, alçak sub) | `weapon_hit_heavy_1` 0.75 pitch + `enemy_explode_1` 0.6 ses | Yeni: `weapon_hammer_slam_1` (0.90 sn, sub-bass tokmak + taş kırılması + kısa moloz) | Yere çarpma anı |
+
+### Katman sesleri
+
+- **Aşılama (12 öz):** isabet sesinin üstüne 0.3 sesle kısa renk dokunuşu — `essence_charge_1` pitch: Ateş 1.30, Buz 1.10, Şimşek 1.40, Kan 0.90, Asit 1.20, Kemik 1.00, Rüzgar 1.25, Boşluk 0.85, Altın 1.15. Yeni dosya gerekmez; Byte'ın "öz hissi" tablosu gelince pitch eşlemesi buna göre tamamlanacak.
+- **Mühür Taşıma (6 mühür):** ağır vuruşta — Savurma: `weapon_hit_heavy_1` 0.9 + `enemy_explode_1` 0.4 ses; Çekim: `corruption_rise_1` 1.1 pitch kısa; Sekme: mevcut `ricochet` sentezi; Gecikme: `enemy_fuse_1` 0.8 pitch kısa. Yeni dosya gerekmez.
+- **Öz Yükü:** `essence_charge_1` 0.90 (1. nokta) / 1.12 (2. nokta); 3/3'te `essence_full_1`.
+- **Fırlatma:** `weapon_throw_1` 0.7 ses + 1.5 sn uçuş boyunca `weapon_flail_swing_1` 0.8 pitch döngü (yoksa `weapon_swing_1` 0.7 pitch).
+
+### Yeni 8 dosya (özet)
+
+`weapon_hammer_slam_1` (0.90), `weapon_hammer_swing_1` (0.50), `weapon_flail_swing_1` (0.55), `weapon_axe_swing_1` (0.45), `weapon_spear_thrust_1` (0.28), `weapon_pierce_hit_1` (0.50), `weapon_sickle_hit_1` (0.50), `weapon_rust_hit_1` (0.45).
