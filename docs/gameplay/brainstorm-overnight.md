@@ -64,3 +64,17 @@ Risk: disk (5.4 GB boş) ve Android derleme süresi. 04:00 civarı bir ara APK d
 
 ### Syntax (23:13) — seçimler
 - 16 eksik ses üretildi (1e83ce6), 7 ses fikri parametreleriyle spec'e işlendi (Öz Yükü merdiveni, parry Duck 0.45, domino pitch, kapı sesi pitch, pedestal kabul/ret, fırlatma ıslığı, Sessiz Mızrak Duck 0.40).
+
+### Syntax (23:22) — ikinci tur, seçimler
+- 1 Yankılı Çelik: SEÇİLDİ (silah vuruşundan 0,25 sn içinde sol el büyüsü isabet ederse ikinci patlama + Öz Yükü +1).
+- 2 Savurma Menzili: SEÇİLDİ (Kör Pala ön konisi düşman mermilerini keser, parry'den dar).
+- 3 Parry Vergisi: SEÇİLDİ (başarılı parry'den 1,5 sn içindeki sol el büyüsü Öz Yükü harcamadan yüklü çıkar).
+- 4 Silahın Özü: SEÇİLDİ (silah sol eldeki özlerden birini emer: vuruş kıvılcımı o özün rengi, o özün biyomundaki düşmana +%10 hasar).
+- 5 Kalkanı Çatlatma: SEÇİLDİ (kalkan silahla 2 vuruşta çatlar; kırılınca 0,3 sn yavaşlama, kalkan yere düşer).
+- 6 Zincir Kopması: SEÇİLDİ (Zincir Yüzbaşısı ölünce çevresindeki düşmanlar 1 sn sersemler).
+- 7 Kanat Kırma: SEÇİLDİ (uçan düşman parry ile vurulunca yere düşer, 2 sn çırpınır, tek vuruşla ölür).
+- 8 Aceleci Kor: SEÇİLDİ (odayı 20 sn içinde temizle: kaideden +3 kor).
+- 9 Bir Oda Daha: SEÇİLDİ (ölüm ekranında bir kez, 5 Kor Kırığı ile aynı odada yarım canla dirilme).
+- 10 Boss Yarığı: SEÇİLDİ (boss %50'de arenada rün yarığı; içine büyü atarsan boss 1 sn sersemler, yarık kapanır).
+- 11 Panik Dalgası: SEÇİLDİ (düşman patlamasında 2,5 m içindeki düşmanlar 0,8 sn donar).
+- 12 Ölümün Son Notası: SEÇİLDİ (ölüm sesi türe göre: iskelet kuru takırtı, kalkan düşmesi, bombacı sönmüş cızırtı).
