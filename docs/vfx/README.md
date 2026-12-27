@@ -163,3 +163,33 @@ Hepsi RGBA, şeffaf zemin, kenarlar tamamen şeffaf (yamalarda en az 16 px boş 
 | `arch_boss_sovereign.png` | 512×512 | `Arch/` · `Art/Env/Arch/arch_boss_sovereign` | Zaman Hükümdarı kum saati: perçinli bronz kadran halkası (12 tırnak + 12 rün), bronz çerçeveli cam kum saati (üst hazne azalan kum, akış, alt hazne tepe), camda çatlak, altta sarkaç topu + salınım yayları (time `#e6b8ff` → ink). Duvara quad ≈ 3.2 × 3.2 m. |
 
 Notlar: Yama quad'ları düz zemine yatay (X 90°) yerleştirilir; kare quad'da kenar kesilmesi olmasın diye yamaların dışı tamamen boştur. Yamalarda parlaklık için Unlit/Transparent ya da Lit + emission 0.3–0.4 + `_EmissionMap` = aynı doku yeterlidir. Boss arch'ları mevcut 6 biyom parçasıyla aynı bronz dilde ve aynı 3.2 m quad ölçüsünde — aynı duvara aralıklı konabilir; sancak ve zincir dikey, kum saati dairesel olduğu için halka kenarına 3 px pay bırakıldı. Kod tarafında (`KindFx.EmberPatch`, `FrostCrystalExplode`, `EnemyRagdoll` küp tacı) bağlama Unity'nindir; bu paket yalnızca dokuları sağlar.
+
+## Düşman mermi / telegraf / zırh plakası paketi
+`Art/Vfx/` (2 dosya) + `Art/Env/Elite/` (1 dosya) · önizleme: `_contact-sheet-vfx-new.png` · üretici: `.hexwrath-artgen-vfx/gen_telegraph_orb_plate.py`.
+`Resources.Load<Texture2D>("Art/Vfx/<ad>")` / `Resources.Load<Texture2D>("Art/Env/Elite/boss_armor_plate")`. İki dosya **beyaz RGB + alfa** (kodda `_BaseColor` ile tint'lenir, alfa parlaklığı taşır); plaka **gri tonlu RGB + alfa** (`_BaseColor` ile çarpılınca gölgeli bronz verir). Hepsi `sRGBTexture: 1`, `alphaIsTransparency: 0`, `wrap: Clamp`, bilinear.
+
+| Dosya | Boyut | Resources yolu | İçerik | Tint |
+|---|---|---|---|---|
+| `telegraph_ring.png` | 512×512 | `Art/Vfx/telegraph_ring` | 12 sektörlü rün çentikli ana halka (R 214 px, kalınlık 15 px) + dış ve iç ince eş halkalar (iç 0.55) + 4 yönde (45° vb.) dışa taşan elmas uç + içe sönen sıcak dolgu + 12 soluk radyal çizgi + hale. Ana halka merkezden %83–86, elmas uçlar %102, dış hale %106'ya kadar. | Telegrafın kendi rengi (`color`) |
+| `enemy_orb.png` | 256×256 | `Art/Vfx/enemy_orb` | Sıcak çekirdek + 3 kollu logaritmik sarmal + 4 yönlü yıldız kırpışması + dış hale. Çekirdek (alfa ≈ 1) yarıçapın %24'ü (çap %48), belirgin sarmal %51, hale %73'e kadar. | Mermi rengi (`color`) |
+| `boss_armor_plate.png` | 256×256 | `Art/Env/Elite/boss_armor_plate` | Altıgen kalkan silueti (x 26–229, y 12–242): pahlı çerçeve (üst-sol parlak / alt-sağ koyu), iki tonlu faset, 4 perçin, merkezde elmas rün yuvası (parlak çerçeve, koyu oyuk, parlak çekirdek), 3 çatlak. RGB 0–255 gri parlaklık. | `Def.armor` (bronze / bronzeLight) |
+
+### telegraph_ring — kullanım
+- Kod noktası: `Gameplay/GameFeel.cs` `TelegraphRing` (satır ~271–325). Şu an `LineRenderer` ile 56 noktalı halka çiziyor (`palette.FxGlow`, additive, `color` vertex rengi, `pulse` alfa, `widthMultiplier 0.18 + 0.1k`). Çağrılar: `BossFx.cs:98` (EmberCol), `EnemyAI.cs:229` (düşman windup, `wr`), `:245` (BossHigh, 6 m), `:252` (AcidCol, 7.6 m), `:259` (TimeCol, 5 m), `:339` (kırık beyaz, 1.8 m), `KindFx.cs:190` (AcidCol). `Spawn(fxMaterial, pos, color, radius, duration, width)` imzası değişmez.
+- Quad: zemine yatay, X 90°, konum `pos + (0, 0.02, 0)`. Kenar = `2 × radius × 0.98` (ana halka quad kenarının ≈ %86'sında, elmas uçlar %102'sinde; `radius` dünya yarıçapı olarak korunur, elmas uçlar halkadan ~%18 dışarı taşar).
+- Materyal: `FxGlow` (additive) ya da `URP/Unlit`; `_BaseColor = color` (alfa 1). Pulse: `_BaseColor` alfası × `pulse` (mevcut `c.a = alpha` mantığı). `Sprites/Default` kullanılırsa `_BaseColor` yoktur; `mat.color = c` (ya da `_Color`) yazılmalı.
+- Döndürme yok: elmas uçlar 45° yönlerinde sabit kalsın; halkanın yönü saldırı alanının merkezini gösterir. Süre bitince mevcut 0.08 sn'lik alfa kapanışı korunur.
+
+### enemy_orb — kullanım
+- Kod noktası: `Enemies/EnemyProjectile.cs:25` (`PrimitiveType.Sphere`, `localScale = radius * 2`, satır 31–46'da paletten klonlanan materyale `_BaseColor = color * 0.7`, `_EmissionColor = color * 2.6`; satır 74 küpü döndürüyor; `Glow` alt ışığı var; collider yok, çarpışma mesafe hesabı).
+- Yerine: `Sphere` mesh'i yerine kameraya dönen quad (billboard, `LateUpdate`'te `transform.rotation = cam.rotation` ya da `visual.LookAt` + 180°). Collider zaten yok, `EnemyProjectile.Spawn(pos, dir, speed, radius, damage, color, …)` imzası aynı kalır.
+- Quad kenarı = `3.9 × radius`: görünür çekirdek (dokunun %48'i) çapı = `1.9 × radius`, sarmal `2.6 × radius`, hale `3.6 × radius`. Örnek: radius 0.36 → 1.40 m; 0.28 → 1.09 m; 0.26 → 1.01 m; 0.24 → 0.94 m. Yansıtılan mermi 2.6× büyürse kenar da `radius` ile ölçeklensin (hesap `radius` üzerinden).
+- Materyal: `HitFeedback.MakeMat(tex, color)` (`Sprites/Default`, `_Color = color`; additive değil, alfa karışımlı) ya da `URP/Unlit` `_BaseColor = color`; emission için `_EmissionColor = color × 1.5–2.6` yalnızca Lit kullanılırsa. Mevcut `Glow` point light'ı korunur (rengi `color`).
+- Dönüş: quad sabit kalır (kameraya dönük); sarmal dönüşü istenirse `_MainTex` `_Rotation` (URP/Unlit) ya da quad'ı kendi ekseninde 90°/sn döndürmek yeterli. Palet: `time #e6b8ff`, `fire #ff6429`, `acid #8ef02c`, `frost #5ef2ff` vb. — yeni renk yok.
+
+### boss_armor_plate — kullanım
+- Kod noktası: `Enemies/EnemyRagdoll.cs` `BuildBossArmor()` (satır ~1130–1170): parça başına `PrimitiveType.Cube` (`BossArmor_<ad>`), materyal `BossArmorMat(Def.armor)` (satır 1102–1116: URP Lit, `_BaseColor = armor.linear`, `_Metallic 0.7`, `_Smoothness 0.4`, `_EmissionColor = armor * 0.12`), parçalar `offs`/`sizes` ile gövdeye bağlı, `BossArmorPart.visual` Transform'u ile düşme/kararma yönetiliyor.
+- Yerine: küp mesh'i yerine kameraya dönen quad (`visual` = quad, `localScale = (sizes[i].x, sizes[i].y, 1) × 1.45`). Örnek 0.20 × 0.15 → 0.29 × 0.22 m. `BossArmorPart.offset` ve `size` değişmez; `BuildBossArmor` çağrıları ve `BossArmorPart` listesi aynı kalır.
+- Materyal: `URP/Unlit` + `_BaseColor = Def.armor` (gri RGB parlaklığı doğrudan çarpar → gölgeli bronz: Warden `bronze #a47c53`, Colossus/Sovereign `bronzeLight #d8b184`), ya da `URP/Lit` + `_BaseColor = armor` + `_EmissionColor = armor × 0.15–0.2`. `Cull Off` (çift taraflı) gerekir; billboard'da gölge düşürmeyi kapat (`shadowCastingMode = Off`) ki yüzen kalkan gölgesi zemine düşmesin.
+- Rün yuvası merkezde olduğu için parça hasar aldıkça aynı doku `armor` rengi koyulaştırılarak (`Color.Lerp(armor, bgDeep, hasar)`) mevcut kararma davranışı korunabilir.
+- Not: Plaka tek başına bir parça dekoru; boss gövdesi hâlâ `EnemyRagdoll`'daki küp iskelet. Bu paket yalnızca zırh parçalarının görselini değiştirir.

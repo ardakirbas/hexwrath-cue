@@ -231,7 +231,7 @@ Not: Katalog "rün acid — gözler ve dil" diyor; dil (`Purple`) aynı rün ren
 | Materyal | O anki renk | Pay | Rol | Hedef (Base Color) | Emission |
 |---|---|---:|---|---|---|
 | `MushroomKing_Main` | #957e66 | 65.7% | Gövde: mantar sapı/gövdesi, kollar, bacaklar **+ ayağındaki küçük Mushroom mesh'inin sapı** | `panel` #141018 | — |
-| `MushroomKing_Secondary` | #25637e | 30.9% | Vurgu: dev şapka, kollardaki 12 diken **+ küçük Mushroom'un şapkası** | `bronzeLight` #d8b184 | — |
+| `MushroomKing_Secondary` | #25637e | 30.9% | Vurgu: dev şapka, kollardaki 12 diken **+ küçük Mushroom'un şapkası** | `bronze` #a47c53 | — |
 | `Orc_Main` | #687930 | 0.7% | Alt karın önündeki ince yeşil yaprak/önlük parçası (32 üçgen, z 0.42–0.86) | `bgDeep` #050406 | — |
 | `Eye_White` | #818490 | 2.7% | İki göz küresi | `acid` #8ef02c | `acid` #8ef02c × 0.45 |
 | `Eye_Black` | #1b1b1e | 0.1% | İki göz yarığı | `bgDeep` #050406 | `acid` #8ef02c × 0.35 |
@@ -318,7 +318,7 @@ Not: Wasp'ın `Black` materyali `Demon`'daki `Black` ile aynı adı taşır ama 
 | `Goleling_Main` | Goleling, GolelingEvo | Taş gövde | Hedef farklı: `stageCenter` (Goleling) / `panel2` (Evolved). Kopya gerekir. |
 | `Goleling_Secondary` | Goleling, GolelingEvo | Kanat zarı + plaka | İkisinde de `bronze` #a47c53. Paylaşılabilir. |
 | `Orc_Main` | Orc, Mushroom King | Deri gövde (Orc) / karın önlüğü (Mushroom King) | Hedef farklı: `stageCenter` / `bgDeep`. Kopya gerekir. |
-| `MushroomKing_Main`, `MushroomKing_Secondary` | Mushroom King (+ yedek Mushnub) | Sap + şapka | Hedefler farklı (King `panel`/`bronzeLight`, Mushnub `panel2`/`bronze`). Kopya gerekir. |
+| `MushroomKing_Main`, `MushroomKing_Secondary` | Mushroom King (+ yedek Mushnub) | Sap + şapka | Hedefler farklı (King `panel`/`bronze`, Mushnub `panel2`/`bronze`). Kopya gerekir. |
 
 Tüm 50 FBX içinde aynı adı paylaşan diğer materyaller (seçili 16 dışındakiler bilgi amaçlı): `Black` (Demon, Wasp, Frog), `Wood` (Orc, Blue Demon), `Teeth` (Snake, Yeti, Mushnub_Evolved, Armabee_Evolved), `Tongue` (Orc, Yeti, Alien, Fish, Squidle, Armabee_Evolved, Mushnub_Evolved), `Yellow` (Snake, Wasp, Frog), `Red` (Snake, Frog), `Wings` (Glub, Glub_Evolved, Alpaking, Armabee…), `Green_Main` (GreenSpikyBlob, GreenBlob). `Material` / `Material.001` yalnız Spider'da.
 
