@@ -116,7 +116,7 @@ Ayrıca ikinci turda üretilen dosyalar: `parry_perfect_1`, `carve_1`, `corrupti
 
 ### Katman sesleri
 
-- **Aşılama (12 öz):** isabet sesinin üstüne 0.3 sesle kısa renk dokunuşu — `essence_charge_1` pitch: Ateş 1.30, Buz 1.10, Şimşek 1.40, Kan 0.90, Asit 1.20, Kemik 1.00, Rüzgar 1.25, Boşluk 0.85, Altın 1.15. Yeni dosya gerekmez; Byte'ın "öz hissi" tablosu gelince pitch eşlemesi buna göre tamamlanacak.
+- **Aşılama (12 öz):** isabet sesinin üstüne 0.3 sesle kısa renk dokunuşu. Pitch eşlemesi Byte'ın `expansion-spec.md` §11 "Öz hissi" tablosuyla hizalıdır (temel `SfxId.EssenceHit`, öz başına pitch + tek katman; yeni dosya gerekmez). Ayrıntı aşağıda.
 - **Mühür Taşıma (6 mühür):** ağır vuruşta — Savurma: `weapon_hit_heavy_1` 0.9 + `enemy_explode_1` 0.4 ses; Çekim: `corruption_rise_1` 1.1 pitch kısa; Sekme: mevcut `ricochet` sentezi; Gecikme: `enemy_fuse_1` 0.8 pitch kısa. Yeni dosya gerekmez.
 - **Öz Yükü:** `essence_charge_1` 0.90 (1. nokta) / 1.12 (2. nokta); 3/3'te `essence_full_1`.
 - **Fırlatma:** `weapon_throw_1` 0.7 ses + 1.5 sn uçuş boyunca `weapon_flail_swing_1` 0.8 pitch döngü (yoksa `weapon_swing_1` 0.7 pitch).
@@ -124,3 +124,24 @@ Ayrıca ikinci turda üretilen dosyalar: `parry_perfect_1`, `carve_1`, `corrupti
 ### Yeni 8 dosya (özet)
 
 `weapon_hammer_slam_1` (0.90), `weapon_hammer_swing_1` (0.50), `weapon_flail_swing_1` (0.55), `weapon_axe_swing_1` (0.45), `weapon_spear_thrust_1` (0.28), `weapon_pierce_hit_1` (0.50), `weapon_sickle_hit_1` (0.50), `weapon_rust_hit_1` (0.45).
+
+### Aşılama — 12 öz ses pitch eşlemesi (Byte §11 ile hizalı)
+
+Temel: `SfxId.EssenceHit` (sentez). Katman aynı anda 0.30 ses seviyesini geçmez; art arda atışta tiz birikmesin diye pitch üst sınırı 1.40. `essence_charge_1` WAV'ı yalnızca Öz Yükü noktaları için kalır (0.90 / 1.12), aşılama dokunuşunda kullanılmaz.
+
+| Öz | Renk | EssenceHit pitch | Katman SfxId | Katman notu |
+|---|---|---|---|---|
+| Işık | `#ffd97d` | 1.15 | `LightBurst` | parlak çınlama, kısa |
+| Ateş | `#ff6429` | 0.85 | `Ember` (alçak gürültü + cızırtı) | 3 sn yanma |
+| Kaya | `#c48f5a` | 0.70 | `Impact` | kalın tok darbe |
+| Yıldırım | `#78d5ff` | 1.30 | `Zap` | kısa çıtırtı |
+| Rüzgâr | `#a8f0c6` | 1.25 | `EchoPulse` (yumuşak ıslık) | geri itme |
+| Su | `#3b9eff` | 0.95 | `Impact` 0.5 ses (ıslak tık) | kısa akış |
+| Kan | `#d92638` | 0.80 | `Leech` 0.6 ses (ıslak ağır darbe) | can çalma çizgisi |
+| Asit | `#8ef02c` | 1.05 | `EssenceHit` 1.2 pitch (cızırtılı tık) | 3 sn sızıntı |
+| Kemik | `#d4ccb8` | 1.35 | `StoneCrush` 0.7 ses (kuru takırtı) | 1.5 sn toz |
+| Boşluk | `#a65eff` | 0.60 | `VoidPulse` | derin, içe çöken uğultu |
+| Buz | `#5ef2ff` | 1.40 | `FrostCrackle` | cam çınlaması |
+| Zaman | `#e6b8ff` | 0.50 | `TimeSlow` 0.5 ses (kısa ters çınlama) | 1 sn saat ibresi |
+
+Not: §11 tablosunda katman adı olarak geçen `LightBurst`, `Zap`, `VoidPulse`, `FrostCrackle`, `TimeSlow`, `EchoPulse`, `Ember`, `Leech`, `StoneCrush`, `Impact` zaten `SfxId` olarak var (sentez). Katman ses seviyeleri 0.3'ü geçmez; yalnızca Su/Kan/Kemik/Zaman satırlarında 0.5–0.7 yazıldı çünkü bu katmanlar kısa ve zaten boğuk; gerekirse 0.3'e çekilebilir. Renkler `palette.json` ile birebir.
