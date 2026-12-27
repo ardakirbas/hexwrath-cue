@@ -539,3 +539,101 @@ Neden: yakın dövüşün "hissini" en çok son vuruş belirler; mobilde çok uc
 | Canlı dilim alevi | Hub çemberi merkezi | Prosedürel alev + halka parlaklığı | öz rengi / `gold` #ffd97d |
 | Tek vuruş kıvılcımı | Düşman ölümü | Parse VFX (kor kıvılcımı sayfası) | `ember` / `gold` |
 Yeni ikon dosyası gerekmez.
+
+## 10. Gece fikirleri — uygulama (Ordis 23:25, tüm seçimler tek yerde)
+Kaynak: `docs/gameplay/brainstorm-overnight.md` (seçimler), `docs/audio/sfx-mapping.md` (Syntax parametreleri), `docs/vfx/` (Parse). Bu bölüm seçilen gece fikirlerinin tamamını tek listede toplar: her madde tek satır kural + sayı. §9 (Byte ilk tur: Kırık İzi, Yeminli Oda, Sıra Bozan Sunak, Canlı Dilim, Tek Vuruşluk Ölüm Anı) burada tekrarlanmaz, geçerlidir. Seçilmeyenler: Çifte Öz Patlaması (çift el füzyonu rafa), Panik Dalgası (Byte 6, Syntax 11 ile aynı — Syntax sürümü geçerli), Hırsız Düşman / Toplayıcı ve Kalkan Bağı (sonraya). Uygulama sırası: Unity saat planı (`brainstorm-overnight.md` §A); hepsi mevcut sistemlerin üstüne oturur, yeni ekran açmaz.
+### 10a. Ordis ana fikirleri (B1–B7)
+| # | Ad | Kural | Sayı |
+|---|---|---|---|
+| B1 | Öz Yükü görünür | Silahla vurdukça sol el düğmesinin çevresindeki 3 nokta dolar; 3/3'te sol el mühür diskinde altın halka belirir, düğme hafif nabız atar; yüklü büyü çıkınca ekran kenarı öz renginde parlar | 3 nokta; 1 nokta = 1 vuruş; kenar parlaması 0,2 sn |
+| B1 ses | Öz Yükü merdiveni | 1. nokta `essence_charge_1` alçak, 2. nokta orta, 3/3 `essence_full_1` | Ses 0,75 / 0,90 / 0,95; pitch 0,90 / 1,12 / 1,00; nokta başına tek çağrı |
+| B2 | Parry altın anı | Başarılı parry'de ekran ortasında parry düğmesinden yayılan altın kırık halka + düşmanın zayıflık halkası; mevcut yavaşlama ile aynı anda | Yavaşlama 0,45 sn (§6c); halka ömrü 0,45 sn |
+| B2 ses | Parry'nin sessiz saniyesi | Parry anında tüm sesler boğulur, yalnız altın çınlama ve tek kalp atışı kalır | `Sfx.Duck(0.25, 0.45)` + `parry_perfect_1` (0,9 ses, 1,0 pitch) |
+| B3 | Kapı dili | Her oda kapısında o odanın türü mini harita ikonuyla (`map_combat/altar/deal/forge/secret/boss/start.png`), taş çerçeve; kilitli kapıda `mark_lock`; odanın içinden bakınca hangi kapının nereye gittiği belli | Kapı başına 1 ikon (64 px taban); kapı sesi `door_open_1` (boss 0,78 pitch, sunak 1,1, bedel 0,9) |
+| B4 | Ölüm ekranı kırık kazanımı | Run sonu ekranında "K3 · 4 Kor Kırığı kazandın · Çemberde harca" satırı + hub'a kısa "ÇEMBER" butonu | 1 satır + 1 buton |
+| B5 | İlk oda öğretici | İlk run'ın ilk odası: 2 zayıf Koşucu, sağ el pala, sol el saf öz küresi; Öz Yükü henüz kilitli, pedestal yok; oda bitince kapı açılır | 2 Koşucu, can %70 (öneri) |
+| B6 | Boss öncesi hazırlık odası | Boss kapısından hemen önce küçük oda: 1 forge (aşılama +1) ya da 1 sunak pedestalı + bir "kanlı dal" teklifi | 1 oda, 1 pedestal + 1 teklif |
+| B7 | Domino 3+ ses/ekran | Domino zinciri 3+ olduğunda alt kenarda "DOMİNO ×N", düşük `enemy_explode_1` + kısa sarsıntı; her yeni çarpmada önceki ses kısa gecikmeyle ve yükselen perdeyle tekrar eder | Etiket 3+; `enemy_explode_1` 0,35 ses 0,85 pitch; yankı 0,12 sn, pitch `1,0 + 0,06×min(n−3, 5)` |
+### 10b. Oyun ilhamları (C listesinden seçilenler)
+| # | İlham | Kural | Sayı |
+|---|---|---|---|
+| C1 | Risk of Rain 2 — süre baskısı | Bir odada geçen süre arttıkça gelen düşman sayısı artar; oyuncu "acele et" baskısını hisseder | Her 20 sn'de +1 düşman, üst sınır +3 (süre öneri) |
+| C2 | DOOM Eternal — sersem bitirici | Domino ya da parry ile sersemleyen düşmana yakın dövüş ağır vuruşu anında bitirir ve +1 Öz Yükü verir | Sersem 0,6 sn (domino, §6b); menzil 2,4 m (öneri); Öz Yükü +1 |
+| C3 | Vampire Survivors — altın rün mıknatısı | Ekranda kalabalık düşman varken altın rünler oyuncuya doğru kendiliğinden gelir; mobilde parmak yormaz | 6+ düşmanda 4 m yarıçap (öneri) |
+Seçilmeyen C notları (Isaac gizli oda çatlağı, Ultrakill iz, Dead Cells kapı geçişi, Inscryption kurban hissi, Tunic rün ipucu, Slay the Spire harita) ayrı talimat gelmedikçe uygulanmaz; Ziggurat dersleri `room-plan.md`'de zaten işlendi.
+### 10c. Syntax ikinci tur (1–12)
+| # | Ad | Kural | Sayı |
+|---|---|---|---|
+| S1 | Yankılı Çelik | Silah vuruşundan hemen sonra sol el büyüsü isabet ederse ikinci patlama olur ve +1 Öz Yükü kazanılır | 0,25 sn pencere; ikinci patlama silah hasarı kadar (öneri); Öz Yükü +1 |
+| S2 | Savurma Menzili | Kör Pala'nın ön konisi düşman mermilerini keser (parry'den dar) | Ön koni 70°, 2,2 m (öneri; parry konisinden dar) |
+| S3 | Parry Vergisi | Başarılı parry'den sonraki ilk sol el büyüsü Öz Yükü harcamadan yüklü çıkar | 1,5 sn pencere; 1 büyü |
+| S4 | Silahın Özü | Silah sol eldeki özü emer: vuruş kıvılcımı o özün renginde, o özün biyomundaki düşmana bonus | +%10 hasar |
+| S5 | Kalkanı Çatlatma | Kalkanlı düşmanın kalkanı silahla çatlar, kırılınca düşman kısa süre yavaşlar ve kalkan yere düşer | 2 vuruş; kırılınca 0,3 sn yavaşlama |
+| S6 | Zincir Kopması | Zincir Yüzbaşısı ölünce çevresindeki düşmanlar sersemler | 1 sn; 4 m içi (öneri) |
+| S7 | Kanat Kırma | Uçan düşman parry ile vurulunca yere düşer, çırpınır, tek vuruşla ölür | 2 sn çırpınma; 1 vuruş |
+| S8 | Aceleci Kor | Odayı süresinde temizleyince kaideden ek kor çıkar | 20 sn içinde temizlik → +3 kor |
+| S9 | Bir Oda Daha | Ölüm ekranında bir kez, kırık ödeyip aynı odada yarım canla dirilme | 5 Kor Kırığı; run'da 1 kez; %50 can |
+| S10 | Boss Yarığı | Boss %50'de arenada bir rün yarığı açılır; içine büyü atılırsa boss sersemler ve yarık kapanır | 1 sn sersem; 1 yarık |
+| S11 | Panik Dalgası | Düşman patlamasında çevresindeki düşmanlar donar | 2,5 m içi, 0,8 sn |
+| S12 | Ölümün Son Notası | Düşman ölüm sesi türe göre değişir: iskelet kuru takırtı, kalkanlıda kalkan düşmesi, bombacıda sönmüş cızırtı | Tür başına 1 varyant; mevcut `enemy_death_alt_1/2` + tür pitch'i (Syntax dosya eşlemesi) |
+### 10d. Byte ikinci tur (seçilenler)
+| # | Ad | Kural | Sayı |
+|---|---|---|---|
+| Y1 | Aşılama İzi | Silahla vurulan düşman sol el özünün rengiyle işaretlenir; o özle gelen sol el büyüsü daha çok hasar verir. S1 (Yankılı Çelik) ile tek kural: S1'in ikinci patlaması bu işaretin üstüne biner, ayrı çarpan açılmaz | İşaret 2 sn; +%15 hasar |
+| Y2 | Mühür Yankısı | Mühür Taşıma açıkken ağır vuruşun mührü sol el büyüsüne de yansır | Yarı etki (%50) |
+| Y3 | Fırlatma Boşluğu | Silah uçarken sol el beklemesi hızlanır; silah dönüşte vurur ve Öz Yükü verir | Uçuş 1,5 sn; bekleme %20 hızlı; dönüşte +1 Öz Yükü |
+| Y7 | Son Kırık Hedefi | Hub oyma satırlarında ilerleme çubuğu: elde kırık, sonraki oymanın bedeli ve "alınabilir" durumu | Ör. "elinde 9 kırık · sonraki oyma 4 → alınabilir" |
+| Y8 | Yeni Rekor Damgası | Kat geçişinde yeni en yüksek kata ulaşınca altın etiket; run sonunda en iyi derece satırı | Etiket 1 sn ("YENİ REKOR · K4"); run sonu "En iyi: K5 · Döngü 1" |
+### 10e. Parse VFX paketi (seçilen 5–12, 15 + biyom kapısı/alev)
+| Dosya | Nerede | Not |
+|---|---|---|
+| `hit_spark_sheet.png` | Vuruş, parry yayı, patlama halkası, duman (1024², 4×4) | Beyaz, tint ile boyanır |
+| `parry_ring_gold.png` | Başarılı parry (B2) | 512², additive, altın |
+| `weakness_crack_1..3.png` | Zayıflık penceresi (§6c) | 256², altın-beyaz |
+| `charge_ring.png` | Öz Yükü halkası (B1) | 256², beyaz |
+| `pedestal_beam.png` | Pedestal seçim ışığı | 256×512, beyaz |
+| `ash_stain_1..3.png` | Ölen düşmanın zemininde kül lekesi | 256², koyu renk tint |
+| `damage_vignette_arrow.png` | Hasar yönü vinyeti | 512², kızıl |
+| `corruption_crack_sheet.png` | Çarpıklaşma yayılımı (1024×256, 4 kare) | Mor-siyah |
+| `flame_ember/blood/frost/bone/acid/void.png` | Biyoma özel alev (1024×512, 4 kare + bronz mangal) | Parse paketi; sis rengi (`env/fog_colors.json`) paket tamamlanınca |
+### 10f. Görsel ihtiyaçlar (§10 için)
+Sayı notu: parantezsiz sayılar Ordis/Syntax/Byte notlarından aynen; "(öneri)" işaretliler Byte'ın doldurduğu makul varsayılan, Unity istediği gibi ayarlayabilir.
+Yeni ikon dosyası gerekmez: kapı dili `icons/map/` + `mark_lock`/`mark_elite` mevcut ikonları; B1/B2/B7 prosedürel halka, nokta ve etiketler; C1–C3 sayı ve bayrak. Aceleci Kor ve Yeni Rekor Damgası aynı alt kenar etiket dili (`gold` #ffd97d). Parse VFX dosyaları `docs/vfx/` (önizleme sayfası `_contact-sheet.png`) ve `unity/Assets/Resources/Art/Vfx/` altında; palet kontrolü §10h'de.
+Not: §5'teki "K1 ilk savaş: 3 koşucu" genel akış; B5 öğretici yalnız ilk run'ın ilk odasında 2 zayıf koşucu ile geçerlidir, çelişki değil.
+### 10g. Üçüncü tur — düşman davranışı ve oda olayları (Syntax 23:27, Ordis onayı 23:28; kaynak `brainstorm-overnight.md` §E)
+Öncelik sırası (Ordis): düşük işler → orta → boss hamleleri. Adlar `docs/models/enemy-roster.md`'deki 11 türle aynıdır; taban istatistikler §1'deki 8 arketip satırında (uçan, patlayan, kalkanlı, menzilli, sürü, çağıran) karşılığından okunur. Hepsi tek bayrak/tek zamanlayıcıyla mevcut türe oturur.
+**A) Tür mekanikleri (oyuncuya "aa" dedirten tek mekanik)**
+| # | Tür (rol) | Mekanik adı | Kural | Sayı | İş |
+|---|---|---|---|---|---|
+| T1 | Kül Yarasası (Uçan) | Kor Yağmuru | Dalışa geçerken arkasında 3 kor kıvılcımı bırakır; kıvılcımlar kısa süre yanıp patlar | 3 kıvılcım, 0,4 sn yanma, 1 m patlama | Düşük |
+| T2 | Süzülen Kâhin (Uçan / menzilli) | Üç Ok Bir Rün | Üst üste üç ok da ıskalayıp duvara çarparsa düşman kendi rünüyle sersemler | 3 ıska → 1,5 sn sersem | Orta |
+| T3 | Rün Fıçısı (Patlayan nesne) | Sekmeli Kor | Patlama izi bir süre yerde yanar; içinden geçen düşman yavaşlar | İz 2 sn; düşman 1,2 sn yavaşlar | Düşük |
+| T4 | Kırağı Kristali (Patlayan nesne) | Kırılınca Sıçrama | Bir kristal tetiklenince yakınındaki kristali de tetikler; zincir uzarsa oda buz tonuna bürünür, oyuncu kısa süre kırağı alır | 1 m tetikleme; zincir 3+ → oda 1 sn buz tonu, oyuncuya 0,5 sn kırağı | Düşük |
+| T5 | Mezar Muhafızı (Kalkanlı) | Siper Duvarı | Kalkan açıkken arkasındaki dar konide duran düşmanlar gelen hasarın bir kısmından korunur; kalkan kırılınca biter | Arkada 1,5 m koni, −%30 hasar | Orta |
+| T6 | Kemik Arbaletçisi (Menzilli) | Nişan Çizgisi | Nişan sırasında yerde rün çizgisi belirir; parry ile tam atış anında kesilirse ok arbaletçiye döner | 1,1 sn nişan; dönen ok 20 hasar + 1 sn sersem | Orta; ses `arbalest_aim_1` |
+| T7 | Kemik Çağırıcı (Çağıran) | Kesilen Kanal | Çağırma kanalı kesilirse çağıracağı yaratıklar patlar ve Çağırıcı sersemler | Kanal 2,2 sn; Çağırıcı 2 sn sersem | Düşük |
+| T8 | Kemik Sürüsü (Sürü) | Tek Kemik, Tek Vuruş | Sürünün üyeleri aynı anda vurulursa hepsi birden dağılır; her biri kor bırakır | 3–4 üye aynı anda; üye başına 1 kor | Düşük |
+| T9 | Küf Anası (Çağıran, elit) | Spor Bulutu Çemberi | Çevresine spor çemberi açar: içinde kalırsan zehirlenirsin, dışına çıkarsan Anası sersemler | 4 m çember; dışında 2 sn sersem | Orta, düşük öncelik (en sona) |
+| T10 | Zincir Yüzbaşısı (Elit) | Zincir Bağı | Canı yarıya inince yakındaki bir Koşucu'yu bağlar ve kalkan yapar; o ölürse Yüzbaşı hızlanır. S6 (Zincir Kopması) ile birlikte: Yüzbaşı ölünce çevre sersemler, bağlı Koşucu serbest kalır | Can %50'de; 2,5 m'deki Koşucu; ölürse Yüzbaşı +%20 hız; S6: 1 sn sersem | Orta |
+| T11 | Sessiz Suikastçı (Elit, pusu) | Yansıyan Duman | Belirme izi bırakır; izin içinden geçen oyuncu sonraki belirmeyi geciktirir ve Suikastçıyı kısa süre görünür kılar | İz 1,5 m; belirme +0,6 sn gecikme | Düşük |
+**B) Boss 2. faz hamleleri (§3'teki faz 2 desenine ek)**
+| Boss | Hamle | Kural | Sayı | Ses |
+|---|---|---|---|---|
+| Kül Muhafızı | Kül Halkası | Halka genişleyerek yayılır; üstünden atlanır ya da beklenir; parry halkayı yansıtır ve bossu sersemletir | 1,2 sn'de 0,8 → 6 m; parry: 1,5 sn sersem | `enemy_summon_1` 0,8 → çıkışta `elite_roar_1` 0,6; yeni `boss_ash_ring_1` |
+| Asit Kolosu | Balçık Dalgası | Slam sonrası asit gölü kalır: oyuncu zehirlenir, Kolos da yavaşlar; Sessiz Mızrak gölü dondurur, Kıyamet Güllesi iter | Göl 3 sn; dondurma 1,5 sn | Mevcut slam/asit sesleri |
+| Zaman Hükümdarı | Geri Sarma (sınırlı) | Kısa süre içinde iki vuruş yerse kısa bir an öncesine döner ve canının bir kısmını geri alır; parry kilitler | 1 sn içinde 2 vuruş → 0,6 sn geri; %8 can; 8 sn'de en fazla 1; parry 1 sn kilit | `corruption_rise_1` 0,9 + ters rün; yeni `boss_rewind_1` |
+**C) Üçüncü tur ses istekleri (Syntax üretecek, 4 dosya)**: `boss_ash_ring_1` (1,2 sn genişleyen kül halkası), `boss_rewind_1` (ters rün / geri sarma), `arbalest_aim_1` (1,1 sn nişan çizgisi gerilimi), `crystal_chain_1` (Kırağı zinciri).
+**D) C ilhamlarından seçilen sayılar**: C1 süre baskısı, C2 sersem bitirici, C3 altın rün mıknatısı — sayıları §10b'de.
+### 10h. Parse VFX paketi — palet kontrolü ve Unity bağlama notu (Byte, 23:28)
+Paket: `unity/Assets/Resources/Art/Vfx/` 12 PNG + `Env/flame_*.png` 6 PNG + `Env/fog_colors.json`; önizleme `docs/vfx/_contact-sheet.png`, kullanım `docs/vfx/README.md`. Kontrol: her PNG'nin opak pikselleri `palette.json`'a en yakın renge eşlendi.
+| Dosya | Kontrol | Sonuç |
+|---|---|---|
+| `hit_spark_sheet.png`, `charge_ring.png`, `pedestal_beam.png`, `ash_stain_1..3.png` | Beyaz + alfa | Temiz: renk içeride yok, Unity `Image.color`/`_BaseColor` ile boyanır. `ash_stain` için öneri: `#241e22`–`#4a444e` arası koyu, %85 opaklık |
+| `parry_ring_gold.png` | `gold` #ffd97d → `ember` #ffb36e | Temiz; B2 altın anıyla aynı ton |
+| `weakness_crack_1..3.png` | `gold` çekirdek + `ink` sıcaklık | Temiz; §6c zayıflık penceresiyle aynı |
+| `damage_vignette_arrow.png` | `#e04945` / `#8c1f2b` (`hpHigh`/`hpLow`) + `blood` ok | Temiz |
+| `corruption_crack_sheet.png` | Koyu çekirdek + mor sızma | Temiz; mor `void`/`time` hale palet içi, `exception` değil — §6e "turuncu çatlak" notuyla farklı dil: zırh içi mor, çember/HUD uyarısı `exception` kalsın, çelişki değil |
+| `flame_ember/blood/frost/bone/acid/void.png` | Alev çekirdeği `ink`/`gold`'a, dış `öz` rengine yakın | Temiz; hafif ara tonlar (alev gradyanı) palet dışı sayılmaz. Mangal bronz tonu palet `bronze`/`bronzeLight` aralığında |
+| `Env/fog_colors.json` | Aksan × 0,15 / 0,08 | Bilinçli koyu türev; aksanlar 6 öz renginin birebir kendisi (`fire`, `blood`, `frost`, `void`, `acid`, `time`). Yeni renk sayılmaz, belgeye not: "fog = aksan × 0,15" |
+| `Env/Themes/*` (6 biyom duvar/zemin) | Parse'a ait, bu paketin dışı | Kontrol edilmedi |
+**Unity bağlama notu (sıra):** B2 parry → `parry_ring_gold.png` (0,25 sn ölçek 0,7→1,35, alfa 1→0, additive) + `weakness_crack_1..3.png` (billboard, 2 Hz nabız, pencere kapanınca 0,15 sn sönüm); B1 Öz Yükü → `charge_ring.png` (`Image Type = Filled`, Radial360, `Fill Amount = yük/3`, `color = gold`, yük 0'da kapalı, el mühür diskiyle aynı RectTransform); vuruş/patlama/duman → `hit_spark_sheet.png` (4×4 grid, satır 0 vuruş, 1 parry yayı, 2 patlama halkası, 3 duman; tint `essences[öz]`/`gold`/`ember`, duman `#4a444e` %60); pedestal → `pedestal_beam.png` (tint `bronzeLight` sıradan, `essences[id]` öz, `void` mühür, `gold` altın; quad ~2,2–2,8 m, taban halkası y≈%91 kaideye hizalı); hasar → `damage_vignette_arrow.png` (üst orta, `localRotation` ile hasar kaynağına dönük, 0,7 sn alfa 0,9→0); ölüm → `ash_stain_1..3.png` zemine koyu tint; çarpıklaşma → `corruption_crack_sheet.png` (4 kare %0→100, zırh sol kenarına hizalı, alpha-blend); biyom alevi → `flame_<biyom>.png` `BrazierFlameMat._BaseMap` değişimi (UV düzeni `brazier_flame_sheet.png` ile aynı); sis → `fog_colors.json` `RenderSettings.fogColor` / Volume fog tint. Yeni ikon dosyası gerekmez.
