@@ -169,3 +169,28 @@ Notlar:
 - Telegraf anına denk gelme: dosya başladığı anda (ilk 150 ms) karakteristik bant duyulmalı; uzun açılış (fade-in) yok, baş sıfırdan 2–3 ms içinde yükselir.
 - Göreli yükseklik (tepe hepsi −3 dBFS, RMS değişir): en dolgun `enemy_grave_guard_1` (−11.4 dB) ve `enemy_seer_1` (−11.9); ortalama `enemy_bone_caller_1`/`enemy_rune_barrel_1`/`enemy_mold_mother_1`/`enemy_frost_crystal_1`/`enemy_arbalest_load_1` (−14…−15); kısık `enemy_chain_captain_1` (−15.6), `enemy_ash_bat_1` (−16.6), `enemy_silent_assassin_1` (−17.1), en kısık `enemy_bone_ticks_1` (−23.2, seyrek kuru tıklar). Mix'te gerekirse `enemy_bone_ticks_1` +3–4 dB, `enemy_grave_guard_1`/`enemy_seer_1` −2–3 dB çarpan.
 - Yeni SfxId önerisi (Unity): `EnemyAshBat`, `EnemySeer`, `EnemyRuneBarrel`, `EnemyFrostCrystal`, `EnemyGraveGuard`, `EnemyArbalestLoad`, `EnemyBoneCaller`, `EnemyBoneTicks`, `EnemyMoldMother`, `EnemyChainCaptain`, `EnemySilentAssassin`. Hepsi `SfxSynth.Recorded` sözlüğüne dosya adıyla bağlanır; `SfxSynth.Build` case'leri gerekmez (Recorded yolu sentez üretmez).
+
+## Ambiyans ve müzik (ae30a3c)
+
+Hepsi 44.1 kHz mono PCM16, sentez, boğuk tema. Döngüler kusursuz: sınır süreksizliği |x[0]−x[N−1]| komşu adımın çok altında, fade yok, ilk/son 50 ms RMS farkı ≤ 1.93 dB. "Önerilen ses seviyesi" AudioSource.volume içindir; dosya tepe değeri ayrıca yazılı.
+
+| Dosya | Döngü süresi | Dosya tepe / RMS | Önerilen ses seviyesi | Nerede çalmalı |
+|---|---|---|---|---|
+| `amb_cathedral_loop` | 14.0 sn | −9.00 / −32.0 dBFS | 0.40 (etkin ≈ −40 dBFS) | Küllü Katedral odaları; uzak kor uğultusu, LP ~1.5–2 kHz |
+| `amb_crypt_loop` | 12.0 sn | −9.00 / −32.0 dBFS | 0.40 | Zincirli Mahzen; seyrek boğuk damla + alçak rüzgâr |
+| `amb_belltower_loop` | 16.0 sn | −9.00 / −32.0 dBFS | 0.40 | Donmuş Çan Kulesi; soğuk rüzgâr + iki uzak düzensiz çan (196 / 247 Hz) |
+| `amb_bonebridges_loop` | 12.0 sn | −9.00 / −32.0 dBFS | 0.40 | Yüzen Kemik Köprüleri; kuru tahta gıcırtısı + kısık fısıltı |
+| `amb_acid_loop` | 12.0 sn | −9.00 / −32.0 dBFS | 0.40 | Asit Kuyusu; kabarcıklar + ince sızıntı tıslama |
+| `amb_time_loop` | 12.0 sn | −9.00 / −32.0 dBFS | 0.40 | Zaman Çöküğü; 3 sn periyotlu ters soluk nabzı + drone |
+| `amb_hub_loop` | 12.0 sn | −9.00 / −33.5 dBFS | 0.45 | Hub (Çember); taş odada yankılanan drone, hafif kor çıtırtısı, 4.2 sn'de tek uzak D4 çanı |
+| `music_boss_loop` | 8.000 sn (120 BPM, 16 vuruş) | −9.00 / −18.0 dBFS | 0.55 | Boss odası girişinden itibaren döngüde; boğuk kick (beat 1, 3) + ağır tom, 4. barda dolgu |
+| `music_boss_phase2_loop` | 8.000 sn (aynı ızgara) | −11.99 / −22.9 dBFS | 0.55 | Boss 2. faza geçince (`BossPhase2` / `boss_phase2_1` anı) temelle AYNI karede başlatılır, ikisi birlikte çalar |
+| `sting_death` | 3.6 sn (tek seferlik) | −6.00 / −16.1 dBFS | 0.70 | Ölüm ekranı açılırken bir kez; D3 çan, minör iniş A3→F3→D3 (Kor Kırığı ninnisi) |
+| `sting_victory` | 3.0 sn (tek seferlik) | −6.00 / −19.3 dBFS | 0.70 | Zafer/koşu bitişi ekranı açılırken bir kez; D4→A4→D5 yükselen altın halka |
+
+Notlar:
+- **Boss katmanları:** iki dosya da tam 352800 örnek (8.000 sn), aynı örnekte başlatılırsa hizalı kalır. `music_boss_phase2_loop` temel kick'i tekrarlamaz; 16'lık boğuk metalik tıkırtı + küçük ikili disonant drone (55 + 58.3 Hz) + çift vuruş aksanları ekler. İkisinin örnek toplamı tepe 14999 (−6.79 dBFS) — kırpılmaz. Faz 2'den çıkışta yalnız katman susturulur (temel devam eder).
+- **Sahnede tek ambiyans:** biyom yataklarından aynı anda yalnız biri çalar (oda tipine göre değil, biyoma göre). Mevcut `ArenaVisuals.cs:665` `AmbienceNames` dizisi 6 eski `amb_*` adını tutuyor; yeni yataklara geçmek için tek satırlık ad değişikliği gerekir: `amb_cathedral_loop`, `amb_crypt_loop`, `amb_belltower_loop`, `amb_bonebridges_loop`, `amb_acid_loop`, `amb_time_loop`. Eski 8 sn'lik dosyalar silinmedi; yeni yataklar aynı 0.34 sesiyle dengeli (RMS −32 dBFS), eskiler −13…−32 dBFS arası dağınıktı.
+- **Hub:** `amb_hub_loop`, `ArenaVisuals` dışında hub sahnesinde ayrı bir AudioSource ile (loop, 0.45) çalmalı.
+- **Sting'ler:** döngü değil; ilk ve son örnek 0, kısa sönümlü. Ambiyans/müziğin üstünde okunsun diye tepe −6 dBFS (SFX −3 dBFS'in altında). Ölüm stingi `death_1` SFX'inden hemen sonra (~0.6 sn gecikmeyle) ya da ölüm ekranıyla eşzamanlı çalınabilir; ikisi birlikte tepe −2.6 dBFS'i geçmez.
+- **Dosya boyutu:** 11 dosya toplam ~7 MB (14 sn'lik katedral 1.2 MB). Mobilde sorun değil; daha da küçültmek gerekirse 32 kHz mono'ya düşülebilir ama gerek yok.
