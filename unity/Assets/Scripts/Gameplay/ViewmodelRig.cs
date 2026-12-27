@@ -21,7 +21,7 @@ namespace Hexwrath.Gameplay
             public Transform thumbPivot;
             public Transform orb;
             public Material orbMat;
-            public Light orbLight;
+            public Material runeMat;
             public Vector3 restPos;
             public Vector3 restEuler;
             public float castT = -1f;          // 0..1 atış animasyonu (-1 = yok)
@@ -35,6 +35,9 @@ namespace Hexwrath.Gameplay
             public float glow;                 // küre parlaklığı 0..~1.7
             public float orbPulse;             // küre ölçek nabzı
         }
+
+        /// <summary>El modeli katmanı: avuç küresi ışığı bu katmanı aydınlatmaz (eller patlamaz), ortamı aydınlatır.</summary>
+        public const int ViewLayer = 8;
 
         Hand left, right;
         GreyboxPalette palette;
@@ -77,20 +80,24 @@ namespace Hexwrath.Gameplay
             {
                 glove = new Material(srcMat);
                 glove.name = "ViewmodelGlove";
-                if (glove.HasProperty("_BaseColor")) glove.SetColor("_BaseColor", new Color(0.17f, 0.14f, 0.22f, 1f));
-                if (glove.HasProperty("_Metallic")) glove.SetFloat("_Metallic", 0.08f);
-                if (glove.HasProperty("_Smoothness")) glove.SetFloat("_Smoothness", 0.38f);
+                if (glove.HasProperty("_BaseColor")) glove.SetColor("_BaseColor", new Color(0.23f, 0.195f, 0.29f, 1f));
+                if (glove.HasProperty("_Metallic")) glove.SetFloat("_Metallic", 0.0f);
+                if (glove.HasProperty("_Smoothness")) glove.SetFloat("_Smoothness", 0.30f);
+                if (glove.HasProperty("_EmissionColor")) { glove.EnableKeyword("_EMISSION"); glove.SetColor("_EmissionColor", Color.black); }
 
                 plate = new Material(srcMat);
                 plate.name = "ViewmodelPlate";
-                if (plate.HasProperty("_BaseColor")) plate.SetColor("_BaseColor", new Color(0.36f, 0.29f, 0.2f, 1f));
-                if (plate.HasProperty("_Metallic")) plate.SetFloat("_Metallic", 0.55f);
-                if (plate.HasProperty("_Smoothness")) plate.SetFloat("_Smoothness", 0.42f);
+                if (plate.HasProperty("_BaseColor")) plate.SetColor("_BaseColor", new Color(0.42f, 0.325f, 0.21f, 1f));
+                if (plate.HasProperty("_Metallic")) plate.SetFloat("_Metallic", 0.35f);
+                if (plate.HasProperty("_Smoothness")) plate.SetFloat("_Smoothness", 0.36f);
+                if (plate.HasProperty("_EmissionColor")) { plate.EnableKeyword("_EMISSION"); plate.SetColor("_EmissionColor", Color.black); }
             }
 
             // Ön kol + bilek zırhı
             AddBox(h.root, "Forearm", new Vector3(0f, -0.012f, -0.21f), new Vector3(0.115f, 0.115f, 0.38f), glove);
             AddBox(h.root, "Bracer", new Vector3(0f, 0.05f, -0.075f), new Vector3(0.14f, 0.05f, 0.15f), plate);
+            AddBox(h.root, "CuffRing", new Vector3(0f, -0.012f, -0.035f), new Vector3(0.132f, 0.132f, 0.03f), plate);
+            AddBox(h.root, "CuffRing2", new Vector3(0f, -0.012f, -0.30f), new Vector3(0.128f, 0.128f, 0.028f), plate);
             AddBox(h.root, "KnucklePlate", new Vector3(0f, 0.038f, 0.10f), new Vector3(0.15f, 0.022f, 0.06f), plate);
             // Avuç
             AddBox(h.root, "Palm", new Vector3(0f, 0f, 0.05f), new Vector3(0.155f, 0.062f, 0.16f), glove);
@@ -146,18 +153,26 @@ namespace Hexwrath.Gameplay
                 omr.receiveShadows = false;
             }
 
-            var lgo = new GameObject("OrbLight");
-            lgo.transform.SetParent(orb.transform, false);
-            var l = lgo.AddComponent<Light>();
-            l.type = LightType.Point;
-            l.range = 2.8f;
-            l.intensity = 0.9f;
-            l.shadows = LightShadows.None;
-            h.orbLight = l;
+            // Sırt rünleri: eldivenin üstünde esas rengiyle parlayan ince çizgiler (ayrı, daha sönük rün materyali).
+            if (h.orbMat != null)
+            {
+                h.runeMat = new Material(h.orbMat);
+                h.runeMat.name = "HandRuneMat";
+                AddBox(h.root, "RuneA", new Vector3(0f, 0.0505f, 0.104f), new Vector3(0.082f, 0.005f, 0.010f), h.runeMat);
+                AddBox(h.root, "RuneB", new Vector3(0f, 0.0505f, 0.134f), new Vector3(0.044f, 0.005f, 0.009f), h.runeMat);
+                var runeD = AddBox(h.root, "RuneGem", new Vector3(0f, 0.052f, 0.086f), new Vector3(0.018f, 0.007f, 0.018f), h.runeMat);
+                if (runeD != null) runeD.localRotation = Quaternion.Euler(0f, 45f, 0f);
+                AddBox(h.root, "WristRune", new Vector3(0f, 0.0765f, -0.075f), new Vector3(0.07f, 0.005f, 0.010f), h.runeMat);
+            }
+
+            // Not: avuç küresinin nokta ışığı denendi; URP bu projede ışık cullingMask'ini el katmanına uygulamadığı
+            // için (Deferred/Forward+ ek ışık yolu) eldiveni patlatıyordu. Bunun yerine yalnızca emissive küre + rünler
+            // kullanılıyor; ellerin aydınlatması sahne ışıklarına kalıyor.
+            foreach (var tr in h.root.GetComponentsInChildren<Transform>(true)) tr.gameObject.layer = ViewLayer;
             return h;
         }
 
-        static void AddBox(Transform parent, string name, Vector3 localPos, Vector3 size, Material mat)
+        static Transform AddBox(Transform parent, string name, Vector3 localPos, Vector3 size, Material mat)
         {
             var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
             go.name = name;
@@ -173,6 +188,7 @@ namespace Hexwrath.Gameplay
                 mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 mr.receiveShadows = false;
             }
+            return go.transform;
         }
 
         // ── Tetikleyiciler ────────────────────────────────────────────────────────
@@ -327,7 +343,7 @@ namespace Hexwrath.Gameplay
             h.root.localRotation = Quaternion.Euler(euler);
 
             // Parmaklar: dinlenmede hafif kıvrık, atışta açık, blokta yumruk
-            float curlBase = Mathf.Lerp(-22f, -80f, h.block) + h.spread * 36f;
+            float curlBase = Mathf.Lerp(-32f, -82f, h.block) + h.spread * 44f;
             for (int i = 0; i < 4; i++)
             {
                 float off = i - 1.5f;
@@ -349,17 +365,21 @@ namespace Hexwrath.Gameplay
                 Color c = def.color;
                 if (h.orbMat != null)
                 {
-                    if (h.orbMat.HasProperty("_BaseColor")) h.orbMat.SetColor("_BaseColor", c * 0.75f);
+                    if (h.orbMat.HasProperty("_BaseColor")) h.orbMat.SetColor("_BaseColor", c * 0.30f);
                     if (h.orbMat.HasProperty("_EmissionColor"))
                     {
                         h.orbMat.EnableKeyword("_EMISSION");
-                        h.orbMat.SetColor("_EmissionColor", c * (0.9f + 2.4f * h.glow));
+                        h.orbMat.SetColor("_EmissionColor", c * (0.10f + 0.55f * Mathf.Max(0f, h.glow - 0.35f)));
                     }
                 }
-                if (h.orbLight != null)
+                if (h.runeMat != null)
                 {
-                    h.orbLight.color = c;
-                    h.orbLight.intensity = 0.6f + 2.2f * h.glow;
+                    if (h.runeMat.HasProperty("_BaseColor")) h.runeMat.SetColor("_BaseColor", c * 0.26f);
+                    if (h.runeMat.HasProperty("_EmissionColor"))
+                    {
+                        h.runeMat.EnableKeyword("_EMISSION");
+                        h.runeMat.SetColor("_EmissionColor", c * (0.12f + 0.35f * Mathf.Max(0f, h.glow - 0.35f)));
+                    }
                 }
             }
         }
