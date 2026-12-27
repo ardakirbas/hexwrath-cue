@@ -232,7 +232,7 @@ Görsel: çarpıklaşma arttıkça craft çemberinde ve HUD'daki daire amblemind
 | Oyma | Bedel (§7) | Etki |
 |---|---|
 | 1 | 2 kırık | Havuza yeni seçenek katar (o öze ait bir form, mühür ya da eser) |
-| 2 | 4 kırık | Koşu başına o özle başlama seçimi verir |
+| 2 | 4 kırık | O özü başlangıç havuzuna sabitler: run başında o özle açmayı seçebilirsin (rastgelelik azalır) |
 | 3 | 7 kırık | Kuralı değiştirir (ör. "Ateş artık seni de yakar ama hasarı iki katına çıkar") |
 
 Her oyma kendi bedelini uyandırır: o özün düşmanı ya da elit sıfatı havuza girer. Çember tamamlanınca (12 dilim × 3 oyma) Döngü 2 açılır.
@@ -240,6 +240,7 @@ Görsel: hub'daki 12 dilimli çemberde oyulmuş dilimler öz rengiyle yanar, oyu
 
 ### 6g. Silah Kuşanma (ek §8)
 
+**§7 ve §8 geçerli:** aşağıdaki altı silahın yanında başlangıç silahı Kör Pala ayrı bir 7. silahtır (ham, taban hasar 10, 3'lü seri; `icons/weapons/weapon_korPala.png`); dört katman §7c'deki Eldiven Ocağı bedelleriyle açılır.
 Sağ el ya büyü ya silah taşır. Silah kuşanınca sağ eldeki büyü "yedek"e düşer; craft panelinden (oda dışında, ücretsiz) silah bırakılıp büyüye dönülür. Sol el büyüsü aynen kalır ve silahı besler. Silah yakın dövüş silahıdır, mermi atmaz.
 
 **Katmanların açılışı için §7 geçerli:** aşağıdaki dört katman (Öz aşılama, Mühür taşıma, Öz Yükü, Fırlatma) baştan açık değil; Eldiven Ocağı'nda sırayla kırıkla açılır (3 / 5 / 8 / 12 kırık). Başlangıç silahı Kör Pala ham gelir (3'lü seri, taban hasar 10); dört katman da kapalıyken silah yalnız düz vurur. Katman açılmadan etkisi çalışmaz, craft panelinde "kilitli — Eldiven Ocağı" görünür.
@@ -324,30 +325,37 @@ Denge (§7'deki açılışla): silahın ham DPS'i tek el büyüsüne yakın ama 
 3. **Anlaşma bedelleri — karara bağlandı (Ordis):** §4b duran fiyat (kabulde 1 kez), her oda bedeli yalnız Taş Yemin (−%5 mevcut can → o odada zırh +3) ve İki Yüzlü Mühür (−2 kor); Açgözlü Kor'da ekstra her oda bedeli yok. §6d tablosu buna göre.
 4. **Mühür adı — kapandı:** kod `twinPath`; ikon `seal_twinPath.png` (Ordis'in ilk istediği `seal_twinWay.png` aynı çizimle yedek duruyor).
 5. **Silah adı:** ek "silah = weapon, gun değil" diyor; dosya/ kod adları `weapon_<id>` ve `pala, battleaxe, spear, flail, sickle, hammer` (Türkçe karakter yok).
-6. **Roguelite ilerleme (§7):** `roguelite-progression.md` (`05b7db3`) §6f ve §6g'nin oyma bedelleri ve katman açılışı bakımından üstündür; çelişen satırlar §7'ye göre okunur. §7-C'deki 7 fikir onaylı değil, bu spec'te yok.
+6. **Roguelite ilerleme (§7–§8):** `roguelite-progression.md` (`3e48f40`) §6f ve §6g'nin oyma bedelleri, katman açılışı ve başlangıç yüklemesi bakımından üstündür; çelişen satırlar §7'ye göre okunur. C listesinden Kor İzi alınmadı.
 
 ## 7. Roguelite ilerleme (Arda, 27 Aralık 22:56)
 
-Kaynak: `docs/gameplay/roguelite-progression.md` (`05b7db3`), A ve B maddeleri. Amaç: roguelite'ın "zayıf başla, ilerleyerek güçlen" tarafı baskın; güçlenme ölümle değil ilerlemeyle (kat, oyma, bulunan şeyler) gelir. Bu bölüm §6f (Daireyi Sen Çiz) ve §6g (Silah Kuşanma) ile çeliştiği yerde geçerlidir. Notun C maddesi (7 öneri) onaylı değil, bu spec'e girmedi.
+Kaynak: `docs/gameplay/roguelite-progression.md` (`3e48f40`), A ve B maddeleri. Amaç: roguelite'ın "zayıf başla, ilerleyerek güçlen" tarafı baskın; güçlenme ölümle değil ilerlemeyle (kat, oyma, bulunan şeyler) gelir. Bu bölüm §6f (Daireyi Sen Çiz) ve §6g (Silah Kuşanma) ile çeliştiği yerde geçerlidir. C maddesindeki onaylı içerikler §8'de. Kaynak notun son hâli `3e48f40` (Arda 23:01): başlangıç çekilişi 2 öz / 2 form / 2 mühür, uyum kuralı yok.
 
 ### 7a. Başlangıç yüklemesi (hiç oyulmamış çember, Run 1)
 
+Kaynak notun son hâli (`3e48f40`, Arda 23:01): her run rastgele bir **başlangıç çekilişi** ile açılır — 2 rastgele öz, 2 rastgele form, 2 rastgele mühür. Çekiliş run başına bir kez yapılır; aynı tohum aynı sonucu verir.
+
 | El | Başlangıçta | Ne yok |
 |---|---|---|
-| Sol el | **Kıvılcım**: Ateş + Ağır Gülle (tek, sade büyü) | Mühür yok |
+| Sol el | Çekilişten **1 öz + 1 form + 1 mühür**; kalan 10 öz, 8 form, 4 mühür kilitli (craft çemberinde alternatif olarak durur) | — |
 | Sağ el | **Kör Pala**: ham yakın dövüş silahı (3'lü seri vuruş, taban hasar 10) | Öz aşılama, mühür taşıma, Öz Yükü, fırlatma — dört katman da kapalı |
 
-| İçerik | Başlangıçta açık | Nasıl açılır |
-|---|---:|---|
-| Öz | 1 (Ateş) | Diğer 11: run içinde sunak/pedestal ya da hub'da oyma |
-| Form | 2 (Ağır Gülle, İnce Mızrak) | Diğer 8: run içinde pedestal, forge, sunak |
-| Mühür | 0 | 6 mühür run içinde bulunur |
-| Eser / anlaşma | 0 | Run içinde (zaten böyle) |
-| Silah | Yalnız Kör Pala | Diğer 5 silah (Paslı Pala, Savaş Baltası, Kırık Mızrak, Zincirli Topuz, Kemik Orak, Taş Çekiç): kırıkla Silah Rafı'ndan ya da run içi pedestaldan |
+| İçerik | Başlangıçta açık | Kilitli görünen | Nasıl açılır |
+|---|---:|---:|---|
+| Öz | 2 (rastgele, ör. Ateş + Kemik) | 10 | Run içinde sunak/pedestal ya da hub'da oyma |
+| Form | 2 (rastgele, ör. Ağır Gülle + İnce Mızrak) | 8 | Run içinde pedestal, forge, sunak |
+| Mühür | 2 (rastgele, ör. Ağır Kütle + Sekme) | 4 | Run içinde bulunur |
+| Eser / anlaşma | 0 | — | Run içinde (zaten böyle) |
+| Silah | Yalnız Kör Pala | 5 | Paslı Pala, Savaş Baltası, Kırık Mızrak, Zincirli Topuz, Kemik Orak, Taş Çekiç: kırıkla Silah Rafı'ndan ya da run içi pedestaldan |
 
-- İlk run'ın ilk odaları bilerek sadedir: tek büyü, ham pala, tek öz.
-- Craft çemberi ilk açıldığında 12 özün 11'i, formların 8'i, mühürlerin 6'sı "KİLİTLİ" görünür; oyuncu neyi bulacağını görür.
+- **Uyum kuralı yok:** çekilen iki öz uyumlu olmak zorunda değil (ör. Ateş + Boşluk yan yana gelebilir). Uyumlu ve istisna çiftlerini oyuncu run içinde bulur; craft çemberi baştan "çözülmüş" bir ikili vermez, denemesi için iki ham öz verir.
+- **İlerledikçe rastgelelik azalır:** hub'daki 12 dilimin 2. oyması (4 kırık) o özü başlangıç havuzuna sabitler; oyuncu run başında hangi özle açacağını seçebilir hâle gelir. Oyun başı tamamen rastgele, oyun sonuna doğru seçtiğin özlerle açılır. (Eski "o özle run'a başlama hakkı" ifadesi bunu anlatır.)
+- **Yedek davranış (saf öz):** forma ya da mühüre eklenmemişse öz saf hâlde, düz bir küre (top) atar: taban hasar 10, düz uçuş, patlama yok. Bu her zaman yedek davranış olarak kalır.
+- İlk run'ın ilk odaları sadedir: 2 öz, 2 form, 2 mühür, ham pala.
+- Craft çemberi ilk açıldığında 12 özün 10'u, 10 formun 8'i, 6 mührün 4'ü "KİLİTLİ" görünür. "FORM" ve "MÜHÜR" yuvaları kilitli seçenekler için boş taş yuva olarak durur ("kilitli — run'da bulunur"); form seçilmemişse sol el kartı "SAF ÖZ" yazar.
+- Yeni bir form ya da mühür bulunduğunda sol el büyüsü ilk kez "biçim" kazanır; run'ın en açılış anı budur.
 - Mevcut başlangıç yüklemesi (Buz İnce Mızrak + Çekim, Ateş Ağır Gülle + Ağır Kütle, 3 öz, 6 form, 6 mühür) geçersizdir.
+- Kör Pala, Paslı Pala'nın başlangıç hâli değildir: ayrı 7. silahtır; Silah Rafı'nda Paslı Pala ayrıca açılır.
 
 ### 7b. Kor Kırığı kazanımı (run sonu)
 
@@ -368,7 +376,7 @@ Kaynak: `docs/gameplay/roguelite-progression.md` (`05b7db3`), A ve B maddeleri. 
 | Oyma | Bedel (kırık) | Etki | Uyandırdığı bedel |
 |---|---:|---|---|
 | 1 | 2 | O özün havuzuna yeni seçenek katar (o öze ait bir form ya da eser) | O özün düşmanı ya da elit sıfatı havuza girer |
-| 2 | 4 | O özle run'a başlama hakkı (başlangıç özü seçimi) | Aynı |
+| 2 | 4 | O özü başlangıç havuzuna sabitler; run başında o özle açmayı seçersin (rastgeleliği azaltır) | Aynı |
 | 3 | 7 | O özün kuralını değiştirir (ör. "Ateş artık seni de yakar ama hasarı iki katına çıkar") | Aynı |
 
 12 dilimin hepsi oyulunca Döngü 2 açılır.
@@ -385,7 +393,7 @@ Kaynak: `docs/gameplay/roguelite-progression.md` (`05b7db3`), A ve B maddeleri. 
 
 Açılmamış katmanlar craft panelinde silah kartında "kilitli — Eldiven Ocağı" diye görünür.
 
-**Silah Rafı:** diğer silahlar kırıkla (4–10 arası) ya da run içinde bulunarak açılır. Kör Pala baştan açık.
+**Silah Rafı:** 7 silah. Kör Pala (başlangıç silahı, ayrı 7. silah — Paslı Pala'nın başlangıç hâli değil) baştan açık; diğer 6'sı (Paslı Pala, Savaş Baltası, Kırık Mızrak, Zincirli Topuz, Kemik Orak, Taş Çekiç) kırıkla (4–10 arası) ya da run içinde bulunarak açılır.
 
 ### 7d. Run içi açılımlar (kalıcı değil, o run'a özel)
 
@@ -397,10 +405,83 @@ Açılmamış katmanlar craft panelinde silah kartında "kilitli — Eldiven Oca
 | Öğe | Nerede | Tür | Renk |
 |---|---|---|---|
 | Kilitli öz/form/mühür dilimi | Craft çemberi | Prosedürel: mevcut ikon `locked` #4f485c + üstünde asma kilit `icons/map/mark_lock.png` (24 px) | `locked` #4f485c |
+| Boş taş yuva + "kilitli — run'da bulunur" | Craft çemberi FORM/MÜHÜR yuvaları | Prosedürel: boş taş yuva + küçük asma kilit | `locked` #4f485c / `muted` #a79a9d |
+| "SAF ÖZ" etiketi | Sol el kartı (form seçilmemişse) | Prosedürel metin | `muted` #a79a9d |
 | "KİLİTLİ" etiketi | Craft çemberi dilim altı | Prosedürel metin | `muted` #a79a9d |
 | Oyma bedeli (2 / 4 / 7 kırık) | Hub 12 dilimli çember | Prosedürel: dilim altında kırık ikonu + sayı | `bronzeLight` #d8b184 |
 | Eldiven Ocağı katman satırı | Silah kartı | Prosedürel: 4 satır, açık olan `gold`, kapalı olan `locked` + "kilitli — Eldiven Ocağı" | `gold` / `locked` |
-| Silah Rafı yuvası | Hub | Prosedürel: 6 yuva, açık silahlar `icons/weapons/weapon_*.png`, kilitliler `locked` | `bronzeLight` / `locked` |
-| Kör Pala ikonu | Sağ el düğmesi, craft kartı | Mevcut silah ikonu setine eklenmeli: `icons/weapons/weapon_corneredBlade.png` (öneri ad) — §7a'daki başlangıç silahı | `bronzeLight` #d8b184 |
+| Silah Rafı yuvası | Hub | Prosedürel: 7 yuva (Kör Pala açık + 6 kilitli), açık silahlar `icons/weapons/weapon_*.png`, kilitliler `locked` | `bronzeLight` / `locked` |
+| Kör Pala ikonu | Sağ el düğmesi, craft kartı | İkon (yeni): `icons/weapons/weapon_korPala.png` — §7a'daki başlangıç silahı, 7. silah | `bronzeLight` #d8b184 |
 
-Not: Kör Pala için ikon henüz çizilmedi (ayrı iş).
+## 8. Roguelite içerikleri (onaylı C listesi — Arda 23:00)
+
+Kaynak: `roguelite-progression.md` (`3e48f40`) C maddesi. Arda 1 (Kor İzi) hariç hepsini onayladı; Kor İzi "çok güçlü olur" diye alınmadı ve bu spec'te yok. Önerilen uygulama sırası: 8a → 8b → 8c → 8d → 8e → 8f (notun sırası; numaralar nottaki C numaraları).
+
+### 8a. Hasarsız oda (C-2)
+
+| Öğe | Kural | Sayı |
+|---|---|---|
+| Koşul | Bir savaş odasını hiç can kaybetmeden bitirmek (elitin patlaması, tepkime noktası, asit havuzu dahil hiç hasar almamak) | Hasar = 0 |
+| Ödül | +1 altın rün; ayrıca Kor Kırığı şansı | +1 altın rün, %20 Kor Kırığı |
+| Sınır | Oda başına bir kez; boss odası ve Kanlı dal sayılmaz | — |
+| Risk–ödül | Canını korumak için ağır vuruştan (ve yakın dövüşten) kaçınmak zorunda kalırsın | — |
+
+Gösterge: oda bitişinde alt kenarda "HASARSIZ +1" etiketi (`gold` #ffd97d, 1,2 sn), altın rün ikonu; Kor Kırığı çıkarsa küçük kırık ikonu yanında. Ses: mevcut ödül çınlaması.
+
+### 8b. Boss sonrası üçlü pedestal (C-3)
+
+| Pedestal | İçerik | Sayı |
+|---|---|---|
+| 1 | Bir eser (rarity havuzundan) | 1 |
+| 2 | Bir mühür ya da form (eşit şans) | 1 |
+| 3 | "Kırık kesesi": Kor Kırığı | 3–5 kırık (öneri) |
+| Seçim | Hangisini alırsan diğer ikisi söner; pedestallar odanın içinde (room-plan §6 dili) | 1 seçim |
+
+Görsel: pedestal ikonları mevcut setten — eser `icons/pedestal/gift.png` (`gold`), mühür/form `icons/pedestal/gift.png` (`void` #a65eff), kırık kesesi `icons/pedestal/pact.png` (`bronzeLight` #d8b184). Seçilmeyenler söner (`locked` #4f485c).
+
+### 8c. Başlangıç armağanı (C-4)
+
+| Öğe | Kural | Sayı |
+|---|---|---|
+| Seçim | Her run başında hub'da 3 küçük armağandan biri seçilir | 3 seçenek, 1 seçim |
+| Örnek armağanlar | +10 can üst sınırı; 1 ekstra altın rün; bir ücretsiz forge | — |
+| Havuz | Oymalar armağan havuzunu büyütür (her yeni armağan oyma 1'in havuzuna girer) | — |
+| Yer | Ana Menü → Çember / run başlangıcı; pedestal dili | 3 pedestal |
+
+Görsel: 3 pedestal, üstünde `icons/pedestal/gift.png` (`gold`); seçim halesi `gold`, diğerleri söner.
+
+### 8d. Döngü ile açılan içerik (C-5)
+
+| Döngü | Yeni içerik | Sayı |
+|---|---|---|
+| Döngü 2 | 3 yeni düşman türü + 2 yeni elit sıfatı | 3 düşman, 2 sıfat |
+| Döngü 3 | Boss 3. fazı + yeni biyom | 1 faz, 1 biyom |
+
+- Döngü 2, 12 dilimin hepsi oyulunca açılır (§7c). Yeni içerik önceki döngülerin havuzuna eklenir, onların yerine geçmez.
+- Yeni düşman türleri, elit sıfatları ve boss 3. fazının sayıları bu spec'te yok; Arda/Ordis onaylayınca ayrı madde olarak buraya eklenir (ör. düşman başına can/hız/hasar/özel yetenek, sıfat başına çarpan, faz 3 tetiği ve deseni). Biyom: mevcut 6 temaya (`rooms.ts` `FLOOR_THEMES`) 7. tema eklenir.
+
+### 8e. Kanlı dal (C-6)
+
+| Öğe | Kural | Sayı |
+|---|---|---|
+| Tetik | Oda temizlendikten sonra bir kez daha "kanlı dal" açılabilir; istersen kapıdan çıkıp gidersin | Oda başına 1 kez |
+| İkinci dalga | Aynı odada güçlendirilmiş ikinci dalga: aynı düşman havuzu | Can +%50, sayı +2 |
+| Ödül | İkinci dalga bitince altın rün | +2 altın rün |
+| Sınır | Boss odası, Sunak/Bedel/Ocak gibi savaş dışı odalar ve zaten kanlı dal açılmış oda hariç; ikinci dalgada Hasarsız oda sayılmaz | — |
+
+Gösterge: oda temizlenince kapı yanında kırmızı `blood` #d92638 bir "kanlı dal" işareti belirir (dokununca başlar, 1,5 sn içinde düşmanlar doğar); dalga sırasında ekran kenarında ince kırmızı çerçeve. Ses: düşük bir uğultu + mevcut dalga başlangıç sesi.
+
+### 8f. Günlük tohum (C-7)
+
+| Öğe | Kural | Sayı |
+|---|---|---|
+| Tohum | Günün tarihinden türeyen sabit bir tohum (ör. YYYYMMDD); aynı tohumla herkes aynı haritayı, aynı başlangıç çekilişini ve aynı ödülleri oynar | Günde 1 tohum |
+| Sunucu | Yok; tohum cihazda gösterilir ve elle de girilebilir (özel tohumla serbest oyun) | — |
+| Hedef | Kendi en iyi katını kırmak; cihazda "en iyi: K4" gibi küçük bir satır | 1 rekor |
+| Kayıt | Günlük tohumda Kor Kırığı kazanımı normal kuralla aynı mı, yoksa kapalı mı: Arda/Ordis karar vermeli (öneri: normal, kırıklar hesaba yazılır; rekor ayrı tutulur) | — |
+
+Görsel: Ana Menü / run başlangıcında küçük tohum satırı (`muted` #a79a9d, `bronzeLight` kopyala düğmesi); tarih gün değişince tohum otomatik yenilenir. Ses yok.
+
+### 8g. Görsel ihtiyaçlar (§8 için)
+
+Hepsi mevcut ikonlarla prosedürel: pedestal (`gift.png`, `pact.png`, `refuse.png`), altın rün/kor kırığı sayaçları, "HASARSIZ +1" ve "DOMİNO ×N" aynı alt kenar etiket dili. Yeni ikon dosyası gerekmez. Döngü 2'nin yeni düşman/elitleri ve Döngü 3 biyomu onaylanınca ikonları ayrı iş.
