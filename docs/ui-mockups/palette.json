@@ -1,0 +1,52 @@
+{
+  "base": {
+    "bg": "#0b090e",
+    "bgDeep": "#050406",
+    "stageCenter": "#2c2024",
+    "stageMid": "#171117",
+    "stageEdge": "#0a080c",
+    "panel": "#141018",
+    "panel2": "#1b1520",
+    "ink": "#f0e9dd",
+    "muted": "#a79a9d",
+    "line": "rgba(196,154,104,0.28)"
+  },
+  "metal": {
+    "bronze": "#a47c53",
+    "bronzeLight": "#d8b184",
+    "gold": "#ffd97d",
+    "ember": "#ffb36e"
+  },
+  "states": {
+    "hpLow": "#8c1f2b",
+    "hpHigh": "#e04945",
+    "bossLow": "#7e2c1c",
+    "bossHigh": "#ff7a33",
+    "armorLow": "#5f6d78",
+    "armorHigh": "#c9d7df",
+    "exception": "#ff7f3f",
+    "exceptionSoft": "#ffad6a",
+    "neighbor": "#7ad4ff",
+    "compatible": "#66bfe8",
+    "incompatible": "#ff8c7c",
+    "locked": "#4f485c"
+  },
+  "essences": {
+    "light": "#ffd97d",
+    "fire": "#ff6429",
+    "stone": "#c48f5a",
+    "lightning": "#78d5ff",
+    "wind": "#a8f0c6",
+    "water": "#3b9eff",
+    "blood": "#d92638",
+    "acid": "#8ef02c",
+    "bone": "#d4ccb8",
+    "void": "#a65eff",
+    "frost": "#5ef2ff",
+    "time": "#e6b8ff"
+  },
+  "icons": {
+    "tint": "#f4ecdf",
+    "note": "Tek renk silüet; Unity'de Image.color ile öz rengine boyanabilir. Form/mühür ikonları nötr krem tonundadır."
+  }
+}

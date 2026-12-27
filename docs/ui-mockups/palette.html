@@ -1,0 +1,42 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>Hexwrath — Palet ve İkon Seti</title>
+<style>
+body{margin:0;background:#0b090e;color:#f0e9dd;font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;padding:28px 34px}
+h1{font-size:20px;letter-spacing:.22em;color:#ffd97d;margin:0 0 4px}
+h2{font-size:11px;letter-spacing:.2em;color:#d8b184;margin:26px 0 10px;text-transform:uppercase}
+p.sub{margin:0;color:#a79a9d;font-size:12px}
+.sw{display:grid;grid-template-columns:repeat(6,1fr);gap:10px}
+.sw div{border:1px solid rgba(196,154,104,.28);border-radius:10px;overflow:hidden;background:#141018}
+.sw i{display:block;height:52px}
+.sw b{display:block;padding:7px 9px 1px;font-size:11px;font-weight:700}
+.sw span{display:block;padding:0 9px 8px;font-size:10px;color:#a79a9d;font-family:ui-monospace,monospace}
+.icons{display:grid;grid-template-columns:repeat(7,1fr);gap:10px}
+.ic{border:1px solid rgba(196,154,104,.22);border-radius:10px;background:#141018;padding:8px 6px 6px;text-align:center}
+.ic img{width:84px;height:84px;display:block;margin:0 auto;filter:none}
+.ic small{display:block;font-size:9px;color:#c9bbb3;margin-top:4px;letter-spacing:.04em}
+.ic code{display:block;font-size:8px;color:#7d7078;margin-top:2px}
+.ic.ess img{filter:drop-shadow(0 0 8px currentColor)}
+.ic.ess{border-color:color-mix(in srgb,currentColor 45%,#141018)}
+</style></head><body>
+<h1>HEXWRATH · PALET &amp; İKON SETİ</h1>
+<p class="sub">Karanlık taş + rün ışığı. Renkler öz dairenin gerçek sırasına göre; ikonlar 128×128 şeffaf PNG, tek renk silüet.</p>
+<h2>Temel yüzeyler ve metal</h2><div class="sw" id="base"></div>
+<h2>Durum renkleri</h2><div class="sw" id="states"></div>
+<h2>12 Öz — saat 12:00'den itibaren (ikonlar öz rengiyle boyanmış örnek)</h2><div class="icons" id="ess"></div>
+<h2>10 Form</h2><div class="icons" id="forms"></div>
+<h2>6 Mühür</h2><div class="icons" id="seals"></div>
+<script>
+const PALETTE={"base": {"bg": "#0b090e", "bgDeep": "#050406", "stageCenter": "#2c2024", "stageMid": "#171117", "stageEdge": "#0a080c", "panel": "#141018", "panel2": "#1b1520", "ink": "#f0e9dd", "muted": "#a79a9d", "line": "rgba(196,154,104,0.28)"}, "metal": {"bronze": "#a47c53", "bronzeLight": "#d8b184", "gold": "#ffd97d", "ember": "#ffb36e"}, "states": {"hpLow": "#8c1f2b", "hpHigh": "#e04945", "bossLow": "#7e2c1c", "bossHigh": "#ff7a33", "armorLow": "#5f6d78", "armorHigh": "#c9d7df", "exception": "#ff7f3f", "exceptionSoft": "#ffad6a", "neighbor": "#7ad4ff", "compatible": "#66bfe8", "incompatible": "#ff8c7c", "locked": "#4f485c"}, "essences": {"light": "#ffd97d", "fire": "#ff6429", "stone": "#c48f5a", "lightning": "#78d5ff", "wind": "#a8f0c6", "water": "#3b9eff", "blood": "#d92638", "acid": "#8ef02c", "bone": "#d4ccb8", "void": "#a65eff", "frost": "#5ef2ff", "time": "#e6b8ff"}, "icons": {"tint": "#f4ecdf", "note": "Tek renk silüet; Unity'de Image.color ile öz rengine boyanabilir. Form/mühür ikonları nötr krem tonundadır."}};
+const P=PALETTE;
+const add=(id,obj,map={})=>{const el=document.getElementById(id);for(const[k,v]of Object.entries(obj)){if(typeof v!=='string'||!v.startsWith('#'))continue;const d=document.createElement('div');d.innerHTML=`<i style="background:${v}"></i><b>${map[k]||k}</b><span>${v}</span>`;el.appendChild(d)}};
+add('base',{...P.base,...P.metal},{bg:'bg',bgDeep:'bgDeep',stageCenter:'stageCenter',stageMid:'stageMid',stageEdge:'stageEdge',panel:'panel',panel2:'panel2',ink:'ink',muted:'muted',bronze:'bronze',bronzeLight:'bronzeLight',gold:'gold',ember:'ember'});
+add('states',P.states,{hpLow:'hpLow',hpHigh:'hpHigh',bossLow:'bossLow',bossHigh:'bossHigh',armorLow:'armorLow',armorHigh:'armorHigh',exception:'exception',exceptionSoft:'exceptionSoft',neighbor:'neighbor',compatible:'compatible',incompatible:'incompatible',locked:'locked'});
+const ESS=[['light','Işık'],['fire','Ateş'],['stone','Kaya'],['lightning','Yıldırım'],['wind','Rüzgar'],['water','Su'],['blood','Kan'],['acid','Asit'],['bone','Kemik'],['void','Boşluk'],['frost','Buz'],['time','Zaman']];
+const FORMS=[['heavyOrb','Ağır Gülle'],['thinSpear','İnce Mızrak'],['shockwave','Şok Dalgası'],['heavyFist','Ağır Yumruk'],['cleaveScythe','Ruh Tırpanı'],['totem','Rün Totemi'],['vortex','Girdap Küresi'],['chain','Zincir'],['groundSlam','Yere Çakılan Çekiç'],['flail','Zincirli Gürz']];
+const SEALS=[['heavyMass','Ağır Kütle'],['gravityPull','Çekim'],['ricochet','Sekme'],['echoDelay','Gecikme'],['split','Bölünme'],['linkChain','Zincirleme']];
+const card=(parent,file,name,id,color,isEss)=>{const d=document.createElement('div');d.className='ic'+(isEss?' ess':'');if(color)d.style.color=color;d.innerHTML=`<img src="icons/${file}" alt="${name}"><small>${name}</small><code>${id}</code>`;parent.appendChild(d)};
+ESS.forEach(([k,n])=>card(document.getElementById('ess'),'essence_'+k+'.png',n,k,P.essences[k],true));
+FORMS.forEach(([k,n])=>card(document.getElementById('forms'),'form_'+k+'.png',n,k));
+SEALS.forEach(([k,n])=>card(document.getElementById('seals'),'form_'+k+'.png',n,k));
+</script>
+
+</body></html>
