@@ -44,3 +44,32 @@ Bu turda web prototipinin tamamı Unity'ye taşındı ve oynanabilir taban yapı
 - Düşman ve oyuncu için iskelet/animasyon, saldırı pozları ve ölüm animasyonları.
 - Biyomlara özgü prop, ışık ve parçacık farkları; büyü VFX mesh'leri.
 - Tam daire (öz çarkı) arayüzü, run sonu ekranı, meta ilerleme.
+
+---
+
+# Gece cilası — 27 Aralık 19:54 → 28 Aralık 07:00 (web'in ötesi)
+
+Amaç: web prototipinin çok ötesine geçmek — görsel dil, his, ses imzaları, tam ekranlar, Android kimliği. Her adım: Linux derle → `-hexshot` ile görüntü → `Docs/overnight/` yenile → commit + push.
+
+| Commit | Ne |
+| --- | --- |
+| `5df319d` | Ekip varlıkları (ses, doku, ikon) bağlandı; Büyü Çemberi ekranı mockup'a göre yeniden yazıldı (`UI/CraftWheelUi.cs`) |
+| `3f17256` / `e4251c7` / `223c371` | (docs) Run sonu, başlangıç/duraklatma mockup'ları + ölçü notu; uygulama kimliği |
+| `e097b42` / `b7e5dcc` | (docs) HEXWRATH yazı markası geometrik vektör harflerle; splash başlığı logo ile aynı |
+| `85e66dc` | Başlangıç ekranı + duraklatma menüsü (`UI/MenuScreens.cs`, `UI/UiTheme.cs`): HEXWRATH başlığı, OYNA/DEVAM ET + kayıt satırı, SES anahtarı; DURAKLATILDI paneli, kalıcı EFEKT/AMBİYANS sürgüleri, SESSİZ, ESC yönlendirmesi; run sonu karo renkleri |
+| `b4c93c4` | Android marka bağlantısı: adaptive ikon (ön/arka/tek renk, 432), açılış ekranı (yatay + dikey, #0b090e, ScaleToFit), logo; `Editor/BrandingSetup.cs` |
+| `c34106c` | Birinci şahıs eldiven viewmodel'i (`Gameplay/ViewmodelRig.cs`): koyu bazalt eldiven + bronz plakalar, sırt/bilek rünleri öz rengiyle parlar, ViewModel katmanı, parmak dinlenme kıvrımı |
+| `8671035` | Düşman görselleri: çekirdek renginde parlayan yüz siperi, bronz kaş bandı, kuşak, çekirdek yuvası |
+| `1ee59b2` | HUD tek tema (mühür taşı düğmeler, taş plaka çipler, çerçeveli CAN barı), el etiketleri sığdı, arena karartıldı, rünler + siperler öne çıktı |
+
+## 22:00 geri bildirimi — ayrıntılar (`1ee59b2`)
+- **`UI/TouchControls.cs`**: `BuildSealStone` = dış hale + 12 çentikli bronz halka + taş disk + oyulmuş çizgi + öz rengi iç parıltı + saydam dokunma alanı. SOL/SAĞ EL ve BLOK/ATILMA artık mühür taşı; savunma taşının adı `DefenseButton` (PlayMode testi bunu arıyor). `HandGlow` (alfa 0.62) ve `HandAura` (0.34) öz renginden türetilir; HUD bekleme süresinde söndürür. Joystick: bronz halka, taş topuz, 4 elmas işaret. AL taşı aynı dilde. `BuildPlaque`: taş plaka + bronz çerçeve + alt rün kuşağı + altın elmas; FORM/ÖZ/MÜHÜR ve köşe düğmeleri buna geçti, üst sağ sıranın altına `CornerBand` rün kuşağı.
+- **`UI/HudController.cs`**: CAN barı bronz çerçeve + koyu yuva + dolgu + üst parlama (`hpShine`) + %25 çentikleri + uçta altın kıvılcım (`hpEdge`). El etiketleri 226 px genişlik / 16 punto / y 86 → kendi taşının altına sığar, çakışma bitti. Parıltı ve hale bekleme süresinde sönümlenir.
+- **`Gameplay/ArenaBuilder.cs`**: merkezdeki bronz RitualRing koyu taş kaideye dönüştü (mangal ışığındaki büyük turuncu leke gitti); mangal ışığı 22→10, menzil 13→8.5; sunak ışığı 16→9, menzil 10→7.
+- **`Rendering/ArenaVisuals.cs`**: `RitualRing*` artık Floor slotu (tint 0.40, smooth 0.14), zemin 0.58/0.20; rün bandı emisyonu 1.9→2.4 (nabız 3.4±1.0), zemin rün çemberi nabzı 0.95±0.24.
+- **`Enemies/EnemyRagdoll.cs`**: `VisorMaterial` — siper tonu korunur (hue×1.45 emisyon), koşucu camgöbeği, dev turuncu; karanlıkta okunur.
+- **Testler**: EditMode 20/20, PlayMode 30/30. Derleme: BuildAll temiz.
+
+## Sonraki adımlar (gece devam)
+- Arayüz geçişleri (ekran açılış/kapanış animasyonları), çarpma VFX'leri, kamera hissi, ses imzaları.
+- Her kilometre taşında Linux derle + görüntü + `Docs/overnight/` + commit/push; en sonda yeni Android APK.
