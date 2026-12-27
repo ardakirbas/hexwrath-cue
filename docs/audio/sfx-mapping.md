@@ -194,3 +194,48 @@ Notlar:
 - **Hub:** `amb_hub_loop`, `ArenaVisuals` dışında hub sahnesinde ayrı bir AudioSource ile (loop, 0.45) çalmalı.
 - **Sting'ler:** döngü değil; ilk ve son örnek 0, kısa sönümlü. Ambiyans/müziğin üstünde okunsun diye tepe −6 dBFS (SFX −3 dBFS'in altında). Ölüm stingi `death_1` SFX'inden hemen sonra (~0.6 sn gecikmeyle) ya da ölüm ekranıyla eşzamanlı çalınabilir; ikisi birlikte tepe −2.6 dBFS'i geçmez.
 - **Dosya boyutu:** 11 dosya toplam ~7 MB (14 sn'lik katedral 1.2 MB). Mobilde sorun değil; daha da küçültmek gerekirse 32 kHz mono'ya düşülebilir ama gerek yok.
+
+## Arayüz + boss/temel düşman telegrafları (ee197d8)
+
+12 dosya, 44.1 kHz mono PCM16, tepe −3.00 dBFS, ilk/son örnek 0. Sentez; taş-bronz dili, parlak transient yok.
+
+### A) Arayüz sesleri (5)
+
+| Dosya | Süre | RMS | Önerilen ses | Nerede çalmalı |
+|---|---|---|---|---|
+| `ui_click_1` | 0.08 sn | −16.6 | 0.55 | Menüde her dokunuş: düğme, kart seçimi, ikon (taş tık + kısa bronz ping) |
+| `ui_tab_1` | 0.15 sn | −17.4 | 0.55 | Sekme/panel geçişi (Çember, Koleksiyon, Ayarlar) |
+| `ui_buy_1` | 0.50 sn | −17.3 | 0.60 | Oyma, katman açma, silah satın alma onayı (bronz halka 392/588/880 Hz + kısa rün pırıltısı) |
+| `ui_error_1` | 0.20 sn | −15.8 | 0.60 | Yetersiz kırık / yapılamaz işlem (iki kuru boğuk ret tıkı, 0 ve 95 ms) |
+| `ui_hub_open_1` | 0.90 sn | −12.7 | 0.65 | Çember'e giriş: taş uğultusu + uzak D4 çan (293.66 Hz); `amb_hub_loop`'un hemen önüne, döngü başlarken çalar |
+
+### B) Boss ve temel düşman telegrafları (7 yeni dosya)
+
+| Dosya | Süre | RMS | Tür / an | Nerede çalmalı |
+|---|---|---|---|---|
+| `boss_ash_guard_shield_1` | 0.90 sn | −14.9 | Kül Muhafızı — kalkanı yere vurma telegrafı | `BossSlam`/kalkan indirme animasyonunun başlangıcı (sub tokmak + kül savrulması, metalik tık yok) |
+| `boss_ash_guard_charge_1` | 0.80 sn | −16.9 | Kül Muhafızı — şarj koşusu öncesi hırıltı | Şarj state'e girmeden ~0.8 sn önce |
+| `boss_colossus_windup_1` | 1.20 sn | −18.9 | Asit Kolosu — ağır slam öncesi derin nefes + kabarcık | Slam telegraph penceresi (`EnemyAI.cs:385` BossSlam öncesi) |
+| `boss_time_lord_blink_1` | 0.50 sn | −17.9 | Zaman Hükümdarı — kaybolma/belirme (ters çan, 0.45 sn'de kesilir) | Blink öncesi ve varış anı (iki kez, ikincisi 1.1 pitch) |
+| `boss_time_lord_cast_1` | 1.00 sn | −12.2 | Zaman Hükümdarı — zaman yavaşlatma başlangıcı | Yavaşlatma alanı açılmadan önce; yavaşlayan tremolo |
+| `enemy_runner_telegraph_1` | 0.35 sn | −18.5 | Koşucu — kısa hışırtı + pençe | Koşucu hamle öncesi (mevcut `weapon_swing_1` 1.2'ye alternatif) |
+| `enemy_shade_fade_1` | 0.60 sn | −17.4 | Gölge — solma | Gölge kaybolurken / belirirken |
+
+### C) Yeni dosya açmadan mevcut sesle karşılananlar (Ordis onayı)
+
+| İhtiyaç | Çözüm | Not |
+|---|---|---|
+| `ui_carve_reveal_1` (oyma uyandırma) | `carve_1` hemen ardından `rune_pickup_1` 1.15 pitch | Taş çatlama + altın toz açığa çıkışı; iki dosya üst üste, yeni dosya yok |
+| `boss_colossus_roar_1` | `BossRoar` sentezi + `enemy_spit_1` 0.7 pitch | Kükreme zaten sentezde var, asit dokusu eklenir |
+| `enemy_hunter_aim_1` | `arbalest_aim_1` 1.25 pitch (~0.88 sn) | Avcı yayı; arbaletçinin 1.1 sn'lik kurulumundan daha kısa ve tiz |
+| `enemy_brute_swing_1` | `weapon_hammer_swing_1` 0.8 pitch | Ağır savurma; dev için kalın hava kesme |
+| `enemy_acid_spit_1` | `enemy_spit_1` (mevcut) | Tükürme öncesi/sırası için zaten var; öncesi istersen `enemy_fuse_1` 1.2 kısa |
+
+### D) Yeni SfxId önerisi (Unity)
+
+`UiClick`, `UiTab`, `UiBuy`, `UiError`, `UiHubOpen`, `BossAshGuardShield`, `BossAshGuardCharge`, `BossColossusWindup`, `BossTimeLordBlink`, `BossTimeLordCast`, `EnemyRunnerTelegraph`, `EnemyShadeFade`. `SfxSynth.Recorded` sözlüğüne dosya adıyla bağlanır; `SfxSynth.Build`'e case eklenmesi gerekmez (Recorded yolu sentezi atlar), `PortDataTests` yeni id'ler için `BuildSamples` çağırdığından `Build`'de `default` dalı boş dönerse test kırılır — bu yüzden yeni id'ler için `Build`'de kısa bir `case` (mevcut bir dalın kopyası) eklemek güvenli.
+
+Notlar:
+- `ui_hub_open_1` içindeki D4 çan, `amb_hub_loop`'taki 4.2 sn'deki D4 çanla aynı perde ve kısmi oranlarında yazıldı; `ui_hub_open_1` bittiği anda `amb_hub_loop` başlatılırsa geçiş dikişsiz duyulur.
+- Arayüz sesleri düşük RMS'li olduğundan (kısa, yumuşak transient) önerilen ses 0.55–0.65; SFX'lerin −3 dBFS tepesinin altında kalır.
+- `boss_time_lord_blink_1` sonunda 0.05 sn sessizlik var (ters çan zarfı 0.45 sn'de kesiliyor); belirme anında çalınırsa 0.05 sn'lik "kayboluş" boşluğu verir.
