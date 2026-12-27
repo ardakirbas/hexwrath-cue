@@ -2,7 +2,7 @@
 
 Sayılar web prototipinden okundu (`web-prototype/src/game/ragdoll.ts`, `engine.ts`, `rooms.ts`, `data.ts`).
 Taban: oyuncu 100 can; hasar ölçeği yoksa sabit. "Kat" = floor, "döngü" = loop. Yeni içerik mevcutlarla çakışmayacak
-şekilde seçildi; kod adları parantez içinde.
+şekilde seçildi; kod adları parantez içinde. §6, Arda'nın 27 Aralık 22:50'de onayladığı mekaniklerin (`mechanics-addendum.md`, son hâl) sayılarıdır; çift el füzyonu rafa kalktı.
 
 ## 1. Sekiz yeni düşman
 
@@ -98,7 +98,7 @@ Rarity: Sıradan (gizli odada sık), Nadir (gizli odada 2/3), Efsanevi (yalnız 
 | **Çift Yön** (`twinPath`) | Büyü iki yana çatallanır: ikinci kopya nişan yönünün ±18° yanına gider, yarı güçle vurur. Bölünme (çarpınca 3 parça) ile birlikte kullanılabilir | İkinci kopya %50 hasar, %50 savurma |
 
 Yeni mühürlerin ustalık etkisi (mevcut desenle): Şok Halkası +0,5 m yarıçap / seviye; Çift Yön +%8 ikinci kopya hasarı / seviye.
-Mühür halkası ikonu: Şok Halkası → halkada 3 eş merkezli yay; Çift Yön → halkadan çıkan Y çatalı (iki ok).
+Mühür halkası ikonu: Şok Halkası → `icons/sigils/seal_shockRing.png` (halkanın alt yarısında 3 eş merkezli yay + tepede çarpma elması); Çift Yön → `icons/sigils/seal_twinWay.png` (tepede iki yana çatallanan iki ok, altta iki nokta).
 
 ### 4d. Yeni imza kombinasyonları (3; öz + form)
 
@@ -137,3 +137,188 @@ Hasar ölçeği: `1 + (kat−1)×0,05`; hız ölçeği: `min(1,15, 1 + (kat−1)
 İlk boss adil olsun diye: K1 Muhafızı 360 can + 225 zırh (toplam etkili ~660 hasar); başlangıç eli (Buz Mızrağı + Ateş
 Güllesi) saniyede ~35–40 hasar verir → zırh kırılana kadar ~18 sn, toplam dövüş 60–90 sn. Faz 2 K1'de kapalıdır
 (ilk boss'ta yalnız öfke vardır); faz 2 K4'ten itibaren açılır. Boss odasında başlangıçta 2 can kristali (her biri +20 can) bulunur.
+
+## 6. Onaylanan mekanikler (Arda, 27 Aralık 22:50 — son hâl)
+
+Kaynak: `docs/gameplay/mechanics-addendum.md` (`757d8b1`). Bu bölüm §1–§5'in üstüne biner; oradaki can, hasar, elit ve boss 2. faz sayıları geçerli kalır. Kod adları ekteki gibi.
+**Çift el füzyonu rafa kalktı (uygulanmaz).** Ekte silinmedi ki sonra dönülebilsin; bu spec'e kural olarak girmedi. `icons/bond.png` de yalnız o madde içindi, kullanılmıyor.
+
+Yürürlükte olanlar: 2 ortam tepkimeleri, 3 ragdoll domino, 4 parry + zayıflık penceresi, 5 Bedel odaları gerçek bahis, 6 Daireyi Kır → çarpıklaşma, 7 Daireyi Sen Çiz (kalıcı açılım), 8 Silah Kuşanma.
+
+### 6a. Ortam tepkimeleri (ek §2)
+
+Her savaş odasında biyoma göre 1–3 tepkime noktası doğar. Bir öz büyüsü (ya da öz aşılamalı silah vuruşu) noktaya değince tetiklenir. Noktalar kendisi hasar vermez, oyuncuya ve düşmana aynı davranır.
+
+| Nokta | Biyom | Tetikleyen | Sonuç | Sayı |
+|---|---|---|---|---|
+| Su birikintisi | Su, Kırağı | Buz | Buz zemin: düşmanlar yavaşlar, ragdoll'lar kayar (domino mesafesi uzar) | 4 sn, %40 yavaş |
+| | | Şimşek | Elektrik alanı | 3 m yarıçap, 1,5 sn, 12 hasar/sn |
+| | | Ateş | Buhar bulutu: içindeki düşmanların isabeti düşer | 2 sn, isabet −%30 |
+| Yağ lekesi | Ateş, Kül | Ateş | Yanan alan | 2,5 m, 4 sn, 10 hasar/sn |
+| | | Rüzgâr | Leke sürüklenir, yolundakileri de tutuşturur | 5 m |
+| Mantar yatağı | Küf, Asit | Asit | Spor bulutu: yavaş + hasar | 3 sn, %25 yavaş, 4 hasar/sn |
+| | | Ateş | Patlama + savurma (domino zinciri başlatır) | 2 m, 20 hasar |
+| Kırık rün taşı | Her biyom (nadir) | Herhangi bir öz | O özün renginde parlar, çevresindekilere o özün etkisini verir | 3 sn, 2,5 m |
+
+Görsel/ses: noktalar zeminde ıslak parlaklık / yağ lekesi / mantar halkası; tetiklenince öz renginde kısa parlama. Ses mevcut öz sesleri + patlamalarda `enemy_explode_1` düşük sesle.
+
+### 6b. Ragdoll domino bonusu (ek §3)
+
+| Öğe | Kural | Sayı |
+|---|---|---|
+| Domino | Ağır hasar ya da patlamayla savrulan gövde (ragdoll aktifken) başka düşmana çarparsa | Çarpan hız ≥ 4 m/s |
+| Hasar | Savurma hızıyla orantılı | Taban 8, en çok 40 |
+| Sersemleme | Çarpılan hedef | 0,6 sn |
+| Zincir | Domino ile sersemleyen düşman da ≥ 4 m/s ile bir başkasına çarparsa sürer | Hasar her halkada ×0,8 |
+| Gösterge | Küçük bronz noktalar | 1–5 |
+| Ödül (3+) | Aynı savurmada 3+ düşman devrilirse "DOMİNO ×N" etiketi (bronz, alt kenar) + oda için +1 altın rün (en çok 2 kez) + kısa sarsıntı | 3+, oda başına 2 |
+| Ödül (5+) | Ayrıca Kor Kırığı şansı | %25 |
+| Patlayanlar | Rün Fıçısı, Kırağı Kristali, Şişkin zinciri başlatabilir; kendi patlamaları sayılmaz | Sonsuz döngü yok |
+
+Ses: mevcut çarpma sesleri yeterli.
+
+### 6c. Parry zaman yavaşlaması + zayıflık penceresi (ek §4)
+
+| Öğe | Kural | Sayı |
+|---|---|---|
+| Zaman yavaşlaması | Başarılı parry (kalkan kırma ya da mermi geri çevirme) sonrası gerçek zamanlı; hitstop'tan ayrı (hitstop düşmanı dondurur, bu tüm dünyayı yavaşlatır) | 0,45 sn; `Time.timeScale` 1 → 0,35 → 1; giriş 0,05 sn, çıkış 0,15 sn |
+| Ses | Yavaşlamada ton hafif düşer | Pitch 0,9 |
+| Zayıflık penceresi | Parry yapılan düşman: alınan hasar ×1,4, zırhı sayılmaz, hareketi %30 yavaşlar | 2,5 sn |
+| Mermi iadesi | Geri çevrilen mermi daha hızlı döner, zayıflık penceresi kadar hasar verir | ×1,5 hız |
+| Elit | Zayıflık penceresi kısalır | 1,5 sn |
+| Boss | Parry yalnız mermi/alan saldırılarında tetiklenir; doğrudan vuruşta tetiklenmez | — |
+| Üst üste binme | Art arda parry'de süre birikmez, en sonuncusu geçerli | — |
+
+HUD: parry düğmesi başarıda altın halkayla dolar, başarısızda kırmızı kısa sönme. Zayıflık, düşmanın can çubuğunun altında ince altın çizgi.
+Denge: zayıflık penceresi zırhı devre dışı bıraktığı için boss 2. fazındaki zayıflık penceresiyle (§3) aynı dili konuşur; ikisi aynı anda açıksa çarpanlar çarpılmaz, boss penceresi geçerlidir.
+
+### 6d. Bedel odaları gerçek bahis (ek §5)
+
+Bedel (Deal) odası güvenli dükkân değil, açık kumar masası. Odada 2–3 anlaşma pedestalı + 1 "Reddet" pedestalı durur; pedestala dokunmak seçimdir, ayrı menü yok.
+
+| Öğe | Kural | Sayı |
+|---|---|---|
+| Pedestallar | 2–3 anlaşma + 1 Reddet; hepsi odanın içinde | 3–4 pedestal |
+| Bedel | Somut ve pedestalda yazılı: can üst sınırının bir kısmı, kor, bir eser ya da sol el büyüsünün bir parçası (ör. form kademesi) | Can üst sınırının %20–30'u |
+| Ödül | Kesin değil; pedestalda üç sonuç dilimi ve oranları görünür ("mühür zarı" atılır) | Örnek: zayıf %15 / orta %50 / büyük %35 |
+| Kabul | Zar atılır, sonuç kısa bir yazıyla açıklanır; **bedel anında alınır** | — |
+| Ret | Hiçbir şey kaybedilmez ama o odadaki diğer pedestallar söner (tek seçim hakkı) | — |
+| Süregelen anlaşmalar | Anlaşmalar run boyunca bedelini her oda tahsil eder (ör. Taş Yemin: her oda girişi %5 can, karşılığında zırh +3) | Her oda |
+| Görsel | Pedestal tepesinde `icons/pedestal/pact.png` (anlaşma) ve `refuse.png` (ret), tür rengiyle; kabul sonrası pedestal söner | `blood` #d92638 / `muted` #a79a9d |
+
+§4b'deki üç yeni anlaşmanın süregelen bedeli (ekte yalnız Taş Yemin örnek verildi, diğer ikisi bu spec için öneri):
+| Anlaşma | Her oda girişi bedel | Güç (her oda) |
+|---|---|---|
+| TAŞ YEMİN | −%5 can (ekteki örnek) | Zırh +3; ayrıca §4b: savurma +%40, duvar hasarı +%30 |
+| İKİ YÜZLÜ MÜHÜR | −2 kor | Tüm mühür etkileri +%30; bekleme ×1,15 (§4b) |
+| AÇGÖZLÜ KOR | Düşman canı +%15 (süregelen) | Kor +%40, ocak −%15 (§4b) |
+
+### 6e. Daireyi Kır → çarpıklaşma (ek §6)
+
+Craft çemberinin ortasındaki "Daireyi Kır": yasak güçten bir şey alınır (kilitli bir öz açılır ya da mühür yuvası +1), karşılığında çarpıklaşma kazanılır. Yalnız craft panelinden, run dışı ve güvenli odada yapılır; geri alınamaz.
+
+| Çarpıklaşma | Etki | Sayı |
+|---|---|---|
+| 1 | Bazı düşmanlar rastgele o özle doğar (ör. Ateş aşılı Koşucu, ekstra yanma hasarı) | — |
+| 2 | El mühürleri ara sıra ters çalışır; ayrıca oda başına +1 düşman | %15 ihtimalle mühür etkisi 2 sn ertelenir |
+| 3 | Çember çatlar: boss'un 2. fazı K1'de bile açılır, boss bir çarpık elit sıfatıyla gelir | Faz 2 K1'de |
+
+Görsel: çarpıklaşma arttıkça craft çemberinde ve HUD'daki daire ambleminde çatlaklar (`exception` #ff7f3f), arena duvarlarında ince çatlaklar. Prosedürel, yeni ikon yok.
+
+### 6f. Daireyi Sen Çiz — kalıcı açılım (ek §7)
+
+Koşu sonunda (ölünce bile) derine indikçe artan Kor Kırığı düşer. Hub'daki taş çemberin 12 dilimi var, her dilim bir özün kalıcı izi; bir dilim 3 kez oyulabilir.
+
+| Oyma | Etki |
+|---|---|
+| 1 | Havuza yeni seçenek katar (o öze ait bir form, mühür ya da eser) |
+| 2 | Koşu başına o özle başlama seçimi verir |
+| 3 | Kuralı değiştirir (ör. "Ateş artık seni de yakar ama hasarı iki katına çıkar") |
+
+Her oyma kendi bedelini uyandırır: o özün düşmanı ya da elit sıfatı havuza girer. Çember tamamlanınca (12 dilim × 3 oyma) Döngü 2 açılır.
+Görsel: hub'daki 12 dilimli çemberde oyulmuş dilimler öz rengiyle yanar, oyulmamışlar koyu taş kalır; oyma sırasında bronz çekiç sesi + kıvılcım. Prosedürel, yeni ikon yok.
+
+### 6g. Silah Kuşanma (ek §8)
+
+Sağ el ya büyü ya silah taşır. Silah kuşanınca sağ eldeki büyü "yedek"e düşer; craft panelinden (oda dışında, ücretsiz) silah bırakılıp büyüye dönülür. Sol el büyüsü aynen kalır ve silahı besler. Silah yakın dövüş silahıdır, mermi atmaz.
+
+| Öğe | Kural | Sayı |
+|---|---|---|
+| Sağ el düğmesi | Bas = seri vuruş (3 vuruşluk), basılı tut = ağır vuruş; her silahın kendi ritmi ve menzili var | 3'lü seri |
+| Nereden gelir | Run başında sağ elde büyü var. Silah; pedestal ödülü, elit düşman ya da Forge odasından çıkar; bulununca kuşanılır | — |
+| Forge | Mevcut silahı özle yeniden dövme: aşılama seviyesi +1 | En çok 3 |
+| Parry | Silahla da yapılır (aynı zamanlama); başarılı parry +1 Öz Yükü verir ve zayıflık penceresini açar | +1 yük |
+
+Büyüyle entegrasyon — dört katman:
+
+| Katman | Kural | Sayı |
+|---|---|---|
+| 1. Öz aşılama | Sol eldeki öz silahın hasar türünü ve etkisini belirler (tablo aşağıda); sol el özünü değiştirmek silahın karakterini değiştirir | 12 öz |
+| 2. Mühür taşıma | Sol eldeki mühür ağır vuruşa işler (tablo aşağıda) | 6 mühür |
+| 3. Öz Yükü | Her vuruş 1 yük (en çok 3). Her yük sol el büyüsünün beklemesini %15 hızlandırır; 3 yükte bir sonraki sol el büyüsü "Yüklü" çıkar (hasar ve alan ×1,5) ve yükler sıfırlanır | 3 yük, %15/yük, ×1,5 Yüklü |
+| 4. Fırlatma | Fırlatma tuşu silahı özle dönen bir çark gibi uçurur, yolundakilere öz aşılamalı hasar verir ve ele döner. Uçarken sağ el boş, sol el çalışır; fırlatma ağır vuruş sayılır (mühür taşır) | 1,5 sn uçuş |
+
+Öz aşılama (silah vuruşuna eklenen etki):
+| Öz | Etki | Sayı |
+|---|---|---|
+| Ateş | Yakar | 6 hasar/sn, 3 sn |
+| Buz | Yavaşlatır | %30 |
+| Şimşek | 3 m yakındaki düşmana atlar | Hasarın %40'ı |
+| Kan | Vuruşun bir kısmını can olarak geri verir | %15 |
+| Taş | Sarsar | 0,5 sn |
+| Boşluk | Zırhı deler | %50 |
+| Kemik | Kanatır | 4 hasar/sn |
+| Asit | Zırhı eritir | Zırh −%25 |
+| Rüzgâr | Geri iter (domino başlatır) | — |
+| Işık | Kör eder | İsabet −%40, 1,5 sn |
+| Su | Islatır (buzla donar) | 1 sn |
+| Zaman | Düşmanın saldırı hazırlığını uzatır | %25 |
+
+Mühür taşıma (ağır vuruşa işler):
+| Mühür | Ağır vuruştaki etkisi |
+|---|---|
+| Gecikme (`echoDelay`) | 0,5 sn sonra ikinci hayalet kesik |
+| Bölünme (`split`) | Vuruş yakındaki ikinci düşmana bölünür (%50) |
+| Zincirleme (`linkChain`) | Düşmanlar arasında zincirler |
+| Çekim (`gravityPull`) | Ağır vuruş düşmanları içeri çeker |
+| Ağır Kütle (`heavyMass`) | Sarsmayı ikiye katlar |
+| Sekme (`ricochet`) | Fırlatılan silahın sekmesini sağlar |
+
+Altı silah (`docs/ui-mockups/icons/weapons/weapon_<id>.png`):
+| Silah (dosya) | Ritim | Özelliği | En iyi eşleşme |
+|---|---|---|---|
+| **Paslı Pala** (`pala`) | Hızlı, 3'lü geniş kesik | Düşük hasar, en hızlı yük | Rüzgâr, Kan |
+| **Savaş Baltası** (`battleaxe`) | Yavaş, ağır | Kalkanı tek vuruşta kırar, sarsma; yük 2 katı dolar | Taş, Boşluk |
+| **Kırık Mızrak** (`spear`) | Orta, düz saplama | Hattaki düşmanlara %60 geçer, uzun menzil | Boşluk, Şimşek |
+| **Zincirli Topuz** (`flail`) | Dönme saldırısı | Kendini savurur, etrafındakilere çarpar (domino) | Kan, Asit |
+| **Kemik Orak** (`sickle`) | Orta, hilal kesik | Kanatma, geniş yay | Kemik, Kan |
+| **Taş Çekiç** (`hammer`) | En ağır | Ağır vuruş yere çarpar, çevreyi savurur (domino başlatır) | Taş, Ateş |
+
+HUD ve craft paneli:
+- Sağ el düğmesi silahın silueti olur (`weapon_*.png`, 96 px; 844×390'da 72 px), çevresinde 3 küçük Öz Yükü noktası (dolu `gold` #ffd97d, boş `locked` #4f485c; 3/3'te ikon altına döner). Sol el düğmesi ve el mührü aynen kalır.
+- Craft panelinde sağ el kartı silah kartına döner: ad, hasar, öz aşılama, mühür etkisi, "Bırak" düğmesi (ikon 64 px, 844×390'da 44 px).
+- Silah ikonları bronz/altın boyanır (`bronzeLight` #d8b184 / `gold` #ffd97d); ayrıntı `docs/ui-mockups/icons/weapons/README.md`.
+
+Denge: silahın ham DPS'i tek el büyüsüne yakın ama menzilsiz ve riskli. Öz Yükü sayesinde silah + sol el büyüsü karışık oynayan en yüksek çıkışı alır; sadece silah güvenli ama yavaş, sadece büyü güvenli ama kırılgan.
+
+### 6h. Görsel ihtiyaçlar (özet)
+
+| Öğe | Nerede | Tür | Renk |
+|---|---|---|---|
+| Tepkime noktaları (su, yağ, mantar, rün taşı) | Zemin | Prosedürel | Biyom/öz rengi; Kırık rün taşı öz rengi |
+| Zayıflık halkası | Düşman baş üstü | Prosedürel: kırık altın halka (%20 boşluk), nabız | `gold` #ffd97d; elitte `bronzeLight` |
+| Zayıflık çatlağı / çizgi | Gövde / can çubuğu altı | Prosedürel emissive / `Image.fillAmount` | Öz rengi / `gold` |
+| Domino noktaları, "DOMİNO ×N" | Savrulan gövde üstü, alt kenar | Prosedürel | `bronze` #a47c53, son halka `bronzeLight` |
+| Parry halkası | Parry düğmesi | Prosedürel (`fillAmount`) | `gold` / `hpLow` #8c1f2b |
+| Çarpıklaşma çatlakları | Craft çemberi, HUD amblemi, duvarlar | Prosedürel | `exception` #ff7f3f |
+| Hub 12 dilimli çember | Hub | Prosedürel (dilimler öz rengiyle yanar) | `essences[id]` |
+| Bedel/Ret pedestal ikonu | Pedestal | İkon (mevcut): `icons/pedestal/pact.png`, `refuse.png` | `blood` / `muted` |
+| Silah ikonları | Sağ el düğmesi, craft kartı, pedestal | İkon (yeni): `icons/weapons/weapon_*.png` × 6 | `bronzeLight` / `gold` |
+
+### 6i. Açık notlar (çakışma / kod adı)
+
+1. **Füzyon:** ekte "rafa kalktı"; `icons/bond.png` kullanılmıyor, dosya repoda duruyor (silinebilir).
+2. **Çarpıklaşma 3:** "boss'un 2. fazı K1'de bile açılır" ifadesi §3'teki "faz 2 K4'ten itibaren" kuralının istisnası; çarpıklaşma 3'te K1–K3'te de faz 2 açık.
+3. **Anlaşmaların süregelen bedeli:** ek §5'te Taş Yemin için "her oda %5 can, zırh +3" örnek verilmiş; §4b'de Taş Yemin'in güç/bedeli farklı yazılı (+%40 savurma, +%30 duvar, −20 maks can, −%10 hız). §6d'deki tablo ikisini birlikte kullanır; hangisinin geçerli olacağına Arda/Ordis karar vermeli.
+4. **Mühür adı:** §4c'de kod `twinPath`, ikon dosyası `seal_twinWay.png`. Kod `twinPath` kalırsa dosya `seal_twinPath.png` diye kopyalanır; çizim aynı.
+5. **Silah adı:** ek "silah = weapon, gun değil" diyor; dosya/ kod adları `weapon_<id>` ve `pala, battleaxe, spear, flail, sickle, hammer` (Türkçe karakter yok).
