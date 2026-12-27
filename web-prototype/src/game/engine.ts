@@ -29,6 +29,7 @@ import {
   disposeRagdollEnemy,
   getWardenArmorRatio,
   syncRagdollVisuals,
+  type EnemyArchetype,
   type RagdollEnemy,
 } from './ragdoll';
 import {
@@ -278,6 +279,22 @@ export class HexwrathEngine {
   private playerKnockTimer = 0;
   private elapsed = 0;
 
+  // Vuruş hissi: kamera tepmesi, FOV yumruğu, sarsıntı rulosu
+  private camKick = 0;
+  private camKickYaw = 0;
+  private fovPunch = 0;
+  private shakeRoll = 0;
+
+  // Performans: adaptif çözünürlük + FPS takibi + parçacık ölçeği
+  private baseDpr = 1;
+  private renderScale = 1;
+  private fpsEma = 60;
+  private perfTimer = 0;
+  private perfGoodTime = 0;
+  private perfLocked = false;
+  private particleMult = 1;
+  private particleMats = new Map<number, THREE.MeshBasicMaterial>();
+
   private sharedParticleGeo = new THREE.BoxGeometry(0.14, 0.14, 0.14);
   private sharedRingGeo = new THREE.RingGeometry(0.62, 1.0, 28);
 
@@ -294,11 +311,14 @@ export class HexwrathEngine {
   async init(): Promise<void> {
     await RAPIER.init();
 
+    const dpr = window.devicePixelRatio || 1;
+    this.baseDpr = Math.min(dpr, 2);
+    this.renderScale = 1;
     this.renderer = new THREE.WebGLRenderer({
-      antialias: true,
+      antialias: dpr < 1.5,
       powerPreference: 'high-performance',
     });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setPixelRatio(this.baseDpr * this.renderScale);
     this.renderer.setSize(
       this.container.clientWidth || window.innerWidth,
       this.container.clientHeight || window.innerHeight
@@ -667,6 +687,7 @@ export class HexwrathEngine {
       hitEnemyIds: new Set(),
     });
     this.shakeIntensity = Math.max(this.shakeIntensity, isOrb ? 0.13 : 0.05);
+    this.punchCamera(isOrb ? 0.38 : 0.12, 0);
   }
 
   private plantTotem(spell: CraftedSpell, dir: THREE.Vector3): void {
@@ -741,8 +762,9 @@ export class HexwrathEngine {
     }
 
     if (hitAny) {
-      this.hitstopTimer = Math.max(this.hitstopTimer, 0.048);
+      this.hitstopTimer = Math.max(this.hitstopTimer, isScythe ? 0.05 : isHeavy ? 0.062 : 0.046);
       this.sound.playImpact(1.4);
+      this.punchCamera(isScythe ? 0.6 : isHeavy ? 0.95 : 0.75, (Math.random() - 0.5) * 1.4);
     }
   }
 
@@ -756,6 +778,7 @@ export class HexwrathEngine {
     this.spawnParticles(origin.clone().addScaledVector(dir, 1.4), essenceColor, 18, 9);
     this.triggerFlashLight(origin.clone().add(new THREE.Vector3(0, 1.5, 0)), essenceColor, 26, 0.18);
     this.shakeIntensity = Math.max(this.shakeIntensity, 0.28);
+    this.punchCamera(isHeavy ? 0.9 : 0.6, 0);
 
     if (spell.seal === 'echoDelay') {
       this.schedulePulse(origin.clone().addScaledVector(dir, 2.2), radius * 0.9, spell, 0.85);
@@ -782,8 +805,9 @@ export class HexwrathEngine {
     }
 
     if (hitAny) {
-      this.hitstopTimer = Math.max(this.hitstopTimer, 0.045);
+      this.hitstopTimer = Math.max(this.hitstopTimer, isHeavy ? 0.06 : 0.044);
       this.sound.playImpact(1.25);
+      this.punchCamera(0.85, 0);
     }
   }
 
@@ -814,9 +838,35 @@ export class HexwrathEngine {
     knockbackSpeed: number,
     allowChain = true
   ): void {
+    if (enemy.dead) return;
     const t = enemy.torso.body.translation();
     const hitPos = new THREE.Vector3(t.x, t.y, t.z);
     const essDef = ESSENCE_MAP[spell.essence];
+    const isWarden = enemy.archetype === 'warden';
+
+    // Shielder kalkanı: önden gelen vuruşu büyük ölçüde emer (stun'lıysa veya arkadan gelirse tam hasar)
+    if (enemy.archetype === 'shielder' && !enemy.shieldBroken && enemy.stunTimer <= 0) {
+      const frontDot = enemy.facing.x * -dir.x + enemy.facing.z * -dir.z;
+      if (frontDot > 0.3) {
+        const absorbed = Math.max(1, Math.round(damage * 0.2));
+        enemy.shieldHp = Math.max(0, enemy.shieldHp - Math.max(1, Math.round(damage * 0.75)));
+        enemy.hp -= absorbed;
+        enemy.stunTimer = Math.max(enemy.stunTimer, 0.22);
+        enemy.windupTimer = 0;
+        this.hitMarker = 1;
+        const shieldPos = hitPos.clone().add(new THREE.Vector3(enemy.facing.x * 0.6, 0.05, enemy.facing.z * 0.6));
+        this.emitFloatText(hitPos.clone().add(new THREE.Vector3(0, 0.95, 0)), `BLOK ${absorbed}`, '#9fd8ff', false);
+        this.sound.playShieldClank();
+        this.spawnParticles(shieldPos, 0xbfe4ff, 7, 6.0);
+        this.spawnRing(shieldPos, 0x9fd8ff, 1.8, 0.16, enemy.facing.clone());
+        applyKnockbackToRagdoll(enemy, dir, knockbackSpeed * 0.3, 1.2, 0.8);
+        this.shakeIntensity = Math.max(this.shakeIntensity, 0.13);
+        this.hitstopTimer = Math.max(this.hitstopTimer, 0.016);
+        if (enemy.shieldHp <= 0) this.breakShield(enemy, shieldPos, dir);
+        if (enemy.hp <= 0 && !enemy.dead) this.killEnemy(enemy);
+        return;
+      }
+    }
 
     // Check 2 full Exception Reactions: Thermal Shock (Ateş<->Buz) & Eclipse (Işık<->Boşluk)!
     let triggerThermal = false;
@@ -848,19 +898,71 @@ export class HexwrathEngine {
       enemy.lightTimer = 3.4;
     }
 
-    const dmg = Math.round(damage);
-    const isWarden = enemy.archetype === 'warden';
+    // Boşluk işareti: işaretli düşman her vuruşta %20 fazla hasar alır
+    // Işık işareti: işaretli düşman %15 fazla hasar alır, ölünce kutsal patlama yapar
+    let markMult = 1;
+    if (enemy.voidTimer > 0 && spell.essence !== 'void') markMult *= 1.2;
+    if (enemy.lightTimer > 0 && spell.essence !== 'light') markMult *= 1.15;
+    const dmg = Math.round(damage * markMult);
+
     this.dealDamageToEnemy(enemy, dmg, hitPos);
-    const stunAmt = isWarden
+    let stunAmt = isWarden
       ? (spell.essence === 'frost' ? 1.0 : enemy.enraged ? 0.55 : 0.12)
       : (spell.essence === 'frost' ? 1.85 : 1.0);
+    if (spell.essence === 'stone') stunAmt += isWarden ? 0.25 : 0.6;
     enemy.stunTimer = Math.max(enemy.stunTimer, stunAmt);
-    if (!isWarden) enemy.windupTimer = 0;
+    if (!isWarden && enemy.archetype !== 'bomber') enemy.windupTimer = 0;
     this.hitMarker = 1;
 
+    const heavy = spell.seal === 'heavyMass';
     this.emitFloatText(hitPos.clone().add(new THREE.Vector3(0, 0.9, 0)), `${dmg}`, essDef.color, dmg >= 40);
-    applyKnockbackToRagdoll(enemy, dir, knockbackSpeed, spell.seal === 'heavyMass' ? 4.4 : 2.8, spell.seal === 'heavyMass' ? 3.2 : 1.6);
+    // Kaya özü: ağır, yıkıcı geri itme
+    const knock = knockbackSpeed * (spell.essence === 'stone' ? 1.4 : 1);
+    applyKnockbackToRagdoll(enemy, dir, knock, heavy ? 4.4 : spell.essence === 'stone' ? 3.4 : 2.8, heavy ? 3.2 : 1.6);
     this.spawnParticles(hitPos, essDef.emissive, 10, 7.5);
+    this.sound.playEssenceHit(spell.essence, dmg >= 40 ? 1.3 : 1);
+    // Öz başına imza parçacıkları
+    if (spell.essence === 'fire') this.spawnParticles(hitPos, 0xff8a2b, 7, 5.5);
+    else if (spell.essence === 'frost') this.spawnParticles(hitPos, 0xbfefff, 7, 4.4);
+    else if (spell.essence === 'void') this.spawnParticles(hitPos, 0xc88fff, 7, 4.0);
+    else if (spell.essence === 'light') this.spawnParticles(hitPos, 0xffea8a, 7, 4.8);
+    else if (spell.essence === 'stone') {
+      this.spawnParticles(hitPos, 0xc48f5a, 9, 5.2);
+      this.shakeIntensity = Math.max(this.shakeIntensity, 0.24);
+    } else if (spell.essence === 'lightning') this.spawnParticles(hitPos, 0x9fe4ff, 8, 8.6);
+
+    // Vuruş hissi: güçlü vuruşta kısa donma + kamera tepmesi
+    this.hitstopTimer = Math.max(this.hitstopTimer, heavy || dmg >= 40 ? 0.034 : 0.016);
+    this.punchCamera(0.28 + Math.min(0.4, dmg / 140), (Math.random() - 0.5) * 0.8);
+
+    // Yıldırım özü: yakındaki en yakın düşmana şimşek atlar (%35 hasar)
+    if (spell.essence === 'lightning' && allowChain) {
+      let best: RagdollEnemy | null = null;
+      let bestPos: THREE.Vector3 | null = null;
+      let bestD = 6.5;
+      for (const other of this.enemies) {
+        if (other.dead || other.id === enemy.id) continue;
+        const ot = other.torso.body.translation();
+        const oPos = new THREE.Vector3(ot.x, ot.y, ot.z);
+        const d = oPos.distanceTo(hitPos);
+        if (d < bestD) {
+          bestD = d;
+          best = other;
+          bestPos = oPos;
+        }
+      }
+      if (best && bestPos) {
+        this.spawnBeam(hitPos, bestPos, 0x9fe4ff);
+        this.spawnBeam(
+          hitPos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.8, (Math.random() - 0.5) * 0.8, (Math.random() - 0.5) * 0.8)),
+          bestPos,
+          0xffffff
+        );
+        this.sound.playZap();
+        this.triggerFlashLight(bestPos, 0x9fe4ff, 24, 0.12);
+        this.applySpellHit(best, spell, damage * 0.35, bestPos.clone().sub(hitPos).normalize(), knockbackSpeed * 0.4, false);
+      }
+    }
 
     // Link Chain seal jumps to nearby enemies (1 + seviye hedef)!
     if (allowChain && spell.seal === 'linkChain') {
@@ -948,16 +1050,148 @@ export class HexwrathEngine {
       this.warden = null;
       if (this.bossTelegraph) this.bossTelegraph.visible = false;
       this.sound.playBossSlam(1.5);
+      this.sound.playKill();
       this.showBanner(`${this.floorTheme.wardenName} DEVRİLDİ!`, 2.2);
       this.spawnParticles(pos, 0xffd97d, 26, 11);
       this.spawnRing(new THREE.Vector3(t.x, 0.15, t.z), 0xffd97d, 9, 0.55);
       this.shakeIntensity = Math.max(this.shakeIntensity, 0.6);
       this.hitstopTimer = Math.max(this.hitstopTimer, 0.12);
+      this.punchCamera(1.1, 0);
       return;
     }
+
+    // Işık işaretli düşman ölünce kutsal patlama (4m içinde 22 hasar)
+    if (enemy.lightTimer > 0) {
+      this.sound.playLightBurst();
+      this.spawnRing(new THREE.Vector3(t.x, 0.2, t.z), 0xffea8a, 8.2, 0.36);
+      this.spawnParticles(pos, 0xffea8a, 16, 9);
+      this.triggerFlashLight(pos, 0xffea8a, 30, 0.22);
+      this.shakeIntensity = Math.max(this.shakeIntensity, 0.26);
+      for (const other of this.enemies) {
+        if (other.dead || other.id === enemy.id) continue;
+        const ot = other.torso.body.translation();
+        const dVec = new THREE.Vector3(ot.x - t.x, 0, ot.z - t.z);
+        const d = dVec.length();
+        if (d > 4.0) continue;
+        const out = d > 0.05 ? dVec.normalize() : new THREE.Vector3(1, 0, 0);
+        this.dealDamageToEnemy(other, 22, new THREE.Vector3(ot.x, ot.y, ot.z));
+        other.stunTimer = Math.max(other.stunTimer, 0.9);
+        applyKnockbackToRagdoll(other, out, 11, 3.0, 2.0);
+        this.emitFloatText(new THREE.Vector3(ot.x, ot.y + 0.8, ot.z), '22', '#ffea8a', false);
+        if (other.hp <= 0 && !other.dead) this.killEnemy(other);
+      }
+    }
+
+    // Bomber ölünce fitili ateşlenir: gecikmesiz patlar (menzildeyse oyuncuyu da yakar)
+    if (enemy.archetype === 'bomber') {
+      enemy.deadTimer = 3.2;
+      this.save.embers += 2;
+      this.explodeBomber(enemy);
+      return;
+    }
+
     enemy.deadTimer = 3.6;
     this.save.embers += 3;
     this.spawnParticles(pos, 0xff4500, 12, 6.5);
+    this.spawnParticles(pos, enemy.accentHex, 6, 8.5);
+    this.sound.playKill();
+    // Ölüm hissi: kısa donma, hafif geri itme, kamera tepmesi
+    this.hitstopTimer = Math.max(this.hitstopTimer, 0.05);
+    this.shakeIntensity = Math.max(this.shakeIntensity, 0.16);
+    this.punchCamera(0.55, 0);
+    const away = new THREE.Vector3(t.x - this.playerPos.x, 0, t.z - this.playerPos.z);
+    if (away.lengthSq() < 0.01) away.set(0, 0, 1);
+    away.normalize();
+    applyKnockbackToRagdoll(enemy, away, 9.5, 4.2, 3.4);
+  }
+
+  /** Shielder kalkanını kırar: metalik şangırtı, parçalar, sersemletme. */
+  private breakShield(enemy: RagdollEnemy, pos: THREE.Vector3, dir: THREE.Vector3): void {
+    enemy.shieldBroken = true;
+    enemy.shieldHp = 0;
+    enemy.stunTimer = Math.max(enemy.stunTimer, 1.4);
+    this.sound.playShieldBreak();
+    this.showBanner('KALKAN KIRILDI!', 1.1);
+    this.emitFloatText(pos.clone().add(new THREE.Vector3(0, 0.7, 0)), 'KALKAN KIRILDI!', '#ffd166', true);
+    this.spawnParticles(pos, 0x9fd8ff, 20, 9.5);
+    this.spawnParticles(pos, 0xffd166, 10, 7.5);
+    this.spawnRing(pos, 0xffd166, 4.2, 0.3);
+    this.triggerFlashLight(pos, 0xffd166, 26, 0.18);
+    this.shakeIntensity = Math.max(this.shakeIntensity, 0.34);
+    this.hitstopTimer = Math.max(this.hitstopTimer, 0.07);
+    this.punchCamera(0.8, 0);
+    applyKnockbackToRagdoll(enemy, dir, 12, 3.0, 2.6);
+  }
+
+  /**
+   * Bomber patlaması: 3.5m yarıçapta oyuncuya ve diğer düşmanlara hasar verir.
+   * Mükemmel zamanlı blok (parry penceresi) patlamayı savuşturur ve bomber'ı sersemletir.
+   * @returns patlama gerçekleştiyse true (parry ile iptal edildiyse false)
+   */
+  private explodeBomber(enemy: RagdollEnemy): boolean {
+    if (enemy.exploded) return false;
+    const t = enemy.torso.body.translation();
+    const pos = new THREE.Vector3(t.x, t.y, t.z);
+    const RADIUS = 3.5;
+    const toPlayer = new THREE.Vector3(this.playerPos.x - pos.x, 0, this.playerPos.z - pos.z);
+    const pd = toPlayer.length();
+
+    // Parry: canlı bomber'ın patlaması mükemmel blokla savuşturulabilir
+    if (!enemy.dead && pd < RADIUS && this.blocking && this.parryWindow > 0) {
+      enemy.stunTimer = Math.max(enemy.stunTimer, 2.5);
+      enemy.attackCooldown = 2.0;
+      enemy.windupTimer = 0;
+      const away = pd > 0.1 ? toPlayer.clone().multiplyScalar(-1).normalize() : new THREE.Vector3(0, 0, -1);
+      applyKnockbackToRagdoll(enemy, away, 17, 3.6, 2.8);
+      this.sound.playParry();
+      this.showBanner('PATLAMA SAVUŞTURULDU!', 1.2);
+      this.emitFloatText(pos.clone().add(new THREE.Vector3(0, 1.2, 0)), 'PARRY!', '#ffd97d', true);
+      this.hitstopTimer = Math.max(this.hitstopTimer, 0.085);
+      this.shakeIntensity = Math.max(this.shakeIntensity, 0.32);
+      this.spawnRing(this.playerPos.clone().add(new THREE.Vector3(0, -1.2, 0)).addScaledVector(away, -1.4), 0xffd97d, 5.5, 0.32);
+      this.dealDamageToEnemy(enemy, 30, pos);
+      if (enemy.hp <= 0 && !enemy.dead) this.killEnemy(enemy);
+      return false;
+    }
+
+    enemy.exploded = true;
+    this.sound.playBomberExplode();
+    this.spawnRing(new THREE.Vector3(t.x, 0.2, t.z), 0xff7a1a, RADIUS * 2.1, 0.34);
+    this.spawnRing(new THREE.Vector3(t.x, 0.26, t.z), 0xffe066, RADIUS * 1.3, 0.24);
+    this.spawnParticles(pos, 0xff7a1a, 22, 11);
+    this.spawnParticles(pos, 0x2a1a14, 12, 7);
+    this.triggerFlashLight(pos, 0xff8a2b, 40, 0.24);
+    this.shakeIntensity = Math.max(this.shakeIntensity, 0.5);
+    this.hitstopTimer = Math.max(this.hitstopTimer, 0.06);
+    this.punchCamera(0.95, 0);
+
+    if (pd < RADIUS) {
+      const falloff = 1 - (pd / RADIUS) * 0.45;
+      this.damagePlayer(Math.round(16 * falloff), this.blocking);
+      this.damageFlash = Math.max(this.damageFlash, 0.55);
+      if (pd > 0.1) this.knockPlayer(toPlayer.clone().normalize(), 10);
+      this.punchCamera(1.0, (Math.random() - 0.5) * 2);
+    }
+
+    // Zincirleme: menzildeki diğer düşmanlar da hasar alır (bomber'ların fitilini hızlandırır)
+    for (const other of this.enemies) {
+      if (other.dead || other.id === enemy.id) continue;
+      const ot = other.torso.body.translation();
+      const dVec = new THREE.Vector3(ot.x - t.x, 0, ot.z - t.z);
+      const d = dVec.length();
+      if (d > RADIUS) continue;
+      const out = d > 0.05 ? dVec.normalize() : new THREE.Vector3(1, 0, 0);
+      this.dealDamageToEnemy(other, 34, new THREE.Vector3(ot.x, ot.y, ot.z));
+      other.stunTimer = Math.max(other.stunTimer, 1.2);
+      applyKnockbackToRagdoll(other, out, 14, 3.4, 2.4);
+      this.emitFloatText(new THREE.Vector3(ot.x, ot.y + 0.8, ot.z), '34', '#ff9a4a', false);
+      if (other.hp <= 0 && !other.dead) this.killEnemy(other);
+      else if (other.archetype === 'bomber' && !other.exploded && other.windupTimer <= 0) {
+        other.windupTimer = 0.14;
+        other.attackCooldown = 0;
+      }
+    }
+    return true;
   }
 
   // ───────────────────────── ODA / KAT SİSTEMİ ─────────────────────────
@@ -1042,23 +1276,36 @@ export class HexwrathEngine {
     const floor = this.save.floor;
     const room = this.save.room;
     const total = Math.min(7, 3 + Math.floor((floor - 1) * 0.6 + room * 0.4) + this.save.loopCount);
-    const scaleMult = 1 + (floor - 1) * 0.14 + this.save.loopCount * 0.3;
+    const scaleMult = this.enemyScaleMult();
     const weights = this.floorTheme.enemyWeights;
-    const totalW = weights.runner + weights.brute + weights.caster;
+    const totalW = weights.runner + weights.brute + weights.caster + weights.bomber + weights.shielder;
     const rng = mulberry32(hashSeed(this.save.floorSeed, floor, room, 9));
-    const pick = (): 'runner' | 'brute' | 'caster' => {
+    const pick = (): EnemyArchetype => {
       const x = rng() * totalW;
       if (x < weights.runner) return 'runner';
       if (x < weights.runner + weights.brute) return 'brute';
-      return 'caster';
+      if (x < weights.runner + weights.brute + weights.caster) return 'caster';
+      if (x < weights.runner + weights.brute + weights.caster + weights.bomber) return 'bomber';
+      return 'shielder';
     };
+    const kinds: EnemyArchetype[] = [];
+    for (let i = 0; i < total; i++) kinds.push(pick());
+    // Uzman garantisi: ilk odalardan sonra en az bir kalkanlı ve bir bombacı bulunur
+    if (total >= 4 && floor + room >= 3) {
+      if (!kinds.includes('shielder')) kinds[total - 1] = 'shielder';
+      if (!kinds.includes('bomber')) kinds[0] = 'bomber';
+    }
     for (let i = 0; i < total; i++) {
       const angle = (i / total) * Math.PI * 1.35 - Math.PI * 0.675;
       const radius = 5.6 + (i % 2) * 3.4;
       const pos = new THREE.Vector3(Math.sin(angle) * radius, 0.1, -Math.cos(angle) * radius * 0.85 - 2.0);
-      this.enemies.push(createRagdollEnemy(this.scene, RAPIER, this.world, pos, pick(), scaleMult));
+      this.enemies.push(createRagdollEnemy(this.scene, RAPIER, this.world, pos, kinds[i], scaleMult));
     }
     this.roomHadEnemies = true;
+  }
+
+  private enemyScaleMult(): number {
+    return 1 + (this.save.floor - 1) * 0.14 + this.save.loopCount * 0.3;
   }
 
   private spawnWarden(): void {
@@ -1696,6 +1943,7 @@ export class HexwrathEngine {
     const center = new THREE.Vector3(t.x, 0.1, t.z);
     this.sound.playBossSlam(e.enraged ? 1.3 : 1.0);
     this.shakeIntensity = Math.max(this.shakeIntensity, 0.45);
+    this.punchCamera(e.enraged ? 0.9 : 0.7, 0);
     this.spawnRing(center, 0xff5a26, radius, 0.4);
     this.spawnRing(center.clone().add(new THREE.Vector3(0, 0.1, 0)), 0xffd97d, radius * 0.7, 0.3);
     this.spawnParticles(center.clone().add(new THREE.Vector3(0, 0.3, 0)), 0xc9b5a0, 20, 10);
@@ -1793,6 +2041,7 @@ export class HexwrathEngine {
     if (!blocked) {
       this.damageFlash = 1;
       this.shakeIntensity = Math.max(this.shakeIntensity, 0.24);
+      this.punchCamera(0.85, (Math.random() - 0.5) * 2);
     } else {
       this.sound.playImpact(0.7);
       this.damageFlash = Math.max(this.damageFlash, 0.35);
@@ -1870,8 +2119,14 @@ export class HexwrathEngine {
   }
 
   private spawnParticles(pos: THREE.Vector3, colorHex: number, count: number, speed: number): void {
-    const mat = new THREE.MeshBasicMaterial({ color: colorHex });
-    for (let i = 0; i < count; i++) {
+    // Renk başına tek materyal (her patlamada yeni materyal yaratmak yerine önbellekten al)
+    let mat = this.particleMats.get(colorHex);
+    if (!mat) {
+      mat = new THREE.MeshBasicMaterial({ color: colorHex });
+      this.particleMats.set(colorHex, mat);
+    }
+    const n = Math.max(1, Math.round(count * this.particleMult));
+    for (let i = 0; i < n; i++) {
       const mesh = new THREE.Mesh(this.sharedParticleGeo, mat);
       mesh.position.copy(pos);
       mesh.scale.setScalar(0.5 + Math.random() * 0.9);
@@ -1950,7 +2205,8 @@ export class HexwrathEngine {
           enemy.stunTimer = Math.max(enemy.stunTimer, 1.4);
           applyKnockbackToRagdoll(enemy, this.bashDir, 16 * this.save.forceMult, 3.6, 2.8);
           this.sound.playImpact(1.3);
-          this.hitstopTimer = 0.04;
+          this.hitstopTimer = Math.max(this.hitstopTimer, 0.04);
+          this.punchCamera(0.7, 0);
           if (enemy.hp <= 0 && !enemy.dead) this.killEnemy(enemy);
         }
       }
@@ -2072,7 +2328,16 @@ export class HexwrathEngine {
           if (enemy.dead || proj.hitEnemyIds.has(enemy.id)) continue;
           const et = enemy.torso.body.translation();
           const dist = Math.hypot(et.x - proj.pos.x, et.y - proj.pos.y, et.z - proj.pos.z);
-          const hitR = enemy.archetype === 'brute' ? 1.1 : enemy.archetype === 'warden' ? 1.75 : 0.88;
+          const hitR =
+            enemy.archetype === 'brute'
+              ? 1.1
+              : enemy.archetype === 'warden'
+                ? 1.75
+                : enemy.archetype === 'shielder'
+                  ? 1.2
+                  : enemy.archetype === 'bomber'
+                    ? 0.78
+                    : 0.88;
           if (dist < proj.radius + hitR) {
             proj.hitEnemyIds.add(enemy.id);
             const form = SPELL_FORM_MAP[proj.spell.form];
@@ -2090,6 +2355,7 @@ export class HexwrathEngine {
             );
             this.sound.playImpact(isHeavy ? 1.35 : 0.9);
             this.hitstopTimer = Math.max(this.hitstopTimer, isHeavy ? 0.042 : 0.02);
+            this.punchCamera(isHeavy ? 0.6 : 0.3, 0);
 
             if (proj.canSplit) {
               proj.canSplit = false;
@@ -2148,8 +2414,9 @@ export class HexwrathEngine {
             orb.vel.copy(aim).multiplyScalar(32);
             (orb.mesh.material as THREE.MeshBasicMaterial).color.setHex(0xffd97d);
             this.sound.playParry();
-            this.hitstopTimer = 0.06;
+            this.hitstopTimer = Math.max(this.hitstopTimer, 0.06);
             this.shakeIntensity = Math.max(this.shakeIntensity, 0.3);
+            this.punchCamera(0.65, 0);
             this.showBanner('YANSITILDI!', 0.85);
           } else {
             this.damagePlayer(orb.damage, this.blocking);
@@ -2167,6 +2434,8 @@ export class HexwrathEngine {
             this.emitFloatText(orb.pos.clone(), `PARRY +${orb.reflectDmg}`, '#ffd97d', true);
             this.spawnParticles(orb.pos, 0xffd97d, 16, 10);
             this.sound.playImpact(1.4);
+            this.hitstopTimer = Math.max(this.hitstopTimer, 0.05);
+            this.punchCamera(0.75, 0);
             if (e.hp <= 0 && !e.dead) this.killEnemy(e);
             remove = true;
             break;
@@ -2285,6 +2554,21 @@ export class HexwrathEngine {
         }
       }
 
+      // Öz işaretlerinin görsel nabzı (küçük, seyrek parçacıklar)
+      if (e.burnTimer > 0 && Math.random() < dt * 7) {
+        const bt = e.torso.body.translation();
+        this.spawnParticles(new THREE.Vector3(bt.x + (Math.random() - 0.5) * 0.5, bt.y + 0.35, bt.z + (Math.random() - 0.5) * 0.5), 0xff8a2b, 2, 3.2);
+      } else if (e.frostTimer > 0 && Math.random() < dt * 5) {
+        const bt = e.torso.body.translation();
+        this.spawnParticles(new THREE.Vector3(bt.x + (Math.random() - 0.5) * 0.4, bt.y + 0.3, bt.z + (Math.random() - 0.5) * 0.4), 0xbfefff, 2, 2.4);
+      } else if (e.voidTimer > 0 && Math.random() < dt * 5) {
+        const bt = e.torso.body.translation();
+        this.spawnParticles(new THREE.Vector3(bt.x + (Math.random() - 0.5) * 0.4, bt.y + 0.3, bt.z + (Math.random() - 0.5) * 0.4), 0xc88fff, 2, 2.0);
+      } else if (e.lightTimer > 0 && Math.random() < dt * 5) {
+        const bt = e.torso.body.translation();
+        this.spawnParticles(new THREE.Vector3(bt.x + (Math.random() - 0.5) * 0.4, bt.y + 0.3, bt.z + (Math.random() - 0.5) * 0.4), 0xffea8a, 2, 2.4);
+      }
+
       if (e.archetype === 'warden') {
         this.updateWarden(e, dt);
         syncRagdollVisuals(e, this.playerPos, dt);
@@ -2325,13 +2609,23 @@ export class HexwrathEngine {
 
       // Grounded upright balance & AI (ZERO sky-rocketing!)
       if (e.stunTimer <= 0) {
-        const targetY = e.archetype === 'brute' ? 1.66 : e.archetype === 'caster' ? 1.48 : 1.3;
+        const targetY =
+          e.archetype === 'brute'
+            ? 1.66
+            : e.archetype === 'caster'
+              ? 1.48
+              : e.archetype === 'shielder'
+                ? 1.45
+                : e.archetype === 'bomber'
+                  ? 1.02
+                  : 1.3;
         const heightErr = targetY - t.y;
         const desiredVy = THREE.MathUtils.clamp(heightErr * 7.5, -5.5, 4.2);
 
         const toPlayer = new THREE.Vector3(this.playerPos.x - t.x, 0, this.playerPos.z - t.z);
         const dist = toPlayer.length();
         const slow = e.frostTimer > 0 ? 0.35 : 1;
+        const nDir = toPlayer.clone().normalize();
 
         let desiredVx = v.x * 0.85;
         let desiredVz = v.z * 0.85;
@@ -2350,6 +2644,31 @@ export class HexwrathEngine {
           }
           if (e.attackCooldown <= 0 && e.windupTimer <= 0) {
             e.windupTimer = 0.72;
+          }
+        } else if (e.archetype === 'bomber') {
+          // Bomber: hızlı yaklaşır, menzile girince fitili yakar ve son bir atılım yapar
+          const sp = (e.windupTimer > 0 ? 5.4 : 4.7) * slow;
+          if (dist > 1.0) {
+            desiredVx = nDir.x * sp;
+            desiredVz = nDir.z * sp;
+          }
+          if (e.attackCooldown <= 0 && e.windupTimer <= 0 && dist <= 3.1) {
+            e.windupTimer = 0.62;
+            e.attackCooldown = 2.4;
+            this.sound.playFuseTick();
+            this.spawnRing(new THREE.Vector3(t.x, 0.18, t.z), 0xff5a26, 7.4, 0.62);
+            this.emitFloatText(new THREE.Vector3(t.x, t.y + 1.1, t.z), 'FİTİL!', '#ff9a4a', false);
+          }
+        } else if (e.archetype === 'shielder') {
+          // Shielder: kalkanı önde ağır ilerler; kalkan kırılınca hızlanır
+          e.facing.set(nDir.x, 0, nDir.z);
+          const shieldUp = !e.shieldBroken;
+          const sp = (shieldUp ? 3.3 : 4.9) * slow;
+          if (dist > 1.7 && e.windupTimer <= 0) {
+            desiredVx = nDir.x * sp;
+            desiredVz = nDir.z * sp;
+          } else if (dist <= 2.5 && e.attackCooldown <= 0 && e.windupTimer <= 0) {
+            e.windupTimer = shieldUp ? 0.78 : 0.6;
           }
         } else {
           if (dist > 1.9 && e.windupTimer <= 0) {
@@ -2371,11 +2690,24 @@ export class HexwrathEngine {
           true
         );
 
-        // Dampen wild spinning while upright
+        // Dampen wild spinning while upright + aktif denge: gövdeyi dik tut (öne yığılmayı önler)
         const av = e.torso.body.angvel();
-        e.torso.body.setAngvel({ x: av.x * 0.78, y: av.y * 0.78, z: av.z * 0.78 }, true);
+        const q = e.torso.body.rotation();
+        // Gövdenin dünya yukarısına göre eğimi: up = R * (0,1,0)
+        const ux = 2 * (q.x * q.y - q.w * q.z);
+        const uz = 2 * (q.y * q.z + q.w * q.x);
+        const uprightK = e.archetype === 'bomber' ? 5.0 : 7.5;
+        e.torso.body.setAngvel(
+          {
+            x: av.x * 0.78 - uz * uprightK,
+            y: av.y * 0.78,
+            z: av.z * 0.78 + ux * uprightK,
+          },
+          true
+        );
 
         if (e.windupTimer > 0) {
+          if (e.archetype === 'bomber' && Math.random() < dt * 8) this.sound.playFuseTick();
           e.windupTimer -= dt;
           if (e.windupTimer <= 0) {
             if (e.archetype === 'caster') {
@@ -2389,8 +2721,13 @@ export class HexwrathEngine {
               orbMesh.position.copy(orbStart);
               this.scene.add(orbMesh);
               this.enemyOrbs.push({ mesh: orbMesh, pos: orbStart, vel: aim.multiplyScalar(11.5), life: 4.5, reflected: false, radius: 0.28, damage: 12, reflectDmg: 65, color: 0xd936ff });
+            } else if (e.archetype === 'bomber') {
+              if (this.explodeBomber(e)) {
+                e.hp = 0;
+                this.killEnemy(e);
+              }
             } else {
-              e.attackCooldown = e.archetype === 'brute' ? 1.85 : 1.3;
+              e.attackCooldown = e.archetype === 'brute' ? 1.85 : e.archetype === 'shielder' ? 1.7 : 1.3;
               if (dist < 2.95) {
                 if (this.blocking && this.parryWindow > 0) {
                   this.sound.playParry();
@@ -2401,10 +2738,12 @@ export class HexwrathEngine {
                   this.dealDamageToEnemy(e, 24, new THREE.Vector3(t.x, t.y, t.z));
                   applyKnockbackToRagdoll(e, toPlayer.normalize().multiplyScalar(-1), 17.5, 3.8, 3.2);
                   this.spawnRing(this.playerPos.clone().addScaledVector(forward, 1.3), 0xffd97d, 5.5, 0.32, forward);
+                  this.punchCamera(0.75, 0);
                   if (e.hp <= 0 && !e.dead) this.killEnemy(e);
                 } else {
-                  const rawDmg = e.archetype === 'brute' ? 16 : 9;
+                  const rawDmg = e.archetype === 'brute' ? 16 : e.archetype === 'shielder' ? 13 : 9;
                   this.damagePlayer(rawDmg, this.blocking);
+                  this.punchCamera(0.5, 0);
                 }
               }
             }
@@ -2467,6 +2806,7 @@ export class HexwrathEngine {
       if (b.life <= 0) {
         this.scene.remove(b.line);
         b.line.geometry.dispose();
+        (b.line.material as THREE.Material).dispose();
         this.beams.splice(i, 1);
       }
     }
@@ -2507,11 +2847,25 @@ export class HexwrathEngine {
     this.shakeIntensity = Math.max(0, this.shakeIntensity - dt * 1.45);
     const sx = (Math.random() - 0.5) * this.shakeIntensity * 0.42;
     const sy = (Math.random() - 0.5) * this.shakeIntensity * 0.42;
+    const sr = (Math.random() - 0.5) * this.shakeIntensity * 0.055;
+
+    // Kamera tepmesi ve FOV yumruğu hızlı söner (vuruş anında patlar, hemen toparlar)
+    this.camKick *= Math.exp(-dt * 13);
+    if (this.camKick < 0.001) this.camKick = 0;
+    this.fovPunch *= Math.exp(-dt * 11);
+    if (this.fovPunch < 0.01) this.fovPunch = 0;
 
     this.camera.position.set(this.playerPos.x + sx, this.playerPos.y + bobY + sy, this.playerPos.z);
     this.camera.rotation.order = 'YXZ';
-    this.camera.rotation.y = this.yaw;
-    this.camera.rotation.x = this.pitch;
+    this.camera.rotation.y = this.yaw + this.camKick * this.camKickYaw * 0.022;
+    this.camera.rotation.x = this.pitch + this.camKick * 0.03;
+    this.camera.rotation.z = sr + this.camKick * this.camKickYaw * 0.02;
+
+    const targetFov = 74 - this.fovPunch;
+    if (Math.abs(this.camera.fov - targetFov) > 0.02) {
+      this.camera.fov = targetFov;
+      this.camera.updateProjectionMatrix();
+    }
 
     this.leftRuneOrb.rotation.y += dt * 3.0;
     this.rightRuneOrb.rotation.y -= dt * 3.0;
@@ -2536,9 +2890,32 @@ export class HexwrathEngine {
 
   private loop = (now: number): void => {
     this.rafId = requestAnimationFrame(this.loop);
-    const dt = Math.min(0.05, Math.max(0.001, (now - this.lastTime) / 1000));
+    const rawDt = Math.max(0.001, (now - this.lastTime) / 1000);
+    const dt = Math.min(0.05, rawDt);
     this.lastTime = now;
     this.elapsed += dt;
+
+    // FPS ölçümü + adaptif çözünürlük (mobilde ısınma/düşük güçlü GPU telafisi)
+    const instFps = 1 / Math.min(0.25, rawDt);
+    this.fpsEma += (instFps - this.fpsEma) * 0.08;
+    this.perfTimer += rawDt;
+    if (this.perfTimer >= 1.5 && !this.perfLocked) {
+      this.perfTimer = 0;
+      if (this.fpsEma < 42 && this.renderScale > 0.62) {
+        this.renderScale = Math.max(0.62, this.renderScale * 0.82);
+        this.perfGoodTime = 0;
+        this.applyRenderScale();
+      } else if (this.fpsEma > 56 && this.renderScale < 0.995) {
+        this.perfGoodTime += 1.5;
+        if (this.perfGoodTime >= 6) {
+          this.renderScale = Math.min(1, this.renderScale * 1.08);
+          this.perfGoodTime = 0;
+          this.applyRenderScale();
+        }
+      } else {
+        this.perfGoodTime = 0;
+      }
+    }
 
     // Oda geçişi (fade) yönetimi
     if (this.transitionPhase === 'out') {
@@ -2575,7 +2952,7 @@ export class HexwrathEngine {
     this.renderer.render(this.scene, this.camera);
 
     this.hudThrottle += dt;
-    if (this.hudThrottle >= 0.05) {
+    if (this.hudThrottle >= 0.066) {
       this.hudThrottle = 0;
       const alive = this.enemies.filter((e) => !e.dead).length;
       const w = this.warden;
@@ -2667,6 +3044,14 @@ export class HexwrathEngine {
       running: this.running,
       unlockedEssences: [...this.save.unlockedEssences],
       banner: this.bannerText,
+      fps: r2(this.fpsEma),
+      renderScale: r2(this.renderScale),
+      particleMult: r2(this.particleMult),
+      camKick: r2(this.camKick),
+      fovPunch: r2(this.fovPunch),
+      hitstop: r2(this.hitstopTimer),
+      shake: r2(this.shakeIntensity),
+      enemyTypes: this.enemies.filter((e) => !e.dead).map((e) => e.archetype),
     };
   }
 
@@ -2730,11 +3115,87 @@ export class HexwrathEngine {
     this.save.hp = this.save.maxHp;
   }
 
+  debugSpawnEnemy(kind: 'runner' | 'brute' | 'caster' | 'bomber' | 'shielder', x = 0, z = -4): RagdollEnemy {
+    const enemy = createRagdollEnemy(
+      this.scene,
+      RAPIER,
+      this.world,
+      new THREE.Vector3(x, 0.1, z),
+      kind,
+      this.enemyScaleMult()
+    );
+    this.enemies.push(enemy);
+    this.roomHadEnemies = true;
+    return enemy;
+  }
+
+  debugUnlockAll(): void {
+    this.save.unlockedEssences = ['light', 'fire', 'stone', 'lightning', 'void', 'frost'];
+  }
+
+  debugSetSpell(hand: 'left' | 'right', essence: EssenceId, form: SpellFormId, seal: SpellSealId = 'heavyMass'): void {
+    const spell: CraftedSpell = { essence, form, seal };
+    this.save[hand === 'left' ? 'leftHand' : 'rightHand'] = spell;
+    this.syncHandColors();
+  }
+
+  debugSetYaw(y: number): void {
+    this.yaw = y;
+  }
+
+  debugGetEnemies(): Array<Record<string, unknown>> {
+    return this.enemies
+      .filter((e) => !e.dead)
+      .map((e) => {
+        const t = e.torso.body.translation();
+        return {
+          id: e.id,
+          kind: e.archetype,
+          hp: Math.round(e.hp),
+          maxHp: e.maxHp,
+          shield: Math.round(e.shieldHp),
+          shieldBroken: e.shieldBroken,
+          fuse: r2(e.windupTimer),
+          stun: r2(e.stunTimer),
+          frost: r2(e.frostTimer),
+          burn: r2(e.burnTimer),
+          void: r2(e.voidTimer),
+          light: r2(e.lightTimer),
+          exploded: e.exploded,
+          x: r2(t.x),
+          z: r2(t.z),
+        };
+      });
+  }
+
+  /** Test için: render ölçeğini elle sabitle (0.62–1). */
+  debugSetRenderScale(s: number, lock = true): void {
+    this.renderScale = Math.min(1, Math.max(0.5, s));
+    this.perfLocked = lock;
+    this.applyRenderScale();
+  }
+
+  private applyRenderScale(): void {
+    const w = this.container.clientWidth || window.innerWidth;
+    const h = this.container.clientHeight || window.innerHeight;
+    this.renderer.setPixelRatio(this.baseDpr * this.renderScale);
+    this.renderer.setSize(w, h);
+    this.particleMult = this.renderScale < 0.85 ? 0.55 : 1;
+  }
+
+  /** Vuruş hissi: kamera tepmesi (pitch/yaw) + FOV yumruğu. */
+  private punchCamera(strength: number, yawDir = 0): void {
+    this.camKick = Math.max(this.camKick, strength);
+    if (Math.abs(yawDir) > 0.01) this.camKickYaw = yawDir;
+    this.fovPunch = Math.max(this.fovPunch, strength * 3.4);
+  }
+
   private handleResize = (): void => {
     const w = this.container.clientWidth || window.innerWidth;
     const h = this.container.clientHeight || window.innerHeight;
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
+    this.renderer.setPixelRatio(this.baseDpr * this.renderScale);
     this.renderer.setSize(w, h);
   };
 

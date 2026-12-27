@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type RAPIER_NS from '@dimforge/rapier3d-compat';
 
-export type EnemyArchetype = 'runner' | 'brute' | 'caster' | 'warden';
+export type EnemyArchetype = 'runner' | 'brute' | 'caster' | 'bomber' | 'shielder' | 'warden';
 export type WardenPattern = 'none' | 'slam' | 'charge' | 'orb';
 
 interface LimbPart {
@@ -70,6 +70,14 @@ export interface RagdollEnemy {
   patternTimer: number;
   chargeDir: THREE.Vector3;
   chargeHit: boolean;
+  // Yeni arketipler: varsayılan çekirdek rengi, bakış yönü, kalkan ve bomba durumu
+  accentHex: number;
+  facing: THREE.Vector3;
+  shieldMesh: THREE.Mesh | null;
+  shieldHp: number;
+  shieldMaxHp: number;
+  shieldBroken: boolean;
+  exploded: boolean;
 }
 
 let nextEnemyId = 1;
@@ -92,14 +100,46 @@ export function createRagdollEnemy(
   const isWarden = archetype === 'warden';
   const isBrute = archetype === 'brute';
   const isCaster = archetype === 'caster';
+  const isBomber = archetype === 'bomber';
+  const isShielder = archetype === 'shielder';
   const s = isWarden
     ? 1.72 * Math.min(1.12, scaleMult)
-    : (isBrute ? 1.3 : isCaster ? 1.04 : 0.96) * Math.min(1.28, scaleMult);
-  const density = isWarden ? 4.2 : isBrute ? 3.2 : isCaster ? 1.4 : 1.7;
+    : (isBrute ? 1.3 : isCaster ? 1.04 : isShielder ? 1.1 : isBomber ? 0.76 : 0.96) * Math.min(1.28, scaleMult);
+  const density = isWarden ? 4.2 : isBrute ? 3.2 : isCaster ? 1.4 : isShielder ? 2.6 : isBomber ? 1.7 : 1.7;
 
-  const baseColor = isWarden ? 0x2a2320 : isBrute ? 0x382832 : isCaster ? 0x261f38 : 0x2d293a;
-  const armorColor = isWarden ? 0x5e4a2a : isBrute ? 0x6b4e38 : isCaster ? 0x4b3b63 : 0x454054;
-  const accentColor = isWarden ? 0xffb347 : isBrute ? 0xff5a26 : isCaster ? 0xa65eff : 0x5ef2ff;
+  const baseColor = isWarden
+    ? 0x2a2320
+    : isBrute
+      ? 0x382832
+      : isCaster
+        ? 0x261f38
+        : isShielder
+          ? 0x2e4254
+          : isBomber
+            ? 0x3a1a12
+            : 0x2d293a;
+  const armorColor = isWarden
+    ? 0x5e4a2a
+    : isBrute
+      ? 0x6b4e38
+      : isCaster
+        ? 0x4b3b63
+        : isShielder
+          ? 0x50728c
+          : isBomber
+            ? 0x6b2c18
+            : 0x454054;
+  const accentColor = isWarden
+    ? 0xffb347
+    : isBrute
+      ? 0xff5a26
+      : isCaster
+        ? 0xa65eff
+        : isShielder
+          ? 0xffd166
+          : isBomber
+            ? 0xff7a1a
+            : 0x5ef2ff;
 
   const baseMat = new THREE.MeshStandardMaterial({
     color: baseColor,
@@ -111,6 +151,20 @@ export function createRagdollEnemy(
     roughness: 0.38,
     metalness: 0.78,
   });
+  if (isBomber) {
+    // Bomba gövdesi: koyu, mat, çatlaklarından kor sızan bir kabuk
+    baseMat.roughness = 0.7;
+    baseMat.metalness = 0.25;
+    baseMat.emissive = new THREE.Color(0x5a1c06);
+    baseMat.emissiveIntensity = 0.55;
+  }
+  if (isShielder) {
+    // Kalkan taşıyıcı: loş ortamda gövdesi okunsun diye hafif soğuk öz-ışık
+    baseMat.emissive = new THREE.Color(0x16242f);
+    baseMat.emissiveIntensity = 0.65;
+    armorMat.emissive = new THREE.Color(0x25405a);
+    armorMat.emissiveIntensity = 0.65;
+  }
   const plateMat = new THREE.MeshStandardMaterial({
     color: isWarden ? 0xa07a3e : armorColor,
     roughness: isWarden ? 0.3 : 0.38,
@@ -169,6 +223,67 @@ export function createRagdollEnemy(
   const rightPauldron = new THREE.Mesh(pauldronGeo, armorMat);
   rightPauldron.position.set(tw * 0.5 + 0.1 * s, th * 0.38, 0);
   torso.mesh.add(rightPauldron);
+
+  // Bomber: gövde dikenleri + büyük kor çekirdeği (patlamaya hazır görünüm)
+  if (isBomber) {
+    chestCore.scale.setScalar(1.7);
+    const spikeGeo = new THREE.ConeGeometry(0.075 * s, 0.3 * s, 5);
+    const spikes: Array<[number, number, number, number, number]> = [
+      [0, th * 0.55, 0, 0, 0],
+      [-tw * 0.55, th * 0.12, 0, 0, 1.35],
+      [tw * 0.55, th * 0.12, 0, 0, -1.35],
+      [0, 0.02 * s, td * 0.62, 1.45, 0],
+      [0, -th * 0.3, -td * 0.62, -1.45, 0],
+    ];
+    for (const [x, y, z, rx, rz] of spikes) {
+      const spike = new THREE.Mesh(spikeGeo, coreMat);
+      spike.position.set(x, y, z);
+      spike.rotation.set(rx, 0, rz);
+      torso.mesh.add(spike);
+    }
+  }
+
+  // Shielder: sol kolda büyük kalkan (sahne düzeyinde konumlanır, sync'te güncellenir)
+  let shieldMesh: THREE.Mesh | null = null;
+  let shieldMat: THREE.MeshStandardMaterial | null = null;
+  let shieldBossMat: THREE.MeshStandardMaterial | null = null;
+  if (isShielder) {
+    shieldMat = new THREE.MeshStandardMaterial({
+      color: 0x7fa8c6,
+      roughness: 0.28,
+      metalness: 0.72,
+      emissive: 0x2f5878,
+      emissiveIntensity: 0.8,
+    });
+    shieldBossMat = new THREE.MeshStandardMaterial({
+      color: 0xffd166,
+      roughness: 0.4,
+      metalness: 0.4,
+      emissive: 0xffb347,
+      emissiveIntensity: 0.95,
+    });
+    const shieldRimMat = new THREE.MeshStandardMaterial({
+      color: 0xe6c060,
+      roughness: 0.35,
+      metalness: 0.6,
+      emissive: 0x6e4c12,
+      emissiveIntensity: 0.7,
+    });
+    shieldMesh = new THREE.Mesh(new THREE.BoxGeometry(0.86 * s, 0.98 * s, 0.1 * s), shieldMat);
+    const boss = new THREE.Mesh(new THREE.OctahedronGeometry(0.15 * s, 0), shieldBossMat);
+    boss.position.set(0, 0.06 * s, 0.075 * s);
+    shieldMesh.add(boss);
+    const rim = new THREE.Mesh(new THREE.BoxGeometry(0.97 * s, 0.11 * s, 0.14 * s), shieldRimMat);
+    rim.position.set(0, 0.47 * s, 0);
+    shieldMesh.add(rim);
+    const rim2 = rim.clone();
+    rim2.position.y = -0.47 * s;
+    shieldMesh.add(rim2);
+    const sideRim = new THREE.Mesh(new THREE.BoxGeometry(0.09 * s, 0.98 * s, 0.13 * s), shieldRimMat);
+    sideRim.position.set(0.4 * s, 0, 0);
+    shieldMesh.add(sideRim);
+    scene.add(shieldMesh);
+  }
 
   // Head
   const hr = 0.25 * s;
@@ -341,7 +456,7 @@ export function createRagdollEnemy(
   const parts = [torso, head, leftArm, rightArm, leftLeg, rightLeg];
   const allColliderHandles = new Set(parts.map((p) => p.colliderHandle));
   const maxHp = Math.round(
-    (isWarden ? 360 : isBrute ? 155 : isCaster ? 78 : 68) * scaleMult
+    (isWarden ? 360 : isBrute ? 155 : isShielder ? 115 : isCaster ? 78 : isBomber ? 46 : 68) * scaleMult
   );
 
   return {
@@ -384,6 +499,13 @@ export function createRagdollEnemy(
     patternTimer: 0,
     chargeDir: new THREE.Vector3(0, 0, 1),
     chargeHit: false,
+    accentHex: accentColor,
+    facing: new THREE.Vector3(0, 0, 1),
+    shieldMesh,
+    shieldHp: isShielder ? Math.round(70 * scaleMult) : 0,
+    shieldMaxHp: isShielder ? Math.round(70 * scaleMult) : 0,
+    shieldBroken: !isShielder,
+    exploded: false,
   };
 }
 
@@ -556,6 +678,7 @@ export function syncRagdollVisuals(enemy: RagdollEnemy, cameraPos: THREE.Vector3
     enemy.coreMat.color.setHex(0x3a3540);
     enemy.plateMat.emissiveIntensity = 0;
     enemy.hpBarBg.visible = false;
+    if (enemy.shieldMesh) enemy.shieldMesh.visible = false;
     return;
   }
 
@@ -566,7 +689,11 @@ export function syncRagdollVisuals(enemy: RagdollEnemy, cameraPos: THREE.Vector3
         ? 0x382832
         : enemy.archetype === 'caster'
           ? 0x261f38
-          : 0x2d293a;
+          : enemy.archetype === 'shielder'
+            ? 0x2e4254
+            : enemy.archetype === 'bomber'
+              ? 0x3a1a12
+              : 0x2d293a;
   const defaultCore =
     enemy.archetype === 'warden'
       ? 0xffb347
@@ -574,7 +701,11 @@ export function syncRagdollVisuals(enemy: RagdollEnemy, cameraPos: THREE.Vector3
         ? 0xff5a26
         : enemy.archetype === 'caster'
           ? 0xa65eff
-          : 0x5ef2ff;
+          : enemy.archetype === 'shielder'
+            ? 0xffd166
+            : enemy.archetype === 'bomber'
+              ? 0xff7a1a
+              : 0x5ef2ff;
 
   if (enemy.frostTimer > 0) {
     enemy.baseMat.color.setHex(0x2c7894);
@@ -606,6 +737,47 @@ export function syncRagdollVisuals(enemy: RagdollEnemy, cameraPos: THREE.Vector3
     }
   }
 
+  // Bomber fitili: hızlı kırmızı-turuncu nabız (patlama öncesi okunabilirlik)
+  if (enemy.archetype === 'bomber' && enemy.windupTimer > 0) {
+    const t = performance.now() * 0.03;
+    const pulse = 0.5 + 0.5 * Math.sin(t);
+    enemy.coreMat.color.setHex(pulse > 0.5 ? 0xffe066 : 0xff3a1a);
+    enemy.baseMat.emissiveIntensity = 0.7 + 0.9 * pulse;
+  } else if (enemy.archetype === 'bomber') {
+    enemy.baseMat.emissiveIntensity = 0.45 + 0.2 * Math.sin(performance.now() * 0.006);
+  } else if (enemy.archetype === 'shielder') {
+    const glow = enemy.shieldBroken ? 0.4 : 0.65;
+    enemy.baseMat.emissiveIntensity = glow;
+    enemy.armorMat.emissiveIntensity = glow;
+  }
+
+  // Shielder kalkanı: gövdenin önünde, bakış yönüne dik; kırılınca gizlenir
+  if (enemy.shieldMesh) {
+    if (enemy.shieldBroken) {
+      enemy.shieldMesh.visible = false;
+    } else {
+      const tr = enemy.torso.body.translation();
+      const f = enemy.facing;
+      enemy.shieldMesh.visible = true;
+      enemy.shieldMesh.position.set(tr.x + f.x * 0.62 * enemy.scale, tr.y - 0.14, tr.z + f.z * 0.62 * enemy.scale);
+      enemy.shieldMesh.lookAt(tr.x + f.x * 4, tr.y - 0.14, tr.z + f.z * 4);
+      const sRatio = enemy.shieldMaxHp > 0 ? enemy.shieldHp / enemy.shieldMaxHp : 0;
+      // Kalkan hasarı: darbe aldıkça küçülür, ısınır; yarıdan fazlası gidince turuncu çatlak parlaması
+      const dmgT = 1 - Math.max(0, sRatio);
+      enemy.shieldMesh.scale.setScalar(0.9 + 0.1 * Math.max(0, sRatio));
+      const sm = enemy.shieldMesh.material as THREE.MeshStandardMaterial;
+      if (sm && sm.emissive) {
+        if (dmgT > 0.55) {
+          sm.emissive.setHex(0x8a3a12);
+          sm.emissiveIntensity = 1.0 + 0.45 * Math.sin(performance.now() * 0.022);
+        } else {
+          sm.emissive.setHex(0x2f5878);
+          sm.emissiveIntensity = 0.8 + dmgT * 0.5;
+        }
+      }
+    }
+  }
+
   const ratio = Math.max(0, enemy.hp / enemy.maxHp);
   enemy.hpBarFill.scale.x = Math.max(0.001, ratio);
   enemy.hpBarFill.position.x = -(1 - ratio) * 0.44 * enemy.scale;
@@ -621,6 +793,29 @@ export function disposeRagdollEnemy(scene: THREE.Scene, world: RAPIER_NS.World, 
     scene.remove(d.mesh);
   }
   enemy.debris.length = 0;
+  if (enemy.shieldMesh) {
+    scene.remove(enemy.shieldMesh);
+    enemy.shieldMesh.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (m.isMesh) {
+        if (m.geometry !== enemy.shieldMesh?.geometry) m.geometry.dispose();
+      }
+    });
+    enemy.shieldMesh.geometry.dispose();
+    const sm = enemy.shieldMesh.material;
+    if (Array.isArray(sm)) sm.forEach((x) => x.dispose());
+    else sm.dispose();
+    enemy.shieldMesh.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (m.isMesh && m !== enemy.shieldMesh) {
+        const mm = m.material;
+        if (mm !== enemy.armorMat) {
+          if (Array.isArray(mm)) mm.forEach((x) => x.dispose());
+          else mm.dispose();
+        }
+      }
+    });
+  }
   for (const piece of enemy.armor) {
     if (piece.mesh.parent) piece.mesh.parent.remove(piece.mesh);
     piece.mesh.geometry.dispose();

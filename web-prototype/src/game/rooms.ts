@@ -86,7 +86,7 @@ export interface FloorTheme {
   ringA: number;
   ringB: number;
   gateColor: number;
-  enemyWeights: { runner: number; brute: number; caster: number };
+  enemyWeights: { runner: number; brute: number; caster: number; bomber: number; shielder: number };
 }
 
 export const FLOOR_THEMES: FloorTheme[] = [
@@ -116,7 +116,7 @@ export const FLOOR_THEMES: FloorTheme[] = [
     ringA: 0xff6429,
     ringB: 0xffd97d,
     gateColor: 0xffb066,
-    enemyWeights: { runner: 0.42, brute: 0.26, caster: 0.32 },
+    enemyWeights: { runner: 0.34, brute: 0.2, caster: 0.24, bomber: 0.14, shielder: 0.08 },
   },
   {
     id: 'crypt',
@@ -144,7 +144,7 @@ export const FLOOR_THEMES: FloorTheme[] = [
     ringA: 0x54ffb4,
     ringB: 0xa58bff,
     gateColor: 0x7dffc4,
-    enemyWeights: { runner: 0.34, brute: 0.4, caster: 0.26 },
+    enemyWeights: { runner: 0.26, brute: 0.3, caster: 0.2, bomber: 0.12, shielder: 0.12 },
   },
   {
     id: 'belltower',
@@ -172,7 +172,7 @@ export const FLOOR_THEMES: FloorTheme[] = [
     ringA: 0x5ef2ff,
     ringB: 0xbdefff,
     gateColor: 0x8fe9ff,
-    enemyWeights: { runner: 0.3, brute: 0.24, caster: 0.46 },
+    enemyWeights: { runner: 0.24, brute: 0.18, caster: 0.34, bomber: 0.14, shielder: 0.1 },
   },
   {
     id: 'bonebridges',
@@ -200,7 +200,7 @@ export const FLOOR_THEMES: FloorTheme[] = [
     ringA: 0xe6d9a8,
     ringB: 0xa65eff,
     gateColor: 0xc9b6ff,
-    enemyWeights: { runner: 0.38, brute: 0.32, caster: 0.3 },
+    enemyWeights: { runner: 0.28, brute: 0.24, caster: 0.2, bomber: 0.16, shielder: 0.12 },
   },
 ];
 

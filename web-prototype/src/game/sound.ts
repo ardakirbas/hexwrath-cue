@@ -80,6 +80,29 @@ export class SoundEngine {
       return;
     }
 
+    if (essence === 'light') {
+      // Kutsal çan: parlak, temiz bir armonik
+      this.blip('sine', 1046, 1568, 0.32, 0.11);
+      this.blip('triangle', 784, 1175, 0.26, 0.07, 0.02);
+      this.playFilteredNoise(3200, 0.1, 0.05);
+      return;
+    }
+
+    if (essence === 'stone') {
+      // Tok taş darbe: kısa gümleme + çakıl hışırtısı
+      this.playSubThump(150, 44, 0.26, 0.3);
+      this.playFilteredNoise(340, 0.18, 0.2);
+      return;
+    }
+
+    if (essence === 'lightning') {
+      // Şimşek çakması: hızlı, cızırtılı testere düşüşü
+      this.blip('sawtooth', 2400, 380, 0.14, 0.09);
+      this.blip('square', 1500, 620, 0.09, 0.05, 0.03);
+      this.playFilteredNoise(4200, 0.12, 0.12);
+      return;
+    }
+
     // Default frost/other
     this.playSubThump(260, 80, 0.2, 0.16);
     this.playFilteredNoise(1800, 0.12, 0.08);
@@ -252,6 +275,141 @@ export class SoundEngine {
     osc.connect(gain).connect(this.ctx.destination);
     osc.start(now);
     osc.stop(now + 0.16);
+  }
+
+  /** Öze göre isabet sesi: her özün kendine has rengi vardır. */
+  playEssenceHit(essence: EssenceId, strength = 1): void {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    const s = Math.min(1.5, Math.max(0.5, strength));
+    switch (essence) {
+      case 'fire':
+        this.playFilteredNoise(900, 0.2, 0.16 * s);
+        this.blip('sawtooth', 240, 90, 0.14, 0.06 * s);
+        break;
+      case 'frost':
+        // Kristal çıngırak: yüksek, kısa cam pingleri
+        this.blip('triangle', 2100, 1500, 0.12, 0.09 * s);
+        this.blip('sine', 2900, 2400, 0.09, 0.05 * s, 0.025);
+        break;
+      case 'void':
+        this.blip('sawtooth', 260, 60, 0.24, 0.1 * s);
+        this.playFilteredNoise(300, 0.16, 0.1 * s);
+        break;
+      case 'light':
+        this.blip('sine', 1320, 1320, 0.26, 0.09 * s);
+        this.blip('sine', 1980, 1980, 0.22, 0.05 * s, 0.02);
+        break;
+      case 'stone':
+        this.playSubThump(120, 34, 0.2, 0.26 * s);
+        this.playFilteredNoise(300, 0.14, 0.16 * s);
+        break;
+      case 'lightning':
+        this.blip('sawtooth', 2600, 520, 0.1, 0.08 * s);
+        this.playFilteredNoise(5000, 0.08, 0.12 * s);
+        break;
+      default:
+        this.playFilteredNoise(1200, 0.1, 0.08 * s);
+        break;
+    }
+  }
+
+  /** Düşman öldürme: kısa yükselen "kırılma" + bas tokası. */
+  playKill(): void {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    this.playSubThump(140, 30, 0.26, 0.3);
+    this.playFilteredNoise(900, 0.16, 0.14);
+    this.blip('triangle', 420, 880, 0.16, 0.07);
+  }
+
+  /** Shielder kalkanına çarpma: boğuk metalik "clank". */
+  playShieldClank(): void {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    this.blip('square', 620, 480, 0.1, 0.06);
+    this.blip('triangle', 1240, 940, 0.16, 0.07, 0.01);
+    this.playSubThump(190, 70, 0.1, 0.14);
+    this.playFilteredNoise(2600, 0.08, 0.08);
+  }
+
+  /** Kalkan kırılması: metalik çatırtı + parça şangırtısı. */
+  playShieldBreak(): void {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    this.playArmorBreak();
+    this.blip('sawtooth', 1600, 220, 0.24, 0.08);
+  }
+
+  /** Bomber fitili tik sesi. */
+  playFuseTick(): void {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    this.blip('square', 1800, 1500, 0.04, 0.045);
+  }
+
+  /** Bomber patlaması: ağır patlama + kor hışırtısı. */
+  playBomberExplode(): void {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    this.playSubThump(120, 22, 0.46, 0.42);
+    this.playFilteredNoise(520, 0.36, 0.3);
+    this.playFilteredNoise(3200, 0.14, 0.12);
+    this.blip('sawtooth', 300, 50, 0.3, 0.08);
+  }
+
+  /** Işık özü kutsal patlaması: parlak, yükselen çan akoru. */
+  playLightBurst(): void {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    [523, 784, 1046, 1568].forEach((f, i) => {
+      this.blip('sine', f, f * 1.02, 0.55, 0.085 / (i * 0.5 + 1), i * 0.035);
+    });
+    this.playFilteredNoise(3600, 0.2, 0.06);
+  }
+
+  /** Yıldırım özü zinciri: hızlı cızz + kıvılcım. */
+  playZap(): void {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    this.blip('sawtooth', 2800, 420, 0.11, 0.08);
+    this.blip('square', 1100, 2400, 0.06, 0.04, 0.05);
+    this.playFilteredNoise(5200, 0.1, 0.1);
+  }
+
+  /** Buz kristali çıtırtısı: kısa, ince cam kırığı. */
+  playFrostCrackle(): void {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    this.blip('triangle', 2600, 1900, 0.08, 0.055);
+    this.blip('sine', 3300, 2800, 0.07, 0.04, 0.035);
+  }
+
+  /** Kaya özü ezici darbe: derin tok gümleme + toz hışırtısı. */
+  playStoneCrush(): void {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    this.playSubThump(95, 28, 0.3, 0.34);
+    this.playFilteredNoise(260, 0.24, 0.22);
+  }
+
+  /** Boşluk özü: alçak, karanlık uğultu. */
+  playVoidPulse(): void {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    this.blip('sine', 120, 70, 0.34, 0.12);
+    this.blip('sawtooth', 180, 55, 0.3, 0.05, 0.02);
+  }
+
+  private blip(
+    type: OscillatorType,
+    startFreq: number,
+    endFreq: number,
+    duration: number,
+    volume: number,
+    delay = 0
+  ): void {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    const t0 = this.ctx.currentTime + delay;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(startFreq, t0);
+    if (endFreq !== startFreq) osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), t0 + duration);
+    gain.gain.setValueAtTime(volume, t0);
+    gain.gain.exponentialRampToValueAtTime(0.001, t0 + duration);
+    osc.connect(gain).connect(this.ctx.destination);
+    osc.start(t0);
+    osc.stop(t0 + duration + 0.02);
   }
 
   private playSubThump(startFreq: number, endFreq: number, duration: number, volume: number): void {

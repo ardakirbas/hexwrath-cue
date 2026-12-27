@@ -165,51 +165,74 @@ function renderForge(open: boolean, offers: ForgeOffer[] | null, embers: number)
   forgeModal.classList.remove('hidden');
 }
 
+// HUD yazım önbelleği: değişmeyen değerler için DOM'a hiç dokunma (mobilde layout/paint tasarrufu)
+const hudCache: Record<string, string | boolean> = {};
+const leftCdOverlay = leftHandBtn.querySelector('.cd-overlay') as HTMLElement;
+const rightCdOverlay = rightHandBtn.querySelector('.cd-overlay') as HTMLElement;
+const defenseCdOverlay = defenseBtn.querySelector('.cd-overlay') as HTMLElement;
+
+const setText = (key: string, el: HTMLElement, v: string): void => {
+  if (hudCache[key] === v) return;
+  hudCache[key] = v;
+  el.textContent = v;
+};
+const setStyle = (key: string, el: HTMLElement, prop: 'width' | 'height' | 'opacity' | 'borderColor', v: string): void => {
+  if (hudCache[key] === v) return;
+  hudCache[key] = v;
+  if (prop === 'borderColor') el.style.borderColor = v;
+  else el.style[prop] = v;
+};
+const setClass = (key: string, el: HTMLElement, cls: string, on: boolean): void => {
+  if (hudCache[key] === on) return;
+  hudCache[key] = on;
+  el.classList.toggle(cls, on);
+};
+
 const engine = new HexwrathEngine(
   root,
   (snap: HudSnapshot) => {
-    hpText.textContent = `${snap.hp} / ${snap.maxHp}`;
-    hpFill.style.width = `${Math.max(0, Math.min(100, (snap.hp / snap.maxHp) * 100))}%`;
-    stageText.textContent = `${snap.roomIndex}/${snap.roomCount} · ${snap.roomLabel}`;
-    floorName.textContent = snap.loopCount > 0 ? `DÖNGÜ ${snap.loopCount} · ${snap.floorName}` : snap.floorName;
-    emberCount.textContent = String(snap.embers);
-    enemyCount.textContent = `${snap.enemiesAlive} DÜŞMAN`;
-    bannerText.textContent = snap.bannerText;
-    bannerText.style.opacity = snap.bannerText ? '1' : '0';
-    doorPrompt.textContent = snap.doorPrompt;
-    doorPrompt.classList.toggle('hidden', !snap.doorPrompt);
+    setText('hp', hpText, `${snap.hp} / ${snap.maxHp}`);
+    setStyle('hpw', hpFill, 'width', `${Math.max(0, Math.min(100, (snap.hp / snap.maxHp) * 100)).toFixed(1)}%`);
+    setText('stage', stageText, `${snap.roomIndex}/${snap.roomCount} · ${snap.roomLabel}`);
+    setText('floor', floorName, snap.loopCount > 0 ? `DÖNGÜ ${snap.loopCount} · ${snap.floorName}` : snap.floorName);
+    setText('ember', emberCount, String(snap.embers));
+    setText('enemies', enemyCount, `${snap.enemiesAlive} DÜŞMAN`);
+    setText('banner', bannerText, snap.bannerText);
+    setStyle('bannerO', bannerText, 'opacity', snap.bannerText ? '1' : '0');
+    setText('door', doorPrompt, snap.doorPrompt);
+    setClass('doorH', doorPrompt, 'hidden', !snap.doorPrompt);
     if (Math.abs(snap.fade - lastFade) > 0.004 || (snap.fade === 0 && lastFade !== 0) || (snap.fade === 1 && lastFade !== 1)) {
       lastFade = snap.fade;
       fadeOverlay.style.opacity = String(snap.fade);
     }
     if (snap.boss) {
-      bossBar.classList.remove('hidden');
-      bossName.textContent = snap.boss.name;
-      bossState.textContent = snap.boss.enraged ? 'ÖFKELİ' : snap.boss.armorRatio > 0.02 ? 'ZIRHLI' : 'ÇIPLAK';
-      bossState.classList.toggle('enraged', snap.boss.enraged);
-      bossFill.style.width = `${Math.max(0, Math.min(100, snap.boss.hpRatio * 100))}%`;
-      bossArmorFill.style.width = `${Math.max(0, Math.min(100, snap.boss.armorRatio * 100))}%`;
+      setClass('bossH', bossBar, 'hidden', false);
+      setText('bossName', bossName, snap.boss.name);
+      setText('bossState', bossState, snap.boss.enraged ? 'ÖFKELİ' : snap.boss.armorRatio > 0.02 ? 'ZIRHLI' : 'ÇIPLAK');
+      setClass('bossEnr', bossState, 'enraged', snap.boss.enraged);
+      setStyle('bossFill', bossFill, 'width', `${Math.max(0, Math.min(100, snap.boss.hpRatio * 100)).toFixed(1)}%`);
+      setStyle('bossArmor', bossArmorFill, 'width', `${Math.max(0, Math.min(100, snap.boss.armorRatio * 100)).toFixed(1)}%`);
     } else {
-      bossBar.classList.add('hidden');
+      setClass('bossH', bossBar, 'hidden', true);
     }
-    damageFlash.style.opacity = String(snap.damageFlash * 0.8);
-    hitMarker.style.opacity = String(snap.hitMarker);
+    setStyle('dmgFlash', damageFlash, 'opacity', (snap.damageFlash * 0.8).toFixed(2));
+    setStyle('hitMark', hitMarker, 'opacity', snap.hitMarker.toFixed(2));
 
-    leftHandName.textContent = SPELL_FORM_MAP[snap.leftHand.form].shortTr;
-    leftHandMeta.textContent = `${ESSENCE_MAP[snap.leftHand.essence].nameTr} · ${SPELL_SEAL_MAP[snap.leftHand.seal].shortTr}`;
-    leftHandBtn.style.borderColor = ESSENCE_MAP[snap.leftHand.essence].color;
-    (leftHandBtn.querySelector('.cd-overlay') as HTMLElement).style.height = `${Math.min(100, snap.leftCooldownRatio * 100)}%`;
+    setText('lhName', leftHandName, SPELL_FORM_MAP[snap.leftHand.form].shortTr);
+    setText('lhMeta', leftHandMeta, `${ESSENCE_MAP[snap.leftHand.essence].nameTr} · ${SPELL_SEAL_MAP[snap.leftHand.seal].shortTr}`);
+    setStyle('lhBorder', leftHandBtn, 'borderColor', ESSENCE_MAP[snap.leftHand.essence].color);
+    setStyle('lhCd', leftCdOverlay, 'height', `${Math.min(100, snap.leftCooldownRatio * 100).toFixed(0)}%`);
 
-    rightHandName.textContent = SPELL_FORM_MAP[snap.rightHand.form].shortTr;
-    rightHandMeta.textContent = `${ESSENCE_MAP[snap.rightHand.essence].nameTr} · ${SPELL_SEAL_MAP[snap.rightHand.seal].shortTr}`;
-    rightHandBtn.style.borderColor = ESSENCE_MAP[snap.rightHand.essence].color;
-    (rightHandBtn.querySelector('.cd-overlay') as HTMLElement).style.height = `${Math.min(100, snap.rightCooldownRatio * 100)}%`;
+    setText('rhName', rightHandName, SPELL_FORM_MAP[snap.rightHand.form].shortTr);
+    setText('rhMeta', rightHandMeta, `${ESSENCE_MAP[snap.rightHand.essence].nameTr} · ${SPELL_SEAL_MAP[snap.rightHand.seal].shortTr}`);
+    setStyle('rhBorder', rightHandBtn, 'borderColor', ESSENCE_MAP[snap.rightHand.essence].color);
+    setStyle('rhCd', rightCdOverlay, 'height', `${Math.min(100, snap.rightCooldownRatio * 100).toFixed(0)}%`);
 
-    (defenseBtn.querySelector('.cd-overlay') as HTMLElement).style.height = `${Math.min(100, snap.defenseCooldownRatio * 100)}%`;
-    defenseBtn.classList.toggle('blocking', snap.blocking);
+    setStyle('defCd', defenseCdOverlay, 'height', `${Math.min(100, snap.defenseCooldownRatio * 100).toFixed(0)}%`);
+    setClass('defBlock', defenseBtn, 'blocking', snap.blocking);
 
-    grabBtn.classList.toggle('hidden', !snap.canGrab && !snap.isHolding);
-    grabLabel.textContent = snap.isHolding ? 'FIRLAT' : 'KAP';
+    setClass('grabH', grabBtn, 'hidden', !snap.canGrab && !snap.isHolding);
+    setText('grabL', grabLabel, snap.isHolding ? 'FIRLAT' : 'KAP');
 
     renderRewards(snap.rewardChoices, snap.rewardEyebrow, snap.rewardTitle);
     renderForge(snap.forgeOpen, snap.forgeOffers, snap.forgeEmbers);
