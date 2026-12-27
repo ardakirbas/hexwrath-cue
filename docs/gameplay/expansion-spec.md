@@ -731,3 +731,31 @@ Kaynak: `docs/ui-mockups/icons` ve `unity/Docs/overnight/17–21` denetimi (23:5
 | 14 | 17–21 | El mühürleri mockup'la birebir (doğru); sağ el silah kartı yok | Değişiklik yok (silah kartı ayrı iş) |
 | 15 | 19_minimap_start | Sol joystick tabanı gri-kahve, düz | `panel` dolgu + `bronze` %28 halka |
 | 16 | 19/13/16 | "Development Build" yazısı; `13_hud.png` ile `16_hud_sigils.png` birebir aynı | Yayın derlemesinde kapat; 16'yı mühür değişikliğinden sonra yeniden çek |
+
+## 14. Ölüm sonrası Çember — ilk 30 saniye (Byte 23:54, Ordis onayı: 7/7 seçildi)
+Oyuncu ölüp hub'a döndüğünde ilk yarım dakikada göreceği şeyler; hepsi düşük iş, yeni dosya yok. Renkler `palette.json`: vurgu `gold` #ffd97d, alınabilir `gold`, alınamaz `locked` #4f485c, bilgi `muted` #a79a9d, metin `ink` #f0e9dd.
+| # | Fikir | Kural | Sayı | Dosya / ses |
+|---|---|---|---|---|
+| O1 | Kırık yağmuru | Hub açılırken kazanılan her kırık sayaç yuvasına tek tek düşer, sonra sayaç son değere oturur ve 1,0'e zoom yapar; **tıklayınca (dokununca) animasyon 3× hızlanır, atlanmaz** | 0,12 sn arayla düşüş, 0,3 sn oturma, toplam 1,2 sn | `kor_ember_pickup_1` her düşüşte pitch +1 yarım ton |
+| O2 | İlk oyma vurgusu | §12c öneri sırası hangi dilimi işaret ediyorsa o dilimin oyma satırındaki "OY" düğmesi nabız atar; ilk oyma yapılınca durur | 1,2 sn'de bir, ölçek %100→%106, `gold` kenar | — |
+| O3 | Uyandırma satırı | Seçili dilimin 3. oyma satırının altında tek satır ne uyandıracağını söyler: 1. oyma "Hızlı Koşucu", 2. oyma "havuzda sabit", 3. oyma "yeni düşman + sıfat" (ör. "Uyandırır: Kemik Avcı · Kırık İzi"); dilim değişince metin soluklaşarak değişir | 0,15 sn soluklaşma, `muted` 10 px | — |
+| O4 | "Bu koşuda seni bekleyen" üç yuva | Kırık sayacının hemen sağında 3 küçük yuva: işaretli dilimin sıradaki oyması, Eldiven Ocağı'nın sıradaki katmanı, Silah Rafı'nın ilk alınabilir silahı; alınabilir `gold`, olmayan `locked` %40; ek metin yok | 20 px ikon, 4 px aralık | Mevcut ikonlar (`essence_*`, `forge`/`pedestal`, `weapon_*`) |
+| O5 | Basılı tut önizleme | Oyma satırına 0,35 sn basılı tutunca dilimin sonraki oyma halkası çizilir ve satır bir satır açılır ("sonraki: …"); bırakınca geri çekilir, kırık harcanmaz. Yalnız ilk oyma yapılmadan önce aktif | 0,2 sn çizim, eşik 0,35 sn | — |
+| O6 | Silah Rafı ilk açılış | Oyuncu ilk kez hub'a dönüyorsa ve kırık ≥ 4 ise Paslı Pala yuvası aşağıdan yukarı kayar + kenar parlaması; aynı anda sağ eldeki Kör Pala ikonu söner. **Bir kez çalışır: `PlayerPrefs` bayrağı `hub_rack_first_open`** | 0,6 sn kayma, 1,5 sn `gold` kenar | — |
+| O7 | Döngü 2 vitrini (kilitli) | Çember'in sağ alt köşesinde soluk "Döngü 2" halkası, ortasında `mark_lock`, altında ilerleme; tıklanınca tek satır ipucu. Kilitli olduğundan parlamaz | Halka 72 px (1280×720), `locked` #4f485c, ilerleme `muted` | `icons/map/mark_lock.png` |
+| O7 devam | Metin | Halka altı: "12/12 oyma · ◆84" (12 dilim × 7 = 84 kırık); ipucu: "12 dilimi tamamla, döngü başlar" | 10 px | — |
+Sıra: O1 (1,2 sn) → O2 nabız + O4 yuvalar açık → O3 satırı seçili dilimde → O5/O6/O7 beklemede. Hiçbir adım oyuncuyu bekletmez.
+
+### 14b. Kor Kırığı hesabı — hazır ekran metinleri
+Kaynak: `roguelite-progression.md` §B (kat×2, elit +1, boss +3, ölümde yarısı yuvarlanır en az 1, zaferde tam). Biçim: tek satır, sayılar `gold`, etiket `muted`. `N` = kazanılan kırık, `T` = toplam kırık (hub sayacı).
+| # | Nerede | Metin | Örnek |
+|---|---|---|---|
+| M1 | Ölüm ekranı, kırık satırı | "K{kat} · +{N} kırık ({neden}) · toplam {T}" | "K3 · +4 kırık (2 elit) · toplam 9" |
+| M2 | Ölüm ekranı, neden parantezi (kaynak sırası) | "{b} boss · {e} elit" — biri 0 ise yazılmaz, ikisi de 0 ise "(kat ödülü)" | "K4 · +7 kırık (1 boss · 1 elit) · toplam 16" |
+| M3 | Ölüm ekranı, yarısı kesildiğinde | Aynı satır, sonuna `muted` ek: "· ölümde yarısı" | "K3 · +4 kırık (2 elit) · ölümde yarısı · toplam 9" |
+| M4 | Zafer ekranı | "K9 · +{N} kırık (tam) · toplam {T}" | "K9 · +24 kırık (tam) · toplam 61" |
+| M5 | Çember başlığındaki sayaç | "◆ {T} KOR KIRIĞI" (büyük) + altında `muted` "bu koşu: +{N}" — yalnız ölüm/zaferden sonraki ilk açılışta | "◆ 9 KOR KIRIĞI / bu koşu: +4" |
+| M6 | Oyma sonrası kısa bildirim (üst orta, 2,0 sn) | "{Öz} {k}/3 oyuldu · Uyandı: {şey}" | "Ateş 1/3 oyuldu · Uyandı: Hızlı Koşucu" |
+| M7 | Oyma 2 bildirimi | "{Öz} 2/3 oyuldu · Başlangıç havuzuna sabitlendi" | "Ateş 2/3 oyuldu · Başlangıç havuzuna sabitlendi" |
+| M8 | Oyma 3 / Eldiven Ocağı / silah bildirimi | "Ateş 3/3 · Uyandı: {düşman} + {sıfat}" · "Aşılama açıldı · silah sol el özünden beslenir" · "Paslı Pala rafa eklendi" | "Ateş 3/3 · Uyandı: Kemik Avcı + Kırık İzi" |
+Kurallar: kırık yoksa M1 yerine "K{kat} · kırık yok · toplam {T}" (0 kırıkla ölüm imkânsız ama ilk oda ölümünde 1); sayılar yuvarlanmış tam sayı; artı işareti "+" her zaman yazılır; toplam hiçbir zaman azalmaz. Bildirimler O1 animasyonu bitmeden gösterilmez.
