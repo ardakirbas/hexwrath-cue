@@ -144,4 +144,4 @@ Temel: `SfxId.EssenceHit` (sentez). Katman aynı anda 0.30 ses seviyesini geçme
 | Buz | `#5ef2ff` | 1.40 | `FrostCrackle` | cam çınlaması |
 | Zaman | `#e6b8ff` | 0.50 | `TimeSlow` 0.5 ses (kısa ters çınlama) | 1 sn saat ibresi |
 
-Not: §11 tablosunda katman adı olarak geçen `LightBurst`, `Zap`, `VoidPulse`, `FrostCrackle`, `TimeSlow`, `EchoPulse`, `Ember`, `Leech`, `StoneCrush`, `Impact` zaten `SfxId` olarak var (sentez). Katman ses seviyeleri 0.3'ü geçmez; yalnızca Su/Kan/Kemik/Zaman satırlarında 0.5–0.7 yazıldı çünkü bu katmanlar kısa ve zaten boğuk; gerekirse 0.3'e çekilebilir. Renkler `palette.json` ile birebir.
+Not: §11 tablosunda katman adı olarak geçen `LightBurst`, `Zap`, `VoidPulse`, `FrostCrackle`, `TimeSlow`, `EchoPulse`, `Ember`, `Leech`, `StoneCrush`, `Impact` zaten `SfxId` olarak var (sentez). Katmanlar ana isabet sesinin %30'unda çalınır; Su/Kan/Kemik/Zaman satırlarında katman zaten boğuk ve kısa olduğu için %50 kabul edilir, ana sesi geçmesin diye üst sınır %60. Renkler `palette.json` ile birebir.
