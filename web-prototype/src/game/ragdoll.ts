@@ -44,6 +44,8 @@ export interface RagdollEnemy {
   voidTimer: number;
   lightTimer: number;
   slamCooldown: number;
+  wallArm: number;
+  wallSpeed: number;
   prevVel: THREE.Vector3;
   torso: LimbPart;
   head: LimbPart;
@@ -474,6 +476,8 @@ export function createRagdollEnemy(
     voidTimer: 0,
     lightTimer: 0,
     slamCooldown: 0,
+    wallArm: 0,
+    wallSpeed: 0,
     prevVel: new THREE.Vector3(),
     torso,
     head,

@@ -57,6 +57,23 @@ export class SoundEngine {
       return;
     }
 
+    if (form === 'vortex') {
+      this.playVortexCast();
+      return;
+    }
+    if (form === 'chain') {
+      this.playChainCast();
+      return;
+    }
+    if (form === 'groundSlam') {
+      this.playGroundSlam();
+      return;
+    }
+    if (form === 'flail') {
+      this.playFlailSwing();
+      return;
+    }
+
     if (essence === 'fire') {
       this.playSubThump(165, 34, 0.34, 0.32);
       this.playFilteredNoise(420, 0.26, 0.2);
@@ -390,6 +407,108 @@ export class SoundEngine {
     this.blip('sawtooth', 180, 55, 0.3, 0.05, 0.02);
   }
 
+  /** Girdap Küresi: alçalan, dönen uğultu. */
+  playVortexCast(): void {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(340, now);
+    osc.frequency.exponentialRampToValueAtTime(70, now + 0.5);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.15, now + 0.08);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
+    osc.connect(gain).connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.57);
+    this.blip('triangle', 520, 260, 0.36, 0.05, 0.02);
+    this.playFilteredNoise(700, 0.32, 0.09);
+  }
+  playVortexTick(): void {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    this.blip('sine', 240, 110, 0.12, 0.06);
+  }
+  playVortexImplode(): void {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    this.playSubThump(150, 26, 0.38, 0.36);
+    this.playFilteredNoise(1400, 0.24, 0.16);
+    this.blip('sawtooth', 520, 90, 0.2, 0.06);
+  }
+  /** Zincir formu: metalik zincir şıngırtısı. */
+  playChainCast(): void {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    this.blip('square', 1900, 1250, 0.05, 0.05);
+    this.blip('square', 2350, 1500, 0.05, 0.045, 0.04);
+    this.blip('triangle', 1500, 900, 0.07, 0.05, 0.08);
+    this.playFilteredNoise(3600, 0.14, 0.07);
+  }
+  playChainHit(): void {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    this.blip('square', 1200, 600, 0.06, 0.06);
+    this.blip('triangle', 800, 420, 0.1, 0.06, 0.02);
+    this.playSubThump(140, 50, 0.14, 0.14);
+  }
+  /** Zincirleme mührü: bağ kurulunca kısa enerji cızırtısı. */
+  playChainLink(): void {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    this.blip('sawtooth', 700, 1300, 0.12, 0.045);
+    this.blip('sine', 1100, 1700, 0.16, 0.04, 0.04);
+  }
+  playChainZap(): void {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    this.blip('sawtooth', 1500, 520, 0.08, 0.04);
+  }
+  playChainSnap(): void {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    this.blip('square', 1600, 400, 0.07, 0.04);
+    this.playFilteredNoise(2600, 0.09, 0.05);
+  }
+  /** Yere Çakılan Çekiç: derin yere çakılma gümlemesi + taş çatlaması. */
+  playGroundSlam(): void {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    this.playSubThump(110, 18, 0.48, 0.44);
+    this.playFilteredNoise(320, 0.34, 0.26);
+    this.playFilteredNoise(2400, 0.1, 0.08);
+  }
+  /** Zincirli Gürz: havada dönen ağır metal uğultusu. */
+  playFlailSwing(): void {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    this.playFilteredNoise(900, 0.26, 0.14);
+    this.blip('triangle', 180, 320, 0.22, 0.05);
+    this.blip('square', 1500, 1100, 0.05, 0.035, 0.06);
+  }
+  /** Şarapnel Duvarı eseri: keskin metalik saçılma. */
+  playShrapnel(): void {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    this.playFilteredNoise(4200, 0.16, 0.18);
+    this.blip('square', 2100, 900, 0.06, 0.06);
+    this.blip('square', 2600, 1200, 0.05, 0.05, 0.05);
+    this.playSubThump(130, 44, 0.16, 0.2);
+  }
+  /** Duran Kum Saati eseri: zamanın yavaşladığı an. */
+  playTimeSlow(): void {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(880, now);
+    osc.frequency.exponentialRampToValueAtTime(110, now + 0.85);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.14, now + 0.05);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.9);
+    osc.connect(gain).connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.92);
+    this.blip('triangle', 660, 165, 0.7, 0.05, 0.03);
+  }
+  /** Kan Dikişi eseri: sıcak, kısa iyileşme tonu. */
+  playLeech(): void {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    this.blip('sine', 520, 780, 0.14, 0.06);
+    this.blip('sine', 780, 1040, 0.12, 0.04, 0.08);
+  }
   private blip(
     type: OscillatorType,
     startFreq: number,

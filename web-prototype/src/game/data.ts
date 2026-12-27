@@ -18,7 +18,11 @@ export type SpellFormId =
   | 'shockwave'
   | 'heavyFist'
   | 'cleaveScythe'
-  | 'totem';
+  | 'totem'
+  | 'vortex'
+  | 'chain'
+  | 'groundSlam'
+  | 'flail';
 
 export type SpellSealId =
   | 'heavyMass'
@@ -91,13 +95,26 @@ export interface RunSaveData {
   formBoons: Record<SpellFormId, number>;
   sealBoons: Record<SpellSealId, number>;
   relics: string[];
+  deals: string[];
+  spellSizeMult: number;
   leftHand: CraftedSpell;
   rightHand: CraftedSpell;
   savedAt: number;
 }
 
 export function createDefaultFormBoons(): Record<SpellFormId, number> {
-  return { heavyOrb: 0, thinSpear: 0, shockwave: 0, heavyFist: 0, cleaveScythe: 0, totem: 0 };
+  return {
+    heavyOrb: 0,
+    thinSpear: 0,
+    shockwave: 0,
+    heavyFist: 0,
+    cleaveScythe: 0,
+    totem: 0,
+    vortex: 0,
+    chain: 0,
+    groundSlam: 0,
+    flail: 0,
+  };
 }
 
 export function createDefaultSealBoons(): Record<SpellSealId, number> {
@@ -149,6 +166,10 @@ export const SPELL_FORMS: SpellFormDef[] = [
   { id: 'heavyFist', nameTr: 'Ağır Yumruk', shortTr: 'Yumruk', kind: 'melee', cooldown: 0.34, baseDamage: 42, baseForce: 16.5 },
   { id: 'cleaveScythe', nameTr: 'Ruh Tırpanı', shortTr: 'Tırpan', kind: 'melee', cooldown: 0.48, baseDamage: 36, baseForce: 13.0 },
   { id: 'totem', nameTr: 'Rün Totemi', shortTr: 'Totem', kind: 'summon', cooldown: 1.45, baseDamage: 16, baseForce: 9.0 },
+  { id: 'vortex', nameTr: 'Girdap Küresi', shortTr: 'Girdap', kind: 'area', cooldown: 0.95, baseDamage: 14, baseForce: 7.5 },
+  { id: 'chain', nameTr: 'Zincir', shortTr: 'Zincir', kind: 'ranged', cooldown: 0.62, baseDamage: 26, baseForce: 10.5 },
+  { id: 'groundSlam', nameTr: 'Yere Çakılan Çekiç', shortTr: 'Çekiç', kind: 'melee', cooldown: 0.72, baseDamage: 48, baseForce: 15.0 },
+  { id: 'flail', nameTr: 'Zincirli Gürz', shortTr: 'Gürz', kind: 'melee', cooldown: 0.58, baseDamage: 30, baseForce: 17.0 },
 ];
 
 export const SPELL_FORM_MAP: Record<SpellFormId, SpellFormDef> = Object.fromEntries(
@@ -233,6 +254,8 @@ export function createDefaultSave(): RunSaveData {
     formBoons: createDefaultFormBoons(),
     sealBoons: createDefaultSealBoons(),
     relics: [],
+    deals: [],
+    spellSizeMult: 1,
     leftHand: { essence: 'frost', form: 'thinSpear', seal: 'gravityPull' },
     rightHand: { essence: 'fire', form: 'heavyOrb', seal: 'heavyMass' },
     savedAt: Date.now(),
@@ -256,6 +279,8 @@ export function loadRunSave(): RunSaveData | null {
       formBoons: { ...base.formBoons, ...(parsed.formBoons ?? {}) },
       sealBoons: { ...base.sealBoons, ...(parsed.sealBoons ?? {}) },
       relics: Array.isArray(parsed.relics) ? parsed.relics : [],
+      deals: Array.isArray(parsed.deals) ? parsed.deals : [],
+      spellSizeMult: typeof parsed.spellSizeMult === 'number' && Number.isFinite(parsed.spellSizeMult) && parsed.spellSizeMult > 0 ? parsed.spellSizeMult : 1,
     };
     // Eski kayıtlardan geçiş: ellerdeki özler açılmış sayılır, döngü kat sayısından türetilir.
     for (const hand of [merged.leftHand, merged.rightHand]) {

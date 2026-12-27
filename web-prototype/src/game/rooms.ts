@@ -278,9 +278,9 @@ export function sealBoonDesc(sealId: SpellSealId): string {
     case 'echoDelay':
       return `${s.nameTr}: yankı hasarı +%12`;
     case 'split':
-      return `${s.nameTr}: bölünme hasarı +%12`;
+      return `${s.nameTr}: bölünme hasarı +%12, +1 yan parça`;
     case 'linkChain':
-      return `${s.nameTr}: +1 hedefe sıçrar`;
+      return `${s.nameTr}: +1 bağ, paylaşılan hasar +%8`;
   }
 }
 

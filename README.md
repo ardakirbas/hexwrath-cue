@@ -28,3 +28,14 @@ Unity hesabını **Google** ile açtığın için en sorunsuz yöntem `.alf` →
 1. **Altyapı (Hazır):** GitHub + Unity URP iskeleti + GameCI Android `.apk` workflow'ları.
 2. **Prototip:** `web-prototype/` ile 12'li Öz Dairesi, `[ÖZ] + [FORM] + [MÜHÜR]`, Aktif Ragdoll ve Model 1 çift el kontrollerini telefonunda saniyeler içinde test et.
 3. **Final:** Cilalanmış mekanikleri `unity/` projesine taşıyıp GitHub Actions üzerinden Android `.apk` çıkar.
+
+## Web Prototipi — Oynanabilir Sürüm
+
+Telefondan aç: https://ardakirbas.github.io/hexwrath-cue/
+
+- **6 Öz:** Ateş, Buz, Kaya, Yıldırım, Boşluk, Işık (komşu/istisna tepkileri: Termal Şok, Tutulma)
+- **10 Form:** Ağır Gülle, İnce Mızrak, Şok Dalgası, Ağır Yumruk, Ruh Tırpanı, Rün Totemi, Girdap Küresi, Zincir, Yere Çakılan Çekiç, Zincirli Gürz
+- **6 Mühür:** Ağır Kütle, Çekim, Sekme, Gecikme, Bölünme (3 parça), Zincirleme (görünür bağ + hasar paylaşımı)
+- **Eserler (Relic):** Şarapnel Duvarı, Duran Kum Saati, Kan Dikişi, Kor Kalp
+- **Bedeller (Lanet):** Devin Bedeli (2× büyüklük), Cam Bedeli, Kaynayan Kan
+- **Oda akışı:** Savaş, Sunak, Zanaat Ocağı, Bedel, Gizli Oda + kat sonu Muhafız; 4 tema, 6 kat döngüsü, otomatik kayıt

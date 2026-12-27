@@ -52,6 +52,24 @@ const hpText = document.getElementById('hp-text')!;
 const hpFill = document.getElementById('hp-fill')!;
 const stageText = document.getElementById('stage-text')!;
 const enemyCount = document.getElementById('enemy-count')!;
+const traitStrip = document.getElementById('trait-strip')!;
+const RELIC_LABELS: Record<string, string> = {
+  timeShard: 'ZAMAN KIYMIĞI',
+  ancientEmber: 'KADİM KOR',
+  boneArmor: 'KEMİK ZIRH',
+  shrapnel: 'ŞARAPNEL DUVARI',
+  hourglass: 'KUM SAATİ',
+  leech: 'KAN DİKİŞİ',
+  emberHeart: 'KOR KALP',
+};
+const DEAL_LABELS: Record<string, string> = {
+  blood: 'KAN BEDELİ',
+  giant: 'DEVİN BEDELİ',
+  glass: 'CAM BEDELİ',
+  haste: 'KAYNAYAN KAN',
+  wheel: 'KIRIK DAİRE',
+  oath: 'AVCI YEMİNİ',
+};
 const bannerText = document.getElementById('banner-text')!;
 const damageFlash = document.getElementById('damage-flash')!;
 const hitMarker = document.getElementById('hit-marker')!;
@@ -197,6 +215,27 @@ const engine = new HexwrathEngine(
     setText('floor', floorName, snap.loopCount > 0 ? `DÖNGÜ ${snap.loopCount} · ${snap.floorName}` : snap.floorName);
     setText('ember', emberCount, String(snap.embers));
     setText('enemies', enemyCount, `${snap.enemiesAlive} DÜŞMAN`);
+    // Eser / Bedel şeridi: yalnızca değiştiğinde DOM'a dokun
+    const traitKey = `${snap.relics.join(',')}|${snap.deals.join(',')}|${snap.sizeMult}`;
+    if (hudCache['traits'] !== traitKey) {
+      hudCache['traits'] = traitKey;
+      traitStrip.textContent = '';
+      const addTrait = (text: string, cls: string) => {
+        const chip = document.createElement('span');
+        chip.className = `trait ${cls}`;
+        chip.textContent = text;
+        traitStrip.appendChild(chip);
+      };
+      if (snap.sizeMult > 1) addTrait(`${snap.sizeMult}× BOYUT`, 'trait-size');
+      for (const d of snap.deals) {
+        const lbl = DEAL_LABELS[d];
+        if (lbl) addTrait(lbl, 'trait-deal');
+      }
+      for (const r of snap.relics) {
+        const lbl = RELIC_LABELS[r];
+        if (lbl) addTrait(lbl, 'trait-relic');
+      }
+    }
     setText('banner', bannerText, snap.bannerText);
     setStyle('bannerO', bannerText, 'opacity', snap.bannerText ? '1' : '0');
     setText('door', doorPrompt, snap.doorPrompt);

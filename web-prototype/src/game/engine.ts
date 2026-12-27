@@ -104,6 +104,9 @@ export interface HudSnapshot {
   leftHand: CraftedSpell;
   rightHand: CraftedSpell;
   wheelBroken: boolean;
+  relics: string[];
+  deals: string[];
+  sizeMult: number;
   floorName: string;
   roomKind: RoomKind;
   roomLabel: string;
@@ -131,6 +134,34 @@ interface Projectile {
   bouncesLeft: number;
   canSplit: boolean;
   hitEnemyIds: Set<number>;
+  // Girdap Küresi & Zincir formu için ek durum
+  vortexTick?: number;
+  vortexPull?: number;
+  chainHops?: number;
+  chainTargetId?: number;
+  chainLine?: THREE.Line | null;
+}
+/** Zincirleme mührü: iki düşmanı bağlayan görünür enerji hattı. */
+interface LinkEntity {
+  aId: number;
+  bId: number;
+  life: number;
+  maxLife: number;
+  line: THREE.Line;
+  group: THREE.Group;
+  beads: THREE.Mesh[];
+  color: number;
+  aPos: THREE.Vector3;
+  bPos: THREE.Vector3;
+}
+/** Kısa ömürlü melee görseli: dönen gürz veya inen çekiç. */
+interface SwingVfx {
+  group: THREE.Group;
+  kind: 'flail' | 'hammer';
+  timer: number;
+  maxTimer: number;
+  startAngle: number;
+  arc: number;
 }
 
 interface EnemyOrb {
@@ -201,6 +232,10 @@ export class HexwrathEngine {
   private pulses: DelayedPulse[] = [];
   private particles: Particle[] = [];
   private rings: RingVfx[] = [];
+  private links: LinkEntity[] = [];
+  private swings: SwingVfx[] = [];
+  private timeSlowTimer = 0;
+  private linkGuard = false;
 
   // Viewmodel hands & shield
   private leftHandGroup = new THREE.Group();
@@ -654,6 +689,14 @@ export class HexwrathEngine {
       this.plantTotem(spell, dir);
       return;
     }
+    if (form.id === 'groundSlam') {
+      this.performGroundSlam(spell, dir);
+      return;
+    }
+    if (form.id === 'flail') {
+      this.performFlail(spell, dir);
+      return;
+    }
 
     this.spawnProjectile(spell, spawnPos, dir, spell.seal === 'split');
   }
@@ -661,33 +704,621 @@ export class HexwrathEngine {
   private spawnProjectile(spell: CraftedSpell, spawnPos: THREE.Vector3, dir: THREE.Vector3, canSplit: boolean): void {
     const form = SPELL_FORM_MAP[spell.form];
     const isOrb = form.id === 'heavyOrb';
+    const isVortex = form.id === 'vortex';
+    const isChain = form.id === 'chain';
     const isHeavy = spell.seal === 'heavyMass';
-    const radius = isOrb ? (isHeavy ? 0.44 : 0.3) : 0.16;
-    const speed = isOrb ? (isHeavy ? 22 : 28) : 44;
+    // Bedel: DEVİN BEDELİ → tüm mermiler 2× boyut (hız biraz düşer, kütle hissi artar)
+    const size = this.save.spellSizeMult || 1;
+    const sizeScale = 1 + (size - 1) * 0.75;
+    const radius = (isOrb ? (isHeavy ? 0.44 : 0.3) : isVortex ? 0.52 : isChain ? 0.2 : 0.16) * sizeScale;
+    const speed = (isOrb ? (isHeavy ? 22 : 28) : isVortex ? 11 : isChain ? 42 : 44) / Math.sqrt(size);
     const essenceDef = ESSENCE_MAP[spell.essence];
 
-    const geo = isOrb ? new THREE.IcosahedronGeometry(radius, 1) : new THREE.ConeGeometry(radius * 0.9, 1.5, 7);
-    const mat = new THREE.MeshBasicMaterial({ color: essenceDef.emissive });
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.position.copy(spawnPos);
-    if (!isOrb) {
+    let mesh: THREE.Mesh;
+    if (isVortex) {
+      // Girdap Küresi: dönen tel kafes küre
+      mesh = new THREE.Mesh(
+        new THREE.IcosahedronGeometry(radius, 2),
+        new THREE.MeshBasicMaterial({ color: essenceDef.emissive, wireframe: true, transparent: true, opacity: 0.9 })
+      );
+      mesh.position.copy(spawnPos);
+    } else if (isChain) {
+      mesh = new THREE.Mesh(new THREE.ConeGeometry(radius * 0.95, 1.15, 6), new THREE.MeshBasicMaterial({ color: essenceDef.emissive }));
+      mesh.position.copy(spawnPos);
+      mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+    } else if (isOrb) {
+      mesh = new THREE.Mesh(new THREE.IcosahedronGeometry(radius, 1), new THREE.MeshBasicMaterial({ color: essenceDef.emissive }));
+      mesh.position.copy(spawnPos);
+    } else {
+      mesh = new THREE.Mesh(new THREE.ConeGeometry(radius * 0.9, 1.5, 7), new THREE.MeshBasicMaterial({ color: essenceDef.emissive }));
+      mesh.position.copy(spawnPos);
       mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
     }
     this.scene.add(mesh);
 
-    this.projectiles.push({
+    const proj: Projectile = {
       mesh,
       pos: spawnPos.clone(),
       vel: dir.clone().multiplyScalar(speed),
       radius,
       spell: { ...spell },
-      life: 2.6,
-      bouncesLeft: spell.seal === 'ricochet' ? 3 + (this.save.sealBoons['ricochet'] ?? 0) : 0,
+      life: isChain ? 1.9 : 2.6,
+      bouncesLeft: spell.seal === 'ricochet' && !isVortex ? 3 + (this.save.sealBoons['ricochet'] ?? 0) : 0,
       canSplit,
       hitEnemyIds: new Set(),
-    });
-    this.shakeIntensity = Math.max(this.shakeIntensity, isOrb ? 0.13 : 0.05);
-    this.punchCamera(isOrb ? 0.38 : 0.12, 0);
+    };
+    if (isVortex) {
+      proj.vortexTick = 0.12;
+      proj.vortexPull = 4.9 * (1 + (size - 1) * 0.5) * (isHeavy ? 1.25 : 1);
+    }
+    if (isChain) {
+      proj.chainHops = 0;
+      proj.chainTargetId = -1;
+      proj.chainLine = null;
+    }
+    this.projectiles.push(proj);
+    this.shakeIntensity = Math.max(this.shakeIntensity, isOrb ? 0.13 : isVortex ? 0.1 : 0.05);
+    this.punchCamera(isOrb ? 0.38 : isVortex ? 0.3 : 0.12, 0);
+  }
+
+  // ───────────── YENİ FORM: Yere Çakılan Çekiç Dalgası ─────────────
+  private performGroundSlam(spell: CraftedSpell, dir: THREE.Vector3): void {
+    const size = this.save.spellSizeMult || 1;
+    const isHeavy = spell.seal === 'heavyMass';
+    const hmSp = this.sealPower('heavyMass');
+    const flat = new THREE.Vector3(dir.x, 0, dir.z);
+    if (flat.lengthSq() < 0.0001) flat.set(0, 0, -1);
+    flat.normalize();
+    const center = this.playerPos.clone().addScaledVector(flat, 1.9 * (1 + (size - 1) * 0.15));
+    center.y = 0.12;
+    const bound = this.arena.halfSize - 0.8;
+    center.x = Math.max(-bound, Math.min(bound, center.x));
+    center.z = Math.max(-bound, Math.min(bound, center.z));
+    const radius = 3.6 * (1 + (size - 1) * 0.35) * (isHeavy ? 1.3 : 1);
+    const col = ESSENCE_MAP[spell.essence].emissive;
+
+    // Çekiç görseli: gökten inen ağır başlı balyoz (kamerayı kapatmasın diye merkezin biraz ötesine iner)
+    this.spawnSwingVfx('hammer', center.clone().addScaledVector(flat, 0.55), radius, 0, col);
+    this.spawnRing(center.clone().add(new THREE.Vector3(0, 0.05, 0)), col, radius * 2.15, 0.42);
+    this.spawnRing(center.clone().add(new THREE.Vector3(0, 0.09, 0)), 0xffe6b0, radius * 1.3, 0.26);
+    this.spawnParticles(center.clone().add(new THREE.Vector3(0, 0.2, 0)), col, 22, 10);
+    this.spawnParticles(center.clone().add(new THREE.Vector3(0, 0.2, 0)), 0x8a7a68, 14, 6.5);
+    this.triggerFlashLight(center.clone().add(new THREE.Vector3(0, 0.8, 0)), col, 32, 0.2);
+    this.shakeIntensity = Math.max(this.shakeIntensity, 0.5);
+    this.hitstopTimer = Math.max(this.hitstopTimer, 0.07);
+    this.punchCamera(1.0, 0);
+    this.sound.playGroundSlam();
+
+    const hitIds = new Set<number>();
+    const wave = (c: THREE.Vector3, r: number, mult: number) => {
+      for (const e of this.enemies) {
+        if (e.dead || hitIds.has(e.id)) continue;
+        const et = e.torso.body.translation();
+        const dx = et.x - c.x;
+        const dz = et.z - c.z;
+        const d = Math.hypot(dx, dz);
+        if (d > r) continue;
+        hitIds.add(e.id);
+        const out = d > 0.05 ? new THREE.Vector3(dx, 0, dz).normalize() : flat.clone();
+        const pushDir = spell.seal === 'gravityPull' ? out.clone().multiplyScalar(-1) : out;
+        this.applySpellHit(
+          e,
+          spell,
+          48 * this.save.damageMult * this.formPower('groundSlam') * mult * (isHeavy ? 1.3 * hmSp : 1),
+          pushDir,
+          6.5 * this.save.forceMult,
+          true
+        );
+        // Çekicin imzası: yukarı fırlatma + sersemletme
+        const ev = e.torso.body.linvel();
+        e.torso.body.setLinvel({ x: ev.x, y: ev.y + (spell.seal === 'gravityPull' ? 1.8 : 6.4), z: ev.z }, true);
+        e.stunTimer = Math.max(e.stunTimer, 0.8);
+      }
+    };
+    wave(center, radius, 1);
+
+    // Bölünme mührü: çekicin yanına iki yan dalga daha (toplam 3 dalga)
+    if (spell.seal === 'split') {
+      const side = new THREE.Vector3(-flat.z, 0, flat.x).normalize();
+      const splitMult = this.sealPower('split');
+      for (const sgn of [-1, 1]) {
+        const sc = center.clone().addScaledVector(side, sgn * radius * 0.78);
+        sc.x = Math.max(-bound, Math.min(bound, sc.x));
+        sc.z = Math.max(-bound, Math.min(bound, sc.z));
+        this.spawnRing(sc.clone().add(new THREE.Vector3(0, 0.05, 0)), col, radius * 1.45, 0.32);
+        this.spawnParticles(sc.clone().add(new THREE.Vector3(0, 0.2, 0)), col, 10, 7);
+        wave(sc, radius * 0.7, 0.72 * splitMult);
+      }
+    }
+    if (spell.seal === 'echoDelay') {
+      this.schedulePulse(center.clone(), radius * 0.92, spell, 0.72);
+    }
+    if (hitIds.size > 0) {
+      this.sound.playImpact(1.5);
+      this.punchCamera(0.6, 0);
+    }
+  }
+
+  // ───────────── YENİ FORM: Zincirli Gürz Savuruşu ─────────────
+  private performFlail(spell: CraftedSpell, dir: THREE.Vector3): void {
+    const size = this.save.spellSizeMult || 1;
+    const isHeavy = spell.seal === 'heavyMass';
+    const hmSp = this.sealPower('heavyMass');
+    const radius = 4.0 * (1 + (size - 1) * 0.3) * (isHeavy ? 1.2 : 1);
+    const col = ESSENCE_MAP[spell.essence].emissive;
+    const origin = this.playerPos.clone();
+    const flat = new THREE.Vector3(dir.x, 0, dir.z);
+    if (flat.lengthSq() < 0.0001) flat.set(0, 0, -1);
+    flat.normalize();
+    const aimAng = Math.atan2(flat.x, flat.z);
+    const arc = Math.PI * 1.67; // ~300° savuruş, arkada dar boşluk
+
+    this.spawnSwingVfx('flail', origin, radius, aimAng, col, arc);
+    this.spawnRing(origin.clone().add(new THREE.Vector3(0, -1.15, 0)), col, radius * 1.9, 0.3);
+    this.triggerFlashLight(origin.clone().addScaledVector(flat, 2.4), col, 22, 0.14);
+    this.shakeIntensity = Math.max(this.shakeIntensity, 0.3);
+    this.punchCamera(0.75, (Math.random() - 0.5) * 1.6);
+    this.sound.playFlailSwing();
+
+    let hitAny = false;
+    for (const e of this.enemies) {
+      if (e.dead) continue;
+      const et = e.torso.body.translation();
+      const dx = et.x - origin.x;
+      const dz = et.z - origin.z;
+      const d = Math.hypot(dx, dz);
+      if (d > radius || Math.abs(et.y - origin.y) > 3.2) continue;
+      const out = d > 0.05 ? new THREE.Vector3(dx, 0, dz).normalize() : flat.clone();
+      if (out.dot(flat) < -0.82 && d > 1.6) continue;
+      hitAny = true;
+      const pushDir = spell.seal === 'gravityPull' ? out.clone().multiplyScalar(-1) : out;
+      const tangent = new THREE.Vector3(-out.z, 0, out.x);
+      const finalDir = pushDir.clone().multiplyScalar(0.72).addScaledVector(tangent, 0.5).normalize();
+      this.applySpellHit(
+        e,
+        spell,
+        30 * this.save.damageMult * this.formPower('flail') * (isHeavy ? 1.28 * hmSp : 1),
+        finalDir,
+        17.0 * this.save.forceMult * (isHeavy ? 1.25 * hmSp : 1),
+        true
+      );
+      // Gürz savuruşu: yana/yukarı takla attırarak fırlatır
+      const ev = e.torso.body.linvel();
+      e.torso.body.setLinvel({ x: ev.x, y: ev.y + 2.6, z: ev.z }, true);
+      e.stunTimer = Math.max(e.stunTimer, 0.55);
+    }
+    if (hitAny) {
+      this.hitstopTimer = Math.max(this.hitstopTimer, 0.05);
+      this.sound.playImpact(1.35);
+      this.punchCamera(0.9, (Math.random() - 0.5) * 1.6);
+    }
+    if (spell.seal === 'echoDelay') this.schedulePulse(origin.clone(), radius * 0.9, spell, 0.72);
+  }
+
+  /** Gürz / çekiç için kısa ömürlü melee görseli oluşturur. */
+  private spawnSwingVfx(kind: 'flail' | 'hammer', origin: THREE.Vector3, radius: number, aimAng: number, col: number, arc = Math.PI * 1.67): void {
+    const g = new THREE.Group();
+    if (kind === 'flail') {
+      const ballMat = new THREE.MeshStandardMaterial({ color: 0x3a3f4a, metalness: 0.9, roughness: 0.3, emissive: col, emissiveIntensity: 0.6 });
+      const ball = new THREE.Mesh(new THREE.IcosahedronGeometry(0.38, 1), ballMat);
+      ball.position.set(0, -0.55, -radius);
+      g.add(ball);
+      // 4 küçük metal halka topu elin yörüngesine bağlar
+      const linkMat = new THREE.MeshStandardMaterial({ color: 0x8a93a3, metalness: 0.95, roughness: 0.35 });
+      for (let i = 0; i < 5; i++) {
+        const k = (i + 1) / 6;
+        const seg = new THREE.Mesh(new THREE.SphereGeometry(0.09 + k * 0.07, 6, 5), linkMat);
+        seg.position.set(0, -0.55 - (0.55 - 0.55) * k, -radius * k * 0.86);
+        seg.position.y = -0.35 - k * 0.2;
+        g.add(seg);
+      }
+      // Topun dönüş izi
+      const trail = new THREE.Mesh(
+        new THREE.TorusGeometry(radius, 0.05, 5, 36, arc),
+        new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.35 })
+      );
+      trail.rotation.x = Math.PI / 2;
+      trail.rotation.z = Math.PI / 2 - arc / 2;
+      trail.position.y = -0.55;
+      g.add(trail);
+      g.position.copy(origin);
+      g.rotation.y = aimAng + Math.PI - arc / 2;
+      this.swings.push({ group: g, kind, timer: 0.32, maxTimer: 0.32, startAngle: aimAng + Math.PI - arc / 2, arc });
+    } else {
+      const headMat = new THREE.MeshStandardMaterial({ color: 0x4a4f5c, metalness: 0.85, roughness: 0.3, emissive: col, emissiveIntensity: 0.85 });
+      const head = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.6, 0.6), headMat);
+      head.position.y = 0.52;
+      g.add(head);
+      // Başın iki yanına parlayan çekiç ağzı şeritleri
+      const capMat = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.85 });
+      for (const sx of [-0.55, 0.55]) {
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.5, 0.5), capMat);
+        cap.position.set(sx, 0.52, 0);
+        g.add(cap);
+      }
+      const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.095, 2.0, 7), new THREE.MeshStandardMaterial({ color: 0x2b2630, roughness: 0.6, metalness: 0.4 }));
+      handle.position.y = 1.75;
+      g.add(handle);
+      g.position.copy(origin);
+      g.position.y = 0.58;
+      this.swings.push({ group: g, kind, timer: 0.3, maxTimer: 0.3, startAngle: 0, arc: 0 });
+    }
+    this.scene.add(g);
+  }
+
+  // ───────────── YENİ FORM: Girdap Küresi (mermi güncellemesi) ─────────────
+  private updateVortexProjectile(proj: Projectile, dt: number): boolean {
+    const col = ESSENCE_MAP[proj.spell.essence].emissive;
+    proj.mesh.rotation.y += dt * 7;
+    proj.mesh.rotation.x += dt * 3.3;
+    // Girdap kısa bir atıştan sonra yerinde dönen bir burgaça dönüşür (düşmanları içine çeker, sonra içe çöküp patlar)
+    const drift = Math.exp(-dt * 3.6);
+    proj.vel.x *= drift;
+    proj.vel.z *= drift;
+    proj.vel.y *= drift;
+    const t = proj.pos;
+    const pullR = proj.vortexPull ?? 4.9;
+    for (const e of this.enemies) {
+      if (e.dead) continue;
+      const et = e.torso.body.translation();
+      const dx = t.x - et.x;
+      const dz = t.z - et.z;
+      const d = Math.hypot(dx, dz);
+      if (d > pullR || d < 0.4) continue;
+      if (e.archetype === 'warden' && d < 1.9) continue; // Muhafız çekilmez
+      const v = e.torso.body.linvel();
+      const k = Math.min(1, dt * 5.2 * (1 - d / (pullR * 1.35)));
+      const pull = 9.8;
+      e.torso.body.setLinvel(
+        {
+          x: THREE.MathUtils.lerp(v.x, (dx / d) * pull, k),
+          y: v.y,
+          z: THREE.MathUtils.lerp(v.z, (dz / d) * pull, k),
+        },
+        true
+      );
+    }
+    proj.vortexTick = (proj.vortexTick ?? 0) - dt;
+    if (proj.vortexTick <= 0) {
+      proj.vortexTick = 0.34;
+      const innerR = 2.5 * (1 + ((this.save.spellSizeMult || 1) - 1) * 0.45);
+      let hitAny = false;
+      for (const e of this.enemies) {
+        if (e.dead) continue;
+        const et = e.torso.body.translation();
+        const dx = et.x - t.x;
+        const dz = et.z - t.z;
+        const d = Math.hypot(dx, dz);
+        if (d > innerR) continue;
+        hitAny = true;
+        const out = d > 0.05 ? new THREE.Vector3(dx, 0, dz).normalize() : new THREE.Vector3(1, 0, 0);
+        // İçe doğru çeker
+        const pushDir = out.clone().multiplyScalar(-1);
+        const hmSp = this.sealPower('heavyMass');
+        this.applySpellHit(
+          e,
+          proj.spell,
+          13 * this.save.damageMult * this.formPower('vortex') * (proj.spell.seal === 'heavyMass' ? 1.2 * hmSp : 1),
+          pushDir,
+          2.2,
+          false
+        );
+      }
+      this.spawnRing(t.clone().add(new THREE.Vector3(0, -0.6, 0)), col, innerR * 2.0, 0.3);
+      if (hitAny) this.sound.playVortexTick();
+    }
+    return false;
+  }
+
+  /** Girdap Küresi ömrü bitince / duvara çarpınca içe çöküp patlar. */
+  private implodeVortex(proj: Projectile): void {
+    const col = ESSENCE_MAP[proj.spell.essence].emissive;
+    const size = this.save.spellSizeMult || 1;
+    const isPull = proj.spell.seal === 'gravityPull';
+    const isHeavy = proj.spell.seal === 'heavyMass';
+    const hmSp = this.sealPower('heavyMass');
+    const radius = (isPull ? 4.6 : 3.9) * (1 + (size - 1) * 0.45) * (isHeavy ? 1.2 : 1);
+    const pos = proj.pos;
+    this.spawnRing(pos.clone().add(new THREE.Vector3(0, -0.6, 0)), col, radius * 2.1, 0.36);
+    this.spawnRing(pos, 0xffffff, radius * 1.2, 0.22);
+    this.spawnParticles(pos, col, 20, 9);
+    this.triggerFlashLight(pos, col, 26, 0.16);
+    this.shakeIntensity = Math.max(this.shakeIntensity, 0.34);
+    this.hitstopTimer = Math.max(this.hitstopTimer, 0.05);
+    this.punchCamera(0.8, 0);
+    this.sound.playVortexImplode();
+    let hitAny = false;
+    for (const e of this.enemies) {
+      if (e.dead) continue;
+      const et = e.torso.body.translation();
+      const dx = et.x - pos.x;
+      const dz = et.z - pos.z;
+      const d = Math.hypot(dx, dz);
+      if (d > radius) continue;
+      hitAny = true;
+      const out = d > 0.05 ? new THREE.Vector3(dx, 0, dz).normalize() : new THREE.Vector3(1, 0, 0);
+      const dir = isPull ? out.clone().multiplyScalar(-1) : out;
+      this.applySpellHit(
+        e,
+        proj.spell,
+        26 * this.save.damageMult * this.formPower('vortex') * (isHeavy ? 1.25 * hmSp : 1),
+        dir,
+        (isPull ? 13 : 15) * this.save.forceMult
+      );
+    }
+    if (hitAny) this.sound.playImpact(1.2);
+    if (proj.spell.seal === 'echoDelay') {
+      this.schedulePulse(pos.clone(), radius * 0.95, proj.spell, 0.75);
+    }
+  }
+
+  // ───────────── YENİ FORM: Zincir (kanca mermisi + hedefe zıplama) ─────────────
+  private updateChainProjectile(proj: Projectile, dt: number): boolean {
+    const col = ESSENCE_MAP[proj.spell.essence].emissive;
+    const hand = this.playerPos.clone().add(new THREE.Vector3(0, -0.32, 0));
+    // Zincir görseli: elden mermiye uzanan hat
+    if (!proj.chainLine) {
+      const geo = new THREE.BufferGeometry().setFromPoints([hand, proj.pos]);
+      const mat = new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: 0.9 });
+      const line = new THREE.Line(geo, mat);
+      line.frustumCulled = false;
+      this.scene.add(line);
+      proj.chainLine = line;
+    } else {
+      const attr = proj.chainLine.geometry.getAttribute('position') as THREE.BufferAttribute;
+      attr.setXYZ(0, hand.x, hand.y, hand.z);
+      attr.setXYZ(1, proj.pos.x, proj.pos.y, proj.pos.z);
+      attr.needsUpdate = true;
+      const dHand = proj.pos.distanceTo(hand);
+      (proj.chainLine.material as THREE.LineBasicMaterial).opacity = Math.max(0.25, 0.95 - dHand * 0.02);
+    }
+    if (proj.life <= 0) return true;
+
+    const targetId = proj.chainTargetId ?? -1;
+    // Önceki kare konumu: düşük FPS'te hedeflerin içinden atlamamak için süpürmeli (segment) çarpışma
+    const prevPos = proj.pos.clone().addScaledVector(proj.vel, -dt);
+    if (targetId >= 0) {
+      const target = this.enemies.find((e) => e.id === targetId && !e.dead);
+      if (target) {
+        const tt = target.torso.body.translation();
+        const hitR = 1.15 + proj.radius;
+        if (this.segDistToPoint(prevPos, proj.pos, tt.x, tt.y, tt.z) < hitR) {
+          this.chainHit(proj, target);
+          return proj.life <= 0;
+        }
+        const to = new THREE.Vector3(tt.x - proj.pos.x, tt.y - proj.pos.y, tt.z - proj.pos.z);
+        const speed = 30;
+        if (to.lengthSq() > 0.0001) {
+          const desired = to.normalize().multiplyScalar(speed);
+          proj.vel.lerp(desired, Math.min(1, dt * 20));
+          proj.vel.setLength(speed);
+        }
+        return false;
+      }
+      proj.chainTargetId = -1;
+      proj.life = 0;
+      return true;
+    }
+
+    // Düz uçuş: ilk hedefe çarpma
+    for (const enemy of this.enemies) {
+      if (enemy.dead || proj.hitEnemyIds.has(enemy.id)) continue;
+      const et = enemy.torso.body.translation();
+      const dist = this.segDistToPoint(prevPos, proj.pos, et.x, et.y, et.z);
+      if (dist < proj.radius + this.enemyHitRadius(enemy)) {
+        this.chainHit(proj, enemy);
+        return proj.life <= 0;
+      }
+    }
+    return false;
+  }
+
+  /** [a, b] doğru parçasının p noktasına en kısa uzaklığı. */
+  private segDistToPoint(a: THREE.Vector3, b: THREE.Vector3, px: number, py: number, pz: number): number {
+    const sx = b.x - a.x;
+    const sy = b.y - a.y;
+    const sz = b.z - a.z;
+    const lenSq = sx * sx + sy * sy + sz * sz;
+    let t = 0;
+    if (lenSq > 1e-8) t = THREE.MathUtils.clamp(((px - a.x) * sx + (py - a.y) * sy + (pz - a.z) * sz) / lenSq, 0, 1);
+    const cx = a.x + sx * t;
+    const cy = a.y + sy * t;
+    const cz = a.z + sz * t;
+    return Math.hypot(px - cx, py - cy, pz - cz);
+  }
+
+  private enemyHitRadius(enemy: RagdollEnemy): number {
+    return enemy.archetype === 'brute'
+      ? 1.1
+      : enemy.archetype === 'warden'
+        ? 1.75
+        : enemy.archetype === 'shielder'
+          ? 1.2
+          : enemy.archetype === 'bomber'
+            ? 0.78
+            : 0.88;
+  }
+
+  /** Zincir vuruşu: hasar verir, düşmanı oyuncuya doğru çeker ve sıradaki hedefe yönelir. */
+  private chainHit(proj: Projectile, enemy: RagdollEnemy): void {
+    proj.hitEnemyIds.add(enemy.id);
+    const form = SPELL_FORM_MAP[proj.spell.form];
+    const isHeavy = proj.spell.seal === 'heavyMass';
+    const hmSp = this.sealPower('heavyMass');
+    const col = ESSENCE_MAP[proj.spell.essence].emissive;
+    const t = enemy.torso.body.translation();
+    const pos = new THREE.Vector3(t.x, t.y, t.z);
+    const splitMult = proj.spell.seal === 'split' ? this.sealPower('split') : 1;
+    const hopMult = Math.pow(0.88, proj.chainHops ?? 0);
+    const toPlayer = new THREE.Vector3(this.playerPos.x - pos.x, 0, this.playerPos.z - pos.z);
+    const pullDir = toPlayer.lengthSq() > 0.01 ? toPlayer.normalize() : new THREE.Vector3(0, 0, 1);
+    // Normal: düşmanı oyuncuya doğru çeker (kanca). Çekim mührü: dışa iter.
+    const dir = proj.spell.seal === 'gravityPull' ? pullDir.clone().multiplyScalar(-1) : pullDir;
+    this.applySpellHit(
+      enemy,
+      proj.spell,
+      form.baseDamage * this.save.damageMult * this.formPower('chain') * splitMult * hopMult * (isHeavy ? 1.25 * hmSp : 1),
+      dir,
+      form.baseForce * this.save.forceMult * (isHeavy ? 1.3 * hmSp : 1)
+    );
+    proj.chainHops = (proj.chainHops ?? 0) + 1;
+    this.sound.playChainHit();
+    this.spawnBeam(pos, proj.pos.clone(), 0xdfe9ff);
+    this.triggerFlashLight(pos, col, 20, 0.1);
+
+    const maxHits = 3;
+    if (proj.chainHops >= maxHits) {
+      this.spawnRing(pos, col, 3.2, 0.24);
+      this.spawnParticles(pos, 0xdfe9ff, 10, 7);
+      proj.life = 0;
+      proj.chainTargetId = -1;
+      return;
+    }
+    // Sıradaki hedef: henüz vurulmamış, 8.5m içindeki en yakın düşman
+    let best: RagdollEnemy | null = null;
+    let bestD = 8.5;
+    for (const o of this.enemies) {
+      if (o.dead || proj.hitEnemyIds.has(o.id)) continue;
+      const ot = o.torso.body.translation();
+      const d = Math.hypot(ot.x - pos.x, ot.y - pos.y, ot.z - pos.z);
+      if (d < bestD) {
+        bestD = d;
+        best = o;
+      }
+    }
+    if (best) {
+      proj.chainTargetId = best.id;
+      proj.life = Math.max(proj.life, 1.4);
+    } else {
+      proj.life = 0;
+      proj.chainTargetId = -1;
+    }
+  }
+
+  // ───────────── MÜHÜR: Zincirleme (görünür bağ + hasar paylaşımı) ─────────────
+  private addLink(a: RagdollEnemy, b: RagdollEnemy, color: number): void {
+    for (const l of this.links) {
+      if ((l.aId === a.id && l.bId === b.id) || (l.aId === b.id && l.bId === a.id)) {
+        l.life = l.maxLife = 4.8;
+        return;
+      }
+    }
+    if (this.links.length >= 12) {
+      const old = this.links.shift();
+      if (old) {
+        this.scene.remove(old.group);
+        this.disposeObject3D(old.group);
+      }
+    }
+    const pts: THREE.Vector3[] = [];
+    for (let i = 0; i < 7; i++) pts.push(new THREE.Vector3());
+    const geo = new THREE.BufferGeometry().setFromPoints(pts);
+    const mat = new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.9 });
+    const line = new THREE.Line(geo, mat);
+    line.frustumCulled = false;
+    // Görünür bağ: sarkan çizgi + üzerinde nabız gibi parlayan boncuklar (uzaktan da seçilir)
+    const group = new THREE.Group();
+    group.add(line);
+    const beadGeo = new THREE.SphereGeometry(0.085, 6, 5);
+    const beadMat = new THREE.MeshBasicMaterial({ color: 0xe2d2ff, transparent: true, opacity: 0.92 });
+    const beads: THREE.Mesh[] = [];
+    for (let i = 0; i < 6; i++) {
+      const bead = new THREE.Mesh(beadGeo, beadMat);
+      beads.push(bead);
+      group.add(bead);
+    }
+    this.scene.add(group);
+    this.links.push({ aId: a.id, bId: b.id, life: 4.8, maxLife: 4.8, line, group, beads, color, aPos: new THREE.Vector3(), bPos: new THREE.Vector3() });
+  }
+
+  private updateLinks(dt: number): void {
+    for (let i = this.links.length - 1; i >= 0; i--) {
+      const l = this.links[i];
+      l.life -= dt;
+      const a = this.enemies.find((e) => e.id === l.aId);
+      const b = this.enemies.find((e) => e.id === l.bId);
+      let broken = l.life <= 0 || !a || !b || a.dead || b.dead;
+      if (!broken && a && b) {
+        const at = a.torso.body.translation();
+        const bt = b.torso.body.translation();
+        const d = Math.hypot(at.x - bt.x, at.z - bt.z);
+        if (d > 11) broken = true;
+        if (!broken) {
+          l.aPos.set(at.x, at.y + 0.15, at.z);
+          l.bPos.set(bt.x, bt.y + 0.15, bt.z);
+          const attr = l.line.geometry.getAttribute('position') as THREE.BufferAttribute;
+          const segs = 6;
+          for (let sIdx = 0; sIdx <= segs; sIdx++) {
+            const k = sIdx / segs;
+            const sag = Math.sin(k * Math.PI) * 0.42;
+            const jitter = Math.sin(this.elapsed * 15 + sIdx * 1.9 + i) * 0.05;
+            attr.setXYZ(
+              sIdx,
+              l.aPos.x + (l.bPos.x - l.aPos.x) * k,
+              l.aPos.y + (l.bPos.y - l.aPos.y) * k - sag + jitter,
+              l.aPos.z + (l.bPos.z - l.aPos.z) * k
+            );
+          }
+          attr.needsUpdate = true;
+          (l.line.material as THREE.LineBasicMaterial).opacity = 0.6 + 0.3 * Math.sin(this.elapsed * 10 + i);
+          for (let bi = 0; bi < l.beads.length; bi++) {
+            const k = (bi + 1) / (l.beads.length + 1);
+            const sagB = Math.sin(k * Math.PI) * 0.42;
+            const jitB = Math.sin(this.elapsed * 15 + bi * 1.9 + i) * 0.05;
+            l.beads[bi].position.set(
+              l.aPos.x + (l.bPos.x - l.aPos.x) * k,
+              l.aPos.y + (l.bPos.y - l.aPos.y) * k - sagB + jitB,
+              l.aPos.z + (l.bPos.z - l.aPos.z) * k
+            );
+            l.beads[bi].scale.setScalar(1 + 0.28 * Math.sin(this.elapsed * 12 + bi * 1.4 + i));
+          }
+        }
+      }
+      if (broken) {
+        if (a && b && !a.dead && !b.dead) {
+          const mid = new THREE.Vector3().addVectors(l.aPos, l.bPos).multiplyScalar(0.5);
+          this.spawnParticles(mid, 0xdfe9ff, 6, 5);
+          this.sound.playChainSnap();
+        }
+        this.scene.remove(l.group);
+        this.disposeObject3D(l.group);
+        this.links.splice(i, 1);
+      }
+    }
+  }
+
+  /** Şarapnel Duvarı eseri: duvara çarpan düşman çevresine şarapnel saçar. */
+  private triggerShrapnel(center: THREE.Vector3): void {
+    this.sound.playShrapnel();
+    this.spawnRing(new THREE.Vector3(center.x, 0.15, center.z), 0xffd97d, 3.2 * 2.1, 0.3);
+    this.spawnParticles(center, 0xffd97d, 14, 10);
+    this.spawnParticles(center, 0x9e8f7c, 8, 7);
+    this.triggerFlashLight(center, 0xffd97d, 22, 0.14);
+    this.shakeIntensity = Math.max(this.shakeIntensity, 0.2);
+    for (const other of this.enemies) {
+      if (other.dead) continue;
+      const ot = other.torso.body.translation();
+      const dVec = new THREE.Vector3(ot.x - center.x, 0, ot.z - center.z);
+      const d = dVec.length();
+      if (d > 3.2 || d < 0.05) continue;
+      const out = dVec.normalize();
+      const dealt = this.dealDamageToEnemy(other, 18, new THREE.Vector3(ot.x, ot.y, ot.z));
+      other.stunTimer = Math.max(other.stunTimer, 0.35);
+      other.slamCooldown = Math.max(other.slamCooldown, 0.6);
+      applyKnockbackToRagdoll(other, out, 7.5, 2.2, 1.8);
+      this.emitFloatText(new THREE.Vector3(ot.x, ot.y + 0.85, ot.z), `ŞARAPNEL ${Math.round(dealt)}`, '#ffd97d', false);
+      if (other.hp <= 0 && !other.dead) this.killEnemy(other);
+    }
+  }
+
+  /** Duran Kum Saati eseri: mükemmel blok sonrası zamanı yavaşlatır. */
+  private onParrySuccess(parryPos: THREE.Vector3): void {
+    if (!this.save.relics.includes('hourglass')) return;
+    this.timeSlowTimer = 1.8;
+    this.showBanner('ZAMAN YAVAŞLADI', 0.9);
+    this.sound.playTimeSlow();
+    this.spawnRing(parryPos, 0x5ef2ff, 7.5, 0.5);
+    this.triggerFlashLight(parryPos, 0x5ef2ff, 26, 0.25);
   }
 
   private plantTotem(spell: CraftedSpell, dir: THREE.Vector3): void {
@@ -964,22 +1595,22 @@ export class HexwrathEngine {
       }
     }
 
-    // Link Chain seal jumps to nearby enemies (1 + seviye hedef)!
-    if (allowChain && spell.seal === 'linkChain') {
-      const maxTargets = 1 + (this.save.sealBoons['linkChain'] ?? 0);
-      const cands: { other: RagdollEnemy; pos: THREE.Vector3; d: number }[] = [];
+    // Zincirleme mührü: vurduğu düşmanı yakındakilere görünür enerji bağıyla bağlar.
+    // Bağlı düşmanlardan biri hasar aldığında diğerine paylaşılır (aşağıda dealDamageToEnemy içinde).
+    if (allowChain && spell.seal === 'linkChain' && enemy.hp > 0 && !enemy.dead) {
+      const maxTargets = 2 + (this.save.sealBoons['linkChain'] ?? 0);
+      const cands: { other: RagdollEnemy; d: number }[] = [];
       for (const other of this.enemies) {
         if (other.dead || other.id === enemy.id) continue;
         const ot = other.torso.body.translation();
-        const oPos = new THREE.Vector3(ot.x, ot.y, ot.z);
-        const d = oPos.distanceTo(hitPos);
-        if (d < 7.5) cands.push({ other, pos: oPos, d });
+        const d = Math.hypot(ot.x - t.x, ot.y - t.y, ot.z - t.z);
+        if (d < 9.0) cands.push({ other, d });
       }
       cands.sort((a, b) => a.d - b.d);
       for (const c of cands.slice(0, maxTargets)) {
-        this.spawnBeam(hitPos, c.pos, essDef.emissive);
-        this.applySpellHit(c.other, spell, damage * 0.65, c.pos.clone().sub(hitPos).normalize(), knockbackSpeed * 0.7, false);
+        this.addLink(enemy, c.other, essDef.emissive);
       }
+      if (cands.length > 0) this.sound.playChainLink();
     }
 
     if (triggerThermal) this.executeThermalShock(hitPos);
@@ -1058,6 +1689,24 @@ export class HexwrathEngine {
       this.hitstopTimer = Math.max(this.hitstopTimer, 0.12);
       this.punchCamera(1.1, 0);
       return;
+    }
+
+    // Eser: KAN DİKİŞİ — her öldürme biraz can yeniler
+    if (this.save.relics.includes('leech')) {
+      const before = this.save.hp;
+      this.save.hp = Math.min(this.save.maxHp, this.save.hp + 6);
+      const healed = this.save.hp - before;
+      if (healed > 0) {
+        this.emitFloatText(pos.clone().add(new THREE.Vector3(0, 1.5, 0)), `+${healed}`, '#7dff9b', false);
+        this.sound.playLeech();
+      }
+    }
+    // Eser: KOR KALP — her öldürme iki elin beklemesini sıfırlar
+    if (this.save.relics.includes('emberHeart')) {
+      this.leftCd = 0;
+      this.rightCd = 0;
+      this.emitFloatText(pos.clone().add(new THREE.Vector3(0, 1.75, 0)), 'KOR KALP — HAZIR', '#ff9b38', false);
+      this.spawnRing(pos.clone().add(new THREE.Vector3(0, 0.1, 0)), 0xff9b38, 4.2, 0.28);
     }
 
     // Işık işaretli düşman ölünce kutsal patlama (4m içinde 22 hasar)
@@ -1144,6 +1793,7 @@ export class HexwrathEngine {
       const away = pd > 0.1 ? toPlayer.clone().multiplyScalar(-1).normalize() : new THREE.Vector3(0, 0, -1);
       applyKnockbackToRagdoll(enemy, away, 17, 3.6, 2.8);
       this.sound.playParry();
+      this.onParrySuccess(this.playerPos.clone().addScaledVector(away, -1.5));
       this.showBanner('PATLAMA SAVUŞTURULDU!', 1.2);
       this.emitFloatText(pos.clone().add(new THREE.Vector3(0, 1.2, 0)), 'PARRY!', '#ffd97d', true);
       this.hitstopTimer = Math.max(this.hitstopTimer, 0.085);
@@ -1377,7 +2027,7 @@ export class HexwrathEngine {
 
   private buildDealChoices(): RewardOption[] {
     const brokenNow = this.save.wheelBroken;
-    return [
+    const pool: RewardOption[] = [
       {
         id: 'deal-blood',
         tag: 'BEDEL',
@@ -1388,6 +2038,48 @@ export class HexwrathEngine {
           this.save.damageMult = r2(this.save.damageMult + 0.35);
           this.save.maxHp = Math.max(40, this.save.maxHp - 25);
           this.save.hp = Math.min(this.save.hp, this.save.maxHp);
+          this.save.deals.push('blood');
+        },
+      },
+      {
+        id: 'deal-giant',
+        tag: 'BEDEL',
+        title: 'DEVİN BEDELİ',
+        desc: '−20 maksimum can · tüm büyüler 2× boyut · +%10 hasar',
+        accent: '#ff7a3c',
+        apply: () => {
+          this.save.maxHp = Math.max(40, this.save.maxHp - 20);
+          this.save.hp = Math.min(this.save.hp, this.save.maxHp);
+          this.save.spellSizeMult = 2;
+          this.save.damageMult = r2(this.save.damageMult + 0.1);
+          this.save.deals.push('giant');
+          this.showBanner('DEVİN BEDELİ: BÜYÜLER 2×', 1.6);
+        },
+      },
+      {
+        id: 'deal-glass',
+        tag: 'BEDEL',
+        title: 'CAM BEDELİ',
+        desc: 'Maksimum can −%35 · +%50 tüm hasar',
+        accent: '#9fe4ff',
+        apply: () => {
+          this.save.maxHp = Math.max(30, Math.round(this.save.maxHp * 0.65));
+          this.save.hp = Math.min(this.save.hp, this.save.maxHp);
+          this.save.damageMult = r2(this.save.damageMult + 0.5);
+          this.save.deals.push('glass');
+        },
+      },
+      {
+        id: 'deal-haste',
+        tag: 'BEDEL',
+        title: 'KAYNAYAN KAN',
+        desc: 'Düşmanlar +%25 hız · bekleme −%25 · +%15 savurma gücü',
+        accent: '#ff4d6d',
+        apply: () => {
+          this.save.enemySpeedMult = r2(this.save.enemySpeedMult + 0.25);
+          this.save.cooldownMult = r2(this.save.cooldownMult * 0.75);
+          this.save.forceMult = r2(this.save.forceMult + 0.15);
+          this.save.deals.push('haste');
         },
       },
       {
@@ -1402,6 +2094,7 @@ export class HexwrathEngine {
             this.save.wheelBroken = true;
             this.save.damageMult = r2(this.save.damageMult + 0.15);
           }
+          this.save.deals.push('wheel');
         },
       },
       {
@@ -1414,6 +2107,7 @@ export class HexwrathEngine {
           this.save.enemySpeedMult = r2(this.save.enemySpeedMult + 0.15);
           this.save.forceMult = r2(this.save.forceMult + 0.25);
           this.save.damageMult = r2(this.save.damageMult + 0.15);
+          this.save.deals.push('oath');
         },
       },
       {
@@ -1427,9 +2121,14 @@ export class HexwrathEngine {
         },
       },
     ];
+    // Her anlaşma odasında havuzdan rastgele 3 bedel + REDDET sunulur
+    const refuse = pool.pop() as RewardOption;
+    const picked = pool.sort(() => Math.random() - 0.5).slice(0, 3);
+    return [...picked, refuse];
   }
 
   private buildSecretChoices(): RewardOption[] {
+    const has = (id: string) => this.save.relics.includes(id);
     const pool: RewardOption[] = [
       {
         id: 'relic-time',
@@ -1465,6 +2164,54 @@ export class HexwrathEngine {
         },
       },
     ];
+    if (!has('shrapnel')) {
+      pool.push({
+        id: 'relic-shrapnel',
+        tag: 'ESER',
+        title: 'ŞARAPNEL DUVARI',
+        desc: 'Duvara/sütuna çarpan her düşman çevresine şarapnel saçar (3.2m · 18 hasar)',
+        accent: '#ffd97d',
+        apply: () => {
+          this.save.relics.push('shrapnel');
+        },
+      });
+    }
+    if (!has('hourglass')) {
+      pool.push({
+        id: 'relic-hourglass',
+        tag: 'ESER',
+        title: 'DURAN KUM SAATİ',
+        desc: 'Mükemmel blok (parry) düşmanları 1.8 sn boyunca %60 yavaşlatır',
+        accent: '#5ef2ff',
+        apply: () => {
+          this.save.relics.push('hourglass');
+        },
+      });
+    }
+    if (!has('leech')) {
+      pool.push({
+        id: 'relic-leech',
+        tag: 'ESER',
+        title: 'KAN DİKİŞİ',
+        desc: 'Her öldürme 6 can yeniler',
+        accent: '#ff5a6e',
+        apply: () => {
+          this.save.relics.push('leech');
+        },
+      });
+    }
+    if (!has('emberHeart')) {
+      pool.push({
+        id: 'relic-emberheart',
+        tag: 'ESER',
+        title: 'KOR KALP',
+        desc: 'Her öldürme iki elin bekleme süresini anında sıfırlar',
+        accent: '#ff9b38',
+        apply: () => {
+          this.save.relics.push('emberHeart');
+        },
+      });
+    }
     const shuffled = pool.sort(() => Math.random() - 0.5);
     return shuffled.slice(0, this.save.loopCount > 0 ? 3 : 2);
   }
@@ -2030,6 +2777,30 @@ export class HexwrathEngine {
       }
     }
     enemy.hp -= hpDmg;
+
+    // Zincirleme bağları: bağlı düşmana hasarın bir kısmı sıçrar (tek kademe, sonsuz döngü korumalı)
+    if (!this.linkGuard && hpDmg > 0 && this.links.length > 0) {
+      for (const l of this.links) {
+        let otherId = -1;
+        if (l.aId === enemy.id) otherId = l.bId;
+        else if (l.bId === enemy.id) otherId = l.aId;
+        if (otherId < 0) continue;
+        const other = this.enemies.find((e) => e.id === otherId);
+        if (!other || other.dead) continue;
+        const share = 0.45 + 0.08 * (this.save.sealBoons['linkChain'] ?? 0);
+        const shareDmg = Math.max(1, Math.round(hpDmg * share));
+        const ot = other.torso.body.translation();
+        const et = enemy.torso.body.translation();
+        this.linkGuard = true;
+        this.dealDamageToEnemy(other, shareDmg, new THREE.Vector3(ot.x, ot.y, ot.z));
+        this.spawnBeam(new THREE.Vector3(et.x, et.y + 0.15, et.z), new THREE.Vector3(ot.x, ot.y + 0.15, ot.z), l.color);
+        this.emitFloatText(new THREE.Vector3(ot.x, ot.y + 0.8, ot.z), `ZİNCİR +${shareDmg}`, '#b28cff', false);
+        this.spawnParticles(new THREE.Vector3(ot.x, ot.y + 0.15, ot.z), 0xb28cff, 4, 4.5);
+        this.sound.playChainZap();
+        if (other.hp <= 0 && !other.dead) this.killEnemy(other);
+        this.linkGuard = false;
+      }
+    }
     return hpDmg;
   }
 
@@ -2076,6 +2847,27 @@ export class HexwrathEngine {
     this.beams = [];
     for (const pu of this.pulses) this.scene.remove(pu.mesh);
     this.pulses = [];
+    for (const l of this.links) {
+      this.scene.remove(l.group);
+      this.disposeObject3D(l.group);
+    }
+    this.links = [];
+    for (const sw of this.swings) {
+      this.scene.remove(sw.group);
+      this.disposeObject3D(sw.group);
+    }
+    this.swings = [];
+    this.timeSlowTimer = 0;
+    this.linkGuard = false;
+  }
+  private disposeObject3D(obj: THREE.Object3D): void {
+    obj.traverse((child) => {
+      const m = child as THREE.Mesh;
+      if (m.geometry) m.geometry.dispose();
+      const mat = (m as unknown as { material?: THREE.Material | THREE.Material[] }).material;
+      if (Array.isArray(mat)) mat.forEach((x) => x.dispose());
+      else if (mat) mat.dispose();
+    });
   }
 
   private getForwardXZ(): THREE.Vector3 {
@@ -2170,6 +2962,7 @@ export class HexwrathEngine {
     this.leftCd = Math.max(0, this.leftCd - dt);
     this.rightCd = Math.max(0, this.rightCd - dt);
     this.bashCd = Math.max(0, this.bashCd - dt);
+    this.timeSlowTimer = Math.max(0, this.timeSlowTimer - dt);
     this.parryWindow = Math.max(0, this.parryWindow - dt);
     this.damageFlash = Math.max(0, this.damageFlash - dt * 2.2);
     this.hitMarker = Math.max(0, this.hitMarker - dt * 4.5);
@@ -2295,6 +3088,7 @@ export class HexwrathEngine {
       proj.mesh.position.copy(proj.pos);
 
       let remove = proj.life <= 0;
+      if (remove && proj.spell.form === 'vortex') this.implodeVortex(proj);
       const wallLimit = this.arena.halfSize - proj.radius;
       let hitWall = false;
       if (Math.abs(proj.pos.x) > wallLimit) {
@@ -2323,7 +3117,13 @@ export class HexwrathEngine {
         }
       }
 
-      if (!remove) {
+      if (!remove && proj.spell.form === 'vortex') {
+        remove = this.updateVortexProjectile(proj, dt);
+      } else if (!remove && proj.spell.form === 'chain') {
+        remove = this.updateChainProjectile(proj, dt);
+      }
+
+      if (!remove && proj.spell.form !== 'vortex' && proj.spell.form !== 'chain') {
         for (const enemy of this.enemies) {
           if (enemy.dead || proj.hitEnemyIds.has(enemy.id)) continue;
           const et = enemy.torso.body.translation();
@@ -2361,9 +3161,10 @@ export class HexwrathEngine {
               proj.canSplit = false;
               const baseDir = proj.vel.clone().normalize();
               const lvl = this.save.sealBoons['split'] ?? 0;
-              const angles = [-0.36, 0.36];
-              if (lvl >= 1) angles.push(-0.72, 0.72);
-              if (lvl >= 2) angles.push(-1.08, 1.08);
+              // GDD: Bölünme = çarpınca 3 parça (merkez + iki yan); ustalıkla ek yan parçalar
+              const angles = [-0.42, 0, 0.42];
+              if (lvl >= 1) angles.push(-0.86, 0.86);
+              if (lvl >= 2) angles.push(-1.25, 1.25);
               angles.forEach((ang) => {
                 const fanned = baseDir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), ang);
                 this.spawnProjectile(proj.spell, proj.pos.clone().addScaledVector(fanned, 0.7), fanned, false);
@@ -2391,6 +3192,12 @@ export class HexwrathEngine {
         this.scene.remove(proj.mesh);
         proj.mesh.geometry.dispose();
         (proj.mesh.material as THREE.Material).dispose();
+        if (proj.chainLine) {
+          this.scene.remove(proj.chainLine);
+          proj.chainLine.geometry.dispose();
+          (proj.chainLine.material as THREE.Material).dispose();
+          proj.chainLine = null;
+        }
         this.projectiles.splice(i, 1);
       }
     }
@@ -2414,6 +3221,7 @@ export class HexwrathEngine {
             orb.vel.copy(aim).multiplyScalar(32);
             (orb.mesh.material as THREE.MeshBasicMaterial).color.setHex(0xffd97d);
             this.sound.playParry();
+            this.onParrySuccess(this.playerPos.clone().addScaledVector(aim, 1.4));
             this.hitstopTimer = Math.max(this.hitstopTimer, 0.06);
             this.shakeIntensity = Math.max(this.shakeIntensity, 0.3);
             this.punchCamera(0.65, 0);
@@ -2581,24 +3389,54 @@ export class HexwrathEngine {
 
       // Wall & Pillar Slam Damage
       const speedDrop = e.prevVel.length() - curVel.length();
-      if (speedDrop > 5.8 && e.slamCooldown <= 0 && e.prevVel.length() > 7.5) {
-        const nearWall = Math.abs(t.x) > this.arena.halfSize - 1.75 || Math.abs(t.z) > this.arena.halfSize - 1.75;
-        let nearPillar = false;
-        for (const p of this.arena.pillarPositions) {
-          if (Math.hypot(t.x - p.x, t.z - p.y) < 2.0) {
-            nearPillar = true;
-            break;
-          }
+      const half = this.arena.halfSize;
+      const nearX = Math.abs(t.x) > half - 1.75;
+      const nearZ = Math.abs(t.z) > half - 1.75;
+      let nearPillar = false;
+      for (const p of this.arena.pillarPositions) {
+        if (Math.hypot(t.x - p.x, t.z - p.y) < 2.0) {
+          nearPillar = true;
+          break;
         }
-        if (nearWall || nearPillar) {
+      }
+      e.wallArm = Math.max(0, e.wallArm - dt);
+      let slamStrength = 0;
+      if (nearX || nearZ || nearPillar) {
+        // Yüzeye çarpma anındaki hız kaybı (kare atlamalarına dayanıklı: çarpışma enerjisi önceden kaydedilir)
+        let outSpeed = 0;
+        if (nearX) outSpeed = Math.max(outSpeed, curVel.x * Math.sign(t.x));
+        if (nearZ) outSpeed = Math.max(outSpeed, curVel.z * Math.sign(t.z));
+        if (nearPillar) outSpeed = Math.max(outSpeed, curVel.length());
+        const armed = e.wallArm > 0 && e.wallSpeed > 7.5;
+        if (armed && (outSpeed < e.wallSpeed * 0.55 || speedDrop > 5.8)) {
+          slamStrength = Math.max(speedDrop, e.wallSpeed - Math.max(0, outSpeed));
+        } else if (speedDrop > 5.8 && e.prevVel.length() > 7.5) {
+          slamStrength = speedDrop;
+        }
+      } else if (curVel.length() > 7.5) {
+        // Duvara yaklaşırken yüzeye doğru hızı kaydet; temas ettiği karede bu enerjiyle çarpar
+        let outSpeed = 0;
+        if (Math.abs(t.x) > half - 5) outSpeed = Math.max(outSpeed, curVel.x * Math.sign(t.x));
+        if (Math.abs(t.z) > half - 5) outSpeed = Math.max(outSpeed, curVel.z * Math.sign(t.z));
+        const toward = Math.max(outSpeed, curVel.length() * 0.5);
+        e.wallSpeed = Math.max(e.wallArm > 0 ? e.wallSpeed : 0, toward);
+        e.wallArm = 0.32;
+      }
+      if (slamStrength > 5.8 && e.slamCooldown <= 0) {
+        {
           e.slamCooldown = 0.5;
-          const slamDmg = Math.round(speedDrop * 3.0);
+          e.wallArm = 0;
+          const slamDmg = Math.round(slamStrength * 3.0);
           this.dealDamageToEnemy(e, slamDmg, new THREE.Vector3(t.x, t.y, t.z));
           e.stunTimer = Math.max(e.stunTimer, 1.15);
-          this.sound.playWallSlam(speedDrop / 8);
+          this.sound.playWallSlam(slamStrength / 8);
           this.emitFloatText(new THREE.Vector3(t.x, t.y + 1.0, t.z), `DUVAR +${slamDmg}`, '#ffd97d', true);
           this.spawnParticles(new THREE.Vector3(t.x, t.y, t.z), 0xc9b5a0, 12, 7);
           this.shakeIntensity = Math.max(this.shakeIntensity, 0.22);
+          // Eser: ŞARAPNEL DUVARI — duvara/sütuna çarpan düşman çevresine şarapnel saçar
+          if (this.save.relics.includes('shrapnel')) {
+            this.triggerShrapnel(new THREE.Vector3(t.x, t.y, t.z));
+          }
           if (e.hp <= 0) {
             this.killEnemy(e);
             continue;
@@ -2624,7 +3462,7 @@ export class HexwrathEngine {
 
         const toPlayer = new THREE.Vector3(this.playerPos.x - t.x, 0, this.playerPos.z - t.z);
         const dist = toPlayer.length();
-        const slow = e.frostTimer > 0 ? 0.35 : 1;
+        const slow = (e.frostTimer > 0 ? 0.35 : 1) * (this.timeSlowTimer > 0 ? 0.4 : 1);
         const nDir = toPlayer.clone().normalize();
 
         let desiredVx = v.x * 0.85;
@@ -2731,6 +3569,7 @@ export class HexwrathEngine {
               if (dist < 2.95) {
                 if (this.blocking && this.parryWindow > 0) {
                   this.sound.playParry();
+                  this.onParrySuccess(this.playerPos.clone().addScaledVector(forward, 1.4));
                   this.hitstopTimer = 0.085;
                   this.shakeIntensity = Math.max(this.shakeIntensity, 0.36);
                   this.showBanner('PARRY!', 0.9);
@@ -2810,10 +3649,36 @@ export class HexwrathEngine {
         this.beams.splice(i, 1);
       }
     }
+
+    // Zincirleme bağlarının görsel güncellemesi
+    this.updateLinks(dt);
+
+    // Melee görselleri: dönen gürz / inen çekiç
+    for (let i = this.swings.length - 1; i >= 0; i--) {
+      const sw = this.swings[i];
+      sw.timer -= dt;
+      const tNorm = 1 - Math.max(0, sw.timer / sw.maxTimer);
+      if (sw.kind === 'flail') {
+        sw.group.rotation.y = sw.startAngle + tNorm * sw.arc;
+      } else {
+        sw.group.position.y = THREE.MathUtils.lerp(4.4, 0.58, Math.min(1, tNorm * 4.5));
+        sw.group.rotation.y += dt * 7;
+        sw.group.rotation.z = Math.sin(Math.min(1, tNorm * 4.5) * Math.PI) * 0.22;
+      }
+      if (sw.timer <= 0) {
+        this.scene.remove(sw.group);
+        this.disposeObject3D(sw.group);
+        this.swings.splice(i, 1);
+      }
+    }
   }
 
   private onProjectileDetonate(proj: Projectile): void {
     const col = ESSENCE_MAP[proj.spell.essence].emissive;
+    if (proj.spell.form === 'vortex') {
+      this.implodeVortex(proj);
+      return;
+    }
     if (proj.spell.seal === 'gravityPull') {
       this.schedulePulse(proj.pos, 7.2 + 1.2 * (this.save.sealBoons['gravityPull'] ?? 0), proj.spell, 0.85);
       return;
@@ -2978,6 +3843,9 @@ export class HexwrathEngine {
         leftHand: this.save.leftHand,
         rightHand: this.save.rightHand,
         wheelBroken: this.save.wheelBroken,
+        relics: [...this.save.relics],
+        deals: [...this.save.deals],
+        sizeMult: this.save.spellSizeMult,
         floorName: getFloorName(this.save.floor),
         roomKind: this.roomKind,
         roomLabel: ROOM_KINDS[this.roomKind].label,
@@ -3052,7 +3920,33 @@ export class HexwrathEngine {
       hitstop: r2(this.hitstopTimer),
       shake: r2(this.shakeIntensity),
       enemyTypes: this.enemies.filter((e) => !e.dead).map((e) => e.archetype),
+      relics: [...this.save.relics],
+      deals: [...this.save.deals],
+      sizeMult: this.save.spellSizeMult,
+      links: this.links.length,
+      timeSlow: r2(this.timeSlowTimer),
+      swings: this.swings.length,
+      projectiles: this.projectiles.length,
+      leftCd: r2(this.leftCd),
+      rightCd: r2(this.rightCd),
     };
+  }
+
+  debugGrantRelic(id: string): void {
+    if (!this.save.relics.includes(id)) this.save.relics.push(id);
+  }
+
+  debugResetCooldowns(): void {
+    this.leftCd = 0;
+    this.rightCd = 0;
+  }
+
+  debugGetLinks(): Array<Record<string, unknown>> {
+    return this.links.map((l) => ({ a: l.aId, b: l.bId, life: r2(l.life) }));
+  }
+
+  debugSetSpellSize(mult: number): void {
+    this.save.spellSizeMult = mult;
   }
 
   debugKillAll(): void {
@@ -3163,6 +4057,7 @@ export class HexwrathEngine {
           light: r2(e.lightTimer),
           exploded: e.exploded,
           x: r2(t.x),
+          y: r2(t.y),
           z: r2(t.z),
         };
       });
