@@ -122,7 +122,7 @@ export function createDefaultSealBoons(): Record<SpellSealId, number> {
 }
 
 export const DEFAULT_UNLOCKED_ESSENCES: EssenceId[] = ['fire', 'frost', 'void'];
-export const LOCKED_ESSENCE_POOL: EssenceId[] = ['light', 'stone', 'lightning'];
+export const LOCKED_ESSENCE_POOL: EssenceId[] = ['light', 'stone', 'lightning', 'wind', 'water', 'blood', 'acid', 'bone', 'time'];
 
 /** Form ustalığı: her seviye +%18 hasar, -%10 bekleme. */
 export function formBoonPower(level: number): number {
@@ -136,28 +136,41 @@ export function sealBoonPower(level: number): number {
   return 1 + 0.12 * Math.max(0, level);
 }
 
+/** Döngü (Loop 2+) ölçekleme: her döngü +%25 düşman canı, +%15 düşman hasarı, +%20 kor. */
+export function loopHpMult(loop: number): number {
+  return 1 + 0.25 * Math.max(0, loop);
+}
+export function loopDmgMult(loop: number): number {
+  return 1 + 0.15 * Math.max(0, loop);
+}
+export function loopEmberMult(loop: number): number {
+  return 1 + 0.2 * Math.max(0, loop);
+}
+/** Kat başına 6 tema; bir döngü 6 kat. */
+export const FLOORS_PER_LOOP = 6;
+
 /** 12'li Büyük Öz Dairesi (saat kadranı sırası 0..11 — EssenceWheel.cs ile birebir aynı). */
 export const ESSENCES: EssenceDef[] = [
   { id: 'light', index: 0, hour: '12:00', nameTr: 'Işık', color: '#ffd97d', emissive: 0xffc84a, glow: 0xffe8a3, verticalSlice: true },
   { id: 'fire', index: 1, hour: '01:00', nameTr: 'Ateş', color: '#ff6429', emissive: 0xff4500, glow: 0xff9b38, verticalSlice: true },
   { id: 'stone', index: 2, hour: '02:00', nameTr: 'Kaya', color: '#c48f5a', emissive: 0x9c6734, glow: 0xdcb482, verticalSlice: true },
   { id: 'lightning', index: 3, hour: '03:00', nameTr: 'Yıldırım', color: '#78d5ff', emissive: 0x2fb3ff, glow: 0xb7ebff, verticalSlice: true },
-  { id: 'wind', index: 4, hour: '04:00', nameTr: 'Rüzgar', color: '#a8f0c6', emissive: 0x4fd18e, glow: 0xc9fae0, verticalSlice: false },
-  { id: 'water', index: 5, hour: '05:00', nameTr: 'Su', color: '#3b9eff', emissive: 0x1669d9, glow: 0x7cbfff, verticalSlice: false },
-  { id: 'blood', index: 6, hour: '06:00', nameTr: 'Kan', color: '#d92638', emissive: 0x9e0c1d, glow: 0xff5465, verticalSlice: false },
-  { id: 'acid', index: 7, hour: '07:00', nameTr: 'Asit', color: '#8ef02c', emissive: 0x5cbf08, glow: 0xc3ff6b, verticalSlice: false },
-  { id: 'bone', index: 8, hour: '08:00', nameTr: 'Kemik', color: '#d4ccb8', emissive: 0x968c76, glow: 0xede6d5, verticalSlice: false },
+  { id: 'wind', index: 4, hour: '04:00', nameTr: 'Rüzgar', color: '#a8f0c6', emissive: 0x4fd18e, glow: 0xc9fae0, verticalSlice: true },
+  { id: 'water', index: 5, hour: '05:00', nameTr: 'Su', color: '#3b9eff', emissive: 0x1669d9, glow: 0x7cbfff, verticalSlice: true },
+  { id: 'blood', index: 6, hour: '06:00', nameTr: 'Kan', color: '#d92638', emissive: 0x9e0c1d, glow: 0xff5465, verticalSlice: true },
+  { id: 'acid', index: 7, hour: '07:00', nameTr: 'Asit', color: '#8ef02c', emissive: 0x5cbf08, glow: 0xc3ff6b, verticalSlice: true },
+  { id: 'bone', index: 8, hour: '08:00', nameTr: 'Kemik', color: '#d4ccb8', emissive: 0x968c76, glow: 0xede6d5, verticalSlice: true },
   { id: 'void', index: 9, hour: '09:00', nameTr: 'Boşluk', color: '#a65eff', emissive: 0x6f22d9, glow: 0xd0a3ff, verticalSlice: true },
   { id: 'frost', index: 10, hour: '10:00', nameTr: 'Buz', color: '#5ef2ff', emissive: 0x0eb8d4, glow: 0xb8f9ff, verticalSlice: true },
-  { id: 'time', index: 11, hour: '11:00', nameTr: 'Zaman', color: '#e6b8ff', emissive: 0xa25ad9, glow: 0xf4dcff, verticalSlice: false },
+  { id: 'time', index: 11, hour: '11:00', nameTr: 'Zaman', color: '#e6b8ff', emissive: 0xa25ad9, glow: 0xf4dcff, verticalSlice: true },
 ];
 
 export const ESSENCE_MAP: Record<EssenceId, EssenceDef> = Object.fromEntries(
   ESSENCES.map((e) => [e.id, e])
 ) as Record<EssenceId, EssenceDef>;
 
-/** Genişletilmiş Vertical Slice: 6 oynanabilir Öz (2 tam İstisna çifti: Ateş↔Buz ve Işık↔Boşluk!) */
-export const VERTICAL_SLICE_ESSENCES: EssenceId[] = ['light', 'fire', 'stone', 'lightning', 'void', 'frost'];
+/** TÜM 12 Öz oynanabilir (6 tam İstisna çifti: Ateş↔Buz, Işık↔Boşluk, Kan↔Zaman, Kaya↔Su, Yıldırım↔Kemik, Rüzgar↔Asit). */
+export const VERTICAL_SLICE_ESSENCES: EssenceId[] = ['light', 'fire', 'stone', 'lightning', 'wind', 'water', 'blood', 'acid', 'bone', 'void', 'frost', 'time'];
 
 export const SPELL_FORMS: SpellFormDef[] = [
   { id: 'heavyOrb', nameTr: 'Ağır Gülle', shortTr: 'Gülle', kind: 'ranged', cooldown: 0.56, baseDamage: 34, baseForce: 13.5 },
@@ -230,11 +243,12 @@ export function canPairEssences(a: EssenceId, b: EssenceId, wheelBroken = false)
   return getExceptionPair(a, b) !== null;
 }
 
+export const SAVE_VERSION = 4;
 export const SAVE_KEY = 'hexwrath_run_save_v2';
 
 export function createDefaultSave(): RunSaveData {
   return {
-    version: 3,
+    version: SAVE_VERSION,
     floor: 1,
     room: 1,
     loopCount: 0,
@@ -272,7 +286,7 @@ export function loadRunSave(): RunSaveData | null {
     const merged: RunSaveData = {
       ...base,
       ...parsed,
-      version: 3,
+      version: SAVE_VERSION,
       unlockedEssences: Array.isArray(parsed.unlockedEssences)
         ? (parsed.unlockedEssences as EssenceId[])
         : [...base.unlockedEssences],

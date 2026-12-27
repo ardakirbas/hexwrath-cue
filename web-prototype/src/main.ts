@@ -7,7 +7,6 @@ import {
   SPELL_SEALS,
   SPELL_SEAL_MAP,
   VERTICAL_SLICE_ESSENCES,
-  LOCKED_ESSENCE_POOL,
   canPairEssences,
   getExceptionPair,
   getExceptionPartner,
@@ -46,7 +45,6 @@ const btnResume = document.getElementById('btn-resume')!;
 const btnRetry = document.getElementById('btn-retry')!;
 const btnOpenCraft = document.getElementById('btn-open-craft')!;
 const btnCloseCraft = document.getElementById('btn-close-craft')!;
-const btnBreakWheel = document.getElementById('btn-break-wheel')!;
 
 const hpText = document.getElementById('hp-text')!;
 const hpFill = document.getElementById('hp-fill')!;
@@ -65,6 +63,9 @@ const RELIC_LABELS: Record<string, string> = {
   emberPurse: 'KOR KESESİ',
   wallbreaker: 'DUVAR KIRICI',
   vortexheart: 'BURGAÇ KALBİ',
+  crackedMirror: 'KIRIK AYNA',
+  lastBreath: 'SON NEFES',
+  echoBell: 'YANKI ÇANI',
 };
 const DEAL_LABELS: Record<string, string> = {
   blood: 'KAN BEDELİ',
@@ -75,6 +76,9 @@ const DEAL_LABELS: Record<string, string> = {
   oath: 'AVCI YEMİNİ',
   fog: 'KÖR NÖBET',
   mend: 'ÇÜRÜK KEMİKLER',
+  tremor: 'TİTREYEN EL',
+  stoneheart: 'TAŞ KALP',
+  circlebreak: 'DAİREYİ KIR',
 };
 const bannerText = document.getElementById('banner-text')!;
 const damageFlash = document.getElementById('damage-flash')!;
@@ -232,7 +236,7 @@ const engine = new HexwrathEngine(
         chip.textContent = text;
         traitStrip.appendChild(chip);
       };
-      if (snap.sizeMult > 1) addTrait(`${snap.sizeMult}× BOYUT`, 'trait-size');
+      if (snap.sizeMult !== 1) addTrait(`${snap.sizeMult}× BOYUT`, 'trait-size');
       for (const d of snap.deals) {
         const lbl = DEAL_LABELS[d];
         if (lbl) addTrait(lbl, 'trait-deal');
@@ -345,10 +349,6 @@ tabRight.addEventListener('click', () => {
   renderCraftUI();
 });
 
-btnBreakWheel.addEventListener('click', () => {
-  engine.toggleBreakWheel();
-  renderCraftUI();
-});
 
 function renderCraftUI(): void {
   const save = engine.getSaveSnapshot();
@@ -360,13 +360,12 @@ function renderCraftUI(): void {
 
   const exc = getExceptionPair(save.leftHand.essence, save.rightHand.essence);
   if (save.wheelBroken) {
-    craftStatus.textContent = '⚠ LANET: DAİRE KIRILDI — Tüm 6 aktif Öz serbest!';
+    craftStatus.textContent = '⚠ DAİRE KIRIK — Her öz her özle eşleşir · çapraz eller +%25 hasar (kırık uyum)';
   } else if (exc) {
     craftStatus.textContent = `⚡ İSTİSNA: ${ESSENCE_MAP[save.leftHand.essence].nameTr} ↔ ${ESSENCE_MAP[save.rightHand.essence].nameTr} (${exc.nameTr})`;
   } else {
     craftStatus.textContent = `Sol: ${ESSENCE_MAP[save.leftHand.essence].nameTr} · Sağ: ${ESSENCE_MAP[save.rightHand.essence].nameTr}`;
   }
-  btnBreakWheel.textContent = save.wheelBroken ? 'MÜHÜRLE' : 'DAİREYİ KIR';
 
   const cx = 130;
   const cy = 130;
@@ -402,7 +401,7 @@ function renderCraftUI(): void {
 
     svgParts.push(`<circle cx="${nx}" cy="${ny}" r="${nodeR}" fill="${fill}" stroke="${stroke}" stroke-width="${isActive ? 3 : 1.6}" />`);
     svgParts.push(
-      `<text x="${nx}" y="${ny + 3.5}" text-anchor="middle" font-size="${ess.verticalSlice ? 8.5 : 6.8}" font-weight="700" fill="${textFill}">${ess.nameTr.slice(0, 4)}</text>`
+      `<text x="${nx}" y="${ny + 3.5}" text-anchor="middle" font-size="8.5" font-weight="700" fill="${textFill}">${ess.nameTr.slice(0, 4)}</text>`
     );
   }
   svgParts.push(`<text x="${cx}" y="${cy - 4}" text-anchor="middle" font-size="10" fill="#ffd97d" font-weight="800">12'Lİ ÖZ</text>`);
@@ -410,7 +409,7 @@ function renderCraftUI(): void {
   wheelSvg.innerHTML = svgParts.join('');
 
   essencePicker.innerHTML = '';
-  const pickerEssences = [...VERTICAL_SLICE_ESSENCES, ...LOCKED_ESSENCE_POOL];
+  const pickerEssences = [...VERTICAL_SLICE_ESSENCES];
   for (const essId of pickerEssences) {
     const ess = ESSENCE_MAP[essId];
     const unlocked = save.unlockedEssences.includes(essId);

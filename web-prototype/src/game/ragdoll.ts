@@ -5,8 +5,12 @@ const CORPSE_BASE_COLOR = new THREE.Color(0x18161e);
 const CORPSE_CORE_COLOR = new THREE.Color(0x3a3540);
 const BOMBER_EMBER_BASE_COLOR = new THREE.Color(0x4a1d10);
 const BOMBER_EMBER_CORE_COLOR = new THREE.Color(0xff7a1a);
-export type EnemyArchetype = 'runner' | 'brute' | 'caster' | 'bomber' | 'shielder' | 'warden';
-export type WardenPattern = 'none' | 'slam' | 'charge' | 'orb';
+export type EnemyArchetype = 'runner' | 'brute' | 'caster' | 'bomber' | 'shielder' | 'warden' | 'colossus' | 'sovereign';
+export type WardenPattern = 'none' | 'slam' | 'charge' | 'orb' | 'barrage' | 'summon';
+/** Muhafız ve ondan büyük kat boss'ları (Asit Kolosu, Zaman Hükümdarı) aynı zırh/sahne kurallarını paylaşır. */
+export function isBossArchetype(a: EnemyArchetype): boolean {
+  return a === 'warden' || a === 'colossus' || a === 'sovereign';
+}
 
 interface LimbPart {
   body: RAPIER_NS.RigidBody;
@@ -47,6 +51,15 @@ export interface RagdollEnemy {
   burnTimer: number;
   voidTimer: number;
   lightTimer: number;
+  // TUR 5: 6 yeni özün izleri (mark) — stepSimulation'da azalır
+  stoneTimer: number;
+  shockTimer: number;
+  windTimer: number;
+  wetTimer: number;
+  bleedTimer: number;
+  acidTimer: number;
+  boneTimer: number;
+  timeTimer: number;
   slamCooldown: number;
   wallArm: number;
   wallSpeed: number;
@@ -84,6 +97,9 @@ export interface RagdollEnemy {
   shieldMaxHp: number;
   shieldBroken: boolean;
   exploded: boolean;
+  // Büyük boss davranışları
+  summoned: boolean;
+  blinkCooldown: number;
 }
 
 let nextEnemyId = 1;
@@ -104,16 +120,27 @@ export function createRagdollEnemy(
   scaleMult = 1
 ): RagdollEnemy {
   const isWarden = archetype === 'warden';
+  const isColossus = archetype === 'colossus';
+  const isSovereign = archetype === 'sovereign';
+  const isBoss = isBossArchetype(archetype);
   const isBrute = archetype === 'brute';
   const isCaster = archetype === 'caster';
   const isBomber = archetype === 'bomber';
   const isShielder = archetype === 'shielder';
-  const s = isWarden
-    ? 1.72 * Math.min(1.12, scaleMult)
-    : (isBrute ? 1.3 : isCaster ? 1.04 : isShielder ? 1.1 : isBomber ? 0.76 : 0.96) * Math.min(1.28, scaleMult);
-  const density = isWarden ? 4.2 : isBrute ? 3.2 : isCaster ? 1.4 : isShielder ? 2.6 : isBomber ? 1.7 : 1.7;
+  const s = isColossus
+    ? 2.15 * Math.min(1.1, scaleMult)
+    : isSovereign
+      ? 2.0 * Math.min(1.1, scaleMult)
+      : isWarden
+        ? 1.72 * Math.min(1.12, scaleMult)
+        : (isBrute ? 1.3 : isCaster ? 1.04 : isShielder ? 1.1 : isBomber ? 0.76 : 0.96) * Math.min(1.28, scaleMult);
+  const density = isColossus ? 5.2 : isSovereign ? 3.8 : isWarden ? 4.2 : isBrute ? 3.2 : isCaster ? 1.4 : isShielder ? 2.6 : isBomber ? 1.7 : 1.7;
 
-  const baseColor = isWarden
+  const baseColor = isColossus
+    ? 0x1f2a1c
+    : isSovereign
+      ? 0x2a2238
+      : isWarden
     ? 0x2a2320
     : isBrute
       ? 0x382832
@@ -124,7 +151,11 @@ export function createRagdollEnemy(
           : isBomber
             ? 0x3a1a12
             : 0x2d293a;
-  const armorColor = isWarden
+  const armorColor = isColossus
+    ? 0x3f5a2a
+    : isSovereign
+      ? 0x55467a
+      : isWarden
     ? 0x5e4a2a
     : isBrute
       ? 0x6b4e38
@@ -135,7 +166,11 @@ export function createRagdollEnemy(
           : isBomber
             ? 0x6b2c18
             : 0x454054;
-  const accentColor = isWarden
+  const accentColor = isColossus
+    ? 0x8ef02c
+    : isSovereign
+      ? 0xe6b8ff
+      : isWarden
     ? 0xffb347
     : isBrute
       ? 0xff5a26
@@ -172,11 +207,11 @@ export function createRagdollEnemy(
     armorMat.emissiveIntensity = 0.65;
   }
   const plateMat = new THREE.MeshStandardMaterial({
-    color: isWarden ? 0xa07a3e : armorColor,
-    roughness: isWarden ? 0.3 : 0.38,
-    metalness: isWarden ? 0.88 : 0.78,
-    emissive: isWarden ? 0x2a1a06 : 0x000000,
-    emissiveIntensity: isWarden ? 0.55 : 0,
+    color: isColossus ? 0x7a9a3a : isSovereign ? 0x9a7bd0 : isWarden ? 0xa07a3e : armorColor,
+    roughness: isBoss ? 0.3 : 0.38,
+    metalness: isBoss ? 0.88 : 0.78,
+    emissive: isColossus ? 0x1a2a06 : isSovereign ? 0x22103a : isWarden ? 0x2a1a06 : 0x000000,
+    emissiveIntensity: isBoss ? 0.55 : 0,
   });
   const coreMat = new THREE.MeshBasicMaterial({ color: accentColor });
 
@@ -307,14 +342,14 @@ export function createRagdollEnemy(
   head.mesh.add(eyeMesh);
 
   // Horns / Hood crown for unmistakable dark-fantasy silhouettes
-  const hornGeo = new THREE.ConeGeometry(0.065 * s, (isWarden ? 0.6 : isBrute ? 0.42 : isCaster ? 0.36 : 0.24) * s, 5);
-  const hornL = new THREE.Mesh(hornGeo, isCaster ? coreMat : isWarden ? plateMat : armorMat);
+  const hornGeo = new THREE.ConeGeometry(0.065 * s, (isColossus ? 0.72 : isSovereign ? 0.8 : isWarden ? 0.6 : isBrute ? 0.42 : isCaster ? 0.36 : 0.24) * s, 5);
+  const hornL = new THREE.Mesh(hornGeo, isCaster ? coreMat : isBoss ? plateMat : armorMat);
   hornL.position.set(-hr * 0.72, hr * 0.92, 0);
-  hornL.rotation.z = isWarden ? 0.55 : 0.35;
+  hornL.rotation.z = isBoss ? 0.55 : 0.35;
   head.mesh.add(hornL);
-  const hornR = new THREE.Mesh(hornGeo, isCaster ? coreMat : isWarden ? plateMat : armorMat);
+  const hornR = new THREE.Mesh(hornGeo, isCaster ? coreMat : isBoss ? plateMat : armorMat);
   hornR.position.set(hr * 0.72, hr * 0.92, 0);
-  hornR.rotation.z = isWarden ? -0.55 : -0.35;
+  hornR.rotation.z = isBoss ? -0.55 : -0.35;
   head.mesh.add(hornR);
 
   // Arms
@@ -389,9 +424,9 @@ export function createRagdollEnemy(
     { x: 0, y: lh * 0.48, z: 0 }
   );
 
-  // Parçalanabilir Muhafız zırhı (göğüs, miğfer, iki omuz)
+  // Parçalanabilir boss zırhı (Muhafız: 4 parça; Asit Kolosu: 6 parça; Zaman Hükümdarı: 4 parça)
   const armor: ArmorPiece[] = [];
-  if (isWarden) {
+  if (isBoss) {
     const armorScale = Math.min(1.35, scaleMult);
     const addArmorPiece = (
       id: string,
@@ -415,12 +450,15 @@ export function createRagdollEnemy(
         broken: false,
       });
     };
-    addArmorPiece('chest', 'Göğüs Zırhı', 70, new THREE.BoxGeometry(tw * 1.14, th * 0.82, td * 1.24), torso.mesh, 0, th * 0.04, 0);
-    addArmorPiece('helmet', 'Miğfer', 55, new THREE.BoxGeometry(hr * 2.08, hr * 1.56, hr * 2.08), head.mesh, 0, hr * 0.3, 0);
+    const chestHp = isColossus ? 100 : isSovereign ? 90 : 70;
+    const helmetHp = isColossus ? 60 : isSovereign ? 65 : 55;
+    const shoulderHp = isColossus ? 60 : isSovereign ? 55 : 50;
+    addArmorPiece('chest', 'Göğüs Zırhı', chestHp, new THREE.BoxGeometry(tw * 1.14, th * 0.82, td * 1.24), torso.mesh, 0, th * 0.04, 0);
+    addArmorPiece('helmet', 'Miğfer', helmetHp, new THREE.BoxGeometry(hr * 2.08, hr * 1.56, hr * 2.08), head.mesh, 0, hr * 0.3, 0);
     addArmorPiece(
       'shoulderL',
       'Sol Omuz Zırhı',
-      50,
+      shoulderHp,
       new THREE.BoxGeometry(0.5 * s, 0.38 * s, 0.54 * s),
       torso.mesh,
       -(tw * 0.5 + 0.16 * s),
@@ -430,13 +468,18 @@ export function createRagdollEnemy(
     addArmorPiece(
       'shoulderR',
       'Sağ Omuz Zırhı',
-      50,
+      shoulderHp,
       new THREE.BoxGeometry(0.5 * s, 0.38 * s, 0.54 * s),
       torso.mesh,
       tw * 0.5 + 0.16 * s,
       th * 0.4,
       0
     );
+    if (isColossus) {
+      // Asit Kolosu: bacak zırhları da kırılabilir (toplam 6 parça)
+      addArmorPiece('legL', 'Sol Bacak Zırhı', 55, new THREE.BoxGeometry(lw * 1.35, lh * 0.78, lw * 1.35), leftLeg.mesh, 0, 0, 0);
+      addArmorPiece('legR', 'Sağ Bacak Zırhı', 55, new THREE.BoxGeometry(lw * 1.35, lh * 0.78, lw * 1.35), rightLeg.mesh, 0, 0, 0);
+    }
   }
 
   // Diegetic floating HP bar above head
@@ -462,7 +505,7 @@ export function createRagdollEnemy(
   const parts = [torso, head, leftArm, rightArm, leftLeg, rightLeg];
   const allColliderHandles = new Set(parts.map((p) => p.colliderHandle));
   const maxHp = Math.round(
-    (isWarden ? 360 : isBrute ? 155 : isShielder ? 115 : isCaster ? 78 : isBomber ? 46 : 68) * scaleMult
+    (isColossus ? 480 : isSovereign ? 430 : isWarden ? 360 : isBrute ? 155 : isShielder ? 115 : isCaster ? 78 : isBomber ? 46 : 68) * scaleMult
   );
 
   return {
@@ -479,6 +522,14 @@ export function createRagdollEnemy(
     burnTimer: 0,
     voidTimer: 0,
     lightTimer: 0,
+    stoneTimer: 0,
+    shockTimer: 0,
+    windTimer: 0,
+    wetTimer: 0,
+    bleedTimer: 0,
+    acidTimer: 0,
+    boneTimer: 0,
+    timeTimer: 0,
     slamCooldown: 0,
     wallArm: 0,
     wallSpeed: 0,
@@ -514,6 +565,8 @@ export function createRagdollEnemy(
     shieldMaxHp: isShielder ? Math.round(70 * scaleMult) : 0,
     shieldBroken: !isShielder,
     exploded: false,
+    summoned: false,
+    blinkCooldown: 2.5,
   };
 }
 
@@ -631,10 +684,11 @@ export function applyKnockbackToRagdoll(
 ): void {
   let massMult = enemy.archetype === 'brute' ? 0.78 : 1.0;
   let liftCap = 5.6;
-  if (enemy.archetype === 'warden') {
+  if (isBossArchetype(enemy.archetype)) {
     const armored = enemy.armor.some((p) => !p.broken);
-    massMult = armored ? 0.28 : 0.72;
-    liftCap = 2.4;
+    const heavy = enemy.archetype === 'colossus';
+    massMult = armored ? (heavy ? 0.2 : 0.26) : (heavy ? 0.5 : 0.66);
+    liftCap = heavy ? 1.9 : 2.4;
   }
   const speed = Math.min(20, targetSpeed * massMult);
   const up = Math.min(liftCap, Math.max(0.6, liftSpeed * massMult));
@@ -709,7 +763,11 @@ export function syncRagdollVisuals(enemy: RagdollEnemy, cameraPos: THREE.Vector3
   }
 
   const defaultBase =
-    enemy.archetype === 'warden'
+    enemy.archetype === 'colossus'
+      ? 0x1f2a1c
+      : enemy.archetype === 'sovereign'
+        ? 0x2a2238
+      : enemy.archetype === 'warden'
       ? 0x2a2320
       : enemy.archetype === 'brute'
         ? 0x382832
@@ -721,7 +779,11 @@ export function syncRagdollVisuals(enemy: RagdollEnemy, cameraPos: THREE.Vector3
               ? 0x3a1a12
               : 0x2d293a;
   const defaultCore =
-    enemy.archetype === 'warden'
+    enemy.archetype === 'colossus'
+      ? 0x8ef02c
+      : enemy.archetype === 'sovereign'
+        ? 0xe6b8ff
+      : enemy.archetype === 'warden'
       ? 0xffb347
       : enemy.archetype === 'brute'
         ? 0xff5a26
@@ -745,6 +807,15 @@ export function syncRagdollVisuals(enemy: RagdollEnemy, cameraPos: THREE.Vector3
   } else if (enemy.lightTimer > 0) {
     enemy.baseMat.color.setHex(0x8c7335);
     enemy.coreMat.color.setHex(0xffea8a);
+  } else if (enemy.acidTimer > 0) {
+    enemy.baseMat.color.setHex(0x4a7a1c);
+    enemy.coreMat.color.setHex(0x8ef02c);
+  } else if (enemy.bleedTimer > 0) {
+    enemy.baseMat.color.setHex(0x7a1c26);
+    enemy.coreMat.color.setHex(0xff5465);
+  } else if (enemy.timeTimer > 0) {
+    enemy.baseMat.color.setHex(0x6b4a8c);
+    enemy.coreMat.color.setHex(0xe6b8ff);
   } else if (enemy.windupTimer > 0) {
     enemy.baseMat.color.setHex(0x70202b);
     enemy.coreMat.color.setHex(0xffe966);
@@ -753,7 +824,7 @@ export function syncRagdollVisuals(enemy: RagdollEnemy, cameraPos: THREE.Vector3
     enemy.coreMat.color.setHex(defaultCore);
   }
 
-  if (enemy.archetype === 'warden') {
+  if (isBossArchetype(enemy.archetype)) {
     if (enemy.enraged) {
       const pulse = Math.sin(performance.now() * 0.008) > 0;
       enemy.coreMat.color.setHex(pulse ? 0xff5a26 : 0xffe08a);

@@ -211,17 +211,6 @@ button {
   font-size: 12px;
 }
 
-.btn-curse {
-  padding: 9px 12px;
-  border-radius: 10px;
-  background: rgba(166, 94, 255, 0.18);
-  border: 1px solid rgba(166, 94, 255, 0.65);
-  color: #e6ccff;
-  font-weight: 700;
-  font-size: 11px;
-  letter-spacing: 0.06em;
-}
-
 .controls-mini {
   display: flex;
   flex-direction: column;

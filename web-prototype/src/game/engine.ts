@@ -15,6 +15,10 @@ import {
   clearRunSave,
   sealBoonPower,
   LOCKED_ESSENCE_POOL,
+  VERTICAL_SLICE_ESSENCES,
+  loopDmgMult,
+  loopEmberMult,
+  loopHpMult,
   type CraftedSpell,
   type EssenceId,
   type RunSaveData,
@@ -28,6 +32,7 @@ import {
   damageWardenArmor,
   disposeRagdollEnemy,
   getWardenArmorRatio,
+  isBossArchetype,
   syncRagdollVisuals,
   type EnemyArchetype,
   type RagdollEnemy,
@@ -38,10 +43,12 @@ import {
   formBoonDesc,
   getFloorName,
   getFloorTheme,
+  getBossKind,
   getLoopCount,
   hashSeed,
   mulberry32,
   sealBoonDesc,
+  type BossKind,
   type FloorTheme,
   type RoomKind,
 } from './rooms';
@@ -312,7 +319,10 @@ export class HexwrathEngine {
   private forgeOpen = false;
   private forgeOffers: ForgeOffer[] | null = null;
   private warden: RagdollEnemy | null = null;
+  private bossKind: BossKind = 'warden';
   private bossTelegraph: THREE.Mesh | null = null;
+  private brokenResonanceAnnounced = false;
+  private lastWaveTotal = 0;
   private playerKnockTimer = 0;
   private elapsed = 0;
 
@@ -521,7 +531,8 @@ export class HexwrathEngine {
   }
   /** Eser: KOR KESESİ — her öldürmeden +2 fazla kor. */
   private gainEmbers(base: number): void {
-    this.save.embers += base + (this.save.relics.includes('emberPurse') ? 2 : 0);
+    const raw = base + (this.save.relics.includes('emberPurse') ? 2 : 0);
+    this.save.embers += Math.round(raw * loopEmberMult(this.save.loopCount));
   }
   closeForge(): void {
     if (!this.forgeOpen) return;
@@ -579,10 +590,10 @@ export class HexwrathEngine {
     return { ok: true };
   }
 
-  toggleBreakWheel(): void {
-    this.save.wheelBroken = !this.save.wheelBroken;
-    this.showBanner(this.save.wheelBroken ? 'LANET: DAİRE KIRILDI' : 'DAİRE YENİDEN MÜHÜRLENDİ', 1.6);
-    saveRunSave(this.save);
+  /** Kırık uyum: Daireyi Kır bedeli alınmış ve iki el normalde uyumsuz (çapraz) özlerdeyse tüm hasar +%25. */
+  brokenResonanceActive(): boolean {
+    if (!this.save.wheelBroken) return false;
+    return !canPairEssences(this.save.leftHand.essence, this.save.rightHand.essence, false);
   }
 
   setMoveInput(x: number, y: number): void {
@@ -679,6 +690,13 @@ export class HexwrathEngine {
     }
 
     this.sound.playCast(spell.essence, spell.form);
+    if (this.brokenResonanceActive()) {
+      this.sound.playBrokenResonance();
+      if (!this.brokenResonanceAnnounced) {
+        this.brokenResonanceAnnounced = true;
+        this.showBanner('KIRIK UYUM: ÇAPRAZ ÖZLER +%25', 1.4);
+      }
+    }
     const dir = this.getAimDirection(true);
     const sideOffset = hand === 'left' ? -0.34 : 0.34;
     const rightVec = new THREE.Vector3(-dir.z, 0, dir.x).normalize();
@@ -982,7 +1000,7 @@ export class HexwrathEngine {
       const dz = t.z - et.z;
       const d = Math.hypot(dx, dz);
       if (d > pullR || d < 0.4) continue;
-      if (e.archetype === 'warden' && d < 1.9) continue; // Muhafız çekilmez
+      if (isBossArchetype(e.archetype) && d < (e.archetype === 'colossus' ? 2.5 : 1.9)) continue; // Muhafız çekilmez
       const v = e.torso.body.linvel();
       const k = Math.min(1, dt * 5.2 * (1 - d / (pullR * 1.35)));
       const pull = 9.8;
@@ -1147,8 +1165,8 @@ export class HexwrathEngine {
   private enemyHitRadius(enemy: RagdollEnemy): number {
     return enemy.archetype === 'brute'
       ? 1.1
-      : enemy.archetype === 'warden'
-        ? 1.75
+      : isBossArchetype(enemy.archetype)
+        ? (enemy.archetype === 'colossus' ? 2.35 : enemy.archetype === 'sovereign' ? 1.7 : 1.75)
         : enemy.archetype === 'shielder'
           ? 1.2
           : enemy.archetype === 'bomber'
@@ -1330,12 +1348,21 @@ export class HexwrathEngine {
 
   /** Duran Kum Saati eseri: mükemmel blok sonrası zamanı yavaşlatır. */
   private onParrySuccess(parryPos: THREE.Vector3): void {
-    if (!this.save.relics.includes('hourglass')) return;
-    this.timeSlowTimer = 1.8;
-    this.showBanner('ZAMAN YAVAŞLADI', 0.9);
-    this.sound.playTimeSlow();
-    this.spawnRing(parryPos, 0x5ef2ff, 7.5, 0.5);
-    this.triggerFlashLight(parryPos, 0x5ef2ff, 26, 0.25);
+    // Eser: YANKI ÇANI — başarılı savuşturma iki elin beklemesini sıfırlar
+    if (this.save.relics.includes('echoBell')) {
+      this.leftCd = 0;
+      this.rightCd = 0;
+      this.emitFloatText(parryPos.clone().add(new THREE.Vector3(0, 0.6, 0)), 'YANKI ÇANI — HAZIR', '#ffe08a', false);
+      this.spawnRing(parryPos, 0xffe08a, 5.0, 0.32);
+      this.sound.playAltar();
+    }
+    if (this.save.relics.includes('hourglass')) {
+      this.timeSlowTimer = 1.8;
+      this.showBanner('ZAMAN YAVAŞLADI', 0.9);
+      this.sound.playTimeSlow();
+      this.spawnRing(parryPos, 0x5ef2ff, 7.5, 0.5);
+      this.triggerFlashLight(parryPos, 0x5ef2ff, 26, 0.25);
+    }
   }
 
   private plantTotem(spell: CraftedSpell, dir: THREE.Vector3): void {
@@ -1490,14 +1517,20 @@ export class HexwrathEngine {
     const t = enemy.torso.body.translation();
     const hitPos = new THREE.Vector3(t.x, t.y, t.z);
     const essDef = ESSENCE_MAP[spell.essence];
-    const isWarden = enemy.archetype === 'warden';
+    const isWarden = isBossArchetype(enemy.archetype);
+    // Vuruştan önce mevcut işaretler (reaksiyon ve çarpanlar için)
+    const hadWind = enemy.windTimer > 0;
+    const hadWet = enemy.wetTimer > 0;
+    const hadBone = enemy.boneTimer > 0;
+    const hadAcid = enemy.acidTimer > 0;
 
     // Shielder kalkanı: önden gelen vuruşu büyük ölçüde emer (stun'lıysa veya arkadan gelirse tam hasar)
     if (enemy.archetype === 'shielder' && !enemy.shieldBroken && enemy.stunTimer <= 0) {
       const frontDot = enemy.facing.x * -dir.x + enemy.facing.z * -dir.z;
       if (frontDot > 0.3) {
         const absorbed = Math.max(1, Math.round(damage * 0.2));
-        enemy.shieldHp = Math.max(0, enemy.shieldHp - Math.max(1, Math.round(damage * 0.75)));
+        // Asit işaretli düşmanın kalkanı asitten çürür: kalkana %50 fazla hasar
+        enemy.shieldHp = Math.max(0, enemy.shieldHp - Math.max(1, Math.round(damage * 0.75 * (hadAcid ? 1.5 : 1))));
         enemy.hp -= absorbed;
         enemy.stunTimer = Math.max(enemy.stunTimer, 0.22);
         enemy.windupTimer = 0;
@@ -1519,6 +1552,10 @@ export class HexwrathEngine {
     // Check 2 full Exception Reactions: Thermal Shock (Ateş<->Buz) & Eclipse (Işık<->Boşluk)!
     let triggerThermal = false;
     let triggerEclipse = false;
+    let triggerTemporal = false;
+    let triggerQuake = false;
+    let triggerSoul = false;
+    let triggerPlague = false;
 
     if (spell.essence === 'fire') {
       if (enemy.frostTimer > 0) {
@@ -1544,13 +1581,73 @@ export class HexwrathEngine {
         enemy.voidTimer = 0;
       }
       enemy.lightTimer = 3.4;
+    } else if (spell.essence === 'wind') {
+      if (enemy.acidTimer > 0) {
+        triggerPlague = true;
+        enemy.acidTimer = 0;
+      }
+      enemy.windTimer = 3.5;
+    } else if (spell.essence === 'acid') {
+      if (enemy.windTimer > 0) {
+        triggerPlague = true;
+        enemy.windTimer = 0;
+      }
+      enemy.acidTimer = 6.0;
+    } else if (spell.essence === 'water') {
+      if (enemy.stoneTimer > 0) {
+        triggerQuake = true;
+        enemy.stoneTimer = 0;
+      }
+      enemy.wetTimer = 3.5;
+    } else if (spell.essence === 'stone') {
+      if (enemy.wetTimer > 0) {
+        triggerQuake = true;
+        enemy.wetTimer = 0;
+      }
+      enemy.stoneTimer = 3.5;
+    } else if (spell.essence === 'blood') {
+      if (enemy.timeTimer > 0) {
+        triggerTemporal = true;
+        enemy.timeTimer = 0;
+      }
+      enemy.bleedTimer = 5.0;
+    } else if (spell.essence === 'time') {
+      if (enemy.bleedTimer > 0) {
+        triggerTemporal = true;
+        enemy.bleedTimer = 0;
+      }
+      enemy.timeTimer = 3.5;
+    } else if (spell.essence === 'lightning') {
+      if (enemy.boneTimer > 0) {
+        triggerSoul = true;
+        enemy.boneTimer = 0;
+      }
+      enemy.shockTimer = 3.5;
+    } else if (spell.essence === 'bone') {
+      if (enemy.shockTimer > 0) {
+        triggerSoul = true;
+        enemy.shockTimer = 0;
+      }
+      enemy.boneTimer = 4.0;
     }
 
-    // Boşluk işareti: işaretli düşman her vuruşta %20 fazla hasar alır
-    // Işık işareti: işaretli düşman %15 fazla hasar alır, ölünce kutsal patlama yapar
+    // İşaretler: Boşluk %20, Işık %15, Şok %10, Islak+Yıldırım %15, Kan+Yaralı %25,
+    // Kemik+yakın dövüş %20, Zaman %10, Kemik düşük can %25
     let markMult = 1;
     if (enemy.voidTimer > 0 && spell.essence !== 'void') markMult *= 1.2;
     if (enemy.lightTimer > 0 && spell.essence !== 'light') markMult *= 1.15;
+    if (enemy.shockTimer > 0 && spell.essence !== 'lightning') markMult *= 1.1;
+    if (hadWet && spell.essence === 'lightning') markMult *= 1.15;
+    if (enemy.bleedTimer > 0 && spell.essence === 'blood') markMult *= 1.25;
+    const meleeForm = spell.form === 'heavyFist' || spell.form === 'cleaveScythe' || spell.form === 'groundSlam' || spell.form === 'flail';
+    if (enemy.boneTimer > 0 && meleeForm) markMult *= 1.2;
+    if (enemy.timeTimer > 0 && spell.essence !== 'time') markMult *= 1.1;
+    if (spell.essence === 'bone' && enemy.hp < enemy.maxHp * 0.4) markMult *= 1.25;
+    // Kırık uyum: Daireyi Kır'dan sonra çapraz eller +%25
+    if (this.brokenResonanceActive()) markMult *= 1.25;
+    // Eserler: Kırık Ayna (iki el aynı öz +%35), Son Nefes (can %30 altında +%40)
+    if (this.save.relics.includes('crackedMirror') && this.save.leftHand.essence === this.save.rightHand.essence) markMult *= 1.35;
+    if (this.save.relics.includes('lastBreath') && this.save.hp < this.save.maxHp * 0.3) markMult *= 1.4;
     const dmg = Math.round(damage * markMult);
 
     this.dealDamageToEnemy(enemy, dmg, hitPos);
@@ -1558,14 +1655,18 @@ export class HexwrathEngine {
       ? (spell.essence === 'frost' ? 1.0 : enemy.enraged ? 0.55 : 0.12)
       : (spell.essence === 'frost' ? 1.85 : 1.0);
     if (spell.essence === 'stone') stunAmt += isWarden ? 0.25 : 0.6;
+    if (spell.essence === 'time') stunAmt += isWarden ? 0.15 : 0.35;
     enemy.stunTimer = Math.max(enemy.stunTimer, stunAmt);
     if (!isWarden && enemy.archetype !== 'bomber') enemy.windupTimer = 0;
     this.hitMarker = 1;
 
     const heavy = spell.seal === 'heavyMass';
     this.emitFloatText(hitPos.clone().add(new THREE.Vector3(0, 0.9, 0)), `${dmg}`, essDef.color, dmg >= 40);
-    // Kaya özü: ağır, yıkıcı geri itme
-    const knock = knockbackSpeed * (spell.essence === 'stone' ? 1.4 : 1);
+    // Kaya özü ağır iter, Rüzgar özü savurur; ıslak/şoklu/kemikli hedefler daha çok uçar
+    let knock = knockbackSpeed * (spell.essence === 'stone' ? 1.4 : spell.essence === 'wind' ? 1.5 : 1);
+    if (hadWind) knock *= 1.35;
+    if (hadWet) knock *= 1.2;
+    if (hadBone) knock *= 1.15;
     applyKnockbackToRagdoll(enemy, dir, knock, heavy ? 4.4 : spell.essence === 'stone' ? 3.4 : 2.8, heavy ? 3.2 : 1.6);
     this.spawnParticles(hitPos, essDef.emissive, 10, 7.5);
     this.sound.playEssenceHit(spell.essence, dmg >= 40 ? 1.3 : 1, spell.form);
@@ -1578,6 +1679,40 @@ export class HexwrathEngine {
       this.spawnParticles(hitPos, 0xc48f5a, 9, 5.2);
       this.shakeIntensity = Math.max(this.shakeIntensity, 0.24);
     } else if (spell.essence === 'lightning') this.spawnParticles(hitPos, 0x9fe4ff, 8, 8.6);
+    else if (spell.essence === 'wind') this.spawnParticles(hitPos, 0xd8f6e8, 8, 7.2);
+    else if (spell.essence === 'water') this.spawnParticles(hitPos, 0x3b9eff, 9, 5.6);
+    else if (spell.essence === 'blood') this.spawnParticles(hitPos, 0xd92638, 8, 5.8);
+    else if (spell.essence === 'acid') this.spawnParticles(hitPos, 0x8ef02c, 9, 6.2);
+    else if (spell.essence === 'bone') this.spawnParticles(hitPos, 0xd4ccb8, 8, 5.4);
+    else if (spell.essence === 'time') this.spawnParticles(hitPos, 0xe6b8ff, 8, 4.2);
+    // Rüzgar: yakındaki düşmanlar savrulur (hasarsız itme + kısa sarsılma)
+    if (spell.essence === 'wind' && allowChain) {
+      for (const other of this.enemies) {
+        if (other.dead || other.id === enemy.id) continue;
+        const ot = other.torso.body.translation();
+        const dx = ot.x - t.x;
+        const dz = ot.z - t.z;
+        const d = Math.hypot(dx, dz);
+        if (d < 4.5) {
+          const pushDir = new THREE.Vector3(dx / (d || 1), 0.12, dz / (d || 1)).normalize();
+          applyKnockbackToRagdoll(other, pushDir, 7 * this.vortexRelicMult(), 2.0, 1.2);
+          other.stunTimer = Math.max(other.stunTimer, 0.4);
+        }
+      }
+    }
+    // Su: sıçrama dalgası yakındakilere %40 hasar verir ve ıslatır
+    if (spell.essence === 'water' && allowChain) {
+      for (const other of this.enemies) {
+        if (other.dead || other.id === enemy.id) continue;
+        const ot = other.torso.body.translation();
+        const d = Math.hypot(ot.x - t.x, ot.z - t.z);
+        if (d < 3.2) {
+          const oPos = new THREE.Vector3(ot.x, ot.y, ot.z);
+          this.spawnParticles(oPos, 0x3b9eff, 5, 4.0);
+          this.applySpellHit(other, spell, damage * 0.4, oPos.clone().sub(hitPos).setY(0.1).normalize(), knockbackSpeed * 0.35, false);
+        }
+      }
+    }
 
     // Vuruş hissi: güçlü vuruşta kısa donma + kamera tepmesi
     this.hitstopTimer = Math.max(this.hitstopTimer, heavy || dmg >= 40 ? 0.034 : 0.016);
@@ -1632,6 +1767,10 @@ export class HexwrathEngine {
 
     if (triggerThermal) this.executeThermalShock(hitPos);
     if (triggerEclipse) this.executeEclipse(hitPos);
+    if (triggerTemporal) this.executeTemporalBleed(hitPos);
+    if (triggerQuake) this.executeQuakeTide(hitPos);
+    if (triggerSoul) this.executeSoulShock(hitPos);
+    if (triggerPlague) this.executePlagueTempest(hitPos);
 
     if (enemy.hp <= 0 && !enemy.dead) this.killEnemy(enemy);
   }
@@ -1686,15 +1825,121 @@ export class HexwrathEngine {
     }
   }
 
+  /** İstisna: Kan(06)–Zaman(11) "Zaman Kanaması" — hedefin çevresinde zaman yavaşlar, kan akar. */
+  private executeTemporalBleed(center: THREE.Vector3): void {
+    this.sound.playTemporalBleed();
+    this.showBanner('ZAMAN KANAMASI!', 1.3);
+    this.emitFloatText(center.clone().add(new THREE.Vector3(0, 1.4, 0)), 'ZAMAN KANAMASI!', '#ff5a6e', true);
+    this.hitstopTimer = Math.max(this.hitstopTimer, 0.08);
+    this.shakeIntensity = Math.max(this.shakeIntensity, 0.42);
+    this.triggerFlashLight(center, 0xd92638, 34, 0.26);
+    this.spawnRing(center, 0xd92638, 7.0, 0.42);
+    this.spawnRing(center.clone().add(new THREE.Vector3(0, 0.25, 0)), 0xe6b8ff, 5.0, 0.3);
+    for (const other of this.enemies) {
+      if (other.dead) continue;
+      const ot = other.torso.body.translation();
+      const dVec = new THREE.Vector3(ot.x - center.x, 0, ot.z - center.z);
+      if (dVec.length() > 5.5) continue;
+      const out = dVec.length() > 0.05 ? dVec.clone().normalize() : new THREE.Vector3(0, 0, 1);
+      this.dealDamageToEnemy(other, 75, new THREE.Vector3(ot.x, ot.y, ot.z));
+      other.bleedTimer = Math.max(other.bleedTimer, 8.0);
+      other.timeTimer = Math.max(other.timeTimer, 4.0);
+      other.stunTimer = Math.max(other.stunTimer, 1.5);
+      applyKnockbackToRagdoll(other, out, 8.0, 2.4, 1.8);
+      if (other.hp <= 0 && !other.dead) this.killEnemy(other);
+    }
+  }
+  /** İstisna: Kaya(02)–Su(05) "Deprem Akıntısı" — çamur dalgası yere vurur, düşmanlar ıslanıp savrulur. */
+  private executeQuakeTide(center: THREE.Vector3): void {
+    this.sound.playQuakeTide();
+    this.showBanner('DEPREM AKINTISI!', 1.3);
+    this.emitFloatText(center.clone().add(new THREE.Vector3(0, 1.4, 0)), 'DEPREM AKINTISI!', '#7ec8ff', true);
+    this.hitstopTimer = Math.max(this.hitstopTimer, 0.08);
+    this.shakeIntensity = Math.max(this.shakeIntensity, 0.5);
+    this.triggerFlashLight(center, 0x3b9eff, 34, 0.26);
+    this.spawnRing(center, 0x3b9eff, 7.5, 0.45);
+    this.spawnRing(center.clone().add(new THREE.Vector3(0, 0.2, 0)), 0xc48f5a, 5.5, 0.34);
+    for (const other of this.enemies) {
+      if (other.dead) continue;
+      const ot = other.torso.body.translation();
+      const dVec = new THREE.Vector3(ot.x - center.x, 0, ot.z - center.z);
+      if (dVec.length() > 7.5) continue;
+      const out = dVec.length() > 0.05 ? dVec.clone().normalize() : new THREE.Vector3(0, 0, 1);
+      this.dealDamageToEnemy(other, 60, new THREE.Vector3(ot.x, ot.y, ot.z));
+      other.wetTimer = Math.max(other.wetTimer, 5.0);
+      other.stunTimer = Math.max(other.stunTimer, 1.8);
+      applyKnockbackToRagdoll(other, out, 9.0, 7.0, 2.6);
+      if (other.hp <= 0 && !other.dead) this.killEnemy(other);
+    }
+  }
+  /** İstisna: Yıldırım(03)–Kemik(08) "Ruh Şoku" — ruh çığlığı; öldürdüğü her düşmandan can emer. */
+  private executeSoulShock(center: THREE.Vector3): void {
+    this.sound.playSoulShock();
+    this.showBanner('RUH ŞOKU!', 1.3);
+    this.emitFloatText(center.clone().add(new THREE.Vector3(0, 1.4, 0)), 'RUH ŞOKU!', '#9fe4ff', true);
+    this.hitstopTimer = Math.max(this.hitstopTimer, 0.08);
+    this.shakeIntensity = Math.max(this.shakeIntensity, 0.42);
+    this.triggerFlashLight(center, 0x9fe4ff, 34, 0.26);
+    this.spawnRing(center, 0x9fe4ff, 6.5, 0.4);
+    this.spawnRing(center.clone().add(new THREE.Vector3(0, 0.25, 0)), 0xd4ccb8, 4.8, 0.3);
+    let harvested = 0;
+    for (const other of this.enemies) {
+      if (other.dead) continue;
+      const ot = other.torso.body.translation();
+      const dVec = new THREE.Vector3(ot.x - center.x, 0, ot.z - center.z);
+      if (dVec.length() > 6.5) continue;
+      const out = dVec.length() > 0.05 ? dVec.clone().normalize() : new THREE.Vector3(0, 0, 1);
+      this.dealDamageToEnemy(other, 70, new THREE.Vector3(ot.x, ot.y, ot.z));
+      other.stunTimer = Math.max(other.stunTimer, 2.0);
+      applyKnockbackToRagdoll(other, out, 12.0, 3.4, 2.4);
+      if (other.hp <= 0 && !other.dead) {
+        this.killEnemy(other);
+        harvested += 10;
+      }
+    }
+    if (harvested > 0 && !this.gameOver) {
+      const before = this.save.hp;
+      this.save.hp = Math.min(this.save.maxHp, this.save.hp + harvested);
+      const healed = this.save.hp - before;
+      if (healed > 0) {
+        this.emitFloatText(this.playerPos.clone().add(new THREE.Vector3(0, 1.6, 0)), `+${healed}`, '#7dff9b', false);
+        this.sound.playLeech();
+      }
+    }
+  }
+  /** İstisna: Rüzgar(04)–Asit(07) "Zehir Fırtınası" — zehirli kasırga asit bulutu bırakır. */
+  private executePlagueTempest(center: THREE.Vector3): void {
+    this.sound.playPlagueTempest();
+    this.showBanner('ZEHİR FIRTINASI!', 1.3);
+    this.emitFloatText(center.clone().add(new THREE.Vector3(0, 1.4, 0)), 'ZEHİR FIRTINASI!', '#b6ff5a', true);
+    this.hitstopTimer = Math.max(this.hitstopTimer, 0.07);
+    this.shakeIntensity = Math.max(this.shakeIntensity, 0.38);
+    this.triggerFlashLight(center, 0x8ef02c, 34, 0.26);
+    this.spawnRing(center, 0x8ef02c, 7.0, 0.42);
+    this.spawnRing(center.clone().add(new THREE.Vector3(0, 0.25, 0)), 0xa8f0c6, 5.0, 0.32);
+    for (const other of this.enemies) {
+      if (other.dead) continue;
+      const ot = other.torso.body.translation();
+      const dVec = new THREE.Vector3(ot.x - center.x, 0, ot.z - center.z);
+      if (dVec.length() > 7.0) continue;
+      const out = dVec.length() > 0.05 ? dVec.clone().normalize() : new THREE.Vector3(0, 0, 1);
+      this.dealDamageToEnemy(other, 45, new THREE.Vector3(ot.x, ot.y, ot.z));
+      other.acidTimer = Math.max(other.acidTimer, 8.0);
+      other.windTimer = Math.max(other.windTimer, 4.0);
+      other.stunTimer = Math.max(other.stunTimer, 1.2);
+      applyKnockbackToRagdoll(other, out, 12.0, 3.2, 2.2);
+      if (other.hp <= 0 && !other.dead) this.killEnemy(other);
+    }
+  }
   private killEnemy(enemy: RagdollEnemy): void {
     if (enemy.dead) return;
     enemy.dead = true;
     this.save.kills += 1;
     const t = enemy.torso.body.translation();
     const pos = new THREE.Vector3(t.x, t.y, t.z);
-    if (enemy.archetype === 'warden') {
+    if (isBossArchetype(enemy.archetype)) {
       enemy.deadTimer = 4.6;
-      this.gainEmbers(25);
+      this.gainEmbers(Math.round((25 + this.save.floor * 2) * loopEmberMult(this.save.loopCount)));
       this.warden = null;
       if (this.bossTelegraph) this.bossTelegraph.visible = false;
       this.sound.playBossSlam(1.5);
@@ -1716,6 +1961,15 @@ export class HexwrathEngine {
       if (healed > 0) {
         this.emitFloatText(pos.clone().add(new THREE.Vector3(0, 1.5, 0)), `+${healed}`, '#7dff9b', false);
         this.sound.playLeech();
+      }
+    }
+    // Kan işaretli (kanayan) düşman ölünce +2 can
+    if (enemy.bleedTimer > 0 && !this.gameOver) {
+      const beforeB = this.save.hp;
+      this.save.hp = Math.min(this.save.maxHp, this.save.hp + 2);
+      const healedB = this.save.hp - beforeB;
+      if (healedB > 0) {
+        this.emitFloatText(pos.clone().add(new THREE.Vector3(0, 1.65, 0)), `+${healedB}`, '#ff7d8a', false);
       }
     }
     // Eser: KOR KALP — her öldürme iki elin beklemesini sıfırlar
@@ -1751,14 +2005,13 @@ export class HexwrathEngine {
     // Bomber ölünce fitili ateşlenir: gecikmesiz patlar (menzildeyse oyuncuyu da yakar)
     if (enemy.archetype === 'bomber') {
       // Ceset patlamadan sonra bir süre kömürleşmiş halde kalsın, sonra toprağa karışsın
-      enemy.deadTimer = 4.6;
-      this.gainEmbers(2);
+            enemy.deadTimer = 4.6;
+      this.gainEmbers(2 + Math.floor((this.save.floor - 1) / 4));
       this.explodeBomber(enemy);
       return;
     }
-
     enemy.deadTimer = 3.6;
-    this.gainEmbers(3);
+    this.gainEmbers(3 + Math.floor((this.save.floor - 1) / 2));
     this.spawnParticles(pos, 0xff4500, 12, 6.5);
     this.spawnParticles(pos, enemy.accentHex, 6, 8.5);
     this.sound.playKill();
@@ -1870,7 +2123,10 @@ export class HexwrathEngine {
   }
 
   private formCdMult(formId: SpellFormId): number {
-    return formBoonCooldownMult(this.save.formBoons[formId] ?? 0) * (this.save.cooldownMult || 1);
+    let mult = formBoonCooldownMult(this.save.formBoons[formId] ?? 0) * (this.save.cooldownMult || 1);
+    // Eser: SON NEFES — can %30 altındayken bekleme −%25
+    if (this.save.relics.includes('lastBreath') && this.save.hp < this.save.maxHp * 0.3) mult *= 0.75;
+    return mult;
   }
 
   private sealPower(sealId: SpellSealId): number {
@@ -1944,7 +2200,8 @@ export class HexwrathEngine {
   private spawnCombatWave(): void {
     const floor = this.save.floor;
     const room = this.save.room;
-    const total = Math.min(7, 3 + Math.floor((floor - 1) * 0.6 + room * 0.4) + this.save.loopCount);
+    const total = Math.min(8, 3 + Math.floor((floor - 1) * 0.55 + room * 0.4) + this.save.loopCount);
+    this.lastWaveTotal = total;
     const scaleMult = this.enemyScaleMult();
     const weights = this.floorTheme.enemyWeights;
     const totalW = weights.runner + weights.brute + weights.caster + weights.bomber + weights.shielder;
@@ -1968,21 +2225,35 @@ export class HexwrathEngine {
       const angle = (i / total) * Math.PI * 1.35 - Math.PI * 0.675;
       const radius = 5.6 + (i % 2) * 3.4;
       const pos = new THREE.Vector3(Math.sin(angle) * radius, 0.1, -Math.cos(angle) * radius * 0.85 - 2.0);
-      this.enemies.push(createRagdollEnemy(this.scene, RAPIER, this.world, pos, kinds[i], scaleMult));
+      const enemy = createRagdollEnemy(this.scene, RAPIER, this.world, pos, kinds[i], scaleMult);
+      this.applyLoopHp(enemy);
+      this.enemies.push(enemy);
     }
     this.roomHadEnemies = true;
   }
+  /** Döngü 2+ düşman canı: her döngü +%25 (loop 0'da değişmez). */
+  private applyLoopHp(enemy: RagdollEnemy): void {
+    const mult = loopHpMult(this.save.loopCount);
+    if (mult > 1) {
+      enemy.maxHp = Math.round(enemy.maxHp * mult);
+      enemy.hp = enemy.maxHp;
+    }
+  }
 
   private enemyScaleMult(): number {
-    return 1 + (this.save.floor - 1) * 0.14 + this.save.loopCount * 0.3;
+    return 1 + (this.save.floor - 1) * 0.12 + this.save.loopCount * 0.12;
   }
 
   private spawnWarden(): void {
     const floor = this.save.floor;
-    const scaleMult = 1 + (floor - 1) * 0.12 + this.save.loopCount * 0.35;
+    const loop = this.save.loopCount;
+    const kind = getBossKind(floor);
+    this.bossKind = kind;
+    const scaleMult = 1 + (floor - 1) * 0.1 + loop * (kind === 'warden' ? 0.3 : 0.25);
     const pos = new THREE.Vector3(0, 0.1, -6.2);
-    const w = createRagdollEnemy(this.scene, RAPIER, this.world, pos, 'warden', scaleMult);
+    const w = createRagdollEnemy(this.scene, RAPIER, this.world, pos, kind, scaleMult);
     w.attackCooldown = 1.8;
+    this.applyLoopHp(w);
     this.enemies.push(w);
     this.warden = w;
     this.roomHadEnemies = true;
@@ -2102,18 +2373,28 @@ export class HexwrathEngine {
         },
       },
       {
-        id: 'deal-wheel',
+        id: 'deal-tremor',
         tag: 'BEDEL',
-        title: brokenNow ? 'KIRIK DAİRE' : 'DAİREYİ KIR',
-        desc: brokenNow ? '+%20 savurma gücü' : 'Tüm öz çiftleri serbest · +%15 hasar',
-        accent: '#a65eff',
+        title: 'TİTREYEN EL',
+        desc: 'Büyüler −%20 küçülür · bekleme −%30 · +%20 hasar',
+        accent: '#ffb347',
         apply: () => {
-          if (brokenNow) this.save.forceMult = r2(this.save.forceMult + 0.2);
-          else {
-            this.save.wheelBroken = true;
-            this.save.damageMult = r2(this.save.damageMult + 0.15);
-          }
-          this.save.deals.push('wheel');
+          this.save.cooldownMult = r2(this.save.cooldownMult * 0.7);
+          this.save.spellSizeMult = Math.max(0.5, r2(this.save.spellSizeMult * 0.8));
+          this.save.damageMult = r2(this.save.damageMult + 0.2);
+          this.save.deals.push('tremor');
+        },
+      },
+      {
+        id: 'deal-stoneheart',
+        tag: 'BEDEL',
+        title: 'TAŞ KALP',
+        desc: 'Alınan hasar −%30 · hareket −%20 · bekleme +%15',
+        accent: '#c48f5a',
+        apply: () => {
+          this.save.damageTakenMult = r2(this.save.damageTakenMult * 0.7);
+          this.save.cooldownMult = r2(this.save.cooldownMult * 1.15);
+          this.save.deals.push('stoneheart');
         },
       },
       {
@@ -2168,6 +2449,24 @@ export class HexwrathEngine {
     // Her anlaşma odasında havuzdan rastgele 3 bedel + REDDET sunulur
     const refuse = pool.pop() as RewardOption;
     const picked = pool.sort(() => Math.random() - 0.5).slice(0, 3);
+    // Çok nadir: DAİREYİ KIR — öz dairesi/komşuluk kuralını sonsuza dek kırar (%20 ihtimal, bir kez)
+    if (!brokenNow && !this.save.deals.includes('circlebreak') && Math.random() < 0.2) {
+      picked[Math.floor(Math.random() * picked.length)] = {
+        id: 'deal-circlebreak',
+        tag: 'ÇOK NADİR BEDEL',
+        title: 'DAİREYİ KIR',
+        desc: 'Daire sonsuza dek kırılır: her öz her özle eşleşir · çapraz çiftler +%25 hasar (kırık uyum) · −30 maks can · düşmanlar +%15 hız',
+        accent: '#a65eff',
+        apply: () => {
+          this.save.maxHp = Math.max(40, this.save.maxHp - 30);
+          this.save.hp = Math.min(this.save.hp, this.save.maxHp);
+          this.save.wheelBroken = true;
+          this.save.enemySpeedMult = r2(this.save.enemySpeedMult + 0.15);
+          this.save.deals.push('circlebreak');
+          this.showBanner('DAİRE KIRILDI — HER ÖZ HER ÖZLE', 2.0);
+        },
+      };
+    }
     return [...picked, refuse];
   }
 
@@ -2304,6 +2603,42 @@ export class HexwrathEngine {
         },
       });
     }
+    if (!has('crackedMirror')) {
+      pool.push({
+        id: 'relic-mirror',
+        tag: 'ESER',
+        title: 'KIRIK AYNA',
+        desc: 'İki el aynı özü kullanırsa tüm hasar +%35',
+        accent: '#bfe4ff',
+        apply: () => {
+          this.save.relics.push('crackedMirror');
+        },
+      });
+    }
+    if (!has('lastBreath')) {
+      pool.push({
+        id: 'relic-lastbreath',
+        tag: 'ESER',
+        title: 'SON NEFES',
+        desc: 'Canın %30 altındayken hasar +%40, bekleme −%25',
+        accent: '#ff7a8a',
+        apply: () => {
+          this.save.relics.push('lastBreath');
+        },
+      });
+    }
+    if (!has('echoBell')) {
+      pool.push({
+        id: 'relic-echobell',
+        tag: 'ESER',
+        title: 'YANKI ÇANI',
+        desc: 'Mükemmel blok (parry) iki elin beklemesini anında sıfırlar',
+        accent: '#ffe08a',
+        apply: () => {
+          this.save.relics.push('echoBell');
+        },
+      });
+    }
     const shuffled = pool.sort(() => Math.random() - 0.5);
     return shuffled.slice(0, this.save.loopCount > 0 ? 3 : 2);
   }
@@ -2311,7 +2646,7 @@ export class HexwrathEngine {
   private buildBossRewards(): RewardOption[] {
     const formIds = SPELL_FORMS.map((f) => f.id);
     const sealIds = SPELL_SEALS.map((s) => s.id);
-    return [
+    const opts: RewardOption[] = [
       {
         id: 'boss-fury',
         tag: 'MUHAFIZ ÖDÜLÜ',
@@ -2349,6 +2684,23 @@ export class HexwrathEngine {
         },
       },
     ];
+    // Kilitli öz kaldıysa boss ödülü olarak sunulur (12 öze ulaşmanın ikinci yolu)
+    const lockedNext = LOCKED_ESSENCE_POOL.find((id) => !this.save.unlockedEssences.includes(id));
+    if (lockedNext) {
+      const def = ESSENCE_MAP[lockedNext];
+      opts.push({
+        id: 'boss-essence',
+        tag: 'KADİM ÖZ',
+        title: `KADİM ÖZ: ${def.nameTr.toLocaleUpperCase('tr-TR')}`,
+        desc: `${def.hour} dilimi açılır — Craft'ta kullanılabilir`,
+        accent: def.color,
+        apply: () => {
+          if (!this.save.unlockedEssences.includes(lockedNext)) this.save.unlockedEssences.push(lockedNext);
+          this.showBanner(`${def.nameTr.toLocaleUpperCase('tr-TR')} ÖZÜ UYANDI!`, 1.8);
+        },
+      });
+    }
+    return opts;
   }
 
   private buildForgeOffers(): ForgeOffer[] {
@@ -2491,7 +2843,7 @@ export class HexwrathEngine {
       saveRunSave(this.save);
       return;
     }
-    this.save.embers += 6;
+    this.gainEmbers(6 + (this.save.floor - 1));
     this.sound.playEmber();
     // Bedel: ÇÜRÜK KEMİKLER — her oda temizliğinde biraz can toplar
     if (this.save.deals.includes('mend') && this.save.hp < this.save.maxHp) {
@@ -2609,7 +2961,7 @@ export class HexwrathEngine {
     const t = w.torso.body.translation();
     const mat = mesh.material as THREE.MeshBasicMaterial;
     if (w.pattern === 'slam' && w.patternTimer > 0) {
-      const radius = w.enraged ? 6.3 : 5.4;
+      const radius = this.bossSlamRadius(w);
       mesh.visible = true;
       mesh.position.set(t.x, 0.07, t.z);
       mesh.scale.setScalar(radius * (0.98 + 0.02 * Math.sin(this.elapsed * 18)));
@@ -2626,12 +2978,44 @@ export class HexwrathEngine {
       mesh.position.set(t.x, 0.07, t.z);
       mesh.scale.setScalar(2.1);
       mat.opacity = 0.4;
-      mat.color.setHex(0xa65eff);
+      mat.color.setHex(w.archetype === 'colossus' ? 0x8ef02c : w.archetype === 'sovereign' ? 0xe6b8ff : 0xa65eff);
+    } else if (w.pattern === 'barrage' && w.patternTimer > 0) {
+      mesh.visible = true;
+      mesh.position.set(t.x, 0.07, t.z);
+      mesh.scale.setScalar(2.3 + 0.15 * Math.sin(this.elapsed * 20));
+      mat.opacity = 0.45;
+      mat.color.setHex(0xe6b8ff);
+    } else if (w.pattern === 'summon' && w.patternTimer > 0) {
+      mesh.visible = true;
+      mesh.position.set(t.x, 0.07, t.z);
+      mesh.scale.setScalar(3.0 + 0.2 * Math.sin(this.elapsed * 16));
+      mat.opacity = 0.5;
+      mat.color.setHex(0x8ef02c);
     } else {
       mesh.visible = false;
     }
   }
 
+  private bossSlamRadius(e: RagdollEnemy): number {
+    if (e.archetype === 'colossus') return e.enraged ? 7.6 : 6.8;
+    if (e.archetype === 'sovereign') return e.enraged ? 6.4 : 5.6;
+    return e.enraged ? 6.3 : 5.4;
+  }
+  private bossSlamDamage(e: RagdollEnemy): number {
+    if (e.archetype === 'colossus') return e.enraged ? 32 : 24;
+    if (e.archetype === 'sovereign') return e.enraged ? 26 : 20;
+    return e.enraged ? 26 : 20;
+  }
+  private bossChargeDamage(e: RagdollEnemy): number {
+    if (e.archetype === 'colossus') return e.enraged ? 28 : 20;
+    if (e.archetype === 'sovereign') return e.enraged ? 22 : 16;
+    return e.enraged ? 22 : 16;
+  }
+  private bossDashSpeed(e: RagdollEnemy): number {
+    if (e.archetype === 'colossus') return e.enraged ? 16 : 13;
+    if (e.archetype === 'sovereign') return e.enraged ? 20 : 16;
+    return e.enraged ? 21 : 17;
+  }
   private updateWarden(e: RagdollEnemy, dt: number): void {
     const t = e.torso.body.translation();
     const v = e.torso.body.linvel();
@@ -2640,14 +3024,20 @@ export class HexwrathEngine {
     const esm = this.save.enemySpeedMult;
     const targetY = 1.32 * e.scale;
     const desiredVy = THREE.MathUtils.clamp((targetY - t.y) * 7.5, -5.5, 4.2);
-    const slow = e.frostTimer > 0 ? 0.5 : 1;
+    // Öz işaretleri boss'u yavaşlatır: Buz %50, Islak %20, Zaman %50, Kaya %15
+    let slow = 1;
+    if (e.frostTimer > 0) slow *= 0.5;
+    if (e.wetTimer > 0) slow *= 0.8;
+    if (e.timeTimer > 0) slow *= 0.5;
+    if (e.stoneTimer > 0) slow *= 0.85;
+    e.blinkCooldown = Math.max(0, e.blinkCooldown - dt);
 
     if (e.stunTimer > 0) {
       e.torso.body.setLinvel({ x: v.x * 0.9, y: THREE.MathUtils.lerp(v.y, desiredVy, dt * 6), z: v.z * 0.9 }, true);
       return;
     }
 
-    if (e.pattern === 'slam' || e.pattern === 'orb') {
+    if (e.pattern === 'slam' || e.pattern === 'orb' || e.pattern === 'barrage' || e.pattern === 'summon') {
       e.windupTimer = 0.12;
       e.patternTimer -= dt * slow;
       e.torso.body.setLinvel({ x: v.x * 0.8, y: THREE.MathUtils.lerp(v.y, desiredVy, dt * 8), z: v.z * 0.8 }, true);
@@ -2655,7 +3045,9 @@ export class HexwrathEngine {
       e.torso.body.setAngvel({ x: av0.x * 0.78, y: av0.y * 0.78, z: av0.z * 0.78 }, true);
       if (e.patternTimer <= 0) {
         if (e.pattern === 'slam') this.executeWardenSlam(e, dist, toPlayer);
-        else this.executeWardenOrbs(e, t);
+        else if (e.pattern === 'orb') this.executeWardenOrbs(e, t);
+        else if (e.pattern === 'barrage') this.executeBossBarrage(e, t);
+        else this.executeColossusSummon(e);
       }
       return;
     }
@@ -2680,7 +3072,7 @@ export class HexwrathEngine {
       }
       // Hücum aktif
       e.patternTimer += dt;
-      const dashSpeed = (e.enraged ? 21 : 17) * esm;
+      const dashSpeed = this.bossDashSpeed(e) * esm;
       e.torso.body.setLinvel(
         { x: e.chargeDir.x * dashSpeed, y: THREE.MathUtils.lerp(v.y, desiredVy, dt * 8), z: e.chargeDir.z * dashSpeed },
         true
@@ -2688,9 +3080,10 @@ export class HexwrathEngine {
       const av = e.torso.body.angvel();
       e.torso.body.setAngvel({ x: av.x * 0.7, y: av.y * 0.7, z: av.z * 0.7 }, true);
 
-      if (!e.chargeHit && dist < 2.5) {
+      const hitRange = e.archetype === 'colossus' ? 3.0 : 2.5;
+      if (!e.chargeHit && dist < hitRange) {
         e.chargeHit = true;
-        const dmg = e.enraged ? 22 : 16;
+        const dmg = this.bossChargeDamage(e);
         this.damagePlayer(dmg, this.blocking);
         this.knockPlayer(e.chargeDir, e.enraged ? 15 : 13);
         this.sound.playBossSlam(0.9);
@@ -2719,7 +3112,7 @@ export class HexwrathEngine {
         this.dealDamageToEnemy(e, 42, new THREE.Vector3(t.x, t.y, t.z));
         this.sound.playWallSlam(1.6);
         this.shakeIntensity = Math.max(this.shakeIntensity, 0.5);
-        this.showBanner('MUHAFIZ DUVARA ÇARPTI!', 1.6);
+        this.showBanner(`${this.floorTheme.wardenName} DUVARA ÇARPTI!`, 1.6);
         this.emitFloatText(new THREE.Vector3(t.x, t.y + 1.4, t.z), 'DUVAR +42', '#ffd97d', true);
         this.spawnParticles(new THREE.Vector3(t.x, t.y, t.z), 0xc9b5a0, 18, 9);
         if (e.hp <= 0) this.killEnemy(e);
@@ -2739,7 +3132,7 @@ export class HexwrathEngine {
 
     // Boşta: oyuncuya doğru ağır adımlarla yaklaş
     e.windupTimer = 0;
-    const chaseSpeed = (e.enraged ? 2.6 : 1.9) * slow * esm;
+    const chaseSpeed = (e.enraged ? 2.6 : 1.9) * (e.archetype === 'colossus' ? 0.78 : 1) * slow * esm;
     let desiredVx = v.x * 0.85;
     let desiredVz = v.z * 0.85;
     // 4.8: ragdoll öne eğildiğinde kameranın içine girmesin, slam menzili (5.4) hâlâ kapsar
@@ -2759,9 +3152,51 @@ export class HexwrathEngine {
     const av2 = e.torso.body.angvel();
     e.torso.body.setAngvel({ x: av2.x * 0.78, y: av2.y * 0.78, z: av2.z * 0.78 }, true);
 
+    // Zaman Hükümdarı: öfkeliyken uzaksa ışınlanır (blink)
+    if (e.archetype === 'sovereign' && e.enraged && e.blinkCooldown <= 0 && dist > 11) {
+      this.sovereignBlink(e);
+    }
+
     if (e.attackCooldown <= 0) {
       const roll = Math.random();
-      if (dist <= 5.2) {
+      if (e.archetype === 'colossus') {
+        if (dist <= 5.2) {
+          e.pattern = 'slam';
+          e.patternTimer = e.enraged ? 0.74 : 0.96;
+          this.sound.playBossSlam(0.45);
+        } else if (!e.summoned && e.hp < e.maxHp * 0.5) {
+          e.pattern = 'summon';
+          e.patternTimer = 0.9;
+          this.sound.playBossSlam(0.5);
+        } else if (dist <= 13 || roll < 0.6) {
+          e.pattern = 'charge';
+          e.patternTimer = e.enraged ? 0.66 : 0.82;
+          this.sound.playBossSlam(0.35);
+        } else {
+          e.pattern = 'charge';
+          e.patternTimer = 0.82;
+          this.sound.playBossSlam(0.35);
+        }
+      } else if (e.archetype === 'sovereign') {
+        if (dist <= 5.2) {
+          e.pattern = 'slam';
+          e.patternTimer = e.enraged ? 0.66 : 0.88;
+          this.sound.playBossSlam(0.45);
+        } else if (e.enraged && dist > 8 && roll < 0.45) {
+          e.pattern = 'barrage';
+          e.patternTimer = 0.55;
+        } else if (roll < 0.5) {
+          e.pattern = 'barrage';
+          e.patternTimer = 0.55;
+        } else if (dist <= 13 || roll < 0.75) {
+          e.pattern = 'charge';
+          e.patternTimer = e.enraged ? 0.56 : 0.7;
+          this.sound.playBossSlam(0.35);
+        } else {
+          e.pattern = 'orb';
+          e.patternTimer = 0.6;
+        }
+      } else if (dist <= 5.2) {
         e.pattern = 'slam';
         e.patternTimer = e.enraged ? 0.68 : 0.9;
         this.sound.playBossSlam(0.45);
@@ -2779,21 +3214,44 @@ export class HexwrathEngine {
     }
   }
 
+  /** Zaman Hükümdarı ışınlanması: tüm parçaları oyuncudan uzağa taşır. */
+  private sovereignBlink(e: RagdollEnemy): void {
+    const t = e.torso.body.translation();
+    const ang = Math.random() * Math.PI * 2;
+    const bound = this.arena.halfSize - 2.6;
+    const tx = THREE.MathUtils.clamp(this.playerPos.x + Math.sin(ang) * 7.5, -bound, bound);
+    const tz = THREE.MathUtils.clamp(this.playerPos.z + Math.cos(ang) * 7.5, -bound, bound);
+    const dx = tx - t.x;
+    const dz = tz - t.z;
+    for (const part of e.parts) {
+      const pp = part.body.translation();
+      part.body.setTranslation({ x: pp.x + dx, y: pp.y, z: pp.z + dz }, true);
+      part.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+      part.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    }
+    this.spawnParticles(new THREE.Vector3(t.x, t.y + 0.5, t.z), 0xe6b8ff, 14, 8);
+    this.spawnParticles(new THREE.Vector3(tx, 1.2, tz), 0xe6b8ff, 14, 8);
+    this.spawnRing(new THREE.Vector3(tx, 0.15, tz), 0xe6b8ff, 3.5, 0.3);
+    this.sound.playVoidPulse();
+    e.blinkCooldown = 6;
+  }
+
   private executeWardenSlam(e: RagdollEnemy, dist: number, toPlayer: THREE.Vector3): void {
     e.pattern = 'none';
     e.patternTimer = 0;
     e.windupTimer = 0;
     e.attackCooldown = e.enraged ? 1.15 : 1.55;
-    const radius = e.enraged ? 6.3 : 5.4;
+    const radius = this.bossSlamRadius(e);
     const t = e.torso.body.translation();
     const center = new THREE.Vector3(t.x, 0.1, t.z);
+    const accent = e.archetype === 'colossus' ? 0x8ef02c : e.archetype === 'sovereign' ? 0xe6b8ff : 0xff5a26;
     this.sound.playBossSlam(e.enraged ? 1.3 : 1.0);
     this.shakeIntensity = Math.max(this.shakeIntensity, 0.45);
     this.punchCamera(e.enraged ? 0.9 : 0.7, 0);
-    this.spawnRing(center, 0xff5a26, radius, 0.4);
+    this.spawnRing(center, accent, radius, 0.4);
     this.spawnRing(center.clone().add(new THREE.Vector3(0, 0.1, 0)), 0xffd97d, radius * 0.7, 0.3);
     this.spawnParticles(center.clone().add(new THREE.Vector3(0, 0.3, 0)), 0xc9b5a0, 20, 10);
-    this.triggerFlashLight(center.clone().add(new THREE.Vector3(0, 1.5, 0)), 0xff5a26, 28, 0.2);
+    this.triggerFlashLight(center.clone().add(new THREE.Vector3(0, 1.5, 0)), accent, 28, 0.2);
     if (dist < radius) {
       const away = toPlayer.lengthSq() > 0.01 ? toPlayer.clone().normalize() : new THREE.Vector3(0, 0, 1);
       if (this.blocking && this.parryWindow > 0) {
@@ -2808,7 +3266,7 @@ export class HexwrathEngine {
         this.spawnRing(this.playerPos.clone().addScaledVector(away, 1.3), 0xffd97d, 5.5, 0.32, away);
         if (e.hp <= 0 && !e.dead) this.killEnemy(e);
       } else {
-        this.damagePlayer(e.enraged ? 26 : 20, this.blocking);
+        this.damagePlayer(this.bossSlamDamage(e), this.blocking);
         this.knockPlayer(away, 9);
       }
     }
@@ -2821,35 +3279,99 @@ export class HexwrathEngine {
     e.attackCooldown = e.enraged ? 1.35 : 1.6;
     const start = new THREE.Vector3(t.x, t.y + 0.9, t.z);
     const aim = this.playerPos.clone().sub(start).normalize();
-    for (const off of [-0.22, 0.22]) {
+    const count = e.archetype === 'colossus' ? 3 : 2;
+    const spread = e.archetype === 'colossus' ? 0.3 : 0.22;
+    const color = e.archetype === 'colossus' ? 0x8ef02c : e.archetype === 'sovereign' ? 0xe6b8ff : 0xff5a26;
+    const dmg = e.archetype === 'colossus' ? 18 : e.archetype === 'sovereign' ? 15 : 16;
+    const speed = e.archetype === 'colossus' ? 11 : 13;
+    for (let i = 0; i < count; i++) {
+      const off = (i - (count - 1) / 2) * spread;
       const dir = aim.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), off);
-      const orbMesh = new THREE.Mesh(
-        new THREE.SphereGeometry(0.42, 12, 12),
-        new THREE.MeshBasicMaterial({ color: 0xff5a26 })
-      );
+      const orbMesh = new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 12), new THREE.MeshBasicMaterial({ color }));
       orbMesh.position.copy(start);
       this.scene.add(orbMesh);
       this.enemyOrbs.push({
         mesh: orbMesh,
         pos: start.clone(),
-        vel: dir.multiplyScalar(13),
+        vel: dir.multiplyScalar(speed),
         life: 4.5,
         reflected: false,
         radius: 0.42,
-        damage: 16,
+        damage: dmg,
         reflectDmg: 90,
-        color: 0xff5a26,
+        color,
       });
     }
-    this.sound.playCast('fire', 'heavyOrb');
+    this.sound.playCast(e.archetype === 'colossus' ? 'acid' : e.archetype === 'sovereign' ? 'time' : 'fire', 'heavyOrb');
+  }
+
+  /** Zaman Hükümdarı: geniş yelpazede 5 zaman oku fırlatır. */
+  private executeBossBarrage(e: RagdollEnemy, t: { x: number; y: number; z: number }): void {
+    e.pattern = 'none';
+    e.patternTimer = 0;
+    e.windupTimer = 0;
+    e.attackCooldown = e.enraged ? 1.05 : 1.35;
+    const start = new THREE.Vector3(t.x, t.y + 0.9, t.z);
+    const aim = this.playerPos.clone().sub(start).normalize();
+    const color = 0xe6b8ff;
+    for (let i = 0; i < 5; i++) {
+      const off = (i - 2) * 0.19;
+      const dir = aim.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), off);
+      const orbMesh = new THREE.Mesh(new THREE.SphereGeometry(0.36, 12, 12), new THREE.MeshBasicMaterial({ color }));
+      orbMesh.position.copy(start);
+      this.scene.add(orbMesh);
+      this.enemyOrbs.push({
+        mesh: orbMesh,
+        pos: start.clone(),
+        vel: dir.multiplyScalar(12),
+        life: 4.5,
+        reflected: false,
+        radius: 0.36,
+        damage: 14,
+        reflectDmg: 80,
+        color,
+      });
+    }
+    this.sound.playCast('time', 'heavyOrb');
+    this.spawnRing(new THREE.Vector3(t.x, t.y + 0.6, t.z), color, 3.0, 0.3);
+  }
+
+  /** Asit Kolosu: canı yarıya inince iki koşucu çağırır. */
+  private executeColossusSummon(e: RagdollEnemy): void {
+    e.pattern = 'none';
+    e.patternTimer = 0;
+    e.windupTimer = 0;
+    e.attackCooldown = 1.6;
+    e.summoned = true;
+    const t = e.torso.body.translation();
+    const scaleMult = this.enemyScaleMult();
+    const hpMult = loopHpMult(this.save.loopCount);
+    const bound = this.arena.halfSize - 2.5;
+    const offsets = [-2.6, 2.6];
+    for (const ox of offsets) {
+      const px = THREE.MathUtils.clamp(t.x + ox, -bound, bound);
+      const pz = THREE.MathUtils.clamp(t.z - 0.6, -bound, bound);
+      const add = createRagdollEnemy(this.scene, RAPIER, this.world, new THREE.Vector3(px, 0.1, pz), 'runner', scaleMult);
+      if (hpMult > 1) {
+        add.maxHp = Math.round(add.maxHp * hpMult);
+        add.hp = add.maxHp;
+      }
+      this.enemies.push(add);
+      this.spawnParticles(new THREE.Vector3(px, 1.0, pz), 0x8ef02c, 12, 7);
+      this.spawnRing(new THREE.Vector3(px, 0.15, pz), 0x8ef02c, 2.6, 0.3);
+    }
+    this.showBanner(`${this.floorTheme.wardenName} ÇAĞIRDI!`, 1.6);
+    this.sound.playBossSlam(0.8);
+    this.shakeIntensity = Math.max(this.shakeIntensity, 0.32);
   }
 
   /** Düşmana hasar verir; Muhafız'da hasarın %75'i önce zırha gider. */
   private dealDamageToEnemy(enemy: RagdollEnemy, rawAmount: number, hitPos?: THREE.Vector3): number {
     if (enemy.dead || rawAmount <= 0) return 0;
     let hpDmg = rawAmount;
-    if (enemy.archetype === 'warden' && enemy.armor.some((p) => !p.broken)) {
-      const armorDmg = rawAmount * 0.75;
+    if (isBossArchetype(enemy.archetype) && enemy.armor.some((p) => !p.broken)) {
+      // Asit işaretli düşmanın zırhı çürür: zırha %25 fazla hasar
+      const armorDmg = rawAmount * 0.75 * (enemy.acidTimer > 0 ? 1.25 : 1);
       hpDmg = rawAmount * 0.25;
       const res = damageWardenArmor(enemy, armorDmg);
       if (res.brokenNames.length > 0) {
@@ -2906,7 +3428,7 @@ export class HexwrathEngine {
   private damagePlayer(raw: number, blocked = false): void {
     if (this.gameOver) return;
     let dmg = blocked ? Math.round(raw * 0.25) : raw;
-    dmg = Math.max(1, Math.round(dmg * (this.save.damageTakenMult || 1)));
+    dmg = Math.max(1, Math.round(dmg * (this.save.damageTakenMult || 1) * loopDmgMult(this.save.loopCount)));
     this.save.hp = Math.max(0, this.save.hp - dmg);
     if (!blocked) {
       this.damageFlash = 1;
@@ -3180,7 +3702,7 @@ export class HexwrathEngine {
         }
       }
     } else {
-      const moveSpeed = this.blocking ? 4.2 : 7.8;
+      const moveSpeed = (this.blocking ? 4.2 : 7.8) * (this.save.deals.includes('stoneheart') ? 0.8 : 1);
       const wish = new THREE.Vector3().addScaledVector(right, this.moveX).addScaledVector(forward, this.moveY);
       if (wish.lengthSq() > 1) wish.normalize();
       this.playerVel.lerp(wish.multiplyScalar(moveSpeed), dt * 11);
@@ -3307,8 +3829,8 @@ export class HexwrathEngine {
           const hitR =
             enemy.archetype === 'brute'
               ? 1.1
-              : enemy.archetype === 'warden'
-                ? 1.75
+              : isBossArchetype(enemy.archetype)
+                ? (enemy.archetype === 'colossus' ? 2.35 : enemy.archetype === 'sovereign' ? 1.7 : 1.75)
                 : enemy.archetype === 'shielder'
                   ? 1.2
                   : enemy.archetype === 'bomber'
@@ -3527,11 +4049,26 @@ export class HexwrathEngine {
       e.burnTimer = Math.max(0, e.burnTimer - dt);
       e.voidTimer = Math.max(0, e.voidTimer - dt);
       e.lightTimer = Math.max(0, e.lightTimer - dt);
-      e.slamCooldown = Math.max(0, e.slamCooldown - dt);
+            e.slamCooldown = Math.max(0, e.slamCooldown - dt);
       e.attackCooldown = Math.max(0, e.attackCooldown - dt);
-
+      e.stoneTimer = Math.max(0, e.stoneTimer - dt);
+      e.shockTimer = Math.max(0, e.shockTimer - dt);
+      e.windTimer = Math.max(0, e.windTimer - dt);
+      e.wetTimer = Math.max(0, e.wetTimer - dt);
+      e.bleedTimer = Math.max(0, e.bleedTimer - dt);
+      e.acidTimer = Math.max(0, e.acidTimer - dt);
+      e.boneTimer = Math.max(0, e.boneTimer - dt);
+      e.timeTimer = Math.max(0, e.timeTimer - dt);
       if (e.burnTimer > 0) {
         e.hp -= 5.5 * dt;
+        if (e.hp <= 0) {
+          this.killEnemy(e);
+          continue;
+        }
+      }
+      // Kan: yaralanma (saniyede 4.5) · Asit: çürüme (saniyede 3.5)
+      if (e.bleedTimer > 0 || e.acidTimer > 0) {
+        e.hp -= ((e.bleedTimer > 0 ? 4.5 : 0) + (e.acidTimer > 0 ? 3.5 : 0)) * dt;
         if (e.hp <= 0) {
           this.killEnemy(e);
           continue;
@@ -3548,12 +4085,19 @@ export class HexwrathEngine {
       } else if (e.voidTimer > 0 && Math.random() < dt * 5) {
         const bt = e.torso.body.translation();
         this.spawnParticles(new THREE.Vector3(bt.x + (Math.random() - 0.5) * 0.4, bt.y + 0.3, bt.z + (Math.random() - 0.5) * 0.4), 0xc88fff, 2, 2.0);
-      } else if (e.lightTimer > 0 && Math.random() < dt * 5) {
+            } else if (e.lightTimer > 0 && Math.random() < dt * 5) {
         const bt = e.torso.body.translation();
         this.spawnParticles(new THREE.Vector3(bt.x + (Math.random() - 0.5) * 0.4, bt.y + 0.3, bt.z + (Math.random() - 0.5) * 0.4), 0xffea8a, 2, 2.4);
+      } else if ((e.bleedTimer > 0 || e.acidTimer > 0) && Math.random() < dt * 6) {
+        const bt = e.torso.body.translation();
+        this.spawnParticles(
+          new THREE.Vector3(bt.x + (Math.random() - 0.5) * 0.5, bt.y + 0.3, bt.z + (Math.random() - 0.5) * 0.5),
+          e.bleedTimer > 0 ? 0xd92638 : 0x8ef02c,
+          2,
+          2.6
+        );
       }
-
-      if (e.archetype === 'warden') {
+      if (isBossArchetype(e.archetype)) {
         this.updateWarden(e, dt);
         syncRagdollVisuals(e, this.playerPos, dt);
         continue;
@@ -3640,7 +4184,10 @@ export class HexwrathEngine {
 
         const toPlayer = new THREE.Vector3(this.playerPos.x - t.x, 0, this.playerPos.z - t.z);
         const dist = toPlayer.length();
-        const slow = (e.frostTimer > 0 ? 0.35 : 1) * (this.timeSlowTimer > 0 ? 0.4 : 1);
+        let slow = (e.frostTimer > 0 ? 0.35 : 1) * (this.timeSlowTimer > 0 ? 0.4 : 1);
+        if (e.wetTimer > 0) slow *= 0.8;
+        if (e.timeTimer > 0) slow *= 0.5;
+        if (e.stoneTimer > 0) slow *= 0.85;
         const nDir = toPlayer.clone().normalize();
 
         let desiredVx = v.x * 0.85;
@@ -4089,10 +4636,15 @@ export class HexwrathEngine {
             armor: getWardenArmorRatio(w),
             enraged: w.enraged,
             pattern: w.pattern,
+            kind: w.archetype,
+            summoned: w.summoned,
           }
         : null,
       rewardChoices: this.rewardChoices ? this.rewardChoices.map((r) => r.id) : null,
       rewardTitle: this.rewardTitle,
+      bossKind: this.bossKind,
+      brokenResonance: this.brokenResonanceActive(),
+      waveSize: this.lastWaveTotal,
       forgeOpen: this.forgeOpen,
       forgeOffers: this.forgeOffers
         ? this.forgeOffers.map((o) => ({ id: o.id, cost: o.cost, affordable: o.affordable }))
@@ -4219,7 +4771,11 @@ export class HexwrathEngine {
     this.save.hp = this.save.maxHp;
   }
 
-  debugSpawnEnemy(kind: 'runner' | 'brute' | 'caster' | 'bomber' | 'shielder', x = 0, z = -4): RagdollEnemy {
+    debugSpawnEnemy(
+    kind: 'runner' | 'brute' | 'caster' | 'bomber' | 'shielder' | 'colossus' | 'sovereign',
+    x = 0,
+    z = -4
+  ): RagdollEnemy {
     const enemy = createRagdollEnemy(
       this.scene,
       RAPIER,
@@ -4228,13 +4784,13 @@ export class HexwrathEngine {
       kind,
       this.enemyScaleMult()
     );
+    this.applyLoopHp(enemy);
     this.enemies.push(enemy);
     this.roomHadEnemies = true;
     return enemy;
   }
-
   debugUnlockAll(): void {
-    this.save.unlockedEssences = ['light', 'fire', 'stone', 'lightning', 'void', 'frost'];
+    this.save.unlockedEssences = [...VERTICAL_SLICE_ESSENCES];
   }
 
   debugSetSpell(hand: 'left' | 'right', essence: EssenceId, form: SpellFormId, seal: SpellSealId = 'heavyMass'): void {
@@ -4265,6 +4821,15 @@ export class HexwrathEngine {
           burn: r2(e.burnTimer),
           void: r2(e.voidTimer),
           light: r2(e.lightTimer),
+          stone: r2(e.stoneTimer),
+          shock: r2(e.shockTimer),
+          wind: r2(e.windTimer),
+          wet: r2(e.wetTimer),
+          bleed: r2(e.bleedTimer),
+          acid: r2(e.acidTimer),
+          bone: r2(e.boneTimer),
+          time: r2(e.timeTimer),
+          summoned: e.summoned,
           exploded: e.exploded,
           x: r2(t.x),
           y: r2(t.y),

@@ -181,7 +181,45 @@ export class SoundEngine {
       return;
     }
 
-    // Buz ve diğerleri: ince kristal tık
+    if (essence === 'wind') {
+      // Rüzgar: geniş, boğuk "vuuş" + ince ıslık
+      this.playFilteredNoise(1100, 0.22, 0.14 * vol, 'bandpass');
+      this.blip('sine', 900, 1500, 0.16, 0.035 * vol);
+      return;
+    }
+    if (essence === 'water') {
+      // Su: kabarcık gibi yükselen damla + şıpırtı
+      this.blip('sine', 420, 860, 0.16, 0.07 * vol);
+      this.blip('sine', 640, 1180, 0.12, 0.04 * vol, 0.05);
+      this.playFilteredNoise(1500, 0.16, 0.08 * vol, 'bandpass');
+      return;
+    }
+    if (essence === 'blood') {
+      // Kan: ağır, ıslak "gulp" + boğuk darbe
+      this.playSubThump(120, 52, 0.22, 0.2 * vol);
+      this.playFilteredNoise(520, 0.18, 0.14 * vol, 'bandpass');
+      return;
+    }
+    if (essence === 'acid') {
+      // Asit: tıslayan, kıvılcımlı cızırtı
+      this.playFilteredNoise(4200, 0.2, 0.11 * vol, 'highpass');
+      this.blip('sawtooth', 520, 180, 0.18, 0.045 * vol);
+      return;
+    }
+    if (essence === 'bone') {
+      // Kemik: kuru takırtı (kısa, sert tık tık)
+      this.blip('square', 1100, 720, 0.05, 0.05 * vol);
+      this.blip('square', 860, 560, 0.06, 0.04 * vol, 0.05);
+      this.playFilteredNoise(1400, 0.08, 0.06 * vol, 'bandpass');
+      return;
+    }
+    if (essence === 'time') {
+      // Zaman: ters akan saat tıkırtısı + cam armonik
+      this.blip('triangle', 1320, 660, 0.22, 0.055 * vol);
+      this.blip('sine', 1980, 990, 0.2, 0.035 * vol, 0.04);
+      return;
+    }
+    // Buz: ince kristal tık
     this.playSubThump(260, 80, 0.2, 0.16 * vol);
     this.playFilteredNoise(1800, 0.12, 0.08 * vol);
     this.blip('triangle', 1900, 1400, 0.08, 0.05 * vol);
@@ -557,6 +595,30 @@ export class SoundEngine {
         this.blip('sawtooth', 2600, 520, 0.1, 0.08 * s);
         this.playFilteredNoise(5000, 0.08, 0.12 * s);
         break;
+      case 'wind':
+        this.playFilteredNoise(1600, 0.16, 0.13 * s, 'bandpass');
+        this.blip('sine', 700, 1300, 0.1, 0.04 * s);
+        break;
+      case 'water':
+        this.blip('sine', 380, 760, 0.14, 0.08 * s);
+        this.playFilteredNoise(1200, 0.14, 0.1 * s, 'bandpass');
+        break;
+      case 'blood':
+        this.playSubThump(140, 48, 0.16, 0.22 * s);
+        this.playFilteredNoise(600, 0.14, 0.12 * s, 'bandpass');
+        break;
+      case 'acid':
+        this.playFilteredNoise(4600, 0.16, 0.1 * s, 'highpass');
+        this.blip('sawtooth', 620, 200, 0.12, 0.04 * s);
+        break;
+      case 'bone':
+        this.blip('square', 1300, 800, 0.05, 0.055 * s);
+        this.blip('square', 900, 520, 0.06, 0.04 * s, 0.04);
+        break;
+      case 'time':
+        this.blip('triangle', 1500, 620, 0.2, 0.06 * s);
+        this.playFilteredNoise(2400, 0.1, 0.05 * s, 'highpass');
+        break;
       default:
         this.playFilteredNoise(1200, 0.1, 0.08 * s);
         break;
@@ -761,6 +823,48 @@ export class SoundEngine {
     this.blip('sine', 780, 1040, 0.12, 0.04, 0.08);
   }
 
+  // ───────────── TUR 5: YENİ İSTİSNA REAKSİYONLARI + KIRIK UYUM ─────────────
+  /** Zaman Kanaması (Kan↔Zaman): yavaşlayan kalp atışı + ters akan tıkırtı. */
+  playTemporalBleed(): void {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    this.playThermalShock();
+    this.playSubThump(96, 36, 0.7, 0.3);
+    this.blip('triangle', 1800, 420, 0.65, 0.07, 0.05);
+    this.blip('sine', 520, 260, 0.5, 0.06, 0.18);
+  }
+  /** Deprem Akıntısı (Kaya↔Su): derin yer gürültüsü + yükselen su dalgası. */
+  playQuakeTide(): void {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    this.playSubThump(88, 22, 0.75, 0.44);
+    this.playFilteredNoise(260, 0.6, 0.3);
+    this.playFilteredNoise(1500, 0.5, 0.16, 'bandpass');
+    this.blip('sine', 300, 900, 0.4, 0.06, 0.12);
+  }
+  /** Ruh Şoku (Yıldırım↔Kemik): çatlayan şimşek + kemik takırtısı + yükselen ruh tonu. */
+  playSoulShock(): void {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    this.playThermalShock();
+    this.blip('sawtooth', 3200, 300, 0.22, 0.09);
+    this.blip('square', 1400, 700, 0.06, 0.06, 0.06);
+    this.blip('square', 900, 500, 0.07, 0.05, 0.12);
+    this.blip('sine', 440, 1320, 0.5, 0.06, 0.1);
+  }
+  /** Zehir Fırtınası (Rüzgar↔Asit): uğuldayan fırtına + tıslayan asit bulutu. */
+  playPlagueTempest(): void {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    this.playFilteredNoise(900, 0.7, 0.24, 'bandpass');
+    this.playFilteredNoise(5200, 0.5, 0.14, 'highpass');
+    this.playSubThump(140, 40, 0.5, 0.28);
+    this.blip('sawtooth', 700, 180, 0.35, 0.06, 0.04);
+  }
+  /** Daireyi Kır / kırık uyum: cam çatlaması + uğursuz, geniş armonik. */
+  playBrokenResonance(): void {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    this.blip('triangle', 2400, 900, 0.12, 0.06);
+    this.blip('sine', 880, 440, 0.4, 0.05, 0.03);
+    this.blip('sawtooth', 330, 165, 0.32, 0.05, 0.02);
+    this.playFilteredNoise(3600, 0.18, 0.06, 'highpass');
+  }
   private blip(
     type: OscillatorType,
     startFreq: number,

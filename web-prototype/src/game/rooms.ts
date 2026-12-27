@@ -202,10 +202,75 @@ export const FLOOR_THEMES: FloorTheme[] = [
     gateColor: 0xc9b6ff,
     enemyWeights: { runner: 0.28, brute: 0.24, caster: 0.2, bomber: 0.16, shielder: 0.12 },
   },
+  {
+    id: 'acidpit',
+    nameTr: 'ASİT KUYUSU',
+    tagline: 'Yeşil buharın ve eriyen taşların dibi',
+    wardenName: 'ASİT KOLOSU',
+    bg: 0x080c07,
+    fog: 0x121c0c,
+    fogDensity: 0.042,
+    floorBase: '#252d22',
+    floorMortar: '#0e140c',
+    wallBase: '#2b3426',
+    wallMortar: '#11180f',
+    pillarBase: '#39452f',
+    pillarMortar: '#172012',
+    trim: 0x6f7d3a,
+    runeA: 0x8ef02c,
+    runeB: 0xd8ff7a,
+    braziers: [0x8ef02c, 0xc3ff6b, 0x5cbf08, 0xb6f542],
+    hemiSky: 0x9db58a,
+    hemiGround: 0x0f150c,
+    hemiIntensity: 0.76,
+    dirColor: 0xe2ffc4,
+    dirIntensity: 0.8,
+    ringA: 0x8ef02c,
+    ringB: 0xd8ff7a,
+    gateColor: 0xb9ff5e,
+    enemyWeights: { runner: 0.22, brute: 0.2, caster: 0.18, bomber: 0.26, shielder: 0.14 },
+  },
+  {
+    id: 'timefracture',
+    nameTr: 'ZAMAN ÇÖKÜĞÜ',
+    tagline: 'Kum saatinin kırıldığı son kat',
+    wardenName: 'ZAMAN HÜKÜMDARI',
+    bg: 0x0b0810,
+    fog: 0x1a1426,
+    fogDensity: 0.044,
+    floorBase: '#2b2733',
+    floorMortar: '#120f1a',
+    wallBase: '#322d3c',
+    wallMortar: '#15111e',
+    pillarBase: '#443c54',
+    pillarMortar: '#1d1729',
+    trim: 0x7a6a94,
+    runeA: 0xe6b8ff,
+    runeB: 0x9a7bff,
+    braziers: [0xe6b8ff, 0xa25ad9, 0xc9a3ff, 0x7d5cff],
+    hemiSky: 0xae9fc9,
+    hemiGround: 0x13101b,
+    hemiIntensity: 0.8,
+    dirColor: 0xf0e2ff,
+    dirIntensity: 0.84,
+    ringA: 0xe6b8ff,
+    ringB: 0x9a7bff,
+    gateColor: 0xd7b8ff,
+    enemyWeights: { runner: 0.26, brute: 0.2, caster: 0.3, bomber: 0.14, shielder: 0.1 },
+  },
 ];
 
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
 export const FLOORS_PER_LOOP = 6;
+
+/** Kat 5 → Asit Kolosu, Kat 6 → Zaman Hükümdarı; diğer katlarda Muhafız (döngülerde de aynı sıra). */
+export type BossKind = 'warden' | 'colossus' | 'sovereign';
+export function getBossKind(floor: number): BossKind {
+  const idx = ((Math.max(1, floor) - 1) % FLOORS_PER_LOOP + FLOORS_PER_LOOP) % FLOORS_PER_LOOP;
+  if (idx === 4) return 'colossus';
+  if (idx === 5) return 'sovereign';
+  return 'warden';
+}
 
 export function getFloorTheme(floor: number): FloorTheme {
   const idx = ((Math.max(1, floor) - 1) % FLOOR_THEMES.length + FLOOR_THEMES.length) % FLOOR_THEMES.length;
