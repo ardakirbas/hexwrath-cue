@@ -1,0 +1,112 @@
+using System.Collections.Generic;
+using Hexwrath.Enemies;
+using NUnit.Framework;
+using UnityEngine;
+namespace Hexwrath.Tests
+{
+    /// <summary>§17: 11 yeni düşman türü tablosu, elit sıfat kuralları, çıkma olasılığı ve biyom/kat çekilişi.</summary>
+    public class EnemyKindsTests
+    {
+        [Test]
+        public void NewKinds_ElevenDistinct_WithCompleteTableAndModels()
+        {
+            Assert.AreEqual(11, EnemyKinds.NewKinds.Length, "11 yeni tür olmalı");
+            var seen = new HashSet<EnemyKind>();
+            foreach (var k in EnemyKinds.NewKinds)
+            {
+                Assert.IsTrue(seen.Add(k), "türler tekil: " + k);
+                var d = EnemyKinds.Get(k);
+                Assert.IsNotNull(d, "tablo kaydı yok: " + k);
+                Assert.AreEqual(k, d.kind);
+                Assert.IsTrue(d.spawnable, "yeni türler doğabilir: " + k);
+                Assert.Greater(d.hp, 0f, "can > 0: " + k);
+                Assert.Greater(d.damage, 0f, "hasar > 0: " + k);
+                Assert.Greater(d.height, 0.3f, "boy > 0: " + k);
+                Assert.Greater(d.range, 0.5f, "menzil: " + k);
+                Assert.IsFalse(string.IsNullOrEmpty(d.nameTr), "Türkçe ad: " + k);
+                Assert.IsFalse(string.IsNullOrEmpty(d.model), "model adı: " + k);
+                Assert.IsTrue(d.flags != 0, "özel davranış bayrağı: " + k);
+                Assert.IsNotNull(Resources.Load<GameObject>("Models/" + d.model), "Resources/Models/" + d.model + " bulunamadı");
+                Assert.IsFalse(string.IsNullOrEmpty(d.sfx), "imza sesi: " + k);
+            }
+        }
+        [Test]
+        public void EliteChance_FollowsSpecTable()
+        {
+            Assert.AreEqual(0f, EnemyKinds.EliteChance(1, 1), 0.0001f, "K1 %0");
+            Assert.AreEqual(0.10f, EnemyKinds.EliteChance(2, 1), 0.0001f, "K2 %10");
+            Assert.AreEqual(0.10f, EnemyKinds.EliteChance(3, 1), 0.0001f, "K3 %10");
+            Assert.AreEqual(0.18f, EnemyKinds.EliteChance(4, 1), 0.0001f, "K4 %18");
+            Assert.AreEqual(0.18f, EnemyKinds.EliteChance(6, 1), 0.0001f, "K6 %18");
+            Assert.AreEqual(0.25f, EnemyKinds.EliteChance(7, 1), 0.0001f, "K7 %25");
+            Assert.AreEqual(0.35f, EnemyKinds.EliteChance(7, 2), 0.0001f, "döngü +%10");
+            Assert.AreEqual(0.45f, EnemyKinds.EliteChance(9, 5), 0.0001f, "üst sınır %45");
+        }
+        [Test]
+        public void RollEliteAffix_RestrictionsHold()
+        {
+            for (int i = 0; i < 30; i++)
+            {
+                float r = i / 30f;
+                Assert.AreNotEqual(1, EnemyKinds.RollEliteAffix(EnemyKind.RuneBarrel, r), "fıçıya Patlayıcı verilmez");
+                Assert.AreNotEqual(0, EnemyKinds.RollEliteAffix(EnemyKind.FrostCrystal, r), "kristale Hızlı verilmez");
+                Assert.AreNotEqual(1, EnemyKinds.RollEliteAffix(EnemyKind.Mushnub, r), "Mushnub'a Patlayıcı verilmez");
+                int a = EnemyKinds.RollEliteAffix(EnemyKind.Arbalest, r);
+                Assert.IsTrue(a >= 0 && a <= 2, "sıfat aralığı");
+            }
+            var seen = new HashSet<int>();
+            for (int i = 0; i < 30; i++) seen.Add(EnemyKinds.RollEliteAffix(EnemyKind.Arbalest, i / 30f));
+            Assert.AreEqual(3, seen.Count, "normal tür üç sıfatı da alabilmeli");
+            var crystal = new HashSet<int>();
+            for (int i = 0; i < 30; i++) crystal.Add(EnemyKinds.RollEliteAffix(EnemyKind.FrostCrystal, i / 30f));
+            Assert.IsTrue(crystal.SetEquals(new[] { 1, 2 }), "kristal: Patlayıcı veya Kalkanlı");
+        }
+        [Test]
+        public void RollTable_RespectsBiomeFloorAndLoopRules()
+        {
+            var kinds = new List<EnemyKind>(); var w = new List<float>();
+            // K1 = Kül Katedrali (biyom 0)
+            EnemyKinds.RollTable(1, 1, kinds, w);
+            CollectionAssert.Contains(kinds, EnemyKind.AshBat, "K1: Yarasası");
+            CollectionAssert.Contains(kinds, EnemyKind.RuneBarrel, "K1: Rün Fıçısı");
+            CollectionAssert.Contains(kinds, EnemyKind.Arbalest, "K1: Arbaletçi");
+            CollectionAssert.DoesNotContain(kinds, EnemyKind.FrostCrystal, "K1'de kristal yok (min kat 4)");
+            CollectionAssert.DoesNotContain(kinds, EnemyKind.MoldMother, "elit-rol K1'de yok");
+            CollectionAssert.DoesNotContain(kinds, EnemyKind.BoneSwarm, "Kül Katedrali sürüsü için döngü ≥ 2 gerekir");
+            Assert.AreEqual(kinds.Count, w.Count, "ağırlık listesi eşleşmeli");
+            for (int i = 0; i < w.Count; i++) Assert.Greater(w[i], 0f, "ağırlıklar pozitif");
+            EnemyKinds.RollTable(1, 2, kinds, w);
+            CollectionAssert.Contains(kinds, EnemyKind.BoneSwarm, "döngü 2'de Kül Katedrali sürüsü açılır");
+            // K4 = Yükselen Kemik Kalesi (biyom 3)
+            EnemyKinds.RollTable(4, 1, kinds, w);
+            CollectionAssert.Contains(kinds, EnemyKind.Seer, "K4: Kâhin");
+            CollectionAssert.Contains(kinds, EnemyKind.GraveGuard, "K4: Mezar Muhafızı");
+            CollectionAssert.Contains(kinds, EnemyKind.BoneCaller, "K4: Kemik Çağırıcı");
+            CollectionAssert.DoesNotContain(kinds, EnemyKind.MoldMother, "Küf Anası YKK'da yok");
+            CollectionAssert.DoesNotContain(kinds, EnemyKind.FrostCrystal, "Kristal YKK'da yok");
+            CollectionAssert.DoesNotContain(kinds, EnemyKind.ChainCaptain, "Yüzbaşı min kat 10");
+            // K5 = Asit Kuyuları (biyom 4)
+            EnemyKinds.RollTable(5, 1, kinds, w);
+            CollectionAssert.Contains(kinds, EnemyKind.MoldMother, "K5: Küf Anası");
+            CollectionAssert.DoesNotContain(kinds, EnemyKind.Seer, "Kâhin AK'da yok");
+            // K6 = Zaman Çukuru (biyom 5)
+            EnemyKinds.RollTable(6, 1, kinds, w);
+            CollectionAssert.Contains(kinds, EnemyKind.FrostCrystal, "K6: Kristal");
+            CollectionAssert.Contains(kinds, EnemyKind.MoldMother, "K6: Küf Anası");
+            CollectionAssert.Contains(kinds, EnemyKind.SilentAssassin, "K6: Sessiz Suikastçı");
+            CollectionAssert.Contains(kinds, EnemyKind.AshBat, "K6: Yarasası");
+            // K7 = Kül Katedrali (biyom 0)
+            EnemyKinds.RollTable(7, 1, kinds, w);
+            CollectionAssert.Contains(kinds, EnemyKind.AshBat, "Yarasası 1–9 arası KK'da var");
+            CollectionAssert.DoesNotContain(kinds, EnemyKind.BoneCaller, "Kemik Çağırıcı KK'da yok");
+            CollectionAssert.DoesNotContain(kinds, EnemyKind.ChainCaptain, "Yüzbaşı min kat 10");
+            CollectionAssert.Contains(kinds, EnemyKind.GraveGuard, "Mezar Muhafızı KK'da var");
+            CollectionAssert.Contains(kinds, EnemyKind.Arbalest, "Arbaletçi KK'da var");
+            // K12 = Zaman Çöküğü (biyom 5), geç kat → Yüzbaşı açılır, Yarasası (1–9) kapanır
+            EnemyKinds.RollTable(12, 1, kinds, w);
+            CollectionAssert.Contains(kinds, EnemyKind.ChainCaptain, "K12 ZÇ: Zincir Yüzbaşı");
+            CollectionAssert.DoesNotContain(kinds, EnemyKind.AshBat, "Yarasası 9. kattan sonra yok");
+            CollectionAssert.DoesNotContain(kinds, EnemyKind.RuneBarrel, "Fıçı 1–3 katları");
+        }
+    }
+}

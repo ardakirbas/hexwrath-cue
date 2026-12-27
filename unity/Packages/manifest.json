@@ -49,6 +49,7 @@
     "com.unity.sdk.linux-x86_64": "1.1.1",
     "com.unity.test-framework": "1.9.0",
     "com.unity.toolchain.linux-x86_64-linux": "1.1.1",
-    "com.unity.ugui": "2.7.0"
+    "com.unity.ugui": "2.7.0",
+    "com.unity.cloud.gltfast": "6.2.0"
   }
 }

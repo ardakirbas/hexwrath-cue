@@ -65,6 +65,7 @@ namespace Hexwrath.Enemies
         public float MaxHp = 68f;
         public float Hp = 68f;
         public float StandHeight = 1.3f;
+        float barLift = -1f;
         public float KnockbackResist = 1f;   // brute 0.78
         public float ArmorDamageMult = 1f;   // brute 0.72 (zırh hasarı azaltır)
         public float SlamMassFactor = 1f;    // duvar çarpması şiddet çarpanı
@@ -98,6 +99,25 @@ namespace Hexwrath.Enemies
         /// <summary>Bombacı fünyesi/patlaması bir kez çalışsın diye.</summary>
         public bool exploded;
         GameObject shieldVisual;
+
+        // ── Tür (expansion-spec §17) ────────────────────────────────────────────────
+        public EnemyKind Kind = EnemyKind.None;
+        public KindDef Def;
+        public EnemyModelRig ModelRig;
+        public float ModelStandHeight = 1.0f;
+        public float ModelYawOffset = 0f;
+        /// <summary>Elit sıfatı: 0 Hızlı, 1 Patlayıcı, 2 Kalkanlı; -1 yok.</summary>
+        public int EliteAffix = -1;
+        public int SwarmGroup;
+        public bool IsEliteRole;
+        public bool Channeling;
+        /// <summary>Kalkanlı sıfatı: 60 can rün kalkanı (6 sn hasarsız kalınca geri gelir).</summary>
+        public float WardHp, WardMax = 60f;
+        float wardRegen;
+        float volatileTimer = -1f;
+        bool crumbling;
+        Transform eliteCrown;
+        public Transform EliteCrown => eliteCrown;
 
         /// <summary>Duran Kum Saati eseri: parry sonrası düşmanı kısa süre %60 yavaşlatır.</summary>
         public float ExtraSlowTimer;
@@ -243,6 +263,9 @@ namespace Hexwrath.Enemies
             er.Archetype = archetype;
             er.Boss = boss;
             er.ConfigureArchetype();
+            er.Kind = EnemyKinds.DefaultKind(archetype);
+            er.Def = EnemyKinds.Get(er.Kind);
+            er.ModelStandHeight = er.StandHeight;
             if (boss != BossKind.None)
             {
                 float scale = boss == BossKind.Colossus ? 1.6f : boss == BossKind.Sovereign ? 1.3f : 1.4f;
@@ -578,6 +601,11 @@ namespace Hexwrath.Enemies
                 return;
             }
 
+            if (WardHp > 0f && WardHp < WardMax && EliteAffix == 2)
+            {
+                wardRegen -= dt;
+                if (wardRegen <= 0f) { WardHp = WardMax; Sfx.PlayNamed("enemy_shield_block_1", 0.45f, 1.25f); }
+            }
             if (SlamCooldown > 0f) SlamCooldown = Mathf.Max(0f, SlamCooldown - dt);
             if (ExtraSlowTimer > 0f) ExtraSlowTimer = Mathf.Max(0f, ExtraSlowTimer - dt);
 
@@ -670,6 +698,18 @@ namespace Hexwrath.Enemies
                 telegraph = Mathf.MoveTowards(telegraph, 0f, Time.deltaTime * 4f);
             }
             attackSnap = Mathf.MoveTowards(attackSnap, 0f, Time.deltaTime * 4.2f);
+            if (eliteCrown != null) eliteCrown.Rotate(0f, 300f * Time.deltaTime, 0f, Space.World);
+            if (ModelRig != null && Def != null && !Dead)
+            {
+                float mv = new Vector2(DesiredVelocity.x, DesiredVelocity.z).magnitude;
+                if (mv > 0.4f) ModelRig.PlayWalk(Def.walkAnim, new[] { "Walking_A", "Running_A", "Run", "Walk", "Fast_Flying" });
+                else ModelRig.PlayIdle(Def.idleAnim, new[] { "Idle_Combat", "Idle", "Flying_Idle" });
+            }
+            if (volatileTimer > 0f)
+            {
+                volatileTimer -= Time.deltaTime;
+                if (volatileTimer <= 0f) { volatileTimer = -1f; KindFx.VolatileBurst(this); }
+            }
         }
 
         void LateUpdate()
@@ -678,7 +718,14 @@ namespace Hexwrath.Enemies
             if (HealthBar == null || Dead) return;
             var cam = Phase1Bootstrap.MainCamera;
             if (cam == null) return;
-            HealthBar.Face(TorsoPosition + Vector3.up * (StandHeight * 0.8f + 0.35f), cam.transform);
+            float lift = barLift > 0f ? barLift : StandHeight * 0.8f + 0.35f;
+            if (eliteCrown != null)
+            {
+                float rs = Mathf.Max(0.01f, transform.lossyScale.x);
+                eliteCrown.localScale = Vector3.one / rs;
+                eliteCrown.position = TorsoPosition + Vector3.up * (lift + 0.04f);
+            }
+            HealthBar.Face(TorsoPosition + Vector3.up * (lift + (IsElite ? 0.38f : 0f)), cam.transform);
         }
 
         void UpdateHealthBar()
@@ -696,6 +743,8 @@ namespace Hexwrath.Enemies
         {
             if (Dead) return;
             attackSnap = 1f;
+            if (ModelRig != null && Def != null)
+                ModelRig.PlayAttack(Def.attackAnim, new[] { "Headbutt", "Weapon", "1H_Melee_Attack_Chop", "1H_Ranged_Shoot", "Spellcast_Summon", "2H_Melee_Attack_Slice", "Dualwield_Melee_Attack_Stab", "Unarmed_Melee_Attack_Punch_A", "Bite_Front" });
             if (Torso != null && forwardSpeed > 0f)
             {
                 Vector3 fwd = Quaternion.Euler(0f, FacingYaw, 0f) * Vector3.forward;
@@ -708,6 +757,27 @@ namespace Hexwrath.Enemies
         public void TakeHit(float damage, Vector3 dir, float forceSpeed, Vector3 hitPoint, float wallSlamMult = 1f)
         {
             if (Dead) return;
+
+            // Kalkanlı sıfatı: 60 can rün kalkanı tüm hasarı emer (parry anında kırılır)
+            if (WardHp > 0f)
+            {
+                float wd = damage;
+                if (Phase1Bootstrap.Instance != null && Phase1Bootstrap.Instance.Combat != null && Phase1Bootstrap.Instance.Combat.IsParryWindow) wd = 9999f;
+                WardHp -= wd;
+                wardRegen = 6f;
+                TriggerFlash(0.06f);
+                if (WardHp <= 0f)
+                {
+                    WardHp = 0f;
+                    Sfx.PlayNamed("enemy_shield_break_1", 0.7f);
+                }
+                else Sfx.PlayNamed("enemy_shield_block_1", 0.5f);
+                UpdateHealthBar();
+                return;
+            }
+
+            // Mezar Muhafızı T5 Siper Duvarı: kalkanı açık muhafızın 1,5 m arkasındaysa −%30 hasar
+            if (Def != null && !Def.Has(KindFlags.ShieldWall) && KindFx.GuardCovers(this)) damage *= 0.7f;
 
             // Shielder: kalkan açık, sersem değil ve darbe önden geliyorsa kalkan hasarın %75'ini emer
             if (Archetype == EnemyArchetype.Shielder && !ShieldBroken && StunTimer <= 0f)
@@ -771,6 +841,7 @@ namespace Hexwrath.Enemies
             // H1/H2/H5: kıvılcım (ağır → satır 2 altın halka) + 0,08 sn beyaz flaş
             HitSparkFx.Spark(hitPoint, dir, heavyHit ? HitFeedback.Gold : HitFeedback.Ink, heavyHit, false);
             TriggerFlash(0.08f);
+            if (Def != null && Def.Has(KindFlags.Swarm)) KindFx.CheckSwarmCrumble(this);
         }
 
         /// <summary>H5: 0,08 sn beyaz flaş — parçaların materyalleri geçici olarak beyaz emissive'e döner.</summary>
@@ -793,7 +864,9 @@ namespace Hexwrath.Enemies
             if (flashRenderers == null && partRenderers != null)
             {
                 var list = new System.Collections.Generic.List<Renderer>();
-                for (int i = 0; i < partRenderers.Length; i++) if (partRenderers[i] != null) list.Add(partRenderers[i]);
+                for (int i = 0; i < partRenderers.Length; i++) if (partRenderers[i] != null && partRenderers[i].enabled) list.Add(partRenderers[i]);
+                if (ModelRig != null && ModelRig.Renderers != null)
+                    for (int i = 0; i < ModelRig.Renderers.Length; i++) if (ModelRig.Renderers[i] != null) list.Add(ModelRig.Renderers[i]);
                 flashRenderers = list.ToArray();
                 flashOrig = new Material[flashRenderers.Length];
             }
@@ -830,6 +903,20 @@ namespace Hexwrath.Enemies
         }
 
         /// <summary>Koşucunun kısa atılımı: gövdeye yatay hız verir, dik duruş korunur.</summary>
+        /// <summary>Sessiz Suikastçı ışınlanması: tüm parçaları hedef noktaya taşır, hızları sıfırlar.</summary>
+        public void TeleportTo(Vector3 pos)
+        {
+            if (parts == null || Torso == null) return;
+            Vector3 delta = pos - Torso.position;
+            for (int i = 0; i < parts.Length; i++)
+            {
+                if (parts[i] == null) continue;
+                parts[i].position += delta;
+                parts[i].linearVelocity = Vector3.zero;
+                parts[i].angularVelocity = Vector3.zero;
+            }
+        }
+
         public void AddLunge(Vector3 dir, float speed)
         {
             if (Dead || Torso == null) return;
@@ -890,6 +977,7 @@ namespace Hexwrath.Enemies
                     partRenderers[i].sharedMaterial = Phase1Bootstrap.Instance.Palette.corpse;
             }
             if (coreRenderer != null) coreRenderer.enabled = false;
+            if (ModelRig != null && Def != null) ModelRig.PlayDeath(Def.deathAnim);
             if (HealthBar != null) HealthBar.SetVisible(false);
             if (AI != null) AI.enabled = false;
             Sfx.PlayNamed("enemy_death_alt_" + (IsBoss ? 2 : UnityEngine.Random.Range(1, 3)), IsBoss ? 1f : 0.72f, IsBoss ? 0.7f : 1f);
@@ -904,8 +992,13 @@ namespace Hexwrath.Enemies
             if (Archetype == EnemyArchetype.Bomber && !exploded)
             {
                 exploded = true;
-                EnemyAI.BomberExplode(this, 0.7f);
+                if (Kind == EnemyKind.RuneBarrel) KindFx.RuneBarrelExplode(this);
+                else if (Kind == EnemyKind.FrostCrystal) KindFx.FrostCrystalExplode(this);
+                else EnemyAI.BomberExplode(this, 0.7f);
             }
+            // Tür ölüm etkileri: Mushnub asit bulutu, Patlayıcı sıfatı gecikmeli patlama
+            if (Def != null && Def.Has(KindFlags.AcidCloud)) KindFx.AcidCloud(TorsoPosition, 2f, 3f, 6f);
+            if (EliteAffix == 1 && volatileTimer < 0f) volatileTimer = 0.5f;
 
             OnDied?.Invoke(this);
             if (Phase1Bootstrap.Instance != null) Phase1Bootstrap.Instance.OnEnemyDied(this);
@@ -938,6 +1031,114 @@ namespace Hexwrath.Enemies
                 Die(Vector3.zero, 0f);
             }
             UpdateHealthBar();
+        }
+
+        // ── §17: tür kurulumu ───────────────────────────────────────────────────────
+
+        public static EnemyRagdoll CreateKind(GreyboxPalette palette, EnemyKind kind, Vector3 pos, bool elite = false, int affix = -1, int swarmGroup = 0)
+        {
+            var def = EnemyKinds.Get(kind);
+            var root = new GameObject("Enemy_" + kind);
+            root.transform.position = pos;
+            var er = root.AddComponent<EnemyRagdoll>();
+            er.Kind = kind;
+            er.Def = def;
+            er.Archetype = def.archetype;
+            er.ConfigureArchetype();
+            er.ApplyKind(def, elite, affix, swarmGroup);
+            er.BuildBody(palette, pos);
+            er.AttachModel(def);
+            er.AfterKindBody();   // taç, AttachModel'in renderer kapatmasından sonra kurulmalı
+            er.AI = root.AddComponent<EnemyAI>();
+            er.AI.Init(er);
+            if (er.IsElite) Sfx.PlayNamed("elite_roar_1", 0.8f);
+            return er;
+        }
+
+        void ApplyKind(KindDef def, bool elite, int affix, int swarmGroup)
+        {
+            MaxHp = def.hp;
+            Hp = MaxHp;
+            KnockbackResist = def.knockbackResist;
+            ArmorDamageMult = def.armorDamageMult;
+            float h = Mathf.Max(0.4f, def.height);
+            Scale = Mathf.Clamp(h / 1.8f * def.scaleMul, 0.45f, 2.4f);
+            BodyRadius = 0.35f * h / 1.8f;
+            if (def.Has(KindFlags.Flying)) StandHeight = def.flightAlt;
+            else if (def.Has(KindFlags.ObjectBody) || def.Has(KindFlags.StaticMine)) StandHeight = h * 0.5f;
+            else StandHeight = h * 0.58f;
+            ModelStandHeight = StandHeight;
+            barLift = def.Has(KindFlags.Flying) ? def.height * 0.5f + 0.3f : Mathf.Max(0.35f, def.height - StandHeight + 0.25f);
+            if (def.shieldHp > 0f) { ShieldMax = def.shieldHp; ShieldHp = ShieldMax; ShieldBroken = false; }
+            SwarmGroup = swarmGroup;
+            if (def.Has(KindFlags.EliteRole)) { IsElite = true; IsEliteRole = true; }
+            else if (elite)
+            {
+                IsElite = true;
+                EliteAffix = affix;
+                MaxHp *= 2.5f; Hp = MaxHp;
+                Scale *= 1.15f; StandHeight *= 1.15f; BodyRadius *= 1.15f;
+                ModelStandHeight = StandHeight;
+                if (affix == 2) { WardMax = 60f; WardHp = WardMax; }
+            }
+        }
+        /// <summary>Gövde kurulduktan sonra: elit tacı + sağlık çubuğu ölçeği (Torso/HealthBar artık hazır).</summary>
+        void AfterKindBody()
+        {
+            if (HealthBar != null && Def != null) HealthBar.transform.localScale = Vector3.one * Mathf.Clamp(Def.height / 1.8f, 0.55f, 1.45f);
+            if (IsElite) BuildEliteMark();
+        }
+
+        void AttachModel(KindDef def)
+        {
+            if (def == null || string.IsNullOrEmpty(def.model)) return;
+            if (Resources.Load<GameObject>("Models/" + def.model) == null) return;
+            // Prosedürel gövde parçaları fizik için kalır; görünürlükleri kapanır
+            var rs = GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < rs.Length; i++) if (rs[i] != null) rs[i].enabled = false;
+            if (coreRenderer != null) coreRenderer.enabled = false;
+            var rig = EnemyModelRig.Attach(this, def);
+            if (rig == null)
+            {
+                for (int i = 0; i < rs.Length; i++) if (rs[i] != null) rs[i].enabled = true;
+                if (coreRenderer != null) coreRenderer.enabled = true;
+                return;
+            }
+            ModelRig = rig;
+        }
+
+        /// <summary>§2 görsel işaret: baş üstünde dönen altın rün tacı (3 küçük ◆).</summary>
+        void BuildEliteMark()
+        {
+            if (eliteCrown != null) return;
+            var lit = Shader.Find("Universal Render Pipeline/Lit");
+            if (lit == null) return;
+            Color gold = new Color(1f, 0.85f, 0.49f, 1f);
+            var mat = new Material(lit);
+            mat.name = "EliteGold";
+            mat.SetColor("_BaseColor", gold);
+            mat.SetFloat("_Metallic", 0.35f);
+            mat.SetFloat("_Smoothness", 0.55f);
+            mat.EnableKeyword("_EMISSION");
+            if (mat.HasProperty("_EmissionColor")) mat.SetColor("_EmissionColor", gold * 0.85f);
+            // Kök altında, dünya ölçeğinde taç: LateUpdate'te baş üstüne sabitlenir ve döner
+            var crown = new GameObject("EliteCrown");
+            crown.transform.SetParent(transform, false);
+            for (int i = 0; i < 3; i++)
+            {
+                var d = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                d.name = "Diamond" + i;
+                var c = d.GetComponent<Collider>(); if (c != null) Destroy(c);
+                d.transform.SetParent(crown.transform, false);
+                float ang = i * 120f * Mathf.Deg2Rad;
+                d.transform.localPosition = new Vector3(Mathf.Cos(ang) * 0.26f, 0f, Mathf.Sin(ang) * 0.26f);
+                d.transform.localRotation = Quaternion.Euler(0f, -ang * Mathf.Rad2Deg, 45f);
+                d.transform.localScale = new Vector3(0.17f, 0.17f, 0.06f);
+                var r = d.GetComponent<MeshRenderer>();
+                r.sharedMaterial = mat;
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+            eliteCrown = crown.transform;
         }
 
         void OnDestroy()

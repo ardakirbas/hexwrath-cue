@@ -1,0 +1,322 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Animations;
+using UnityEngine.Playables;
+
+namespace Hexwrath.Enemies
+{
+    /// <summary>
+    /// §17a: düşman modeli (FBX/GLB → Resources/Models) ragdoll gövdesine görsel olarak bağlanır.
+    /// • Hedef boya normalize edilir (ölçek = hedef boy ÷ model AABB yüksekliği), pivot ayak tabanında kalır.
+    /// • Tek tema recolor: gövde bazalt tonuna çekilir, tek rün emission'u öz renginde düşük yoğunlukta parlar.
+    /// • Animasyon: FBX (Legacy) → Animation bileşeni; GLB (glTFast, Animator) → Playables ile klip oynatılır.
+    ///   Klip adı her iki kaynakta da son parçaya göre eşlenir ("CharacterArmature|Flying_Idle" → "Flying_Idle").
+    /// Klip yoksa model yine görünür; yürürken hafif prosedürel salınım yapılır.
+    /// </summary>
+    public class EnemyModelRig : MonoBehaviour
+    {
+        public EnemyRagdoll owner;
+        public float standHeight = 1.2f;
+        public float yawOffset = 0f;
+        public Renderer[] Renderers { get; private set; }
+
+        Animation legacy;
+        Animator animator;
+        readonly Dictionary<string, AnimationClip> clips = new Dictionary<string, AnimationClip>();
+        AnimationClip current;
+        string currentName = "";
+        bool oneShot;
+        float oneShotEnd;
+        float idleStart;
+        float bobPhase;
+        float visualRootY;   // pivot düzeltmesi (ayak tabanı y=0)
+        float tiltFollow = 1f;
+        bool dead;
+        float spin;          // ölünce/sersemleyince gövde dönüşüyle gelir
+
+        // Playables (Animator'süz klip oynatma)
+        PlayableGraph graph;
+        AnimationClipPlayable clipPlayable;
+        bool hasGraph;
+        AnimationClip graphClip;
+
+        public static EnemyModelRig Attach(EnemyRagdoll enemy, KindDef def)
+        {
+            if (enemy == null || def == null || string.IsNullOrEmpty(def.model)) return null;
+            var prefab = Resources.Load<GameObject>("Models/" + def.model);
+            if (prefab == null) return null;
+            var go = Instantiate(prefab);
+            go.name = "ModelRig_" + def.model;
+            var rig = go.AddComponent<EnemyModelRig>();
+            rig.owner = enemy;
+            rig.standHeight = enemy.ModelStandHeight;
+            rig.yawOffset = enemy.ModelYawOffset;
+            rig.Build(def);
+            return rig;
+        }
+
+        void Build(KindDef def)
+        {
+            transform.SetParent(owner.transform, false);
+            transform.localScale = Vector3.one;
+            transform.localRotation = Quaternion.Euler(0f, yawOffset, 0f);
+            transform.position = new Vector3(owner.transform.position.x, -50f, owner.transform.position.z);
+
+            // Klip havuzu (FBX Legacy → AnimationClip varlıkları; glTFast → prefab alt varlıkları)
+            var loaded = Resources.LoadAll<AnimationClip>("Models/" + def.model);
+            if (loaded != null)
+            {
+                for (int i = 0; i < loaded.Length; i++)
+                {
+                    var c = loaded[i];
+                    if (c == null) continue;
+                    string key = LastPart(c.name);
+                    if (!clips.ContainsKey(key)) clips[key] = c;
+                    if (!clips.ContainsKey(c.name)) clips[c.name] = c;
+                }
+            }
+
+            legacy = GetComponentInChildren<Animation>();
+            animator = GetComponentInChildren<Animator>();
+
+            // Recount: klip yoksa animasyon bileşenlerini kapat (T-pose donmasın diye prosedürel salınım yeter)
+            if (clips.Count == 0)
+            {
+                if (legacy != null) legacy.enabled = false;
+                if (animator != null) animator.enabled = false;
+            }
+
+            // Boy normalizasyonu + pivot (ayak tabanı y=0)
+            float targetH = def.height;
+            transform.localScale = Vector3.one;
+            transform.rotation = Quaternion.identity;
+            transform.position = Vector3.zero;
+            Bounds b = ComputeBounds(gameObject);
+            float h = Mathf.Max(0.01f, b.size.y);
+            float s = targetH / h;
+            transform.localScale = Vector3.one * s;
+            visualRootY = -b.min.y * s;
+
+            Recolor(def);
+
+            Renderers = GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < Renderers.Length; i++)
+            {
+                if (Renderers[i] == null) continue;
+                Renderers[i].shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+            }
+
+            bobPhase = Random.value * 6.28f;
+            idleStart = Time.time;
+            Play(def.idleAnim, true, new[] { "Idle", "Idle_Combat", "Flying_Idle", "Walk", "Armature|Idle" });
+        }
+
+        static string LastPart(string n)
+        {
+            if (string.IsNullOrEmpty(n)) return "";
+            int i = n.LastIndexOf('|');
+            if (i >= 0) n = n.Substring(i + 1);
+            i = n.LastIndexOf('/');
+            if (i >= 0) n = n.Substring(i + 1);
+            return n.Trim();
+        }
+
+        static Bounds ComputeBounds(GameObject go)
+        {
+            var rs = go.GetComponentsInChildren<Renderer>(true);
+            bool any = false;
+            Bounds b = new Bounds(Vector3.zero, Vector3.zero);
+            for (int i = 0; i < rs.Length; i++)
+            {
+                var r = rs[i];
+                if (r == null) continue;
+                if (r is ParticleSystemRenderer || r is TrailRenderer || r is LineRenderer) continue;
+                if (!any) { b = r.bounds; any = true; }
+                else b.Encapsulate(r.bounds);
+            }
+            if (!any || b.size.y < 0.001f) b = new Bounds(new Vector3(0f, 0.5f, 0f), new Vector3(1f, 1f, 1f));
+            return b;
+        }
+
+        /// <summary>§17a-5 recolor: bazalt gövde + bronz kenar + tek rün emission (öz rengi, 0,3–0,5 yoğunluk).</summary>
+        void Recolor(KindDef def)
+        {
+            var lit = Shader.Find("Universal Render Pipeline/Lit");
+            if (lit == null) lit = Shader.Find("Standard");
+            if (lit == null) { Debug.Log("[Hexwrath] Recolor: lit shader NULL"); return; }
+            var rs = GetComponentsInChildren<Renderer>(true);
+            var done = new Dictionary<Material, Material>();
+            Color body = def.body, armor = def.armor, rune = def.rune;
+            int idx = 0;
+            foreach (var r in rs)
+            {
+                if (r == null) continue;
+                var mats = r.sharedMaterials;
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    var src = mats[i];
+                    if (src == null) continue;
+                    if (done.TryGetValue(src, out var cached)) { mats[i] = cached; continue; }
+                    // Kaynak materyalden yalnız albedo dokusunu ve ton çarpanını al; gerisini bazalt/bronz/rün reçetesiyle kur
+                    Texture tex = null;
+                    string[] texProps = { "_BaseMap", "baseColorTexture", "_MainTex", "_BaseColorMap" };
+                    for (int t = 0; t < texProps.Length && tex == null; t++)
+                        if (src.HasProperty(texProps[t])) tex = src.GetTexture(texProps[t]);
+                    Color sc = Color.white;
+                    if (src.HasProperty("_BaseColor")) sc = src.GetColor("_BaseColor");
+                    else if (src.HasProperty("baseColorFactor")) sc = src.GetColor("baseColorFactor");
+                    else if (src.HasProperty("_Color")) sc = src.GetColor("_Color");
+                    // Dokuyu koru, bazalt tonuna çek (koyu, hafif morumsu-kül) + sıcak bronz payı
+                    float lum = sc.grayscale;
+                    float tone = 0.62f + 0.26f * lum;
+                    Color c = new Color(0.105f * tone + 0.008f, 0.088f * tone + 0.006f, 0.105f * tone + 0.008f, 1f);
+                    var m = new Material(lit);
+                    m.name = src.name + "_Hex";
+                    if (tex != null && m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", tex);
+                    if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c);
+                    if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.2f);
+                    if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", 0.2f);
+                    if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0.1f);
+                    if (m.HasProperty("_EmissionColor"))
+                    {
+                        m.EnableKeyword("_EMISSION");
+                        // Tek rün: ilk materyal belirgin öz parıltısı, kalanlar çok soluk (gövdenin tamamı parlamaz)
+                        float k = idx == 0 ? 0.11f : 0.025f;
+                        m.SetColor("_EmissionColor", rune * k);
+                    }
+                    done[src] = m;
+                    mats[i] = m;
+                    idx++;
+                }
+                r.sharedMaterials = mats;
+            }
+        }
+
+        string Resolve(string wanted, string[] alts)
+        {
+            if (!string.IsNullOrEmpty(wanted) && clips.TryGetValue(wanted, out var c)) return wanted;
+            if (alts != null)
+            {
+                for (int i = 0; i < alts.Length; i++)
+                    if (!string.IsNullOrEmpty(alts[i]) && clips.TryGetValue(alts[i], out c)) return alts[i];
+            }
+            // Gevşek eşleme: istenen adı içeren klip
+            if (!string.IsNullOrEmpty(wanted))
+            {
+                foreach (var kv in clips)
+                    if (kv.Key.IndexOf(wanted, System.StringComparison.OrdinalIgnoreCase) >= 0) return kv.Key;
+            }
+            return null;
+        }
+
+        public void Play(string wanted, bool loop, string[] alts = null)
+        {
+            if (dead) return;
+            string key = Resolve(wanted, alts);
+            if (key == null) return;
+            if (key == currentName && !oneShot) return;
+            // Süren tek seferlik animasyonu (saldırı/ölüm) döngüsel istek kesmesin
+            if (loop && oneShot && Time.time < oneShotEnd) return;
+            var clip = clips[key];
+            current = clip;
+            currentName = key;
+            oneShot = !loop;
+            oneShotEnd = loop ? 0f : Time.time + Mathf.Max(0.2f, clip.length);
+            if (legacy != null && legacy.enabled)
+            {
+                clip.wrapMode = loop ? WrapMode.Loop : WrapMode.ClampForever;
+                legacy.Stop();
+                legacy.clip = clip;
+                legacy.Play();
+            }
+            else if (animator != null)
+            {
+                EnsureGraph(clip);
+                clipPlayable.SetTime(0.0);
+                clipPlayable.SetSpeed(1.0);
+                graph.Play();
+            }
+        }
+
+        void EnsureGraph(AnimationClip clip)
+        {
+            if (animator == null || clip == null) return;
+            if (hasGraph && graphClip == clip) return;
+            if (hasGraph && graph.IsValid()) graph.Destroy();
+            graph = PlayableGraph.Create("EnemyRig");
+            graph.SetTimeUpdateMode(DirectorUpdateMode.GameTime);
+            clipPlayable = AnimationClipPlayable.Create(graph, clip);
+            var output = AnimationPlayableOutput.Create(graph, "out", animator);
+            output.SetSourcePlayable(clipPlayable);
+            graphClip = clip;
+            hasGraph = true;
+        }
+        public void PlayDeath(string wanted)
+        {
+            dead = true;
+            string key = Resolve(wanted, new[] { "Death_A", "Death", "Death_B" });
+            if (key == null) return;
+            var clip = clips[key];
+            current = clip; currentName = key; oneShot = true; oneShotEnd = float.MaxValue;
+            if (legacy != null && legacy.enabled)
+            {
+                clip.wrapMode = WrapMode.ClampForever;
+                legacy.Stop();
+                legacy.clip = clip;
+                legacy.Play();
+            }
+            else if (animator != null)
+            {
+                EnsureGraph(clip);
+                clipPlayable.SetTime(0.0);
+                clipPlayable.SetSpeed(1.0);
+                graph.Play();
+            }
+        }
+
+        public void PlayAttack(string wanted, string[] alts = null)
+        {
+            Play(wanted, false, alts);
+        }
+
+        public void PlayIdle(string wanted, string[] alts = null) { Play(wanted, true, alts); }
+        public void PlayWalk(string wanted, string[] alts = null) { Play(wanted, true, alts); }
+
+        /// <summary>Bir kerelik animasyon bittiyse çağrılır (AI: saldırı sonrası yürüyüşe dön).</summary>
+        public bool OneShotFinished => oneShot && Time.time >= oneShotEnd;
+
+        void LateUpdate()
+        {
+            if (owner == null) return;
+            var torso = owner.Torso;
+            if (torso == null) return;
+            // Saldırı animasyonu bittiyse yürüyüş/idle'a dön
+            if (!dead && oneShot && Time.time >= oneShotEnd)
+            {
+                oneShot = false;
+                currentName = "";
+                var def = owner.Def;
+                if (def != null) PlayWalk(def.walkAnim, new[] { "Walking_A", "Run", "Walk", "Fast_Flying" });
+            }
+            float h = standHeight;
+            Quaternion rot = torso.rotation * Quaternion.Euler(0f, yawOffset, 0f);
+            Vector3 feet = torso.position - torso.rotation * Vector3.up * h;
+            // Model pivotu: ayak tabanı y=0 → visualRootY kadar yukarı kaydır
+            Vector3 up = rot * Vector3.up;
+            transform.position = feet + up * visualRootY;
+            transform.rotation = rot;
+            if (dead) return;
+            // Klip yoksa hafif prosedürel nefes/salınım
+            if (clips.Count == 0)
+            {
+                bobPhase += Time.deltaTime * 3.2f;
+                transform.position += up * (Mathf.Sin(bobPhase) * 0.03f);
+            }
+        }
+
+        void OnDestroy()
+        {
+            if (hasGraph && graph.IsValid()) graph.Destroy();
+        }
+    }
+}

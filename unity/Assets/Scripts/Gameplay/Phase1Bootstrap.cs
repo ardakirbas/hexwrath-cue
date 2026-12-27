@@ -123,6 +123,22 @@ namespace Hexwrath.Gameplay
             return e;
         }
 
+        /// <summary>§17: yeni düşman türüyle doğurur (model + animasyon + elit/efsanevi sıfat).</summary>
+        public EnemyRagdoll SpawnEnemyKind(EnemyKind kind, Vector3 pos, bool elite = false, int affix = -1, int swarmGroup = 0)
+        {
+            var e = EnemyRagdoll.CreateKind(Palette, kind, pos, elite, affix, swarmGroup);
+            if (e != null)
+            {
+                Enemies.Add(e);
+                if (Palette != null)
+                {
+                    Color c = elite ? new Color(1f, 0.82f, 0.3f) : EnemyKinds.Get(kind).rune;
+                    RingVfx.Spawn(Palette.FxGlow, new Vector3(pos.x, 0.08f, pos.z), c, 0.2f, elite ? 2.2f : 1.5f, 0.4f, Vector3.up, 0.1f);
+                }
+            }
+            return e;
+        }
+
         public void SetAutoWaves(bool enabled)
         {
             AutoWaves = enabled;

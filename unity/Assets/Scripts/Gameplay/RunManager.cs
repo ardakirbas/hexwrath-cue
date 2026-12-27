@@ -335,48 +335,103 @@ namespace Hexwrath.Gameplay
             else if (CurrentKind == RoomKind.Boss) SpawnBoss();
         }
 
+        struct SpawnSlot
+        {
+            public EnemyKind kind; public bool elite; public int affix; public int group; public Vector3 pos;
+        }
+
         void SpawnCombatRoom(MapRoom room)
         {
             int layer = Mathf.Max(1, room != null ? room.layer : 1);
             int total = Mathf.Min(8, 3 + Mathf.FloorToInt((Floor - 1) * 0.55f + layer * 0.45f) + Loop);
             if (total < 1) total = 1;
             var rng = new Mulberry32((uint)HashSeed(FloorSeed, Floor * 31 + (room != null ? room.id : 0) + 1, Loop, 5));
-            float[] w = ThemeWeights[Mathf.Clamp(ArenaBuilder.ThemeIndex(Floor), 0, ThemeWeights.Length - 1)];
-            var picks = new EnemyArchetype[total];
-            for (int i = 0; i < total; i++)
-            {
-                float r = rng.NextFloat();
-                float acc = 0f;
-                int pick = 0;
-                for (int k = 0; k < 5; k++)
-                {
-                    acc += w[k];
-                    if (r <= acc) { pick = k; break; }
-                    pick = k;
-                }
-                picks[i] = WeightOrder[pick];
-            }
-            // 4+ düşmanlı odalarda ve 3. odadan sonra en az bir kalkanlı + bir bombacı garanti.
-            if (total >= 4 && Floor + layer >= 3)
-            {
-                bool hasShielder = false, hasBomber = false;
-                for (int i = 0; i < total; i++)
-                {
-                    if (picks[i] == EnemyArchetype.Shielder) hasShielder = true;
-                    if (picks[i] == EnemyArchetype.Bomber) hasBomber = true;
-                }
-                if (!hasShielder) picks[total - 1] = EnemyArchetype.Shielder;
-                if (!hasBomber) picks[0] = EnemyArchetype.Bomber;
-            }
-
+            int biome = ArenaBuilder.ThemeIndex(Floor);
+            float[] w = ThemeWeights[Mathf.Clamp(biome, 0, ThemeWeights.Length - 1)];
             float scale = 1f + 0.12f * (Floor - 1) + 0.12f * Loop;
             float loopHp = 1f + 0.25f * Mathf.Max(0, Loop);
+
+            // §17: bu kat/biyom için yeni türler; klasik arketiplerle karışık doğar
+            var kinds = new List<EnemyKind>();
+            var kw = new List<float>();
+            EnemyKinds.RollTable(Floor, Loop, kinds, kw);
+            float kwSum = 0f;
+            for (int i = 0; i < kw.Count; i++) kwSum += kw[i];
+
+            var slots = new List<SpawnSlot>();
+            int swarmNests = 0, callers = 0;
+            var eliteRoles = new HashSet<EnemyKind>();
             for (int i = 0; i < total; i++)
             {
+                EnemyKind k;
+                if (kinds.Count > 0 && kwSum > 0f && rng.NextFloat() < 0.62f)
+                {
+                    float r = rng.NextFloat() * kwSum, acc = 0f;
+                    k = kinds[kinds.Count - 1];
+                    for (int j = 0; j < kinds.Count; j++) { acc += kw[j]; if (r <= acc) { k = kinds[j]; break; } }
+                    var kd = EnemyKinds.Get(k);
+                    if (k == EnemyKind.BoneSwarm && swarmNests >= 1) k = EnemyKind.Runner;
+                    else if (k == EnemyKind.BoneCaller && callers >= 1) k = EnemyKind.Caster;
+                    else if (kd.Has(KindFlags.EliteRole) && (eliteRoles.Contains(k) || i == 0)) k = EnemyKind.Brute;
+                }
+                else
+                {
+                    float r = rng.NextFloat(), acc = 0f; int pick = 0;
+                    for (int kk = 0; kk < 5; kk++) { acc += w[kk]; if (r <= acc) { pick = kk; break; } pick = kk; }
+                    k = EnemyKinds.DefaultKind(WeightOrder[pick]);
+                }
                 float angle = (i / (float)total) * 1.35f * Mathf.PI - 0.675f * Mathf.PI;
                 float radius = 5.6f + (i % 2) * 3.4f;
-                var pos = new Vector3(Mathf.Sin(angle) * radius, 0.05f, Mathf.Cos(angle) * radius * 0.8f - 4.0f);
-                var e = Boot.SpawnEnemy(picks[i], pos);
+                Vector3 pos = new Vector3(Mathf.Sin(angle) * radius, 0.05f, Mathf.Cos(angle) * radius * 0.8f - 4.0f);
+                var def = EnemyKinds.Get(k);
+                if (k == EnemyKind.BoneSwarm)
+                {
+                    swarmNests++;
+                    int members = 3 + (rng.NextFloat() < 0.4f ? 1 : 0);
+                    int group = 1000 + (int)(rng.NextFloat() * 900000f);
+                    for (int m = 0; m < members; m++)
+                    {
+                        float a = m * 90f * Mathf.Deg2Rad;
+                        Vector3 p = pos + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * 0.8f;
+                        slots.Add(new SpawnSlot { kind = k, pos = p, group = group, affix = -1 });
+                    }
+                }
+                else
+                {
+                    if (k == EnemyKind.BoneCaller) callers++;
+                    if (def.Has(KindFlags.EliteRole)) eliteRoles.Add(k);
+                    slots.Add(new SpawnSlot { kind = k, pos = pos, affix = -1 });
+                }
+            }
+
+            // §2 elit zarı: K1 %0, K2–3 %10, K4–6 %18, K7–9 %25, her döngü +%10 (üst sınır %45)
+            // Boss odası ve ilk savaş odası (layer 1) hariç; K7+ 2 elit
+            bool canElite = layer >= 2 && rng.NextFloat() < EnemyKinds.EliteChance(Floor, Loop);
+            if (canElite)
+            {
+                int want = Floor >= 7 ? 2 : 1;
+                for (int n = 0; n < want; n++)
+                {
+                    var candidates = new List<int>();
+                    for (int i = 0; i < slots.Count; i++)
+                    {
+                        if (slots[i].elite || slots[i].group != 0) continue;
+                        if (EnemyKinds.Get(slots[i].kind).Has(KindFlags.EliteRole)) continue;
+                        candidates.Add(i);
+                    }
+                    if (candidates.Count == 0) break;
+                    int idx = candidates[(int)(rng.NextFloat() * candidates.Count)];
+                    var sl = slots[idx];
+                    sl.elite = true;
+                    sl.affix = EnemyKinds.RollEliteAffix(sl.kind, rng.NextFloat());
+                    slots[idx] = sl;
+                }
+            }
+
+            for (int i = 0; i < slots.Count; i++)
+            {
+                var sl = slots[i];
+                var e = Boot.SpawnEnemyKind(sl.kind, sl.pos, sl.elite, sl.affix, sl.group);
                 if (e != null) e.ScaleHp(scale * loopHp);
             }
         }

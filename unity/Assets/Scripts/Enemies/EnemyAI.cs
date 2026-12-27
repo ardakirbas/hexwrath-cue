@@ -47,6 +47,20 @@ namespace Hexwrath.Enemies
         bool pendingBarrage;
         float fuseTickTimer;
 
+        // §17 tür bayrakları
+        EnemyKind kind;
+        KindDef def;
+        AiState prevState;
+        float summonTimer;
+        float sporeTimer;
+        float blinkTimer;
+        bool channeling;
+        bool waveDone;
+        bool boundSpawned;
+        bool pendingSpore;
+        bool fuseStarted;
+        int missStreak;
+
         public static float RunnerSpeed = 5.0f;
         public static float BruteSpeed = 3.2f;
         public static float CasterSpeed = 3.2f;
@@ -57,6 +71,8 @@ namespace Hexwrath.Enemies
         public void Init(EnemyRagdoll owner)
         {
             ragdoll = owner;
+            def = ragdoll.Def ?? EnemyKinds.Get(ragdoll.Archetype);
+            kind = ragdoll.Kind;
             if (ragdoll.IsBoss)
             {
                 attackCooldown = 1.8f;
@@ -64,24 +80,18 @@ namespace Hexwrath.Enemies
                 moveSpeed = 1.9f;
                 return;
             }
-            switch (ragdoll.Archetype)
-            {
-                case EnemyArchetype.Brute:
-                    moveSpeed = BruteSpeed; attackRange = 2.6f; attackDamage = 16f; attackCooldownBase = 1.85f; windupTime = 0.68f;
-                    break;
-                case EnemyArchetype.Caster:
-                    moveSpeed = CasterSpeed; attackRange = 9f; attackDamage = 12f; attackCooldownBase = 2.6f; windupTime = 0.72f;
-                    break;
-                case EnemyArchetype.Shielder:
-                    moveSpeed = ShielderSpeed; attackRange = 2.5f; attackDamage = 13f; attackCooldownBase = 1.7f; windupTime = 0.78f;
-                    break;
-                case EnemyArchetype.Bomber:
-                    moveSpeed = BomberSpeed; attackRange = 3.1f; attackDamage = 16f; attackCooldownBase = 2.4f; windupTime = 0.62f;
-                    break;
-                default:
-                    moveSpeed = RunnerSpeed; attackRange = 2.2f; attackDamage = 9f; attackCooldownBase = 1.3f; windupTime = 0.48f;
-                    break;
-            }
+            moveSpeed = def.speed;
+            attackRange = def.range;
+            attackDamage = def.damage;
+            attackCooldownBase = def.cooldown;
+            windupTime = def.windup;
+            // Elit sıfatları (§2): Hızlı ×1,35 hız ×0,75 bekleme; Patlayıcı/Kalkanlı hasar değiştirmez
+            if (ragdoll.EliteAffix == 0) { moveSpeed *= 1.35f; attackCooldownBase *= 0.75f; }
+            // Elit-rol dışı elitlerin hasarı ×1,5 (elit-rol türlerin hasarı tabloda dahil)
+            if (ragdoll.IsElite && !ragdoll.IsEliteRole) attackDamage *= 1.5f;
+            summonTimer = 3.0f + Random.value;
+            sporeTimer = 3.6f;
+            blinkTimer = 3.2f;
             attackCooldown = 0.7f + Random.value * 0.6f;
         }
 
@@ -101,6 +111,8 @@ namespace Hexwrath.Enemies
             // Sersem / ragdoll: saldırı iptal, bekle
             if (ragdoll.StunTimer > 0f)
             {
+                if (channeling) InterruptChannel();
+                if (def.Has(KindFlags.Flying)) ragdoll.StandHeight = Mathf.MoveTowards(ragdoll.StandHeight, 0.45f, dt * 8f);
                 State = AiState.Chase;
                 windupTimer = 0f;
                 chargeTimer = 0f;
@@ -108,6 +120,11 @@ namespace Hexwrath.Enemies
                 ragdoll.SetTelegraph(0f);
                 return;
             }
+            if (def.Has(KindFlags.Flying) && State != AiState.Windup)
+                ragdoll.StandHeight = Mathf.MoveTowards(ragdoll.StandHeight, def.flightAlt, dt * 2.6f);
+            if (State == AiState.Windup && prevState != AiState.Windup && !string.IsNullOrEmpty(def.sfx) && !channeling)
+                Sfx.PlayNamed(def.sfx, 0.72f);
+            prevState = State;
 
             if (attackCooldown > 0f) attackCooldown -= dt;
             if (chargeCd > 0f) chargeCd -= dt;
@@ -130,6 +147,7 @@ namespace Hexwrath.Enemies
                 // Bombacı fünye yanarken durmaz, koşmaya devam eder
                 if (ragdoll.Archetype == EnemyArchetype.Bomber)
                 {
+                    if (!fuseStarted) { fuseStarted = true; Sfx.PlayNamed("enemy_fuse_1", 0.7f); }
                     ragdoll.DesiredVelocity = dirToPlayer * (5.4f * ragdoll.SlowMult * RunMods.EnemySpeedMult);
                     fuseTickTimer -= dt;
                     if (fuseTickTimer <= 0f)
@@ -157,6 +175,7 @@ namespace Hexwrath.Enemies
                 }
                 if (windupTimer <= 0f)
                 {
+                    fuseStarted = false;
                     ResolveAttack(dirToPlayer, dist);
                     if (ragdoll.Dead) return;
                     State = AiState.Recover;
@@ -206,15 +225,91 @@ namespace Hexwrath.Enemies
                 return;
             }
 
+            // ── §17 tür dalları ────────────────────────────────────────────────────
+            if (def.Has(KindFlags.StaticMine))
+            {
+                // Kırağı Kristali: sabit mayın; 2,5 m'ye girince 0,8 sn çatlar
+                ragdoll.DesiredVelocity = Vector3.zero;
+                if (dist < 2.5f && attackCooldown <= 0f)
+                {
+                    State = AiState.Windup;
+                    windupTimer = windupTime;
+                }
+                return;
+            }
+            if (kind == EnemyKind.BoneCaller)
+            {
+                summonTimer -= dt;
+                if (summonTimer <= 0f && attackCooldown <= 0f && dist < 14f)
+                {
+                    channeling = true;
+                    State = AiState.Windup;
+                    windupTime = 2.2f;
+                    windupTimer = windupTime;
+                    ragdoll.Channeling = true;
+                    ragdoll.DesiredVelocity = Vector3.zero;
+                    Sfx.PlayNamed("enemy_bone_caller_1", 0.85f);
+                    var bp = Phase1Bootstrap.Instance != null ? Phase1Bootstrap.Instance.Palette : null;
+                    if (bp != null) TelegraphRing.Spawn(bp.FxGlow, new Vector3(torsoPos.x, 0.07f, torsoPos.z), new Color(0.83f, 0.8f, 0.72f), 1.8f, windupTime, 0.22f);
+                    return;
+                }
+                UpdateRanged(dirToPlayer, dist, 11f, 6f, 3.2f);
+                return;
+            }
+            if (kind == EnemyKind.Arbalest)
+            {
+                UpdateRanged(dirToPlayer, dist, 11f, 3f, 3.2f);
+                return;
+            }
+            if (kind == EnemyKind.Seer)
+            {
+                UpdateRanged(dirToPlayer, dist, 11f, 6f, 2.4f);
+                return;
+            }
+            if (kind == EnemyKind.MoldMother)
+            {
+                UpdateMoldMother(torsoPos, dirToPlayer, dist, dt);
+                return;
+            }
+            if (kind == EnemyKind.ChainCaptain)
+            {
+                if (!boundSpawned && ragdoll.Hp < ragdoll.MaxHp * 0.5f)
+                {
+                    boundSpawned = true;
+                    moveSpeed *= 1.2f;
+                    KindFx.SummonBoundRunner(ragdoll);
+                }
+            }
+            if (kind == EnemyKind.SilentAssassin)
+            {
+                blinkTimer -= dt;
+                if (blinkTimer <= 0f && dist > 3.4f)
+                {
+                    blinkTimer = 4.6f;
+                    Vector3 behind = player.transform.position - dirToPlayer * 2.2f;
+                    behind.x = Mathf.Clamp(behind.x, -11.5f, 11.5f);
+                    behind.z = Mathf.Clamp(behind.z, -11.5f, 11.5f);
+                    behind.y = ragdoll.StandHeight;
+                    ragdoll.TeleportTo(behind);
+                    Sfx.PlayNamed("enemy_silent_assassin_1", 0.8f);
+                    var vp = Phase1Bootstrap.Instance != null ? Phase1Bootstrap.Instance.Palette : null;
+                    if (vp != null)
+                    {
+                        RingVfx.Spawn(vp.FxGlow, new Vector3(torsoPos.x, 0.2f, torsoPos.z), new Color(0.65f, 0.37f, 1f), 0.3f, 1.6f, 0.35f, Vector3.up, 0.12f);
+                        RingVfx.Spawn(vp.FxGlow, new Vector3(behind.x, 0.2f, behind.z), new Color(0.65f, 0.37f, 1f), 0.3f, 1.6f, 0.35f, Vector3.up, 0.12f);
+                    }
+                }
+            }
+
             switch (ragdoll.Archetype)
             {
                 case EnemyArchetype.Caster:
                     UpdateCaster(dirToPlayer, dist);
                     break;
                 case EnemyArchetype.Shielder:
-                    moveSpeed = ragdoll.ShieldBroken ? ShielderBrokenSpeed : ShielderSpeed;
-                    windupTime = ragdoll.ShieldBroken ? 0.60f : 0.78f;
-                    MeleeChase(torsoPos, dirToPlayer, dist, 2.5f);
+                    moveSpeed = ragdoll.ShieldBroken ? (def.brokenSpeed > 0f ? def.brokenSpeed : ShielderBrokenSpeed) : def.speed;
+                    windupTime = ragdoll.ShieldBroken ? 0.60f : def.windup;
+                    MeleeChase(torsoPos, dirToPlayer, dist, attackRange);
                     break;
                 case EnemyArchetype.Bomber:
                     // Fünye menziline girince yak
@@ -229,6 +324,85 @@ namespace Hexwrath.Enemies
                 default:
                     MeleeChase(torsoPos, dirToPlayer, dist, attackRange);
                     break;
+            }
+        }
+
+        /// <summary>Mesafe koruyan menzilci (Kemik Arbaletçisi, Süzülen Kâhin, Kemik Çağırıcı).</summary>
+        void UpdateRanged(Vector3 dirToPlayer, float dist, float maxRange, float minRange, float retreatSpeed)
+        {
+            Vector3 move = Vector3.zero;
+            if (dist > maxRange) move = dirToPlayer;
+            else if (dist < minRange) move = -dirToPlayer * (retreatSpeed / Mathf.Max(0.1f, moveSpeed));
+            else move = new Vector3(-dirToPlayer.z, 0f, dirToPlayer.x) * 0.45f;
+            move += Separation(ragdoll.TorsoPosition) * 0.8f;
+            ragdoll.DesiredVelocity = move * (moveSpeed * ragdoll.SlowMult * RunMods.EnemySpeedMult);
+            if (attackCooldown <= 0f && dist >= 3.0f && dist <= maxRange + 1f)
+            {
+                State = AiState.Windup;
+                windupTimer = windupTime;
+                windupTime = def.windup;
+            }
+        }
+
+        void UpdateMoldMother(Vector3 torsoPos, Vector3 dirToPlayer, float dist, float dt)
+        {
+            // %60 can: bir kez Wave ile 3 Mushnub çağırır (T9)
+            if (!waveDone && ragdoll.Hp < ragdoll.MaxHp * 0.6f)
+            {
+                waveDone = true;
+                Sfx.PlayNamed("elite_roar_1", 0.85f);
+                Sfx.PlayNamed("enemy_summon_1", 0.8f);
+                var hud = Phase1Bootstrap.Instance != null ? Phase1Bootstrap.Instance.Hud : null;
+                hud?.ShowBanner("KÜF ANASI SPOR SAÇIYOR!", 1.1f);
+                for (int i = 0; i < 3; i++) KindFx.SummonMinion(EnemyKind.Mushnub, torsoPos, 90f + i * 120f, 2.2f);
+            }
+            // Spor çemberi: 2,5–11 m arasında 7 sn'de bir (4 m çember)
+            sporeTimer -= dt;
+            if (sporeTimer <= 0f && attackCooldown <= 0f && dist > 2.5f && dist < 11f)
+            {
+                pendingSpore = true;
+                State = AiState.Windup;
+                windupTime = 0.9f;
+                windupTimer = windupTime;
+                Vector3 target = player.transform.position;
+                KindFx.SporeRing(target, 4f, 0.9f, 14f);
+                Sfx.PlayNamed("enemy_mold_mother_1", 0.8f);
+                return;
+            }
+            MeleeChase(torsoPos, dirToPlayer, dist, attackRange);
+        }
+
+        /// <summary>T4: komşu kristal patlaması bu mayını gecikmeyle tetikler.</summary>
+        public void ForceMineTrigger(float delay)
+        {
+            KindFx.RunDelayed(delay, () =>
+            {
+                if (ragdoll == null || ragdoll.Dead) return;
+                State = AiState.Windup;
+                windupTimer = 0.15f;
+                windupTime = 0.15f;
+                attackCooldown = 0f;
+            });
+        }
+
+        void InterruptChannel()
+        {
+            channeling = false;
+            ragdoll.Channeling = false;
+            if (kind == EnemyKind.BoneCaller)
+            {
+                // T7 Kesilen Kanal: kanal kesilirse çağıracağı 2 iskelet patlar, Çağırıcı 2 sn sersem
+                summonTimer = 9f;
+                ragdoll.ExtendStun(2f);
+                Sfx.PlayNamed("enemy_bone_ticks_1", 0.8f, 0.8f);
+                var boot = Phase1Bootstrap.Instance;
+                Vector3 c = ragdoll.TorsoPosition;
+                if (boot != null && boot.Palette != null) RingVfx.Spawn(boot.Palette.FxGlow, new Vector3(c.x, 0.1f, c.z), new Color(0.83f, 0.8f, 0.72f), 0.4f, 2.6f, 0.3f, Vector3.up, 0.14f);
+                boot?.Hud?.ShowBanner("KANAL KESİLDİ!", 0.9f);
+            }
+            else if (kind == EnemyKind.MoldMother)
+            {
+                sporeTimer = 5f;
             }
         }
 
@@ -454,10 +628,38 @@ namespace Hexwrath.Enemies
                 return;
             }
 
+            // Çağırma kanalı tamamlandı (Kemik Çağırıcı → 2 Kemik Sürüsü; Küf Anası → 3 Mushnub)
+            if (channeling)
+            {
+                channeling = false;
+                ragdoll.Channeling = false;
+                AttackCount++;
+                if (kind == EnemyKind.BoneCaller)
+                {
+                    int group = (int)(Time.time * 1000f) % 100000 + 1;
+                    KindFx.SummonMinion(EnemyKind.BoneSwarm, torsoPos, 210f, 1.9f, group);
+                    KindFx.SummonMinion(EnemyKind.BoneSwarm, torsoPos, 330f, 1.9f, group);
+                    Sfx.PlayNamed("enemy_summon_1", 0.85f);
+                    summonTimer = 9f;
+                }
+                return;
+            }
+            if (pendingSpore)
+            {
+                pendingSpore = false;
+                sporeTimer = 7f;
+                attackCooldown = 1.4f;
+                return;
+            }
+
             if (ragdoll.Archetype == EnemyArchetype.Bomber)
             {
                 AttackCount++;
-                BomberExplode(ragdoll, 1f);
+                ragdoll.exploded = true;
+                if (kind == EnemyKind.RuneBarrel) KindFx.RuneBarrelExplode(ragdoll);
+                else if (kind == EnemyKind.FrostCrystal) KindFx.FrostCrystalExplode(ragdoll);
+                else BomberExplode(ragdoll, 1f);
+                if (!ragdoll.Dead) ragdoll.ApplyRawDamage(ragdoll.Hp + 999f);
                 return;
             }
 
@@ -466,8 +668,61 @@ namespace Hexwrath.Enemies
                 AttackCount++;
                 Vector3 origin = torsoPos + Vector3.up * (0.25f * ragdoll.Scale) + dirToPlayer * 0.9f;
                 Vector3 aim = (player.EyePosition - origin).normalized;
-                EnemyProjectile.Spawn(origin, aim, 11.5f, 0.28f, attackDamage, new Color(0.7f, 0.45f, 1f), 4f);
+                if (kind == EnemyKind.Seer)
+                {
+                    // T2: üçlü yelpaze ±14°
+                    for (int i = -1; i <= 1; i++)
+                    {
+                        Vector3 d = Quaternion.Euler(0f, i * 14f, 0f) * aim;
+                        EnemyProjectile.Spawn(origin, d, 11.5f, 0.26f, attackDamage, new Color(0.37f, 0.95f, 1f), 4f);
+                    }
+                    Sfx.PlayNamed("enemy_spit_1", 0.75f, 0.9f);
+                    float hpBefore = combat.Hp;
+                    KindFx.RunDelayed(1.1f, () =>
+                    {
+                        if (combat == null) return;
+                        if (combat.Hp >= hpBefore - 0.01f) missStreak++; else missStreak = 0;
+                        if (missStreak >= 3 && ragdoll != null && !ragdoll.Dead)
+                        {
+                            missStreak = 0;
+                            ragdoll.ExtendStun(1.5f);
+                            Sfx.PlayNamed("enemy_seer_1", 0.8f, 0.85f);
+                            Phase1Bootstrap.Instance?.Hud?.ShowBanner("ÜÇ OK BİR RÜN!", 0.9f);
+                        }
+                    });
+                    return;
+                }
+                if (kind == EnemyKind.Arbalest)
+                {
+                    EnemyProjectile.Spawn(origin, aim, 11.5f, 0.24f, attackDamage, new Color(0.66f, 0.94f, 0.78f), 4f);
+                    Sfx.PlayNamed("enemy_spit_1", 0.6f, 1.15f);
+                    return;
+                }
+                Color col = kind == EnemyKind.BoneCaller ? new Color(0.83f, 0.8f, 0.72f) : new Color(0.7f, 0.45f, 1f);
+                EnemyProjectile.Spawn(origin, aim, 11.5f, 0.28f, attackDamage, col, 4f);
                 Sfx.PlayAt(SfxId.CastOrb, torsoPos, 0.55f, 1.2f);
+                return;
+            }
+
+            if (kind == EnemyKind.AshBat)
+            {
+                // Dalış: hızla atılır, vurursa hasar; ardından yere iner ve 1,2 sn sersemler (T1 kor kıvılcımları)
+                AttackCount++;
+                ragdoll.AddLunge(dirToPlayer, 10.5f);
+                ragdoll.StandHeight = 0.9f;
+                Vector3 trail = torsoPos;
+                for (int i = 0; i < 3; i++)
+                {
+                    Vector3 p = trail - dirToPlayer * (0.9f + i * 0.8f);
+                    KindFx.EmberSpark(p, 0.4f, 6f);
+                }
+                Sfx.PlayNamed("enemy_fly_dive_1", 0.8f);
+                if (dist <= 3.0f)
+                {
+                    Phase1Bootstrap.Shake(0.18f);
+                    combat.ReceiveEnemyAttack(attackDamage, torsoPos, ragdoll, 4f);
+                }
+                ragdoll.ExtendStun(1.2f);
                 return;
             }
 

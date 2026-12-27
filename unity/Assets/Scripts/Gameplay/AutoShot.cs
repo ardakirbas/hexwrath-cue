@@ -97,6 +97,9 @@ namespace Hexwrath.Gameplay
                 case "hub":
                     yield return HubShots();
                     break;
+                case "kinds":
+                    yield return KindShots();
+                    break;
                 default:
                     yield return BasicShots();
                     break;
@@ -295,6 +298,44 @@ namespace Hexwrath.Gameplay
             Debug.Log("[Hexwrath] AutoShot combat done. bruteDead=" + (brute == null || brute.Dead) + " runnerDead=" + (runner == null || runner.Dead));
         }
 
+        IEnumerator KindShots()
+        {
+            PrepareShowcase();
+            yield return null;
+            if (boot.Arena != null) boot.Arena.ApplyTheme(4);
+            if (boot.Player != null) { boot.Player.Teleport(new Vector3(0.6f, 0.1f, 8.6f), 180f); boot.Player.Pitch = 3f; }
+            // §17: 11 yeni tür + sürü + Mushnub tek karede (art arka sıra, ön sıra yakın)
+            boot.SpawnEnemyKind(EnemyKind.Seer, new Vector3(-4.4f, 0.05f, -1.0f));
+            boot.SpawnEnemyKind(EnemyKind.BoneCaller, new Vector3(-2.6f, 0.05f, -1.2f));
+            boot.SpawnEnemyKind(EnemyKind.Arbalest, new Vector3(-0.8f, 0.05f, -1.0f));
+            boot.SpawnEnemyKind(EnemyKind.MoldMother, new Vector3(1.4f, 0.05f, -1.0f));
+            boot.SpawnEnemyKind(EnemyKind.ChainCaptain, new Vector3(3.9f, 0.05f, -0.9f));
+            boot.SpawnEnemyKind(EnemyKind.AshBat, new Vector3(-4.4f, 0.05f, 1.7f));
+            boot.SpawnEnemyKind(EnemyKind.RuneBarrel, new Vector3(-2.8f, 0.05f, 1.8f));
+            boot.SpawnEnemyKind(EnemyKind.FrostCrystal, new Vector3(-1.2f, 0.05f, 1.7f));
+            boot.SpawnEnemyKind(EnemyKind.GraveGuard, new Vector3(0.5f, 0.05f, 1.8f));
+            boot.SpawnEnemyKind(EnemyKind.SilentAssassin, new Vector3(2.2f, 0.05f, 1.8f));
+            boot.SpawnEnemyKind(EnemyKind.BoneSwarm, new Vector3(3.6f, 0.05f, 1.7f), false, -1, 4242);
+            boot.SpawnEnemyKind(EnemyKind.BoneSwarm, new Vector3(4.3f, 0.05f, 2.0f), false, -1, 4242);
+            boot.SpawnEnemyKind(EnemyKind.BoneSwarm, new Vector3(3.9f, 0.05f, 2.3f), false, -1, 4242);
+            boot.SpawnEnemyKind(EnemyKind.Mushnub, new Vector3(2.6f, 0.05f, 0.5f));
+            boot.SpawnEnemyKind(EnemyKind.Mushnub, new Vector3(1.1f, 0.05f, 0.4f));
+            foreach (var e in boot.Enemies) if (e != null && e.AI != null) { e.AI.enabled = false; e.DesiredVelocity = Vector3.zero; }
+            yield return new WaitForSecondsRealtime(0.75f);
+            Shot("kinds_1_all.png");
+            yield return new WaitForSecondsRealtime(0.45f);
+            Shot("kinds_2_all.png");
+            // Elit sıfatlar: muhafız (kalkan) + oynak + taç
+            boot.ClearEnemies();
+            boot.SpawnEnemyKind(EnemyKind.AshBat, new Vector3(-3.2f, 0.05f, 0.6f), true, 2);
+            boot.SpawnEnemyKind(EnemyKind.Arbalest, new Vector3(-1.3f, 0.05f, 0.4f), true, 0);
+            boot.SpawnEnemyKind(EnemyKind.GraveGuard, new Vector3(0.6f, 0.05f, 0.5f), true, 1);
+            boot.SpawnEnemyKind(EnemyKind.RuneBarrel, new Vector3(2.4f, 0.05f, 0.7f), true, 2);
+            foreach (var e in boot.Enemies) if (e != null && e.AI != null) { e.AI.enabled = false; e.DesiredVelocity = Vector3.zero; }
+            yield return new WaitForSecondsRealtime(0.8f);
+            Shot("kinds_3_elites.png");
+            Debug.Log("[Hexwrath] AutoShot kinds done. enemies=" + boot.Enemies.Count);
+        }
         IEnumerator CraftShots()
         {
             PrepareShowcase();
