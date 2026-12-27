@@ -248,7 +248,7 @@ Sağ el ya büyü ya silah taşır. Silah kuşanınca sağ eldeki büyü "yedek"
 | Öğe | Kural | Sayı |
 |---|---|---|
 | Sağ el düğmesi | Bas = seri vuruş (3 vuruşluk), basılı tut = ağır vuruş; her silahın kendi ritmi ve menzili var | 3'lü seri |
-| Nereden gelir | Run başında sağ elde büyü var. Silah; pedestal ödülü, elit düşman ya da Forge odasından çıkar; bulununca kuşanılır | — |
+| Nereden gelir | §7 geçerli: run başında sağ elde Kör Pala var, büyü sağ ele sonradan alınır. Diğer silahlar Silah Rafı'ndan kırıkla açılır (§14c: satın alma = kuşanma) | — |
 | Forge | Mevcut silahı özle yeniden dövme: aşılama seviyesi +1 | En çok 3 |
 | Parry | Silahla da yapılır (aynı zamanlama); başarılı parry +1 Öz Yükü verir ve zayıflık penceresini açar | +1 yük |
 
@@ -731,6 +731,24 @@ Kaynak: `docs/ui-mockups/icons` ve `unity/Docs/overnight/17–21` denetimi (23:5
 | 14 | 17–21 | El mühürleri mockup'la birebir (doğru); sağ el silah kartı yok | Değişiklik yok (silah kartı ayrı iş) |
 | 15 | 19_minimap_start | Sol joystick tabanı gri-kahve, düz | `panel` dolgu + `bronze` %28 halka |
 | 16 | 19/13/16 | "Development Build" yazısı; `13_hud.png` ile `16_hud_sigils.png` birebir aynı | Yayın derlemesinde kapat; 16'yı mühür değişikliğinden sonra yeniden çek |
+### 13c. UI düzeltme listesi — `unity/Docs/overnight/22–27` denetimi (Byte 00:02, 14 madde, kısa)
+| # | Dosya | Sorun | Tek satır düzeltme |
+|---|---|---|---|
+| 1 | 22/24 | FORM · 10 ve MÜHÜR · 6 etiketleri çiplerin altında kalıyor (sayı kesik) | Etiket sütununa sabit 96 px (1280×720) ayır, çipler kalan genişliğe; `gap` 8 px (mockup `.pickrow>b` 5.6em) |
+| 2 | 24 | YOK çipi altın çerçeve + altın-kahve zemin (#47361c) + `gold` yazı; Şok Dalgası'nın seçili görünümüyle aynı | YOK nötr: `panel2` zemin, `bronzeLight` 1,5 px çerçeve, `ink` yazı; altın yalnız gerçek mühür seçiminde |
+| 3 | 24 | Kilitli çipler soluk: yazı/ikon #453e4e, çerçeve #453e4e (`locked` #4f485c'nin koyusu), zemin #14121c — kontrast ~2:1 | Çerçeve `locked` #4f485c, yazı ve ikon `muted` #a79a9d %55 (≈#5c5566 zemin üstünde ≥3:1) |
+| 4 | 24 | Silah kartında 4 katman satırı yok; yalnız "AŞILAMA 0/3" özeti | Kart altına tek satır: 4 nokta (○ ○ ○ ○ `locked`) + "Katmanlar: Eldiven Ocağı'nda aç"; açık katman `gold` nokta + adı |
+| 5 | 24 | Silah kartında silah ikonu yok (mockup `.wicon`) | Kartın soluna 28 px `weapon_korPala`, `bronzeLight` #d8b184 |
+| 6 | 22/25/26/27 | Sol el diskinin sağ altındaki küçük rozet zemini #6b5a35 (palet dışı) ve mühür yokken de mühür halkası gösteriyor | Zemin `panel2`, halka `bronzeLight`; mühür "YOK" iken rozeti boş halka yap ya da gizle |
+| 7 | 22/23/24/25/26/27 | Öz Yükü 0 iken hiç nokta yok (22), dolu iken 3 altın nokta var (25) | Her zaman 3 yuva: boş `locked` #4f485c %70, dolu `gold` #ffd97d; nokta 10 px (844×390'da 8 px) |
+| 8 | 22/25/26/27 | Sağ el düğmesi: geniş parlak sarı hale + krem #f4ecdf ikon; düğme halkası okunmuyor | Hale `gold` %20 → %10; ikon `bronzeLight` #d8b184; düğme halkası `bronze` 1,5 px |
+| 9 | 26 | Silah uçarken sağ el düğmesi hâlâ silahı ve 3 dolu noktayı gösteriyor; uçan silah ekranda görünmüyor | Uçuş boyunca (1,5 sn) ikon %25 opak, noktalar `bronze` %40; uçan silaha `ember` dönme izi ekle |
+| 10 | 26 | FİRLAT düğmesi sağ el düğmesiyle aynı boyda ve yakın; iki büyük daire yan yana | FİRLAT çapı 115 → 96 px, sağ el düğmesinin 24 px üstüne; yazı `gold` 0,8× |
+| 11 | 23/27 | Düşman can barı ekranın tepesine taşıp "KÜLLÜ KATEDRAL" başlığının arkasına biniyor | Barı ekran üst %15'inde kırp/gizle ya da HUD başlığının 8 px altında durdur |
+| 12 | 27 | Aşılanmış ağır vuruşun turuncu yayı çok kalın, ekranın altını kesiyor | Yay genişliği 0,08 → 0,04 m, alfa %60, ömür 0,12 sn |
+| 13 | 22–27 | 13b'den kalanlar: YENİ RUN savaşta, mini harita yarı saydam (yazı sızıyor), başlangıç düğümü altın + kesikli, kilitli ikon koyu, "Development Build" | 13b #1, #2, #3, #13, #16 aynen geçerli |
+| 14 | 23/27 | H1 kıvılcımı ve H5 düşman flaşı karede yok; hasar sayısı 23'te #ffdb94 (`gold`), 27'de #ff632b (≈`fire` #ff6429) | H3'e tek satır ekle: aşılanmış vuruşun hasar sayısı öz rengi (`fire`); kıvılcım/flaş 13a H1/H5 ile gelir, ayrı iş yok |
+Doğru bulunanlar: 25'te 3 nokta ikonun üstünde ve `gold`, "ÖZ YÜKÜ DOLU!" başlığı net (1,0 sn sönüm); FİRLAT butonu ve alt ipucu ("Silahı fırlat (V) · 1.5 sn uçar, geri döner") net; BIRAK `exception` çerçeve + `exceptionSoft` yazı mockup'la uyumlu; kartta "Kör Pala / HASAR 10 · AŞILAMA 0/3 · ham · Eldiven Ocağı'nda aç" doğru; "SAĞ EL · SİLAH" başlığı mockup'taki "SAĞ EL · KUŞANILMIŞ"tan kısa, kalabilir.
 
 ## 14. Ölüm sonrası Çember — ilk 30 saniye (Byte 23:54, Ordis onayı: 7/7 seçildi)
 Oyuncu ölüp hub'a döndüğünde ilk yarım dakikada göreceği şeyler; hepsi düşük iş, yeni dosya yok. Renkler `palette.json`: vurgu `gold` #ffd97d, alınabilir `gold`, alınamaz `locked` #4f485c, bilgi `muted` #a79a9d, metin `ink` #f0e9dd.
@@ -784,3 +802,23 @@ Denge: silah fiyatı artan sıra korunur (§12b); kuşanma ücretsiz olduğundan
 | **Kemik Orak** | 8 | "Geniş hilal · kanatır, kalabalığı biçer" | 120° yay, isabet eden her düşmana 4 hasar/sn kanatma (3 sn) | Kanatma Aşılama Kemik ile üst üste binmez, süre uzar (en çok 6 sn) |
 | **Taş Çekiç** | 10 | "En ağır · ağır vuruş yere çarpar, çevreyi savurur" | Ağır vuruş 2,5 m yarıçap; merkezde 1,2 sn sarsma; bekleme ×1,6 | En yüksek tek vuruş; en yavaş Öz Yükü, Fırlatma'da en çok hasar |
 §6g düzeltmesi: "Altı silah" tablosunun başına satır ekle — **Kör Pala** (`korPala`): "Ham, 3'lü seri · Özel kuralı yok (3. vuruş +%20 savurma) · Başlangıç silahı, fiyat 0".
+
+### 15a. Silah özel kuralları — uygulama tablosu (Unity için, Byte 00:02)
+Her satır tek bir tetik + tek bir sayı; "sistem" sütunu kuralın hangi mevcut sisteme bağlanacağını söyler. "Katman" sütununda adı yazılı kural o Eldiven Ocağı katmanı açılınca devreye girer (§7c); "—" olanlar silahın taban kuralıdır, baştan çalışır.
+| Silah | Tetik koşulu | Sayı | Sistem | Katman |
+|---|---|---|---|---|
+| Kör Pala | Serinin 3. vuruşu | Savurma +%20 (hasar ×1,0) | hasar / savurma | — |
+| Paslı Pala | Her isabetli vuruş | Öz Yükü +1,5 (yuvarlanır; 2 vuruş = 3 yük) | Öz Yükü | Öz Yükü açık olmalı |
+| Paslı Pala | Taban hasar | Kör Pala ×0,80 = 8 | hasar | — |
+| Savaş Baltası | Kalkanlı düşmana vuruş | Kalkan 1 vuruşta kırılır (diğer silahlar 2–3) | kalkan | — |
+| Savaş Baltası | Her isabetli vuruş | Öz Yükü +2 | Öz Yükü | Öz Yükü açık olmalı |
+| Savaş Baltası | Vuruş beklemesi | ×1,4 | zamanlama | — |
+| Kırık Mızrak | İlk hedefe isabet; hat üzerinde arkada kalan düşman | İlk hedef %100, sonraki her düşman %60 (en çok 2 ek); menzil 3,2 m | hasar / hat (raycast) | — |
+| Zincirli Topuz | Her savurma | 360° alan; %30 olasılıkla oyuncu kendine savrulur (0,25 m geri) | savurma / fizik | — |
+| Zincirli Topuz | Topuzun çarptığı düşman | Ragdoll olur, çarptığı diğer düşmanlara hasar verir | fizik (ragdoll domino) | — |
+| Kemik Orak | İsabet eden her düşman | 120° yay (vuruş alanı) | hasar | — |
+| Kemik Orak | İsabet eden her düşman | 4 hasar/sn kanatma, 3 sn; Aşılama Kemik ile üst üste binmez, süre uzar (en çok 6 sn) | durum (kanatma) | — |
+| Taş Çekiç | Ağır vuruş (basılı tut) | 2,5 m yarıçap; 1,2 m savurma | hasar / savurma | — |
+| Taş Çekiç | Ağır vuruş merkezine 1,2 m içindeki düşman | 1,2 sn sarsma (hareket %0) | sarsıntı (sarsma) | — |
+| Taş Çekiç | Vuruş beklemesi | ×1,6 | zamanlama | — |
+Uygulama notu: taban hasar tek yerde (silah tablosu) tutulur; Paslı Pala ×0,80 ve Kör Pala 3. vuruş ×1,20 çarpan olarak oraya yazılır, ayrı hasar tablosu açılmaz. Sarsma, Taş Çekiç ağır vuruşunda 2,5 m içindeki düşmanların hareketini 1,2 sn durdurur; kanatma, Kemik Orak isabetinde 3 sn boyunca saniyede 4 hasar verir (Aşılama Kemik ile 6 sn'ye uzar); Zincirli Topuz'un ragdoll'a ittiği düşman mevcut domino sayacına aynı çarpma olayıyla girer (§6c).
