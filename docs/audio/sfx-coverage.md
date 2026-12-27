@@ -2,7 +2,8 @@
 
 Tarama anı: **28 Aralık 2026, 02:00** (main `0a1683c` + o an çalışma ağacındaki C# değişiklikleri).
 Güncelleme 02:06: eski 6 `amb_*` dosyası silindi (`e287ff3`), `music_combat_loop.wav` eklendi.
-**Yeniden tarama 02:24, main `74f531a`** (§18 üç boss + düşman modelleri paleti; 53 C# dosyası): sayılar değişmedi — **81 WAV: 70 bağlı, 11 bağsız, eksik 0**. Yeni commit'te ses tarafına dokunulmamış: `BossFx.cs` ve `EnemyAI.cs` boss sesleri zaten bağlıydı (satırlar aynı), `Sfx.cs` hâlâ fade parametresi almıyor (`PlayMusic(name, vol)` satır 140), öncelikli 9 bağlamanın hiçbiri henüz yapılmamış, `music_combat_loop` bağlanmamış. Bir tek yeni ses çağrısı: `Sfx.PlayAt(SfxId.BossSlam, ...)` (EnemyAI.cs:655 ve 711; Recorded'da yok, sentez) — eksik dosya değil.
+**Yeniden tarama 02:24, main `74f531a`** (§18 üç boss + düşman modelleri paleti; 53 C# dosyası): sayılar değişmedi — 81 WAV: 70 bağlı, 11 bağsız, eksik 0.
+Güncelleme 02:26: iki yeni ses eklendi (`weapon_infuse_1`, `weak_open_1`, commit `b984028`) → **83 WAV: 70 bağlı, 13 bağsız, eksik 0**. Yeni commit'te ses tarafına dokunulmamış: `BossFx.cs` ve `EnemyAI.cs` boss sesleri zaten bağlıydı (satırlar aynı), `Sfx.cs` hâlâ fade parametresi almıyor (`PlayMusic(name, vol)` satır 140), öncelikli 9 bağlamanın hiçbiri henüz yapılmamış, `music_combat_loop` bağlanmamış. Bir tek yeni ses çağrısı: `Sfx.PlayAt(SfxId.BossSlam, ...)` (EnemyAI.cs:655 ve 711; Recorded'da yok, sentez) — eksik dosya değil.
 C# dosyaları Ordis/Unity tarafından sürekli değişiyor; **satır numaraları kayabilir**, bu yüzden her satırda dosya:satır + olay adı birlikte verildi. Bir satır kaydıysa aynı dosyada dosya adını (tırnak içindeki `"..."`) ara.
 Tüm yollar `unity/Assets/Scripts/` altına göredir; dosyalar `unity/Assets/Resources/Audio/` içindedir.
 
@@ -101,7 +102,7 @@ Nasıl tarandı: `Resources/Audio/*.wav` adları, `Scripts/**/*.cs` içindeki t�
 
 ---
 
-## 2. Diskte olup kodda hiç geçmeyen sesler (11)
+## 2. Diskte olup kodda hiç geçmeyen sesler (13)
 
 | Dosya | Durum | Bağlanması gereken yer (öneri) |
 |---|---|---|
@@ -116,6 +117,8 @@ Nasıl tarandı: `Resources/Audio/*.wav` adları, `Scripts/**/*.cs` içindeki t�
 | arbalest_aim_1 | Bağlanmalı (opsiyonel ikinci an) | Arbaletçi Windup başında zaten `enemy_arbalest_load_1` var (EnemyKinds.cs:255). `arbalest_aim_1` için ayrı nişan anı yok; öneri: nişan çizgisi belirirken (`enemy_arbalest_load_1` yerine veya ondan 0.2 sn sonra) ya da `enemy_hunter_aim_1` karşılığı olarak 1.25 pitch. Yoksa bu dosya `load` sesinin yedeği olarak arşivde kalabilir |
 | enemy_shade_fade_1 | Şimdilik kullanılamaz | Kodda Gölge/Shade türü yok (`EnemyKind`: Runner, Brute, Caster, Shielder, Bomber + 11 yeni tür). İleride gölge türü eklenirse ya da Sessiz Suikastçı blink'ine ikinci ses olarak (EnemyAI.cs:377) kullanılır |
 | music_combat_loop | Yeni, bağlanmalı | Savaş odası ritim yatağı (100 BPM, 9.600 sn, tepe −12 dBFS, RMS −27). Öneri: savaş odasına girince `Sfx.PlayMusic("music_combat_loop", 0.6f)` 0.6 sn fade-in, oda temizlenince 1.2 sn fade-out; boss odasında çalmaz. `Sfx.PlayMusic` şu an fade parametresi almıyor; fade için `Sfx.cs`'e küçük bir `fadeIn` parametresi gerekir |
+| weapon_infuse_1 | Yeni, bağlanmalı | Aşılama +1: RunManager.cs:1132 kaidesi (`UpgradeWeaponInfusion` / `onPick`) → `Sfx.PlayNamed("weapon_infuse_1", 0.75f)`. 0.60 sn |
+| weak_open_1 | Yeni, bağlanmalı | Zayıflık penceresi açılışı: `EnemyRagdoll.SetWeakness` (satır 1249), `WeakTimer` 0'dan >0'a ilk geçtiğinde → `Sfx.PlayNamed("weak_open_1", 0.60f)`; aynı düşmanda 0.25 sn içinde tekrar çalma. 0.35 sn |
 
 Silindi: eski 6 ölü ambiyans (`amb_cathedral/crypt/belltower/bonebridges/acid/time.wav` + .meta'ları) `e287ff3` ile kaldırıldı; ArenaVisuals.cs:721 yalnız `_loop` adlarını kullanıyor. `enemy_shade_fade_1` Ordis kararıyla arşivde kalıyor.
 
@@ -146,6 +149,8 @@ Hepsi `PlayNamed` ile bağlanır; **yeni `SfxId` gerekmez** (SfxSynth.Build'e ca
 | 8 | arbalest_aim_1 | EnemyKinds.cs:255 / EnemyAI.cs:160 | Arbaletçi nişanında `load` yerine ya da ek olarak `arbalest_aim_1` (0.72); olmazsa arşiv | Bekliyor |
 | 9 | parry_perfect_1 | PlayerCombat.cs:526, 573 | `parryWindow > ParryWindow * 0.5f` ise `parry_1` yerine `parry_perfect_1` + `Sfx.Duck(0.25f, 0.45f)` (küçük kod değişikliği) | Bekliyor |
 | 10 | music_combat_loop | Sfx.cs:140 + savaş odası giriş/çıkışı | `PlayMusic`'e `fadeIn` parametresi; savaşta 0.6 sn fade-in, temizlikte 1.2 sn fade-out | Bekliyor |
+| 11 | weapon_infuse_1 | RunManager.cs:1132 / PlayerCombat.Weapon.cs:121 | Aşılama +1 kaidesi onPick'inde `Sfx.PlayNamed("weapon_infuse_1", 0.75f)` | Yeni, bekliyor |
+| 12 | weak_open_1 | EnemyRagdoll.cs:1249 (`SetWeakness`) | `WeakTimer` 0'dan >0'a ilk geçişte `Sfx.PlayNamed("weak_open_1", 0.60f)`; 0.25 sn cooldown | Yeni, bekliyor |
 
 Not: `enemy_shade_fade_1` Gölge türü eklenene kadar arşivde; `arbalest_aim_1` Unity tarafından Arbaletçi nişan çizgisine bağlanacak. Yeni `music_combat_loop` için kanca: savaş odası girişi/çıkışı (yukarıda bölüm 2).
 

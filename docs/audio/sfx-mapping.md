@@ -244,3 +244,9 @@ Notlar:
 | Dosya | Süre | Seviye | Nerede |
 |---|---|---|---|
 | `music_combat_loop` | 9.600 sn (100 BPM, 4 bar 4/4, kesintisiz döngü) | tepe −12.0 dBFS, RMS −27.0 dBFS (boss yatağından ~9 dB kısık) | Normal savaş odaları: savaş başlarken `Sfx.PlayMusic("music_combat_loop", 0.6f)` 0.6 sn fade-in, oda temizlenince 1.2 sn fade-out. Boss odasında çalmaz (boss müziği öncelikli); elit katmanı yok. İçerik: alçak taş davul nabzı (D1/D2 darbe + hayalet darbe) + çok hafif boğuk metalik tık, sürekli alçak taş uğultusu |
+
+## Aşılama ve zayıflık sesleri
+| Dosya | Süre | Ses seviyesi | Nerede |
+|---|---|---|---|
+| `weapon_infuse_1` | 0.60 sn | 0.75 | Aşılama +1 kaide seçimi (`UpgradeWeaponInfusion`, RunManager.cs:1132 kaidesi) — bronz halka + yükselen öz vınlaması |
+| `weak_open_1` | 0.35 sn | 0.60 | Zayıflık penceresi açılışı (`EnemyRagdoll.SetWeakness`, satır 1249; WeakTimer 0'dan >0'a ilk geçtiğinde) — parry sonrası "kalkan düştü" çatlağı; aynı düşmanda 0.25 sn içinde tekrar çalma |
