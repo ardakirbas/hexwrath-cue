@@ -2,27 +2,22 @@
 
 Kaynak: Arda'nın 22:56 mesajları. Amaç: roguelite'ın "zayıf başla, ilerleyerek güçlen" tarafını baskın kılmak. Güçlenme ölümle değil **ilerlemeyle** (kat, oyma, bulunan şeyler) gelir. `mechanics-addendum.md` §7 (Daireyi Sen Çiz) ve §8 (Silah Kuşanma) bu notla güncellenir; çelişen yerlerde bu not geçerlidir.
 
-## A. Başlangıç yüklemesi (hiç oyulmamış çember, Run 1)
+## A. Başlangıç yüklemesi
 
-Şu anki başlangıç fazla görkemli: sol elde Buz İnce Mızrak + Çekim mührü, sağ elde Ateş Ağır Gülle + Ağır Kütle mührü, 3 öz açık, 10 formun 6'sı ve 6 mührün hepsi seçilebilir. Yeni başlangıç:
+Arda'nın 23:01 kararı (son hâl): her run rastgele bir "başlangıç çekilişi" ile açılır — **2 rastgele öz, 2 rastgele form, 2 rastgele mühür**. Çekiliş run başına bir kez yapılır, aynı tohumla aynı sonucu verir.
 
 | El | Başlangıçta | Ne yok |
 |---|---|---|
-| Sol el | **Saf Ateş**: form yok, mühür yok — özün ham hâli düz bir küre (top) atar (taban hasar 10, düz uçuş, patlama yok) | Form yok, mühür yok |
-| Sağ el | **Kör Pala**: ham yakın dövüş silahı (3'lü seri vuruş, taban hasar 10) | Öz aşılama yok, mühür taşıma yok, Öz Yükü yok, fırlatma yok — dört katman da oyulmamış |
+| Sol el | Çekilişten 1 öz + 1 form + 1 mühür | Kalan 10 öz, 8 form, 4 mühür kilitli |
+| Sağ el | **Kör Pala**: ham yakın dövüş silahı (3'lü seri vuruş, taban hasar 10) | Öz aşılama, mühür taşıma, Öz Yükü, fırlatma — dört katman da kilitli (Eldiven Ocağı) |
 
-- **Açık öz: 1 (Ateş).** Diğer 11 öz run içinde bulunur (sunak/pedestal) ya da hub'da oyulur.
-**Arda'nın 23:00 kararı (son hâl): her run rastgele bir "başlangıç çekilişi" ile açılır — 2 rastgele öz, 2 rastgele form, 2 rastgele mühür.** Yani oyuncu ilk run'da da tamamen çıplak kalmaz, ama elinde ne olduğunu run açılınca görür ve her run farklı başlar. Çekiliş run başına bir kez, aynı tohumla aynı sonucu verir.
-
-- **Açık öz: 2 (rastgele).** Örneğin Ateş + Kemik. Diğer 10 öz run içinde bulunur (sunak/pedestal) ya da hub'da oyulur.
-- **Açık form: 2 (rastgele).** Örneğin Ağır Gülle + İnce Mızrak. Diğer 8 form run içinde bulunur (pedestal, forge, sunak).
-- **Açık mühür: 2 (rastgele).** Örneğin Ağır Kütle + Sekme. Diğer 4 mühür run içinde bulunur.
-- **Sol el:** çekilişten gelen 1 öz + 1 form + 1 mühür (ilk run'da "Kıvılcım" gibi tek sade büyü; ikinci öz, form ve mühür craft çemberinde alternatif olarak durur). Sağ el: Kör Pala.
-- Form ya da mühür eklenmemişse öz saf hâlde, düz bir küre (top) olarak atılır — bu her zaman yedek davranış olarak kalır (Arda: "özün saf hali düz küre, top atsın").
+- **Uyum kuralı yok:** çekilen iki öz uyumlu olmak zorunda değil (ör. Ateş + Boşluk yan yana gelebilir). Uyumlu ve istisna çiftlerini oyuncu run içinde bulur; craft çemberi baştan "çözülmüş" bir ikili vermez, denemesi için iki ham öz verir.
+- **İlerledikçe rastgelelik azalır:** hub'daki 12 dilimin 2. oyması (bedel 4 kırık) o özü başlangıç havuzuna sabitler; oyuncu run başında hangi özle açacağını seçebilir hâle gelir. Oyun başı tamamen rastgele, oyun sonuna doğru seçtiğin özlerle açılır.
+- **Saf öz küresi:** form ya da mühür seçilmemişse öz ham hâlde, düz bir küre (top) atar (taban hasar 10, düz uçuş, patlama yok). Bu her zaman yedek davranış olarak kalır.
 - **Eser/anlaşma:** 0 (zaten böyle).
-- **Silah rafı:** yalnız Kör Pala açık. Diğer 5 silah (Paslı Pala, Savaş Baltası, Kırık Mızrak, Zincirli Topuz, Kemik Orak, Taş Çekiç) kırıkla ya da run içi pedestalden açılır.
-- İlk run'ın ilk odaları "sade" hissettirir: 2 öz, 2 form, 2 mühür, ham pala. Craft çemberi ilk açıldığında 12 özün 10'u, 10 formun 8'i, 6 mührün 4'ü "KİLİTLİ" görünür — oyuncu neyi bulacağını görür. Yeni bir form ya da mühür bulunduğunda sol el büyüsü ilk kez "biçim" kazanır; bu an run'ın en açılış anıdır.
-- Craft çemberindeki "FORM" ve "MÜHÜR" yuvaları kilitli seçenekler için boş taş yuva olarak durur ("kilitli — run'da bulunur"); form seçilmemişse sol el kartı "SAF ÖZ" yazar.
+- **Silah rafı:** yalnız Kör Pala açık. Diğer 6 silah (Paslı Pala, Savaş Baltası, Kırık Mızrak, Zincirli Topuz, Kemik Orak, Taş Çekiç) kırıkla ya da run içi pedestalden açılır.
+- Craft çemberi ilk açıldığında 12 özün 10'u, 10 formun 8'i, 6 mührün 4'ü "KİLİTLİ" görünür — oyuncu neyi bulacağını görür. Yeni bir form ya da mühür bulunduğunda sol el büyüsü ilk kez "biçim" kazanır.
+- Kilitli yuvalar boş taş yuva olarak durur ("kilitli — run'da bulunur"); form seçilmemişse sol el kartı "SAF ÖZ" yazar.
 
 ## B. Kalıcı ilerleme: Kor Kırığı ve Hub (Daireyi Sen Çiz)
 
@@ -36,7 +31,7 @@ Kaynak: Arda'nın 22:56 mesajları. Amaç: roguelite'ın "zayıf başla, ilerley
 ### Hub: taş çemberin önü (Ana Menü → "Çember" sekmesi)
 1. **12 dilim (Daireyi Sen Çiz)** — her dilim bir özün kalıcı izi, 3 oyma:
    - Oyma 1 (bedel 2 kırık): o özün havuzuna yeni seçenek katar (o öze ait bir form ya da eser).
-   - Oyma 2 (bedel 4): o özle run'a başlama hakkı (başlangıç özü seçimi).
+   - Oyma 2 (bedel 4): o öz başlangıç havuzuna sabitlenir; run'a o özle başlama seçimi açılır (§A).
    - Oyma 3 (bedel 7): o özün kuralını değiştirir (ör. "Ateş artık seni de yakar ama hasarı iki katına çıkar").
    - Her oyma kendi bedelini uyandırır: o özün düşmanı ya da elit sıfatı havuza girer.
    - 12 dilimin hepsi oyulunca Döngü 2 açılır.
