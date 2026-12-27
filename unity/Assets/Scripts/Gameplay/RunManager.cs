@@ -916,6 +916,21 @@ namespace Hexwrath.Gameplay
             }
             return null;
         }
+        /// <summary>Bedel kaideleri: anlaşma türüne göre üç simge (taş yemin / iki yüz / açgözlü).</summary>
+        static string DealIconId(string id)
+        {
+            switch (id)
+            {
+                case "stoneheart":
+                case "oath":
+                case "tremor": return "deal_stoneoath";
+                case "haste":
+                case "fog":
+                case "circlebreak": return "deal_twinseal";
+                default: return "deal_greed";
+            }
+        }
+
         void OpenDeal()
         {
             Sfx.Play(SfxId.Deal, 0.8f);
@@ -931,7 +946,7 @@ namespace Hexwrath.Gameplay
                 {
                     title = d.name,
                     desc = d.desc,
-                    icon = "pedestal_pact",
+                    icon = DealIconId(id),
                     onPick = () =>
                     {
                         DealData.Apply(id, combat);
@@ -1160,6 +1175,7 @@ namespace Hexwrath.Gameplay
                 return;
             }
             Pedestals.SpendAllExcept(null);
+            chosen.MarkChosen();
             onPanelPicked?.Invoke();
         }
 

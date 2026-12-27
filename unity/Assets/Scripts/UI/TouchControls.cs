@@ -338,6 +338,9 @@ namespace Hexwrath.UI
         public const float HandD = 228f;
         Image rightChargeRing;
         Image[] rightChargeDots;
+        Image rightWeaponBg;
+        Image rightWeaponRing;
+        bool lastWeaponFlying;
 
         PlayerController player;
         PlayerCombat combat;
@@ -390,8 +393,9 @@ namespace Hexwrath.UI
 
             // 2) Sol alt: sanal joystick — bronz çember, oyulmuş taş disk, 4 yön elması ve taş topuz
             var ctr = new Vector2(0.5f, 0.5f);
+            // Byte UI incelemesi: joystick tabanı gri-kahve dolgu değil; taş dolgu + bronz %28 ince halka
             UiFactory.MakeImage("MoveStickRing", root, new Vector2(0f, 0f), new Vector2(0f, 0f), ctr, new Vector2(235f, 225f), new Vector2(272f, 272f),
-                UiTheme.A(UiTheme.Bronze, 0.9f), UiFactory.Circle, false);
+                UiTheme.A(UiTheme.Bronze, 0.28f), UiTheme.RingSprite, false);
             var stickBg = UiFactory.MakeImage("MoveStick", root, new Vector2(0f, 0f), new Vector2(0f, 0f), ctr, new Vector2(235f, 225f), new Vector2(260f, 260f),
                 UiTheme.A(UiTheme.Panel2, 0.82f), UiFactory.Circle, true);
             UiFactory.MakeImage("StickEngrave", stickBg.transform, ctr, ctr, ctr, Vector2.zero, new Vector2(188f, 188f),
@@ -429,22 +433,21 @@ namespace Hexwrath.UI
             BuildHandButton(root, HandSide.Left, "LeftHandButton", new Vector2(-455f, 215f));
             BuildHandButton(root, HandSide.Right, "RightHandButton", new Vector2(-215f, 215f));
 
-            // Üst sağ: YENİ RUN, SES ve BÜYÜ ÇEMBERİ düğmeleri (biyom başlığının altında, çakışmasın diye 2. sıra)
-            var newRun = BuildCornerButton("NewRunButton", root, new Vector2(1f, 1f), new Vector2(-120f, -140f), new Vector2(196f, 52f), "YENİ RUN", out _);
-            newRun.onClick = () => { if (Phase1Bootstrap.Instance != null && Phase1Bootstrap.Instance.Rooms != null) { Phase1Bootstrap.Instance.Rooms.StartNewRun(); RefreshAllLabels(); } };
-            var sound = BuildCornerButton("SoundButton", root, new Vector2(1f, 1f), new Vector2(-324f, -140f), new Vector2(184f, 52f), "SES: AÇIK", out SoundText);
+            // Üst sağ: SES, BÜYÜ ÇEMBERİ ve DURAKLAT düğmeleri (biyom başlığının altında, çakışmasın diye 2. sıra).
+            // Byte UI incelemesi: savaş HUD'undan "YENİ RUN" kaldırıldı (yalnız duraklatma ve run sonu ekranlarında).
+            var sound = BuildCornerButton("SoundButton", root, new Vector2(1f, 1f), new Vector2(-120f, -140f), new Vector2(184f, 52f), "SES: AÇIK", out SoundText);
             sound.onClick = () =>
             {
                 Sfx.ToggleMute();
                 if (SoundText != null) SoundText.text = Sfx.Muted ? "SES: KAPALI" : "SES: AÇIK";
                 if (MenuScreens.Instance != null) MenuScreens.Instance.RefreshSound();
             };
-            var craftBtn = BuildCornerButton("CraftButton", root, new Vector2(1f, 1f), new Vector2(-548f, -140f), new Vector2(236f, 52f), "BÜYÜ ÇEMBERİ · C", out _);
+            var craftBtn = BuildCornerButton("CraftButton", root, new Vector2(1f, 1f), new Vector2(-332f, -140f), new Vector2(236f, 52f), "BÜYÜ ÇEMBERİ · C", out _);
             craftBtn.onClick = () => { if (Craft != null) Craft.Toggle(); };
-            var pauseBtn = BuildCornerButton("PauseButton", root, new Vector2(1f, 1f), new Vector2(-783f, -140f), new Vector2(206f, 52f), "DURAKLAT · ESC", out _);
+            var pauseBtn = BuildCornerButton("PauseButton", root, new Vector2(1f, 1f), new Vector2(-566f, -140f), new Vector2(206f, 52f), "DURAKLAT · ESC", out _);
             pauseBtn.onClick = () => { if (MenuScreens.Instance != null) MenuScreens.Instance.TogglePause(); };
             // Üst sağdaki taş plaka sırasının altında ince rün kuşağı (tek tema çizgisi)
-            UiFactory.MakeImage("CornerBand", root, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 0.5f), new Vector2(-454f, -174f), new Vector2(864f, 3f),
+            UiFactory.MakeImage("CornerBand", root, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 0.5f), new Vector2(-390f, -174f), new Vector2(676f, 3f),
                 UiTheme.A(UiTheme.BronzeLight, 0.34f), UiTheme.HBandSprite, false);
 
             // 5) Bağlamsal kap / fırlat düğmesi
@@ -453,13 +456,14 @@ namespace Hexwrath.UI
             grabRt.SetParent(root, false);
             grabRt.anchorMin = grabRt.anchorMax = new Vector2(1f, 0f);
             grabRt.pivot = new Vector2(0.5f, 0.5f);
-            grabRt.anchoredPosition = new Vector2(-335f, 500f);
-            grabRt.sizeDelta = new Vector2(190f, 190f);
-            BuildSealStone(GrabRoot.transform, "GrabSeal", new Vector2(0.5f, 0.5f), Vector2.zero, 190f,
+            // §13c: FIRLAT düğmesi 96 px (sağ el düğmesinin 24 px üstünde, aynı hizada)
+            grabRt.anchoredPosition = new Vector2(-215f, 215f + HandD * 0.5f + 24f + 84f);
+            grabRt.sizeDelta = new Vector2(168f, 168f);
+            BuildSealStone(GrabRoot.transform, "GrabSeal", new Vector2(0.5f, 0.5f), Vector2.zero, 168f,
                 UiTheme.A(UiTheme.Gold, 0.3f), UiTheme.A(UiTheme.Ember, 0.4f), out _, out _, out var grabHit, out _);
             var grab = grabHit.gameObject.AddComponent<TapButtonWidget>();
             grab.onClick = () => { if (combat != null) combat.InteractThrowable(); };
-            GrabText = ShadowedText(grabHit.transform, "GrabLabel", Vector2.zero, new Vector2(170f, 70f), "AL", 30, UiTheme.Gold);
+            GrabText = ShadowedText(grabHit.transform, "GrabLabel", Vector2.zero, new Vector2(150f, 60f), "AL", 24, UiTheme.Gold);
             GrabRoot.SetActive(false);
 
             // 6) Tam daire büyü ustası arayüzü (kendi tuvalinde, en üstte)
@@ -527,6 +531,12 @@ namespace Hexwrath.UI
             // Dış hale (öz rengi): taşın çevresinde yumuşak parıltı; bekleme süresinde söner
             var aura = UiFactory.MakeImage("Aura", rt, c, c, c, Vector2.zero, Vector2.one * (D * 1.5f), HandAura(essence), UiTheme.GlowSprite, false);
 
+            // Silah modu için taş disk + bronz halka (sağ el; silah takılıyken görünür)
+            if (hand == HandSide.Right)
+            {
+                rightWeaponBg = UiFactory.MakeImage("WeaponBg", rt, c, c, c, Vector2.zero, Vector2.one * (D - 10f), UiTheme.A(UiTheme.Panel2, 0.96f), UiFactory.Circle, false);
+                rightWeaponBg.enabled = false;
+            }
             Image glow, disc;
             if (GameArt.HasCustomSigil(spell.essence))
             {
@@ -550,6 +560,11 @@ namespace Hexwrath.UI
             var sealRing = UiFactory.MakeImage("SealRing", rt, c, c, c, Vector2.zero, Vector2.one * D, Color.white, GameArt.SealRing(spell.seal), false);
             sealRing.preserveAspect = true;
             sealRing.enabled = sealRing.sprite != null;
+            if (hand == HandSide.Right)
+            {
+                rightWeaponRing = UiFactory.MakeImage("WeaponRing", rt, c, c, c, Vector2.zero, Vector2.one * D, UiTheme.A(UiTheme.Bronze, 0.95f), UiTheme.RingSprite, false);
+                rightWeaponRing.enabled = false;
+            }
 
             // Saydam (alfa 0.001) dokunma alanı: renkli katmanların hepsi raycast'siz, olayları bu alan alır
             var hit = UiFactory.MakeImage("Hit", rt, c, c, c, Vector2.zero, Vector2.one * (D * 0.92f), new Color(1f, 1f, 1f, 0.001f), UiFactory.Circle, true);
@@ -578,8 +593,9 @@ namespace Hexwrath.UI
                 rightChargeDots = new Image[3];
                 for (int i = 0; i < 3; i++)
                 {
-                    rightChargeDots[i] = UiFactory.MakeImage("ChargeDot" + i, hit.transform, c, c, c, new Vector2((i - 1) * 30f, D * 0.33f), new Vector2(18f, 18f),
-                        UiTheme.A(UiTheme.BronzeLight, 0.28f), UiFactory.Circle, false);
+                    // §13c: her zaman 3 yuva (10 px): boş = locked %70, dolu = altın
+                    rightChargeDots[i] = UiFactory.MakeImage("ChargeDot" + i, hit.transform, c, c, c, new Vector2((i - 1) * 22f, D * 0.33f), new Vector2(12f, 12f),
+                        UiTheme.A(UiTheme.Hex("#4f485c"), 0.70f), UiFactory.Circle, false);
                     rightChargeDots[i].enabled = false;
                 }
             }
@@ -612,8 +628,9 @@ namespace Hexwrath.UI
             var c = new Vector2(0.5f, 0.5f);
             var rt = UiFactory.Rect(name, parent, c, c, c, pos, new Vector2(diameter, diameter));
             UiFactory.MakeImage("Shadow", rt, c, c, c, new Vector2(0f, -2f), Vector2.one * (diameter * 1.12f), new Color(0.02f, 0.015f, 0.025f, 0.62f), UiFactory.Circle, false);
-            UiFactory.MakeImage("Frame", rt, c, c, c, Vector2.zero, Vector2.one * diameter, UiTheme.A(UiTheme.BronzeLight, 0.98f), UiFactory.Circle, false);
-            UiFactory.MakeImage("Disc", rt, c, c, c, Vector2.zero, Vector2.one * (diameter - 7f), UiTheme.Panel, UiFactory.Circle, false);
+            // §13c: rozet zemini panel2, halka bronzeLight (dolgulu daire değil)
+            UiFactory.MakeImage("Disc", rt, c, c, c, Vector2.zero, Vector2.one * diameter, UiTheme.A(UiTheme.Panel2, 0.98f), UiFactory.Circle, false);
+            UiFactory.MakeImage("Frame", rt, c, c, c, Vector2.zero, Vector2.one * diameter, UiTheme.A(UiTheme.BronzeLight, 0.95f), UiTheme.RingSprite, false);
             UiFactory.MakeImage("Inner", rt, c, c, c, Vector2.zero, Vector2.one * (diameter - 15f), UiTheme.A(UiTheme.Gold, 0.14f), UiFactory.Circle, false);
             icon = UiFactory.MakeImage("Icon", rt, c, c, c, Vector2.zero, Vector2.one * (diameter * 0.58f), UiTheme.A(UiTheme.Gold, 0.98f), null, false);
             icon.preserveAspect = true;
@@ -675,18 +692,21 @@ namespace Hexwrath.UI
         void RefreshChargeDots()
         {
             if (rightChargeDots == null) return;
-            bool show = combat != null && combat.WeaponEquipped && RunMods.HasLayer(WeaponData.LayerEssenceCharge);
+            bool show = combat != null && combat.WeaponEquipped;
+            bool flying = show && combat.WeaponFlying;
+            bool layer = show && RunMods.HasLayer(WeaponData.LayerEssenceCharge);
             for (int i = 0; i < rightChargeDots.Length; i++)
             {
                 var d = rightChargeDots[i];
                 if (d == null) continue;
                 if (d.enabled != show) d.enabled = show;
                 if (!show) continue;
-                d.color = i < combat.EssenceCharges ? UiTheme.Gold : UiTheme.A(UiTheme.BronzeLight, 0.28f);
+                bool filled = layer && i < combat.EssenceCharges;
+                d.color = filled ? UiTheme.Gold : flying ? UiTheme.A(UiTheme.Bronze, 0.40f) : UiTheme.A(UiTheme.Hex("#4f485c"), 0.70f);
             }
             if (rightChargeRing != null)
             {
-                bool full = show && combat.EssenceCharges >= 3;
+                bool full = layer && !flying && combat.EssenceCharges >= 3;
                 if (rightChargeRing.enabled != full) rightChargeRing.enabled = full;
                 if (full) rightChargeRing.color = UiTheme.A(UiTheme.Gold, 0.7f + 0.3f * Mathf.PingPong(Time.unscaledTime * 2.2f, 1f));
             }
@@ -706,10 +726,11 @@ namespace Hexwrath.UI
                 if (weapon)
                 {
                     // Sağ elde silah: taşın üstünde silahın kendi ikonu (weapon_<key>.png), öz diski yerine.
+                    // §13c: ikon bronzeLight #d8b184, uçarken %25 opak; taş disk + bronz halka silah modunda görünür.
                     var wsp = GameArt.Icon(WeaponData.IconId(combat.Weapon));
                     disc.sprite = wsp;
                     disc.enabled = wsp != null;
-                    disc.color = new Color(1f, 0.93f, 0.8f, 1f);
+                    disc.color = new Color(UiTheme.BronzeLight.r, UiTheme.BronzeLight.g, UiTheme.BronzeLight.b, combat.WeaponFlying ? 0.25f : 1f);
                     disc.rectTransform.sizeDelta = Vector2.one * (HandD * 0.62f);
                     disc.rectTransform.anchoredPosition = new Vector2(0f, 2f);
                 }
@@ -729,14 +750,22 @@ namespace Hexwrath.UI
             {
                 // Mühür halkası ve form rozeti yalnız büyü içindir; silahın kendi görünümü vardır.
                 if (sealRing != null) sealRing.enabled = false;
+                if (rightWeaponBg != null) rightWeaponBg.enabled = true;
+                if (rightWeaponRing != null) rightWeaponRing.enabled = true;
                 if (RightFormBadge != null && RightFormBadge.activeSelf) RightFormBadge.SetActive(false);
-                Color wc = new Color(1f, 0.80f, 0.50f, 1f);
-                if (glow != null) glow.color = HandGlow(wc);
-                if (aura != null) aura.color = HandAura(wc);
+                // §13c: geniş parlak sarı hale yerine altın %10 hale
+                Color wc = new Color(UiTheme.Gold.r, UiTheme.Gold.g, UiTheme.Gold.b, 0.10f);
+                if (glow != null) glow.color = wc;
+                if (aura != null) aura.color = wc;
                 RefreshChargeDots();
                 return;
             }
             if (hand == HandSide.Right && RightFormBadge != null && !RightFormBadge.activeSelf) RightFormBadge.SetActive(true);
+            if (hand == HandSide.Right)
+            {
+                if (rightWeaponBg != null) rightWeaponBg.enabled = false;
+                if (rightWeaponRing != null) rightWeaponRing.enabled = false;
+            }
             RefreshChargeDots();
             if (sealRing != null)
             {
@@ -825,6 +854,8 @@ namespace Hexwrath.UI
             // Büyü herhangi bir yoldan değiştiyse (çark, klavye, kod) el mühürleri kendiliğinden yenilenir.
             int sig = SpellSignature();
             if (sig != lastSpellSignature) { lastSpellSignature = sig; RefreshEssenceLabels(); }
+            // §13c: silah uçuşa geçince/inişte sağ el ikonu ve noktalar söner
+            if (combat.WeaponFlying != lastWeaponFlying) { lastWeaponFlying = combat.WeaponFlying; RefreshEssenceLabels(); }
             RefreshChargeDots();
             // Başlangıç ekranı / duraklatma menüsü açıkken dünya girdisi tamamen kapalı (ESC ve C'yi MenuScreens yönetir)
             var menu = MenuScreens.Instance;

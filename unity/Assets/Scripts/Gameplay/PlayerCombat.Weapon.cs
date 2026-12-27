@@ -348,7 +348,8 @@ namespace Hexwrath.Gameplay
                 if (Palette != null && Player != null)
                 {
                     Color col = SpellData.GetEssence(LeftSpell.essence).color;
-                    ArcVfx.Spawn(Palette.FxGlow, origin, dir, def.range * 0.7f, def.arcDeg >= 179f ? 360f : def.arcDeg, col, heavy ? 0.26f : 0.18f);
+                    // Byte §13c-12: ince, kısa ömürlü, %60 opak yay (0.04 m şerit, 0.12 sn)
+                    ArcVfx.Spawn(Palette.FxGlow, origin, dir, def.range * 0.62f, def.arcDeg >= 179f ? 360f : def.arcDeg, col, 0.12f, 0.04f, 0.6f);
                 }
             }
         }
@@ -425,6 +426,21 @@ namespace Hexwrath.Gameplay
             l.intensity = 2.2f;
             l.color = SpellData.GetEssence(LeftSpell.essence).color;
             l.transform.SetParent(flyObj.transform, false);
+            // Uçan silahta kor izi (ince, kısa ömürlü şerit)
+            if (Palette != null && Palette.FxGlow != null)
+            {
+                var tr = flyObj.AddComponent<TrailRenderer>();
+                tr.time = 0.16f;
+                tr.startWidth = 0.10f;
+                tr.endWidth = 0.0f;
+                tr.material = Palette.FxGlow;
+                Color tc = SpellData.GetEssence(LeftSpell.essence).color;
+                tr.startColor = new Color(tc.r, tc.g, tc.b, 0.75f);
+                tr.endColor = new Color(tc.r, tc.g, tc.b, 0f);
+                tr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                tr.receiveShadows = false;
+                tr.minVertexDistance = 0.06f;
+            }
         }
 
         static void AddFlyBox(Transform parent, string name, Vector3 localPos, Vector3 size, Material mat)

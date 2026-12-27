@@ -110,3 +110,11 @@ Amaç: web prototipinin çok ötesine geçmek — görsel dil, his, ses imzalar�
 - HudController: fırlatılabilir silah varken AL düğmesi "FIRLAT" olur, ipucu satırı.
 - AutoShot "weapon" modu: 6 ekran görüntüsü (Docs/overnight 22–27).
 - PlayMode 41/41, EditMode 30/30.
+
+## 28 Aralık 00:15 — Byte UI düzeltmeleri (§13b/§13c) commit 3
+- Büyü Çemberi: FORM/MÜHÜR etiket sütunu 96 px, YOK mührü nötr altın çerçeve, kilitli yuvalar soluk, sağ el silah kartı yenilendi (silah ikonu, 4 katman noktası, "Katmanlar: …", BIRAK / DEĞİŞTİR).
+- Dokunmatik: sağ el silah dairesi (bronz halka + koyu zemin), uçarken %25 soluk + altın aura, 3 Öz Yükü yuvası (dolu altın, uçarken bronz), el nişanı artık halka, joystick ince bronz halka, "YENİ RUN" savaş HUD'ından kaldırıldı, FIRLAT sağ elin 168 px üstünde.
+- Mini harita: panel %98.5 opak, yalnız mevcut oda altın; açık komşular bronz, kilitliler soluk; boss halkası tek turuncu halka.
+- Kaideler: koyu taş gövde + sıcak kapak, seçilince ince altın halka (iç koyu disk) + ışık; Bedel turuncu, Boss altın ikon rengi; yeni anlaşma ikonları (stoneoath/twinseal/greed).
+- Vuruş hissi: aşılanmış ağır vuruşun turuncu yayı 0.04 m / %60 opak / 0.12 sn; düşman can barı ekranın üst %14 şeridinde dünya uzayında aşağı kaydırılıyor; uçan silaha kor izi (TrailRenderer).
+- Test: EditMode 30/30, PlayMode 41/41. Linux build 272,743,312 bayt. Görseller: 26–31.

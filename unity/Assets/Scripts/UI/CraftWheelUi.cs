@@ -252,10 +252,11 @@ namespace Hexwrath.UI
             float cpH = colH - 96f; // 712
             var t = Panel(root, "ControlPanel", x, cpY, RightW, cpH, A(PanelCol, 0.96f), A(Bronze, 0.42f));
 
-            TLText(t, "FormLabel", 12f, 12f, 82f, 26f, "FORM · 10", 13, BronzeLight, true);
-            formRoot = UiFactory.Rect("Forms", t, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(100f, -8f), new Vector2(848f, 100f));
-            TLText(t, "SealLabel", 12f, 120f, 82f, 26f, "MÜHÜR · 6", 13, BronzeLight, true);
-            sealRoot = UiFactory.Rect("Seals", t, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(100f, -112f), new Vector2(848f, 50f));
+            // §13c: etiket sütunu sabit 96 px, çipler kalan genişlikte (gap 8 px)
+            TLText(t, "FormLabel", 12f, 12f, 96f, 26f, "FORM · 10", 13, BronzeLight, true);
+            formRoot = UiFactory.Rect("Forms", t, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(108f, -8f), new Vector2(840f, 100f));
+            TLText(t, "SealLabel", 12f, 120f, 96f, 26f, "MÜHÜR · 6", 13, BronzeLight, true);
+            sealRoot = UiFactory.Rect("Seals", t, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(108f, -112f), new Vector2(840f, 50f));
 
             summaryRoot = Panel(t, "Summary", 14f, 168f, 934f, 88f, A(Panel2, 0.85f), A(Bronze, 0.36f));
             previewRoot = Panel(t, "Preview", 14f, 266f, 934f, 336f, A(Hex("#100c12"), 0.9f), A(Bronze, 0.3f));
@@ -427,15 +428,34 @@ namespace Hexwrath.UI
         void MakeWeaponCard(Transform parent, float x)
         {
             WeaponDef def = combat.WeaponDef;
-            var card = TLImg(parent, "Hand_Weapon", x, 0f, 475f, 86f, A(Bronze, 0.55f), ChipSprite, false);
+            var card = TLImg(parent, "Hand_Weapon", x, 0f, 475f, 112f, A(Bronze, 0.55f), ChipSprite, false);
             var inner = StretchFill(card.transform, A(Panel2, 0.92f), ChipSprite, 2f);
             var it = inner.transform;
-            TLText(it, "HandLabel", 16f, 8f, 300f, 18f, "SAĞ EL · SİLAH", 14, BronzeLight, true);
-            TLText(it, "Name", 16f, 24f, 330f, 30f, def.nameTr, 22, Ink, true);
-            TLText(it, "Sub", 16f, 52f, 340f, 20f, "HASAR " + Mathf.RoundToInt(combat.WeaponHitDamage(false)) + " · AŞILAMA " + combat.WeaponInfusion + "/3 · " + WeaponData.LayerSummary(RunMods.WeaponLayers), 12, Muted);
+            // §13c: solda 28 px silah ikonu (bronzeLight), sağında ad ve özet
+            var wIcon = GameArt.Icon(WeaponData.IconId(def.id));
+            if (wIcon != null)
+            {
+                var wi = TLImg(it, "WeaponIcon", 12f, 8f, 30f, 30f, A(BronzeLight, 0.95f), wIcon, false);
+                wi.preserveAspect = true;
+            }
+            TLText(it, "HandLabel", 50f, 6f, 300f, 16f, "SAĞ EL · SİLAH", 13, BronzeLight, true);
+            TLText(it, "Name", 50f, 21f, 310f, 28f, def.nameTr, 22, Ink, true);
+            TLText(it, "Sub", 50f, 49f, 350f, 18f, "HASAR " + Mathf.RoundToInt(combat.WeaponHitDamage(false)) + " · AŞILAMA " + combat.WeaponInfusion + "/3 · " + WeaponData.LayerSummary(RunMods.WeaponLayers), 12, Muted);
+
+            // §13c: katman satırı — 4 nokta (kilitli soluk, açık altın) + açık katman adları ya da açılacağı yer
+            int[] bits = { WeaponData.LayerInfusion, WeaponData.LayerSealCarry, WeaponData.LayerEssenceCharge, WeaponData.LayerThrow };
+            var openNames = new System.Collections.Generic.List<string>();
+            for (int i = 0; i < bits.Length; i++)
+            {
+                bool open = RunMods.HasLayer(bits[i]);
+                if (open) openNames.Add(WeaponData.LayerName(bits[i]));
+                CImg(it, "LayerDot" + i, 19f + i * 15f, 84f, 9f, 9f, open ? Gold : A(UiTheme.Muted, 0.70f), UiFactory.Circle);
+            }
+            string layerLine = openNames.Count == 0 ? "Katmanlar: Eldiven Ocağı'nda aç" : "Katmanlar: " + string.Join(" · ", openNames.ToArray());
+            TLText(it, "Layers", 78f, 75f, 330f, 18f, layerLine, 12, openNames.Count == 0 ? A(Muted, 0.9f) : Gold);
 
             // BIRAK: silah rafta kalır, sağ el yedek büyüye döner
-            var leave = TLImg(it, "UnequipButton", 366f, 24f, 96f, 38f, A(Orange, 0.75f), ChipSprite, true);
+            var leave = TLImg(it, "UnequipButton", 366f, 34f, 96f, 38f, A(Orange, 0.75f), ChipSprite, true);
             var lt = leave.gameObject.AddComponent<TapButtonWidget>();
             lt.onClick = () =>
             {
@@ -449,7 +469,7 @@ namespace Hexwrath.UI
 
             if (combat.Rack.Count > 1)
             {
-                var swap = TLImg(it, "SwapButton", 366f, 4f, 96f, 22f, A(Bronze, 0.6f), ChipSprite, true);
+                var swap = TLImg(it, "SwapButton", 366f, 8f, 96f, 22f, A(Bronze, 0.6f), ChipSprite, true);
                 var st = swap.gameObject.AddComponent<TapButtonWidget>();
                 st.onClick = () =>
                 {
@@ -570,7 +590,7 @@ namespace Hexwrath.UI
                 SpellFormDef f = SpellData.Forms[i];
                 bool unlocked = RunMods.IsFormUnlocked(f.type);
                 int col = i % 5, row = i / 5;
-                MakeChip(formRoot, "Form_" + f.id, col * 168f, row * 50f, 162f, 44f, f.type == active.form,
+                MakeChip(formRoot, "Form_" + f.id, col * 169.6f, row * 50f, 161.6f, 44f, f.type == active.form,
                     GameArt.Icon(GameArt.FormIconId(f.type)), unlocked ? f.nameTr : "KİLİTLİ", 16, () => SelectForm(f.type), !unlocked);
             }
         }
@@ -579,19 +599,20 @@ namespace Hexwrath.UI
         {
             ClearChildren(sealRoot);
             // "YOK" (mühürsüz) + 6 gerçek mühür; kilitli mühürler "KİLİTLİ" görünür ve seçilemez.
-            MakeChip(sealRoot, "Seal_None", 0f, 0f, 116f, 42f, active.seal == SpellSealType.None, null, "YOK", 14, () => SelectSeal(SpellSealType.None));
+            // §13c: YOK çipi nötr (panel2 zemin, bronzeLight çerçeve, ink yazı); altın yalnız gerçek mühür seçiminde
+            MakeChip(sealRoot, "Seal_None", 0f, 0f, 113.1f, 42f, false, null, "YOK", 14, () => SelectSeal(SpellSealType.None), false, active.seal == SpellSealType.None);
             for (int i = 0; i < SpellData.Seals.Length; i++)
             {
                 SpellSealDef s = SpellData.Seals[i];
                 bool unlocked = RunMods.IsSealUnlocked(s.type);
-                MakeChip(sealRoot, "Seal_" + s.id, (i + 1) * 120f, 0f, 116f, 42f, s.type == active.seal,
+                MakeChip(sealRoot, "Seal_" + s.id, (i + 1) * 121.1f, 0f, 113.1f, 42f, s.type == active.seal,
                     GameArt.Icon(GameArt.SealIconId(s.type)), unlocked ? s.nameTr : "KİLİTLİ", 14, () => SelectSeal(s.type), !unlocked);
             }
         }
 
-        void MakeChip(Transform parent, string name, float x, float y, float w, float h, bool selected, Sprite icon, string label, int fontSize, System.Action onClick, bool locked = false)
+        void MakeChip(Transform parent, string name, float x, float y, float w, float h, bool selected, Sprite icon, string label, int fontSize, System.Action onClick, bool locked = false, bool neutral = false)
         {
-            Color border = locked ? A(LockedCol, 0.7f) : selected ? Gold : A(Bronze, 0.42f);
+            Color border = neutral ? BronzeLight : locked ? LockedCol : selected ? Gold : A(Bronze, 0.42f);
             var outer = TLImg(parent, name, x, y, w, h, border, ChipSprite, true);
             var tap = outer.gameObject.AddComponent<TapButtonWidget>();
             tap.onClick = onClick;
@@ -602,11 +623,11 @@ namespace Hexwrath.UI
             if (icon != null)
             {
                 float isz = Mathf.Min(24f, ih - 14f);
-                var ic = Img("Icon", it, new Vector2(0f, 1f), new Vector2(0.5f, 0.5f), new Vector2(tx + isz * 0.5f, -ih * 0.5f), new Vector2(isz, isz), selected ? Gold : locked ? A(LockedCol, 0.8f) : A(BronzeLight, 0.95f), icon, false);
+                var ic = Img("Icon", it, new Vector2(0f, 1f), new Vector2(0.5f, 0.5f), new Vector2(tx + isz * 0.5f, -ih * 0.5f), new Vector2(isz, isz), selected ? Gold : locked ? A(UiTheme.Muted, 0.60f) : A(BronzeLight, 0.95f), icon, false);
                 ic.preserveAspect = true;
                 tx += isz + 6f;
             }
-            var t = TLText(it, "Label", tx, 0f, w - 4f - tx - 6f, ih, label, fontSize, selected ? Gold : locked ? A(LockedCol, 0.95f) : Ink, selected, TextAnchor.MiddleLeft);
+            var t = TLText(it, "Label", tx, 0f, w - 4f - tx - 6f, ih, label, fontSize, selected ? Gold : locked ? A(UiTheme.Muted, 0.55f) : Ink, selected, TextAnchor.MiddleLeft);
             Fit(t, fontSize);
         }
 

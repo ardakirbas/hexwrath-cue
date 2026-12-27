@@ -15,9 +15,10 @@ namespace Hexwrath.Spells
         float duration;
         float timer;
         Color color;
+        float alpha = 1f;
         int count = 28;
 
-        public static void Spawn(Material fxMaterial, Vector3 origin, Vector3 forward, float radius, float halfAngleDeg, Color color, float duration)
+        public static void Spawn(Material fxMaterial, Vector3 origin, Vector3 forward, float radius, float halfAngleDeg, Color color, float duration, float width = 0.12f, float alpha = 1f)
         {
             var go = new GameObject("ArcVfx");
             go.transform.position = origin;
@@ -28,7 +29,7 @@ namespace Hexwrath.Spells
             lr.useWorldSpace = false;
             lr.loop = false;
             lr.positionCount = 28;
-            lr.widthMultiplier = 0.12f;
+            lr.widthMultiplier = width;
             lr.material = fxMaterial;
             lr.startColor = color;
             lr.endColor = color;
@@ -40,6 +41,7 @@ namespace Hexwrath.Spells
             a.halfAngleDeg = halfAngleDeg;
             a.duration = Mathf.Max(0.03f, duration);
             a.color = color;
+            a.alpha = alpha;
             a.Set(radius);
         }
 
@@ -59,7 +61,7 @@ namespace Hexwrath.Spells
             float k = Mathf.Clamp01(timer / duration);
             Set(radius * Mathf.Lerp(0.7f, 1.08f, k));
             Color c = color;
-            c.a = 1f - k;
+            c.a = alpha * (1f - k);
             line.startColor = c;
             line.endColor = c;
             if (timer >= duration) Destroy(gameObject);

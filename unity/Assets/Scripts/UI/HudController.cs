@@ -174,7 +174,7 @@ namespace Hexwrath.UI
 
         void BuildMinimap(Transform root)
         {
-            var inner = UiTheme.Frame(root, "Minimap", 28f, 212f, MapPanelW, MapPanelH, false, UiTheme.A(UiTheme.Panel, 0.94f), UiTheme.A(UiTheme.Bronze, 0.7f));
+            var inner = UiTheme.Frame(root, "Minimap", 28f, 212f, MapPanelW, MapPanelH, false, UiTheme.A(UiTheme.Panel, 0.985f), UiTheme.A(UiTheme.Bronze, 0.7f));
             MinimapRoot = inner.parent.gameObject;
             minimapContent = inner;
         }
@@ -271,33 +271,37 @@ namespace Hexwrath.UI
 
             // Düğümler
             int cur = map.currentId;
-            var curRoom = map.Current;
-            var lockedColor = UiTheme.Hex("#4f485c");
+            // Byte UI incelemesi: yalnız mevcut oda altın dolgu; ziyaret edilen soluk %60; açık komşu bronz çerçeve;
+            // kilitli düğüm #a79a9d %55. İkonlar 32 px.
+            var lockedColor = UiTheme.Hex("#a79a9d");
+            var ink = UiTheme.Hex("#1b1520");
             for (int i = 0; i < n; i++)
             {
                 var r = map.rooms[i];
                 bool isCur = i == cur;
                 bool openNeighbor = false;
                 for (int s = 0; s < 4; s++) if (map.Slot(cur, (DoorSide)s) == i) openNeighbor = true;
-                Color c = isCur ? UiTheme.Gold : (r.visited ? UiTheme.A(UiTheme.Muted, 0.62f) : (openNeighbor ? UiTheme.BronzeLight : UiTheme.A(lockedColor, 0.95f)));
+                bool isOpen = openNeighbor && !r.visited;
+                Color c = isCur ? UiTheme.Gold : (r.visited ? UiTheme.A(UiTheme.Muted, 0.60f) : (isOpen ? UiTheme.BronzeLight : UiTheme.A(lockedColor, 0.55f)));
                 Vector2 p = px[i];
-                Color plate = UiTheme.A(c, 0.30f);
+                Color plate = isCur ? UiTheme.Gold : (isOpen ? UiTheme.A(UiTheme.Hex("#241c26"), 0.92f) : UiTheme.A(c, 0.30f));
                 Sprite icon = Hexwrath.Rendering.GameArt.Icon(RoomIconId(r.kind));
-                Color glyph = c;
+                Color glyph = isCur ? ink : c;
                 if (r.IsSpecial)
                 {
                     // Özel oda: ◆ plaka + tür renginde ikon + küçük ◆ nokta
                     Color kc = PedestalField.KindColor(r.kind);
                     if (!r.visited && !openNeighbor) { glyph = c; kc = c; }
                     else if (!r.visited) kc = UiTheme.A(kc, 0.8f);
+                    if (isCur) kc = ink;
                     UiTheme.C(minimapContent, "Node" + i, p.x, p.y, 44f, 44f, plate, UiTheme.DiamondSprite);
                     UiTheme.C(minimapContent, "SpecDot" + i, p.x + 16f, p.y - 15f, 11f, 11f, kc, UiTheme.DiamondSprite);
                     glyph = kc;
                 }
                 else if (r.kind == RoomKind.Boss)
                 {
-                    UiTheme.C(minimapContent, "BossRingA", p.x, p.y, 54f, 54f, UiTheme.A(UiTheme.Orange, r.visited ? 0.9f : 0.62f), UiTheme.RingSprite);
-                    UiTheme.C(minimapContent, "BossRingB", p.x, p.y, 42f, 42f, UiTheme.A(UiTheme.Orange, r.visited ? 0.95f : 0.7f), UiTheme.RingSprite);
+                    // Boss halkası: bossHigh #ff7a33 (2 px görünüm için 58 px ince halka)
+                    UiTheme.C(minimapContent, "BossRing", p.x, p.y, 58f, 58f, UiTheme.A(UiTheme.Hex("#ff7a33"), r.visited ? 0.95f : 0.82f), UiTheme.RingSprite);
                     UiTheme.C(minimapContent, "Node" + i, p.x, p.y, 42f, 42f, plate, UiTheme.DiamondSprite);
                 }
                 else if (r.kind == RoomKind.Start)
@@ -309,7 +313,7 @@ namespace Hexwrath.UI
                     UiTheme.C(minimapContent, "Node" + i, p.x, p.y, 40f, 40f, plate, UiTheme.Round(9));
                 }
                 if (icon != null)
-                    UiTheme.C(minimapContent, "Icon" + i, p.x, p.y, r.kind == RoomKind.Boss ? 34f : 30f, r.kind == RoomKind.Boss ? 34f : 30f, glyph, icon);
+                    UiTheme.C(minimapContent, "Icon" + i, p.x, p.y, r.kind == RoomKind.Boss ? 36f : 32f, r.kind == RoomKind.Boss ? 36f : 32f, glyph, icon);
                 // Mevcut oda: altın hale + halka
                 if (isCur)
                 {
@@ -492,6 +496,14 @@ namespace Hexwrath.UI
         void SetPrompt(string prompt)
         {
             if (PromptText != null && PromptText.text != prompt) PromptText.text = prompt;
+            // Byte UI incelemesi: uzun kaide metni pilden taşmasın — pil genişliği yazıya göre büyür
+            if (promptRoot != null && PromptText != null)
+            {
+                float tw = Mathf.Clamp(64f + prompt.Length * 11.6f, 200f, 1040f);
+                var prt = promptRoot.GetComponent<RectTransform>();
+                if (prt != null) prt.sizeDelta = new Vector2(tw, 46f);
+                PromptText.rectTransform.sizeDelta = new Vector2(tw - 28f, 40f);
+            }
             if (promptRoot != null)
             {
                 bool show = !string.IsNullOrEmpty(prompt);

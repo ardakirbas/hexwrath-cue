@@ -28,6 +28,8 @@ namespace Hexwrath.Gameplay
         Transform iconT;
         Vector3 iconBase;
         float phase;
+        GreyboxPalette pal;
+        GameObject chosenRing;
 
         public void Init(int idx, string titleText, string descText, int price, string iconId, Color color, bool exit, GreyboxPalette palette)
         {
@@ -43,14 +45,16 @@ namespace Hexwrath.Gameplay
 
         void Build(GreyboxPalette p, string iconId, Color color)
         {
+            pal = p;
             // Taş gövde (alçak silindir)
             var baseGo = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             baseGo.name = "PedestalBase";
             baseGo.transform.SetParent(transform, false);
             baseGo.transform.localPosition = new Vector3(0f, 0.42f, 0f);
             baseGo.transform.localScale = new Vector3(0.80f, 0.42f, 0.80f);
+            // Byte UI incelemesi: gövde mor-pembe tonlanmasın — panel2 #1b1520 mat taş
             var bmr = baseGo.GetComponent<MeshRenderer>();
-            if (bmr != null && p != null) bmr.sharedMaterial = p.pillar;
+            if (bmr != null) bmr.sharedMaterial = StoneMaterial(p, UiTheme.Hex("#1b1520"), 0f, 0.22f);
             // Bronz kapak
             var cap = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             cap.name = "PedestalCap";
@@ -58,7 +62,7 @@ namespace Hexwrath.Gameplay
             cap.transform.localPosition = new Vector3(0f, 0.88f, 0f);
             cap.transform.localScale = new Vector3(0.70f, 0.06f, 0.70f);
             var cmr = cap.GetComponent<MeshRenderer>();
-            if (cmr != null && p != null) cmr.sharedMaterial = p.trim;
+            if (cmr != null) cmr.sharedMaterial = StoneMaterial(p, UiTheme.Hex("#2c2024"), 0.55f, 0.38f);
             // Rün halkası (parlayan ince disk)
             var ring = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             ring.name = "PedestalRune";
@@ -104,6 +108,62 @@ namespace Hexwrath.Gameplay
             glowLight.intensity = 1.5f;
             glowLight.range = 4.2f;
             glowLight.shadows = LightShadows.None;
+        }
+
+        /// <summary>Seçilen kaide açık kalır ve zeminde 0,9 m yarıçaplı altın halka belirir (Byte UI incelemesi).</summary>
+        public void MarkChosen()
+        {
+            available = false;
+            if (iconMat != null) iconMat.color = tint;
+            if (runeMat != null) runeMat.SetColor("_EmissionColor", tint * 0.85f);
+            if (glowLight != null) { glowLight.color = tint; glowLight.intensity = 1.9f; }
+            if (chosenRing == null)
+            {
+                chosenRing = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                chosenRing.name = "ChosenRing";
+                chosenRing.transform.SetParent(transform, false);
+                chosenRing.transform.localPosition = new Vector3(0f, 0.024f, 0f);
+                chosenRing.transform.localScale = new Vector3(1.8f, 0.008f, 1.8f); // 0,9 m yarıçap
+                var rc = chosenRing.GetComponent<Collider>();
+                if (rc != null) Destroy(rc);
+                var rmr = chosenRing.GetComponent<MeshRenderer>();
+                if (rmr != null)
+                {
+                    rmr.sharedMaterial = EmissiveMaterial(pal, UiTheme.Gold, 0.9f);
+                    rmr.shadowCastingMode = ShadowCastingMode.Off;
+                    rmr.receiveShadows = false;
+                }
+                // İç koyu disk: dolu daire değil, ince altın halka görünsün
+                var inner = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                inner.name = "ChosenRingInner";
+                inner.transform.SetParent(chosenRing.transform, false);
+                inner.transform.localPosition = new Vector3(0f, 0.9f, 0f);
+                inner.transform.localScale = new Vector3(0.88f, 0.6f, 0.88f);
+                var ic = inner.GetComponent<Collider>();
+                if (ic != null) Destroy(ic);
+                var imr = inner.GetComponent<MeshRenderer>();
+                if (imr != null)
+                {
+                    var im = StoneMaterial(pal, UiTheme.Hex("#1b1520"), 0f, 0.22f);
+                    if (im != null) imr.sharedMaterial = im;
+                    imr.shadowCastingMode = ShadowCastingMode.Off;
+                    imr.receiveShadows = false;
+                }
+            }
+        }
+
+        static Material StoneMaterial(GreyboxPalette p, Color c, float metallic, float smoothness)
+        {
+            Material src = p != null ? (p.stone != null ? p.stone : p.pillar) : null;
+            if (src == null) return null;
+            var m = new Material(src);
+            m.color = c;
+            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c);
+            if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", smoothness);
+            if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", metallic);
+            if (m.HasProperty("_EmissionColor")) m.SetColor("_EmissionColor", Color.black);
+            m.DisableKeyword("_EMISSION");
+            return m;
         }
 
         /// <summary>Seçildikten sonra kalan kaideler söner: ikon soluklaşır, ışık kısılır.</summary>
@@ -174,10 +234,10 @@ namespace Hexwrath.Gameplay
             switch (kind)
             {
                 case RoomKind.Altar: return UiTheme.Gold;
-                case RoomKind.Deal: return UiTheme.Orange;
+                case RoomKind.Deal: return UiTheme.Hex("#ff7f3f");
                 case RoomKind.Forge: return UiTheme.Ember;
                 case RoomKind.Secret: return UiTheme.Cyan;
-                case RoomKind.Boss: return UiTheme.Red;
+                case RoomKind.Boss: return UiTheme.Gold;
                 case RoomKind.Start: return UiTheme.Muted;
                 default: return new Color(1f, 0.72f, 0.45f);
             }

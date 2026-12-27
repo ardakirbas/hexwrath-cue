@@ -80,6 +80,29 @@ namespace Hexwrath.Enemies
                 return;
             }
             if (hidden || camTransform == null) return;
+            // Ekranın üst bölgesi başlıkla çakışmasın: çubuk üst %14'lük şeride girecekse
+            // dünya uzayında aşağı kaydır (billboard kameraya paralel kalır).
+            var cam = camTransform.GetComponent<Camera>();
+            if (cam != null)
+            {
+                Vector3 vp = cam.WorldToViewportPoint(worldPos);
+                if (vp.z > 0.01f)
+                {
+                    const float maxVpY = 0.86f;
+                    if (vp.y > maxVpY)
+                    {
+                        float d0 = Vector3.Distance(worldPos, camTransform.position);
+                        float halfH = d0 * Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad);
+                        worldPos -= camTransform.up * ((vp.y - maxVpY) * 2f * halfH);
+                    }
+                    if (vp.x < -0.02f || vp.x > 1.02f || vp.y < 0.0f)
+                    {
+                        if (fill != null && fill.parent.gameObject.activeSelf) fill.parent.gameObject.SetActive(false);
+                        return;
+                    }
+                    if (fill != null && !fill.parent.gameObject.activeSelf) fill.parent.gameObject.SetActive(true);
+                }
+            }
             transform.position = worldPos;
             transform.rotation = camTransform.rotation;
             // Yakınlaşınca çubuğu küçült (kamerayı kapatmasın); çok yakında tamamen gizle
