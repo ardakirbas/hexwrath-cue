@@ -7,6 +7,7 @@ import {
   SPELL_SEALS,
   SPELL_SEAL_MAP,
   VERTICAL_SLICE_ESSENCES,
+  LOCKED_ESSENCE_POOL,
   canPairEssences,
   getExceptionPair,
   getExceptionPartner,
@@ -14,7 +15,7 @@ import {
   type CraftedSpell,
   type EssenceId,
 } from './game/data';
-import { HexwrathEngine, type FloatingTextEvent, type HudSnapshot, type RewardOption } from './game/engine';
+import { HexwrathEngine, type FloatingTextEvent, type ForgeOffer, type HudSnapshot, type RewardOption } from './game/engine';
 
 const root = document.getElementById('game-root')!;
 const floatLayer = document.getElementById('float-layer')!;
@@ -22,8 +23,23 @@ const titleScreen = document.getElementById('title-screen')!;
 const gameoverScreen = document.getElementById('gameover-screen')!;
 const rewardModal = document.getElementById('reward-modal')!;
 const rewardCards = document.getElementById('reward-cards')!;
+const rewardEyebrow = document.getElementById('reward-eyebrow')!;
+const rewardTitle = document.getElementById('reward-title')!;
+const forgeModal = document.getElementById('forge-modal')!;
+const forgeEmbers = document.getElementById('forge-embers')!;
+const forgeOffers = document.getElementById('forge-offers')!;
+const btnCloseForge = document.getElementById('btn-close-forge')!;
 const hud = document.getElementById('hud')!;
 const craftModal = document.getElementById('craft-modal')!;
+const fadeOverlay = document.getElementById('fade-overlay')!;
+const floorName = document.getElementById('floor-name')!;
+const emberCount = document.getElementById('ember-count')!;
+const bossBar = document.getElementById('boss-bar')!;
+const bossName = document.getElementById('boss-name')!;
+const bossState = document.getElementById('boss-state')!;
+const bossFill = document.getElementById('boss-fill')!;
+const bossArmorFill = document.getElementById('boss-armor-fill')!;
+const doorPrompt = document.getElementById('door-prompt')!;
 
 const btnPlay = document.getElementById('btn-play')!;
 const btnResume = document.getElementById('btn-resume')!;
@@ -62,6 +78,9 @@ const sealPicker = document.getElementById('seal-picker')!;
 let editingHand: 'left' | 'right' = 'right';
 let gameStarted = false;
 let lastRewardRef: RewardOption[] | null = null;
+let lastForgeRef: ForgeOffer[] | null = null;
+let lastForgeEmbers = -1;
+let lastFade = -1;
 
 function spawnFloatText(evt: FloatingTextEvent): void {
   const el = document.createElement('div');
@@ -74,18 +93,28 @@ function spawnFloatText(evt: FloatingTextEvent): void {
   window.setTimeout(() => el.remove(), 750);
 }
 
-function renderRewards(choices: RewardOption[] | null): void {
+function renderRewards(choices: RewardOption[] | null, eyebrow: string, title: string): void {
   if (choices === lastRewardRef) return;
   lastRewardRef = choices;
   if (!choices) {
     rewardModal.classList.add('hidden');
     return;
   }
+  if (eyebrow) rewardEyebrow.textContent = eyebrow;
+  if (title) rewardTitle.textContent = title;
+  rewardCards.className = choices.length >= 4 ? 'reward-grid four' : 'reward-grid';
   rewardCards.innerHTML = '';
   for (const r of choices) {
     const card = document.createElement('button');
     card.className = 'reward-card';
     card.style.borderColor = r.accent;
+    if (r.tag) {
+      const tag = document.createElement('em');
+      tag.className = 'tag';
+      tag.textContent = r.tag;
+      tag.style.color = r.accent;
+      card.appendChild(tag);
+    }
     const t = document.createElement('strong');
     t.textContent = r.title;
     t.style.color = r.accent;
@@ -100,17 +129,69 @@ function renderRewards(choices: RewardOption[] | null): void {
   rewardModal.classList.remove('hidden');
 }
 
+function renderForge(open: boolean, offers: ForgeOffer[] | null, embers: number): void {
+  if (!open || !offers) {
+    if (lastForgeRef !== null) {
+      lastForgeRef = null;
+      lastForgeEmbers = -1;
+      forgeModal.classList.add('hidden');
+    }
+    return;
+  }
+  if (offers === lastForgeRef && embers === lastForgeEmbers) return;
+  lastForgeRef = offers;
+  lastForgeEmbers = embers;
+  forgeEmbers.textContent = String(embers);
+  forgeOffers.innerHTML = '';
+  for (const o of offers) {
+    const card = document.createElement('button');
+    card.className = `reward-card forge-card ${o.affordable ? '' : 'poor'}`;
+    card.style.borderColor = o.affordable ? o.accent : 'rgba(158,149,173,0.3)';
+    const t = document.createElement('strong');
+    t.textContent = o.title;
+    t.style.color = o.affordable ? o.accent : '#6f6780';
+    const d = document.createElement('span');
+    d.textContent = o.desc;
+    const c = document.createElement('em');
+    c.className = 'tag forge-cost';
+    c.textContent = `◆ ${o.cost} KOR`;
+    c.style.color = o.affordable ? '#ffd97d' : '#7d7488';
+    card.append(t, d, c);
+    card.addEventListener('click', () => {
+      engine.buyForgeOffer(o.id);
+    });
+    forgeOffers.appendChild(card);
+  }
+  forgeModal.classList.remove('hidden');
+}
+
 const engine = new HexwrathEngine(
   root,
   (snap: HudSnapshot) => {
     hpText.textContent = `${snap.hp} / ${snap.maxHp}`;
     hpFill.style.width = `${Math.max(0, Math.min(100, (snap.hp / snap.maxHp) * 100))}%`;
-    stageText.textContent =
-      snap.loopCount > 0
-        ? `DÖNGÜ ${snap.loopCount} · F${snap.floor} R${snap.room}`
-        : `FLOOR ${snap.floor} · ROOM ${snap.room}`;
+    stageText.textContent = `${snap.roomIndex}/${snap.roomCount} · ${snap.roomLabel}`;
+    floorName.textContent = snap.loopCount > 0 ? `DÖNGÜ ${snap.loopCount} · ${snap.floorName}` : snap.floorName;
+    emberCount.textContent = String(snap.embers);
     enemyCount.textContent = `${snap.enemiesAlive} DÜŞMAN`;
     bannerText.textContent = snap.bannerText;
+    bannerText.style.opacity = snap.bannerText ? '1' : '0';
+    doorPrompt.textContent = snap.doorPrompt;
+    doorPrompt.classList.toggle('hidden', !snap.doorPrompt);
+    if (Math.abs(snap.fade - lastFade) > 0.004 || (snap.fade === 0 && lastFade !== 0) || (snap.fade === 1 && lastFade !== 1)) {
+      lastFade = snap.fade;
+      fadeOverlay.style.opacity = String(snap.fade);
+    }
+    if (snap.boss) {
+      bossBar.classList.remove('hidden');
+      bossName.textContent = snap.boss.name;
+      bossState.textContent = snap.boss.enraged ? 'ÖFKELİ' : snap.boss.armorRatio > 0.02 ? 'ZIRHLI' : 'ÇIPLAK';
+      bossState.classList.toggle('enraged', snap.boss.enraged);
+      bossFill.style.width = `${Math.max(0, Math.min(100, snap.boss.hpRatio * 100))}%`;
+      bossArmorFill.style.width = `${Math.max(0, Math.min(100, snap.boss.armorRatio * 100))}%`;
+    } else {
+      bossBar.classList.add('hidden');
+    }
     damageFlash.style.opacity = String(snap.damageFlash * 0.8);
     hitMarker.style.opacity = String(snap.hitMarker);
 
@@ -130,10 +211,12 @@ const engine = new HexwrathEngine(
     grabBtn.classList.toggle('hidden', !snap.canGrab && !snap.isHolding);
     grabLabel.textContent = snap.isHolding ? 'FIRLAT' : 'KAP';
 
-    renderRewards(snap.rewardChoices);
+    renderRewards(snap.rewardChoices, snap.rewardEyebrow, snap.rewardTitle);
+    renderForge(snap.forgeOpen, snap.forgeOffers, snap.forgeEmbers);
 
     if (snap.gameOver && gameoverScreen.classList.contains('hidden')) {
-      gameoverStats.textContent = `Floor ${snap.floor} · Room ${snap.room} · ${snap.kills} düşman devrildi.`;
+      const loopPrefix = snap.loopCount > 0 ? `Döngü ${snap.loopCount} · ` : '';
+      gameoverStats.textContent = `${loopPrefix}${snap.floorName} · Oda ${snap.roomIndex}/${snap.roomCount} · ${snap.kills} düşman devrildi · ${snap.embers} Kor.`;
       gameoverScreen.classList.remove('hidden');
     }
   },
@@ -164,7 +247,7 @@ btnRetry.addEventListener('click', () => {
 });
 
 function openCraft(): void {
-  if (!gameStarted || !rewardModal.classList.contains('hidden')) return;
+  if (!gameStarted || !rewardModal.classList.contains('hidden') || !forgeModal.classList.contains('hidden')) return;
   engine.setPaused(true);
   craftModal.classList.remove('hidden');
   renderCraftUI();
@@ -172,8 +255,14 @@ function openCraft(): void {
 
 function closeCraft(): void {
   craftModal.classList.add('hidden');
-  engine.setPaused(false);
+  if (rewardModal.classList.contains('hidden') && forgeModal.classList.contains('hidden')) {
+    engine.setPaused(false);
+  }
 }
+
+btnCloseForge.addEventListener('click', () => {
+  engine.closeForge();
+});
 
 btnOpenCraft.addEventListener('click', openCraft);
 btnCloseCraft.addEventListener('click', closeCraft);
@@ -233,14 +322,15 @@ function renderCraftUI(): void {
     const ang = (ess.index / 12) * Math.PI * 2 - Math.PI / 2;
     const nx = cx + Math.cos(ang) * r;
     const ny = cy + Math.sin(ang) * r;
-    const allowed = canPairEssences(ess.id, otherSpell.essence, save.wheelBroken);
+    const unlocked = save.unlockedEssences.includes(ess.id);
+    const allowed = unlocked && canPairEssences(ess.id, otherSpell.essence, save.wheelBroken);
     const isActive = ess.id === activeSpell.essence;
-    const isExc = getExceptionPair(ess.id, otherSpell.essence) !== null;
+    const isExc = unlocked && getExceptionPair(ess.id, otherSpell.essence) !== null;
 
-    const stroke = isActive ? '#ffd97d' : isExc ? '#ff6429' : allowed && ess.verticalSlice ? ess.color : '#3a3446';
-    const fill = isActive ? ess.color : ess.verticalSlice && allowed ? 'rgba(22,19,30,0.96)' : 'rgba(14,12,20,0.72)';
-    const textFill = isActive ? '#0b0a10' : ess.verticalSlice && allowed ? '#ece7f2' : '#655c75';
-    const nodeR = isActive ? 20 : ess.verticalSlice ? 17 : 12;
+    const stroke = isActive ? '#ffd97d' : isExc ? '#ff6429' : allowed ? ess.color : unlocked ? '#5a5168' : '#2c2836';
+    const fill = isActive ? ess.color : allowed ? 'rgba(22,19,30,0.96)' : 'rgba(14,12,20,0.72)';
+    const textFill = isActive ? '#0b0a10' : allowed ? '#ece7f2' : unlocked ? '#8a8098' : '#4a4356';
+    const nodeR = isActive ? 20 : unlocked ? 17 : 12;
 
     svgParts.push(`<circle cx="${nx}" cy="${ny}" r="${nodeR}" fill="${fill}" stroke="${stroke}" stroke-width="${isActive ? 3 : 1.6}" />`);
     svgParts.push(
@@ -252,15 +342,21 @@ function renderCraftUI(): void {
   wheelSvg.innerHTML = svgParts.join('');
 
   essencePicker.innerHTML = '';
-  for (const essId of VERTICAL_SLICE_ESSENCES) {
+  const pickerEssences = [...VERTICAL_SLICE_ESSENCES, ...LOCKED_ESSENCE_POOL];
+  for (const essId of pickerEssences) {
     const ess = ESSENCE_MAP[essId];
-    const allowed = canPairEssences(essId, otherSpell.essence, save.wheelBroken);
-    const isExc = getExceptionPair(essId, otherSpell.essence) !== null;
+    const unlocked = save.unlockedEssences.includes(essId);
+    const allowed = unlocked && canPairEssences(essId, otherSpell.essence, save.wheelBroken);
+    const isExc = unlocked && getExceptionPair(essId, otherSpell.essence) !== null;
     const btn = document.createElement('button');
-    btn.className = `chip ${activeSpell.essence === essId ? 'selected' : ''} ${!allowed ? 'locked' : ''} ${isExc ? 'exception' : ''}`;
-    btn.textContent = isExc ? `${ess.nameTr} ⚡` : ess.nameTr;
-    btn.style.borderColor = activeSpell.essence === essId ? '#ffd97d' : ess.color;
+    btn.className = `chip ${activeSpell.essence === essId ? 'selected' : ''} ${!allowed ? 'locked' : ''} ${isExc ? 'exception' : ''} ${unlocked ? '' : 'sealed'}`;
+    btn.textContent = unlocked ? (isExc ? `${ess.nameTr} ⚡` : ess.nameTr) : `🔒 ${ess.nameTr}`;
+    btn.style.borderColor = activeSpell.essence === essId ? '#ffd97d' : unlocked ? ess.color : 'rgba(120,110,140,0.35)';
     btn.addEventListener('click', () => {
+      if (!unlocked) {
+        craftStatus.textContent = `🔒 ${ess.nameTr} özü kilitli — bir Sunak odasında aç.`;
+        return;
+      }
       const res = engine.tryEquipSpell(editingHand, { ...activeSpell, essence: essId as EssenceId });
       if (!res.ok && res.reason) {
         craftStatus.textContent = `✕ ${res.reason}`;
@@ -416,7 +512,7 @@ window.addEventListener('keydown', (e) => {
     else closeCraft();
     return;
   }
-  if (!gameStarted || !craftModal.classList.contains('hidden') || !rewardModal.classList.contains('hidden')) return;
+  if (!gameStarted || !craftModal.classList.contains('hidden') || !rewardModal.classList.contains('hidden') || !forgeModal.classList.contains('hidden')) return;
 
   keys.add(e.code);
   syncKeyboardMove();
@@ -438,3 +534,6 @@ window.addEventListener('keyup', (e) => {
 });
 
 void engine.init();
+
+// Test / debug köprüsü (geliştirme amaçlı)
+(window as unknown as { __hexwrathEngine: HexwrathEngine }).__hexwrathEngine = engine;

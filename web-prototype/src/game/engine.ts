@@ -3,23 +3,50 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import {
   ESSENCE_MAP,
   SPELL_FORM_MAP,
+  SPELL_FORMS,
+  SPELL_SEAL_MAP,
+  SPELL_SEALS,
   canPairEssences,
   createDefaultSave,
+  formBoonCooldownMult,
+  formBoonPower,
   loadRunSave,
   saveRunSave,
   clearRunSave,
+  sealBoonPower,
+  LOCKED_ESSENCE_POOL,
   type CraftedSpell,
+  type EssenceId,
   type RunSaveData,
+  type SpellFormId,
+  type SpellSealId,
 } from './data';
 import { buildArena, type ArenaContext, type ThrowableProp } from './arena';
 import {
   applyKnockbackToRagdoll,
   createRagdollEnemy,
+  damageWardenArmor,
   disposeRagdollEnemy,
+  getWardenArmorRatio,
   syncRagdollVisuals,
   type RagdollEnemy,
 } from './ragdoll';
+import {
+  ROOM_KINDS,
+  buildFloorPlan,
+  formBoonDesc,
+  getFloorName,
+  getFloorTheme,
+  getLoopCount,
+  hashSeed,
+  mulberry32,
+  sealBoonDesc,
+  type FloorTheme,
+  type RoomKind,
+} from './rooms';
 import { SoundEngine } from './sound';
+
+const r2 = (n: number) => Number(n.toFixed(2));
 
 export interface FloatingTextEvent {
   x: number;
@@ -34,7 +61,24 @@ export interface RewardOption {
   title: string;
   desc: string;
   accent: string;
+  tag?: string;
   apply: () => void;
+}
+
+export interface ForgeOffer {
+  id: string;
+  title: string;
+  desc: string;
+  cost: number;
+  accent: string;
+  affordable: boolean;
+}
+
+export interface BossHud {
+  name: string;
+  hpRatio: number;
+  armorRatio: number;
+  enraged: boolean;
 }
 
 export interface HudSnapshot {
@@ -59,6 +103,21 @@ export interface HudSnapshot {
   leftHand: CraftedSpell;
   rightHand: CraftedSpell;
   wheelBroken: boolean;
+  floorName: string;
+  roomKind: RoomKind;
+  roomLabel: string;
+  roomIndex: number;
+  roomCount: number;
+  embers: number;
+  gateOpen: boolean;
+  doorPrompt: string;
+  fade: number;
+  rewardEyebrow: string;
+  rewardTitle: string;
+  forgeOpen: boolean;
+  forgeOffers: ForgeOffer[] | null;
+  forgeEmbers: number;
+  boss: BossHud | null;
 }
 
 interface Projectile {
@@ -79,6 +138,10 @@ interface EnemyOrb {
   vel: THREE.Vector3;
   life: number;
   reflected: boolean;
+  radius: number;
+  damage: number;
+  reflectDmg: number;
+  color: number;
 }
 
 interface TotemEntity {
@@ -191,6 +254,30 @@ export class HexwrathEngine {
   private lastTime = 0;
   private hudThrottle = 0;
 
+  // Oda-floor durumu
+  private floorTheme: FloorTheme = getFloorTheme(1);
+  private roomPlan: RoomKind[] = ['combat', 'altar', 'secret', 'boss'];
+  private roomKind: RoomKind = 'combat';
+  private roomHadEnemies = false;
+  private roomPropGroup = new THREE.Group();
+  private roomPropPos: THREE.Vector3 | null = null;
+  private roomPropLight: THREE.PointLight | null = null;
+  private roomPropBaseLight = 0;
+  private roomPropSpinner: THREE.Object3D | null = null;
+  private roomPropSpinBaseY = 0;
+  private gateOpen = false;
+  private transitionPhase: 'none' | 'out' | 'in' = 'none';
+  private transitionTimer = 0;
+  private fadeAlpha = 0;
+  private rewardEyebrow = 'ODA TEMİZLENDİ';
+  private rewardTitle = 'SUNAK SEÇİMİ';
+  private forgeOpen = false;
+  private forgeOffers: ForgeOffer[] | null = null;
+  private warden: RagdollEnemy | null = null;
+  private bossTelegraph: THREE.Mesh | null = null;
+  private playerKnockTimer = 0;
+  private elapsed = 0;
+
   private sharedParticleGeo = new THREE.BoxGeometry(0.14, 0.14, 0.14);
   private sharedRingGeo = new THREE.RingGeometry(0.62, 1.0, 28);
 
@@ -231,6 +318,8 @@ export class HexwrathEngine {
 
     this.world = new RAPIER.World({ x: 0, y: -19.5, z: 0 });
     this.arena = buildArena(this.scene, RAPIER, this.world);
+    this.scene.add(this.roomPropGroup);
+    this.arena.applyTheme(this.floorTheme);
 
     window.addEventListener('resize', this.handleResize);
     this.lastTime = performance.now();
@@ -308,8 +397,8 @@ export class HexwrathEngine {
     this.sound.unlock();
     clearRunSave();
     this.save = createDefaultSave();
+    this.save.floorSeed = Math.floor(Math.random() * 0x7fffffff);
     this.beginRunState();
-    this.showBanner(`FLOOR ${this.save.floor} · ROOM ${this.save.room}`, 2.1);
   }
 
   resumeRun(): boolean {
@@ -321,25 +410,25 @@ export class HexwrathEngine {
     }
     this.save = saved;
     this.beginRunState();
-    this.showBanner(`DEVAM · FLOOR ${this.save.floor} ROOM ${this.save.room}`, 2.1);
+    const cnt = this.roomPlan.length;
+    this.showBanner(`DEVAM · ${getFloorName(this.save.floor)} · ${this.save.room}/${cnt} · ${ROOM_KINDS[this.roomKind].label}`, 2.4);
     return true;
   }
 
   private beginRunState(): void {
-    this.clearCombatEntities();
-    this.playerPos.set(0, 1.72, 9.5);
-    this.playerVel.set(0, 0, 0);
-    this.yaw = 0;
-    this.pitch = 0;
-    this.heldProp = null;
-    this.rewardChoices = null;
-    this.gameOver = false;
-    this.paused = false;
     this.running = true;
-    this.roomClearDelay = 0;
+    this.paused = false;
+    this.gameOver = false;
+    this.rewardChoices = null;
+    this.forgeOpen = false;
+    this.forgeOffers = null;
+    this.transitionPhase = 'none';
+    this.fadeAlpha = 0;
+    this.playerKnockTimer = 0;
+    this.bannerText = '';
+    this.bannerTimer = 0;
     this.syncHandColors();
-    this.spawnRoomEnemies();
-    saveRunSave(this.save);
+    this.enterRoom(this.save.roomCleared);
   }
 
   setPaused(paused: boolean): void {
@@ -355,12 +444,52 @@ export class HexwrathEngine {
     const found = this.rewardChoices.find((r) => r.id === id);
     if (!found) return;
     found.apply();
+    if (this.roomKind === 'secret') this.save.embers += 15;
     this.rewardChoices = null;
     this.paused = false;
-    this.advanceToNextRoom();
+    this.sound.playEmber();
+    this.markRoomCleared();
+  }
+
+  closeForge(): void {
+    if (!this.forgeOpen) return;
+    this.forgeOpen = false;
+    this.forgeOffers = null;
+    this.paused = false;
+    if (!this.save.roomCleared) this.markRoomCleared();
+  }
+
+  buyForgeOffer(id: string): boolean {
+    if (!this.forgeOpen || !this.forgeOffers) return false;
+    const offer = this.forgeOffers.find((o) => o.id === id);
+    if (!offer || this.save.embers < offer.cost) return false;
+    this.save.embers -= offer.cost;
+    const formIds = SPELL_FORMS.map((f) => f.id);
+    const sealIds = SPELL_SEALS.map((s) => s.id);
+    if (id === 'forge-form') {
+      const fId = formIds[Math.floor(Math.random() * formIds.length)];
+      this.save.formBoons[fId] = (this.save.formBoons[fId] ?? 0) + 1;
+    } else if (id === 'forge-seal') {
+      const sId = sealIds[Math.floor(Math.random() * sealIds.length)];
+      this.save.sealBoons[sId] = (this.save.sealBoons[sId] ?? 0) + 1;
+    } else if (id === 'forge-heal') {
+      this.save.hp = Math.min(this.save.maxHp, this.save.hp + 35);
+    } else if (id === 'forge-dmg') {
+      this.save.damageMult = r2(this.save.damageMult + 0.1);
+    }
+    this.sound.playEmber();
+    this.forgeOffers = this.buildForgeOffers();
+    saveRunSave(this.save);
+    return true;
   }
 
   tryEquipSpell(hand: 'left' | 'right', next: CraftedSpell): { ok: boolean; reason?: string } {
+    if (!this.save.unlockedEssences.includes(next.essence)) {
+      return {
+        ok: false,
+        reason: `${ESSENCE_MAP[next.essence].nameTr} özü henüz kilitli — Sunakta aç!`,
+      };
+    }
     const other = hand === 'left' ? this.save.rightHand : this.save.leftHand;
     if (!canPairEssences(next.essence, other.essence, this.save.wheelBroken)) {
       return {
@@ -465,7 +594,7 @@ export class HexwrathEngine {
 
     const spell = hand === 'left' ? this.save.leftHand : this.save.rightHand;
     const form = SPELL_FORM_MAP[spell.form];
-    const cd = spell.seal === 'heavyMass' ? form.cooldown * 1.15 : form.cooldown;
+    const cd = form.cooldown * this.formCdMult(form.id) * (spell.seal === 'heavyMass' ? 1.15 : 1);
 
     if (hand === 'left') {
       this.leftCd = cd;
@@ -533,7 +662,7 @@ export class HexwrathEngine {
       radius,
       spell: { ...spell },
       life: 2.6,
-      bouncesLeft: spell.seal === 'ricochet' ? 3 : 0,
+      bouncesLeft: spell.seal === 'ricochet' ? 3 + (this.save.sealBoons['ricochet'] ?? 0) : 0,
       canSplit,
       hitEnemyIds: new Set(),
     });
@@ -599,12 +728,13 @@ export class HexwrathEngine {
       if (n.dot(dir) < minDot) continue;
 
       hitAny = true;
-      const speed = form.baseForce * this.save.forceMult * (isHeavy ? 1.35 : 1.0);
+      const sp = this.sealPower('heavyMass');
+      const speed = form.baseForce * this.save.forceMult * (isHeavy ? 1.35 * sp : 1.0);
       const pushDir = spell.seal === 'gravityPull' ? n.multiplyScalar(-1) : n;
       this.applySpellHit(
         enemy,
         spell,
-        form.baseDamage * this.save.damageMult * (isHeavy ? 1.3 : 1),
+        form.baseDamage * this.save.damageMult * this.formPower(form.id) * (isHeavy ? 1.3 * sp : 1),
         pushDir,
         speed
       );
@@ -641,12 +771,13 @@ export class HexwrathEngine {
       hitAny = true;
       const pushDir = delta.normalize();
       if (isPull) pushDir.multiplyScalar(-1);
+      const swSp = this.sealPower('heavyMass');
       this.applySpellHit(
         enemy,
         spell,
-        24 * this.save.damageMult * (isHeavy ? 1.25 : 1),
+        24 * this.save.damageMult * this.formPower('shockwave') * (isHeavy ? 1.25 * swSp : 1),
         pushDir,
-        (isHeavy ? 16.5 : 12.5) * this.save.forceMult
+        (isHeavy ? 16.5 * swSp : 12.5) * this.save.forceMult
       );
     }
 
@@ -718,26 +849,34 @@ export class HexwrathEngine {
     }
 
     const dmg = Math.round(damage);
-    enemy.hp -= dmg;
-    enemy.stunTimer = Math.max(enemy.stunTimer, spell.essence === 'frost' ? 1.85 : 1.0);
-    enemy.windupTimer = 0;
+    const isWarden = enemy.archetype === 'warden';
+    this.dealDamageToEnemy(enemy, dmg, hitPos);
+    const stunAmt = isWarden
+      ? (spell.essence === 'frost' ? 1.0 : enemy.enraged ? 0.55 : 0.12)
+      : (spell.essence === 'frost' ? 1.85 : 1.0);
+    enemy.stunTimer = Math.max(enemy.stunTimer, stunAmt);
+    if (!isWarden) enemy.windupTimer = 0;
     this.hitMarker = 1;
 
     this.emitFloatText(hitPos.clone().add(new THREE.Vector3(0, 0.9, 0)), `${dmg}`, essDef.color, dmg >= 40);
     applyKnockbackToRagdoll(enemy, dir, knockbackSpeed, spell.seal === 'heavyMass' ? 4.4 : 2.8, spell.seal === 'heavyMass' ? 3.2 : 1.6);
     this.spawnParticles(hitPos, essDef.emissive, 10, 7.5);
 
-    // Link Chain seal jumps to a nearby enemy!
+    // Link Chain seal jumps to nearby enemies (1 + seviye hedef)!
     if (allowChain && spell.seal === 'linkChain') {
+      const maxTargets = 1 + (this.save.sealBoons['linkChain'] ?? 0);
+      const cands: { other: RagdollEnemy; pos: THREE.Vector3; d: number }[] = [];
       for (const other of this.enemies) {
         if (other.dead || other.id === enemy.id) continue;
         const ot = other.torso.body.translation();
         const oPos = new THREE.Vector3(ot.x, ot.y, ot.z);
-        if (oPos.distanceTo(hitPos) < 7.5) {
-          this.spawnBeam(hitPos, oPos, essDef.emissive);
-          this.applySpellHit(other, spell, damage * 0.65, oPos.clone().sub(hitPos).normalize(), knockbackSpeed * 0.7, false);
-          break;
-        }
+        const d = oPos.distanceTo(hitPos);
+        if (d < 7.5) cands.push({ other, pos: oPos, d });
+      }
+      cands.sort((a, b) => a.d - b.d);
+      for (const c of cands.slice(0, maxTargets)) {
+        this.spawnBeam(hitPos, c.pos, essDef.emissive);
+        this.applySpellHit(c.other, spell, damage * 0.65, c.pos.clone().sub(hitPos).normalize(), knockbackSpeed * 0.7, false);
       }
     }
 
@@ -766,7 +905,7 @@ export class HexwrathEngine {
       const dVec = new THREE.Vector3(ot.x - center.x, 0, ot.z - center.z);
       if (dVec.length() > 8.5) continue;
       const out = dVec.length() > 0.05 ? dVec.normalize() : new THREE.Vector3(1, 0, 0);
-      other.hp -= 55;
+      this.dealDamageToEnemy(other, 55, new THREE.Vector3(ot.x, ot.y, ot.z));
       other.stunTimer = 2.1;
       applyKnockbackToRagdoll(other, out, 18.5, 4.8, 3.6);
       if (other.hp <= 0 && !other.dead) this.killEnemy(other);
@@ -790,7 +929,7 @@ export class HexwrathEngine {
       const dVec = new THREE.Vector3(center.x - ot.x, 0, center.z - ot.z);
       if (dVec.length() > 9.5) continue;
       const pull = dVec.length() > 0.05 ? dVec.normalize() : new THREE.Vector3(0, 0, 1);
-      other.hp -= 52;
+      this.dealDamageToEnemy(other, 52, new THREE.Vector3(ot.x, ot.y, ot.z));
       other.stunTimer = 2.0;
       applyKnockbackToRagdoll(other, pull, 15.0, 3.6, 2.8);
       if (other.hp <= 0 && !other.dead) this.killEnemy(other);
@@ -798,79 +937,884 @@ export class HexwrathEngine {
   }
 
   private killEnemy(enemy: RagdollEnemy): void {
+    if (enemy.dead) return;
     enemy.dead = true;
-    enemy.deadTimer = 3.6;
     this.save.kills += 1;
     const t = enemy.torso.body.translation();
-    this.spawnParticles(new THREE.Vector3(t.x, t.y, t.z), 0xff4500, 12, 6.5);
+    const pos = new THREE.Vector3(t.x, t.y, t.z);
+    if (enemy.archetype === 'warden') {
+      enemy.deadTimer = 4.6;
+      this.save.embers += 25;
+      this.warden = null;
+      if (this.bossTelegraph) this.bossTelegraph.visible = false;
+      this.sound.playBossSlam(1.5);
+      this.showBanner(`${this.floorTheme.wardenName} DEVRİLDİ!`, 2.2);
+      this.spawnParticles(pos, 0xffd97d, 26, 11);
+      this.spawnRing(new THREE.Vector3(t.x, 0.15, t.z), 0xffd97d, 9, 0.55);
+      this.shakeIntensity = Math.max(this.shakeIntensity, 0.6);
+      this.hitstopTimer = Math.max(this.hitstopTimer, 0.12);
+      return;
+    }
+    enemy.deadTimer = 3.6;
+    this.save.embers += 3;
+    this.spawnParticles(pos, 0xff4500, 12, 6.5);
   }
 
-  private spawnRoomEnemies(): void {
+  // ───────────────────────── ODA / KAT SİSTEMİ ─────────────────────────
+
+  private formPower(formId: SpellFormId): number {
+    return formBoonPower(this.save.formBoons[formId] ?? 0);
+  }
+
+  private formCdMult(formId: SpellFormId): number {
+    return formBoonCooldownMult(this.save.formBoons[formId] ?? 0) * (this.save.cooldownMult || 1);
+  }
+
+  private sealPower(sealId: SpellSealId): number {
+    return sealBoonPower(this.save.sealBoons[sealId] ?? 0);
+  }
+
+  private enterRoom(cleared: boolean): void {
+    this.clearCombatEntities();
+    this.clearRoomProps();
+    this.rewardChoices = null;
+    this.forgeOpen = false;
+    this.forgeOffers = null;
+    this.paused = false;
+    this.roomClearDelay = 0;
+    this.roomHadEnemies = false;
+    this.playerPos.set(0, 1.72, 9.5);
+    this.playerVel.set(0, 0, 0);
+    this.playerKnockTimer = 0;
+    this.bashTimer = 0;
+    this.blocking = false;
+    this.yaw = 0;
+    this.pitch = 0;
+    if (this.heldProp) {
+      this.heldProp.held = false;
+      this.heldProp.body.setGravityScale(1, true);
+      this.heldProp = null;
+    }
+    this.arena.resetThrowables();
+    this.roomPlan = buildFloorPlan(this.save.floorSeed, this.save.floor, this.save.loopCount);
+    this.save.room = Math.max(1, Math.min(this.roomPlan.length, this.save.room));
+    this.roomKind = this.roomPlan[this.save.room - 1];
+    this.floorTheme = getFloorTheme(this.save.floor);
+    this.arena.applyTheme(this.floorTheme);
+    this.gateOpen = false;
+    this.arena.gate.setOpen(false, true);
+    this.save.roomCleared = cleared;
+    this.setupRoom(cleared);
+    if (cleared) {
+      this.gateOpen = true;
+      this.save.roomCleared = true;
+      this.arena.gate.setOpen(true, true);
+    }
+    saveRunSave(this.save);
+    const info = ROOM_KINDS[this.roomKind];
+    this.showBanner(`${getFloorName(this.save.floor)} · ${this.save.room}/${this.roomPlan.length} · ${info.label}`, 2.3);
+  }
+
+  private setupRoom(cleared: boolean): void {
+    switch (this.roomKind) {
+      case 'combat':
+        if (!cleared) this.spawnCombatWave();
+        break;
+      case 'boss':
+        if (!cleared) this.spawnWarden();
+        break;
+      case 'altar':
+        this.buildRoomProp('altar', cleared, 0, -3.2);
+        break;
+      case 'deal':
+        this.buildRoomProp('deal', cleared, 0, -3.2);
+        break;
+      case 'forge':
+        this.buildRoomProp('forge', cleared, 0, -3.2);
+        break;
+      case 'secret':
+        this.buildRoomProp('secret', cleared, 0, -3.2);
+        break;
+    }
+  }
+
+  private spawnCombatWave(): void {
     const floor = this.save.floor;
     const room = this.save.room;
-    const total = Math.min(7, 3 + Math.floor((floor - 1) * 0.7 + room * 0.6));
-    const scaleMult = 1 + (floor - 1) * 0.16 + this.save.loopCount * 0.3;
-
+    const total = Math.min(7, 3 + Math.floor((floor - 1) * 0.6 + room * 0.4) + this.save.loopCount);
+    const scaleMult = 1 + (floor - 1) * 0.14 + this.save.loopCount * 0.3;
+    const weights = this.floorTheme.enemyWeights;
+    const totalW = weights.runner + weights.brute + weights.caster;
+    const rng = mulberry32(hashSeed(this.save.floorSeed, floor, room, 9));
+    const pick = (): 'runner' | 'brute' | 'caster' => {
+      const x = rng() * totalW;
+      if (x < weights.runner) return 'runner';
+      if (x < weights.runner + weights.brute) return 'brute';
+      return 'caster';
+    };
     for (let i = 0; i < total; i++) {
       const angle = (i / total) * Math.PI * 1.35 - Math.PI * 0.675;
       const radius = 5.6 + (i % 2) * 3.4;
       const pos = new THREE.Vector3(Math.sin(angle) * radius, 0.1, -Math.cos(angle) * radius * 0.85 - 2.0);
-      const archetype = i % 4 === 3 ? 'brute' : i % 3 === 1 ? 'caster' : 'runner';
-      this.enemies.push(createRagdollEnemy(this.scene, RAPIER, this.world, pos, archetype, scaleMult));
+      this.enemies.push(createRagdollEnemy(this.scene, RAPIER, this.world, pos, pick(), scaleMult));
     }
+    this.roomHadEnemies = true;
   }
 
-  private buildRewardChoices(): RewardOption[] {
-    return [
-      {
-        id: 'dmg',
-        title: 'Kor Mührü',
-        desc: '+%20 tüm büyü ve melee hasarı',
-        accent: '#ff6429',
+  private spawnWarden(): void {
+    const floor = this.save.floor;
+    const scaleMult = 1 + (floor - 1) * 0.12 + this.save.loopCount * 0.35;
+    const pos = new THREE.Vector3(0, 0.1, -6.2);
+    const w = createRagdollEnemy(this.scene, RAPIER, this.world, pos, 'warden', scaleMult);
+    w.attackCooldown = 1.8;
+    this.enemies.push(w);
+    this.warden = w;
+    this.roomHadEnemies = true;
+    this.ensureBossTelegraph();
+  }
+
+  private buildAltarChoices(): RewardOption[] {
+    const choices: RewardOption[] = [];
+    const locked = LOCKED_ESSENCE_POOL.filter((e) => !this.save.unlockedEssences.includes(e));
+    if (locked.length > 0) {
+      const next = locked[0];
+      const def = ESSENCE_MAP[next];
+      choices.push({
+        id: 'altar-essence',
+        tag: 'ÖZ',
+        title: `YENİ ÖZ: ${def.nameTr}`,
+        desc: `${def.hour} dilimi açılır — Craft'ta kullanılabilir`,
+        accent: def.color,
         apply: () => {
-          this.save.damageMult = Number((this.save.damageMult + 0.2).toFixed(2));
+          if (!this.save.unlockedEssences.includes(next)) this.save.unlockedEssences.push(next);
         },
-      },
-      {
-        id: 'force',
-        title: 'Ağır Kütle',
-        desc: '+%20 savurma ve duvar çarpma gücü',
-        accent: '#5ef2ff',
-        apply: () => {
-          this.save.forceMult = Number((this.save.forceMult + 0.2).toFixed(2));
-        },
-      },
-      {
-        id: 'heal',
-        title: 'Kızıl Sunak',
-        desc: '+30 Can & +15 Maksimum Can',
+      });
+    } else {
+      choices.push({
+        id: 'altar-dmg',
+        tag: 'ÖZ',
+        title: 'ÖZ AŞISI',
+        desc: '+%15 tüm büyü ve melee hasarı',
         accent: '#ffd97d',
         apply: () => {
-          this.save.maxHp += 15;
-          this.save.hp = Math.min(this.save.maxHp, this.save.hp + 30);
+          this.save.damageMult = r2(this.save.damageMult + 0.15);
+        },
+      });
+    }
+    const formIds = SPELL_FORMS.map((f) => f.id);
+    const fId = formIds[Math.floor(Math.random() * formIds.length)];
+    choices.push({
+      id: 'altar-form',
+      tag: 'FORM',
+      title: `USTALIK: ${SPELL_FORM_MAP[fId].nameTr}`,
+      desc: formBoonDesc(fId),
+      accent: '#5ef2ff',
+      apply: () => {
+        this.save.formBoons[fId] = (this.save.formBoons[fId] ?? 0) + 1;
+      },
+    });
+    const sealIds = SPELL_SEALS.map((s) => s.id);
+    const sId = sealIds[Math.floor(Math.random() * sealIds.length)];
+    choices.push({
+      id: 'altar-seal',
+      tag: 'MÜHÜR',
+      title: `USTALIK: ${SPELL_SEAL_MAP[sId].nameTr}`,
+      desc: sealBoonDesc(sId),
+      accent: '#a65eff',
+      apply: () => {
+        this.save.sealBoons[sId] = (this.save.sealBoons[sId] ?? 0) + 1;
+      },
+    });
+    return choices;
+  }
+
+  private buildDealChoices(): RewardOption[] {
+    const brokenNow = this.save.wheelBroken;
+    return [
+      {
+        id: 'deal-blood',
+        tag: 'BEDEL',
+        title: 'KAN BEDELİ',
+        desc: '+%35 hasar · −25 maksimum can',
+        accent: '#d92638',
+        apply: () => {
+          this.save.damageMult = r2(this.save.damageMult + 0.35);
+          this.save.maxHp = Math.max(40, this.save.maxHp - 25);
+          this.save.hp = Math.min(this.save.hp, this.save.maxHp);
+        },
+      },
+      {
+        id: 'deal-wheel',
+        tag: 'BEDEL',
+        title: brokenNow ? 'KIRIK DAİRE' : 'DAİREYİ KIR',
+        desc: brokenNow ? '+%20 savurma gücü' : 'Tüm öz çiftleri serbest · +%15 hasar',
+        accent: '#a65eff',
+        apply: () => {
+          if (brokenNow) this.save.forceMult = r2(this.save.forceMult + 0.2);
+          else {
+            this.save.wheelBroken = true;
+            this.save.damageMult = r2(this.save.damageMult + 0.15);
+          }
+        },
+      },
+      {
+        id: 'deal-oath',
+        tag: 'BEDEL',
+        title: 'AVCI YEMİNİ',
+        desc: 'Düşmanlar +%15 hız · sana +%25 savurma, +%15 hasar',
+        accent: '#ff9b38',
+        apply: () => {
+          this.save.enemySpeedMult = r2(this.save.enemySpeedMult + 0.15);
+          this.save.forceMult = r2(this.save.forceMult + 0.25);
+          this.save.damageMult = r2(this.save.damageMult + 0.15);
+        },
+      },
+      {
+        id: 'deal-refuse',
+        tag: 'RED',
+        title: 'REDDET',
+        desc: '+15 can kazan, hiçbir bedel ödeme',
+        accent: '#9e95ad',
+        apply: () => {
+          this.save.hp = Math.min(this.save.maxHp, this.save.hp + 15);
         },
       },
     ];
   }
 
-  private advanceToNextRoom(): void {
-    this.save.room += 1;
-    if (this.save.room > 4) {
-      this.save.room = 1;
-      this.save.floor += 1;
-      if (this.save.floor > 6) this.save.loopCount += 1;
+  private buildSecretChoices(): RewardOption[] {
+    const pool: RewardOption[] = [
+      {
+        id: 'relic-time',
+        tag: 'ESER',
+        title: 'ZAMAN KIYMIĞI',
+        desc: 'Tüm bekleme süreleri −%20',
+        accent: '#5ef2ff',
+        apply: () => {
+          this.save.cooldownMult = r2(this.save.cooldownMult * 0.8);
+          this.save.relics.push('timeShard');
+        },
+      },
+      {
+        id: 'relic-ember',
+        tag: 'ESER',
+        title: 'KADİM KOR',
+        desc: '+%25 tüm büyü ve melee hasarı',
+        accent: '#ff6429',
+        apply: () => {
+          this.save.damageMult = r2(this.save.damageMult + 0.25);
+          this.save.relics.push('ancientEmber');
+        },
+      },
+      {
+        id: 'relic-bone',
+        tag: 'ESER',
+        title: 'KEMİK ZIRH',
+        desc: 'Alınan hasar −%20',
+        accent: '#d4ccb8',
+        apply: () => {
+          this.save.damageTakenMult = r2(this.save.damageTakenMult * 0.8);
+          this.save.relics.push('boneArmor');
+        },
+      },
+    ];
+    const shuffled = pool.sort(() => Math.random() - 0.5);
+    return shuffled.slice(0, this.save.loopCount > 0 ? 3 : 2);
+  }
+
+  private buildBossRewards(): RewardOption[] {
+    const formIds = SPELL_FORMS.map((f) => f.id);
+    const sealIds = SPELL_SEALS.map((s) => s.id);
+    return [
+      {
+        id: 'boss-fury',
+        tag: 'MUHAFIZ ÖDÜLÜ',
+        title: 'KADİM ÖFKE',
+        desc: '+%30 hasar · +%15 savurma gücü',
+        accent: '#ff6429',
+        apply: () => {
+          this.save.damageMult = r2(this.save.damageMult + 0.3);
+          this.save.forceMult = r2(this.save.forceMult + 0.15);
+        },
+      },
+      {
+        id: 'boss-heart',
+        tag: 'MUHAFIZ ÖDÜLÜ',
+        title: 'MUHAFIZ KALBİ',
+        desc: '+30 maks can · tam iyileşme · −%15 alınan hasar',
+        accent: '#ffd97d',
+        apply: () => {
+          this.save.maxHp += 30;
+          this.save.hp = this.save.maxHp;
+          this.save.damageTakenMult = r2(this.save.damageTakenMult * 0.85);
+        },
+      },
+      {
+        id: 'boss-mastery',
+        tag: 'MUHAFIZ ÖDÜLÜ',
+        title: 'USTALIK',
+        desc: 'Rastgele bir Form ve bir Mühür +1 seviye',
+        accent: '#a65eff',
+        apply: () => {
+          const fId = formIds[Math.floor(Math.random() * formIds.length)];
+          const sId = sealIds[Math.floor(Math.random() * sealIds.length)];
+          this.save.formBoons[fId] = (this.save.formBoons[fId] ?? 0) + 1;
+          this.save.sealBoons[sId] = (this.save.sealBoons[sId] ?? 0) + 1;
+        },
+      },
+    ];
+  }
+
+  private buildForgeOffers(): ForgeOffer[] {
+    const embers = this.save.embers;
+    const mk = (id: string, title: string, desc: string, cost: number, accent: string): ForgeOffer => ({
+      id,
+      title,
+      desc,
+      cost,
+      accent,
+      affordable: embers >= cost,
+    });
+    return [
+      mk('forge-form', 'FORM DÖVME', 'Rastgele bir Form ustalığı +1', 12, '#5ef2ff'),
+      mk('forge-seal', 'MÜHÜR DÖVME', 'Rastgele bir Mühür ustalığı +1', 12, '#a65eff'),
+      mk('forge-heal', 'KIZIL SU', '+35 can yeniler', 8, '#ffd97d'),
+      mk('forge-dmg', 'KOR AŞILAMA', '+%10 tüm hasar', 15, '#ff6429'),
+    ];
+  }
+
+  private buildRoomProp(kind: RoomKind, used: boolean, x: number, z: number): void {
+    this.roomPropPos = new THREE.Vector3(x, 0, z);
+    const accentHex = kind === 'altar' ? 0xffd97d : kind === 'deal' ? 0xd92638 : kind === 'forge' ? 0xff9b38 : 0xa65eff;
+    const stoneMat = new THREE.MeshStandardMaterial({ color: used ? 0x2a2630 : 0x3a3444, roughness: 0.72, metalness: 0.28 });
+    const glowMat = new THREE.MeshBasicMaterial({ color: used ? 0x3a3444 : accentHex });
+    const g = this.roomPropGroup;
+
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.35, 0.9, 8), stoneMat);
+    base.position.set(x, 0.45, z);
+    g.add(base);
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 1.05, 0.28, 8), stoneMat);
+    top.position.set(x, 1.02, z);
+    g.add(top);
+
+    if (kind === 'deal') {
+      const obelisk = new THREE.Mesh(new THREE.BoxGeometry(0.62, 2.3, 0.62), stoneMat);
+      obelisk.position.set(x, 2.25, z);
+      g.add(obelisk);
+      const crack = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.9, 0.66), glowMat);
+      crack.position.set(x, 2.25, z);
+      g.add(crack);
+    } else if (kind === 'forge') {
+      const anvil = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.4, 0.85), stoneMat);
+      anvil.position.set(x, 1.55, z);
+      g.add(anvil);
+      const ember = new THREE.Mesh(new THREE.OctahedronGeometry(0.34, 0), glowMat);
+      ember.position.set(x, 1.25, z + 0.02);
+      g.add(ember);
+      this.roomPropSpinner = ember;
+      this.roomPropSpinBaseY = 1.25;
+    } else if (kind === 'secret') {
+      const crystal = new THREE.Mesh(new THREE.DodecahedronGeometry(0.46, 0), glowMat);
+      crystal.position.set(x, 2.0, z);
+      g.add(crystal);
+      this.roomPropSpinner = crystal;
+      this.roomPropSpinBaseY = 2.0;
+    } else {
+      const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.44, 1), glowMat);
+      orb.position.set(x, 1.95, z);
+      g.add(orb);
+      this.roomPropSpinner = orb;
+      this.roomPropSpinBaseY = 1.95;
+    }
+
+    if (kind === 'altar' || kind === 'secret') {
+      for (let i = 0; i < 3; i++) {
+        const a = (i / 3) * Math.PI * 2;
+        const shard = new THREE.Mesh(new THREE.OctahedronGeometry(0.14, 0), glowMat);
+        shard.position.set(x + Math.cos(a) * 1.15, 1.55 + i * 0.22, z + Math.sin(a) * 1.15);
+        g.add(shard);
+      }
+    }
+
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: accentHex,
+      transparent: true,
+      opacity: used ? 0.08 : 0.28,
+      side: THREE.DoubleSide,
+    });
+    const ring = new THREE.Mesh(new THREE.RingGeometry(2.5, 2.85, 44), ringMat);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(x, 0.03, z);
+    g.add(ring);
+
+    if (!used) {
+      const light = new THREE.PointLight(accentHex, 13, 15, 1.6);
+      light.position.set(x, 2.6, z);
+      g.add(light);
+      this.roomPropLight = light;
+      this.roomPropBaseLight = 13;
+    }
+  }
+
+  private clearRoomProps(): void {
+    for (const child of [...this.roomPropGroup.children]) {
+      child.traverse((obj) => {
+        const mesh = obj as THREE.Mesh;
+        if (mesh.isMesh) {
+          mesh.geometry.dispose();
+          const mat = mesh.material;
+          if (Array.isArray(mat)) mat.forEach((m) => m.dispose());
+          else mat.dispose();
+        }
+      });
+      this.roomPropGroup.remove(child);
+    }
+    this.roomPropPos = null;
+    this.roomPropLight = null;
+    this.roomPropSpinner = null;
+    this.roomPropBaseLight = 0;
+  }
+
+  private updateRoomPropsAnim(dt: number, elapsed: number): void {
+    if (this.roomPropSpinner) {
+      this.roomPropSpinner.rotation.y += dt * 1.3;
+      this.roomPropSpinner.position.y = this.roomPropSpinBaseY + Math.sin(elapsed * 2.0) * 0.12;
+    }
+    if (this.roomPropLight) {
+      this.roomPropLight.intensity = this.roomPropBaseLight * (0.82 + 0.18 * Math.sin(elapsed * 4.1));
+    }
+  }
+
+  private markRoomCleared(): void {
+    this.save.roomCleared = true;
+    if (!this.gateOpen) {
+      this.gateOpen = true;
+      this.arena.gate.setOpen(true, false);
+      this.sound.playDoorOpen();
+      this.showBanner(this.roomKind === 'boss' ? 'KAT GEÇİDİ AÇILDI!' : 'KAPI AÇILDI', 1.5);
     }
     saveRunSave(this.save);
-    this.spawnRoomEnemies();
-    this.showBanner(
-      this.save.loopCount > 0
-        ? `DÖNGÜ ${this.save.loopCount} · F${this.save.floor} R${this.save.room}`
-        : `FLOOR ${this.save.floor} · ROOM ${this.save.room}`,
-      1.9
+  }
+
+  private onRoomCleared(): void {
+    this.roomClearDelay = 0;
+    if (this.roomKind === 'boss') {
+      this.rewardEyebrow = ROOM_KINDS.boss.eyebrow;
+      this.rewardTitle = `${this.floorTheme.wardenName} DÜŞTÜ`;
+      this.rewardChoices = this.buildBossRewards();
+      this.paused = true;
+      this.sound.playRoomClear();
+      saveRunSave(this.save);
+      return;
+    }
+    this.save.embers += 6;
+    this.sound.playEmber();
+    this.markRoomCleared();
+  }
+
+  private openRoomReward(): void {
+    if (this.rewardChoices || this.gameOver) return;
+    if (this.roomKind === 'altar') {
+      this.rewardEyebrow = ROOM_KINDS.altar.eyebrow;
+      this.rewardTitle = 'SUNAK SEÇİMİ';
+      this.rewardChoices = this.buildAltarChoices();
+    } else if (this.roomKind === 'deal') {
+      this.rewardEyebrow = ROOM_KINDS.deal.eyebrow;
+      this.rewardTitle = 'LANETLİ ANLAŞMA';
+      this.rewardChoices = this.buildDealChoices();
+    } else if (this.roomKind === 'secret') {
+      this.rewardEyebrow = ROOM_KINDS.secret.eyebrow;
+      this.rewardTitle = 'KADİM ESER';
+      this.rewardChoices = this.buildSecretChoices();
+    } else {
+      return;
+    }
+    this.paused = true;
+    this.sound.playAltar();
+  }
+
+  private openForge(): void {
+    if (this.forgeOpen || this.gameOver) return;
+    this.forgeOpen = true;
+    this.forgeOffers = this.buildForgeOffers();
+    this.paused = true;
+    this.sound.playAltar();
+  }
+
+  private updateRoomInteraction(): void {
+    if (this.roomKind === 'combat' || this.roomKind === 'boss') return;
+    if (this.save.roomCleared || this.rewardChoices || this.forgeOpen || this.gameOver) return;
+    if (!this.roomPropPos) return;
+    const d = Math.hypot(this.playerPos.x - this.roomPropPos.x, this.playerPos.z - this.roomPropPos.z);
+    if (d > 3.5) return;
+    if (this.roomKind === 'forge') this.openForge();
+    else this.openRoomReward();
+  }
+
+  private startRoomTransition(): void {
+    if (this.transitionPhase !== 'none') return;
+    this.transitionPhase = 'out';
+    this.transitionTimer = 0.42;
+    this.blocking = false;
+    this.bashTimer = 0;
+    this.sound.playDoorOpen();
+  }
+
+  private advanceRoom(): void {
+    if (this.roomKind === 'boss') {
+      this.save.floor += 1;
+      this.save.room = 1;
+      this.save.loopCount = getLoopCount(this.save.floor);
+      const heal = Math.round(this.save.maxHp * 0.15);
+      this.save.hp = Math.min(this.save.maxHp, this.save.hp + heal);
+    } else {
+      this.save.room += 1;
+    }
+    this.save.roomCleared = false;
+    this.enterRoom(false);
+  }
+
+  private computeDoorPrompt(): string {
+    if (this.gameOver || this.transitionPhase !== 'none' || this.rewardChoices || this.forgeOpen) return '';
+    if (this.gateOpen) {
+      if (this.playerPos.z < -(this.arena.halfSize - 6.5) && Math.abs(this.playerPos.x) < 4.6) {
+        return this.roomKind === 'boss' ? 'KAT GEÇİDİ — İLERLE' : 'KAPIYA GİR — İLERLE';
+      }
+      return this.roomKind === 'boss' ? 'KAT GEÇİDİ AÇIK — KUZEY KAPISINA GİT' : 'KAPI AÇIK — KUZEY KAPISINA GİT';
+    }
+    if (this.roomKind === 'altar') return 'SUNAK — YAKLAŞ';
+    if (this.roomKind === 'deal') return 'BEDEL — YAKLAŞ';
+    if (this.roomKind === 'forge') return 'OCAK — YAKLAŞ';
+    if (this.roomKind === 'secret') return 'ESER — YAKLAŞ';
+    return '';
+  }
+
+  // ───────────────────────── MUHAFIZ (MİNİ-BOSS) ─────────────────────────
+
+  private ensureBossTelegraph(): THREE.Mesh {
+    if (!this.bossTelegraph) {
+      const mesh = new THREE.Mesh(
+        new THREE.RingGeometry(0.9, 1.0, 48),
+        new THREE.MeshBasicMaterial({ color: 0xff3b2f, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false })
+      );
+      mesh.rotation.x = -Math.PI / 2;
+      mesh.visible = false;
+      this.scene.add(mesh);
+      this.bossTelegraph = mesh;
+    }
+    return this.bossTelegraph;
+  }
+
+  private updateBossTelegraph(): void {
+    const mesh = this.bossTelegraph;
+    if (!mesh) return;
+    const w = this.warden;
+    if (!w || w.dead) {
+      mesh.visible = false;
+      return;
+    }
+    const t = w.torso.body.translation();
+    const mat = mesh.material as THREE.MeshBasicMaterial;
+    if (w.pattern === 'slam' && w.patternTimer > 0) {
+      const radius = w.enraged ? 6.3 : 5.4;
+      mesh.visible = true;
+      mesh.position.set(t.x, 0.07, t.z);
+      mesh.scale.setScalar(radius * (0.98 + 0.02 * Math.sin(this.elapsed * 18)));
+      mat.opacity = 0.32 + 0.22 * Math.abs(Math.sin(this.elapsed * 9));
+      mat.color.setHex(0xff3b2f);
+    } else if (w.pattern === 'charge' && w.patternTimer > 0) {
+      mesh.visible = true;
+      mesh.position.set(t.x, 0.07, t.z);
+      mesh.scale.setScalar(1.7 + 0.2 * Math.sin(this.elapsed * 22));
+      mat.opacity = 0.55;
+      mat.color.setHex(0xffe066);
+    } else if (w.pattern === 'orb' && w.patternTimer > 0) {
+      mesh.visible = true;
+      mesh.position.set(t.x, 0.07, t.z);
+      mesh.scale.setScalar(2.1);
+      mat.opacity = 0.4;
+      mat.color.setHex(0xa65eff);
+    } else {
+      mesh.visible = false;
+    }
+  }
+
+  private updateWarden(e: RagdollEnemy, dt: number): void {
+    const t = e.torso.body.translation();
+    const v = e.torso.body.linvel();
+    const toPlayer = new THREE.Vector3(this.playerPos.x - t.x, 0, this.playerPos.z - t.z);
+    const dist = toPlayer.length();
+    const esm = this.save.enemySpeedMult;
+    const targetY = 1.32 * e.scale;
+    const desiredVy = THREE.MathUtils.clamp((targetY - t.y) * 7.5, -5.5, 4.2);
+    const slow = e.frostTimer > 0 ? 0.5 : 1;
+
+    if (e.stunTimer > 0) {
+      e.torso.body.setLinvel({ x: v.x * 0.9, y: THREE.MathUtils.lerp(v.y, desiredVy, dt * 6), z: v.z * 0.9 }, true);
+      return;
+    }
+
+    if (e.pattern === 'slam' || e.pattern === 'orb') {
+      e.windupTimer = 0.12;
+      e.patternTimer -= dt * slow;
+      e.torso.body.setLinvel({ x: v.x * 0.8, y: THREE.MathUtils.lerp(v.y, desiredVy, dt * 8), z: v.z * 0.8 }, true);
+      const av0 = e.torso.body.angvel();
+      e.torso.body.setAngvel({ x: av0.x * 0.78, y: av0.y * 0.78, z: av0.z * 0.78 }, true);
+      if (e.patternTimer <= 0) {
+        if (e.pattern === 'slam') this.executeWardenSlam(e, dist, toPlayer);
+        else this.executeWardenOrbs(e, t);
+      }
+      return;
+    }
+
+    if (e.pattern === 'charge') {
+      if (e.patternTimer > 0) {
+        e.windupTimer = 0.12;
+        e.patternTimer -= dt * slow;
+        e.torso.body.setLinvel({ x: v.x * 0.8, y: THREE.MathUtils.lerp(v.y, desiredVy, dt * 8), z: v.z * 0.8 }, true);
+        if (e.patternTimer <= 0) {
+          const dir = new THREE.Vector3(this.playerPos.x - t.x, 0, this.playerPos.z - t.z);
+          if (dir.lengthSq() < 0.01) dir.set(0, 0, 1);
+          dir.normalize();
+          e.chargeDir.copy(dir);
+          e.chargeHit = false;
+          e.patternTimer = -0.62;
+          e.windupTimer = 0;
+          this.sound.playBash();
+          this.showBanner('HÜCUM!', 0.55);
+        }
+        return;
+      }
+      // Hücum aktif
+      e.patternTimer += dt;
+      const dashSpeed = (e.enraged ? 21 : 17) * esm;
+      e.torso.body.setLinvel(
+        { x: e.chargeDir.x * dashSpeed, y: THREE.MathUtils.lerp(v.y, desiredVy, dt * 8), z: e.chargeDir.z * dashSpeed },
+        true
+      );
+      const av = e.torso.body.angvel();
+      e.torso.body.setAngvel({ x: av.x * 0.7, y: av.y * 0.7, z: av.z * 0.7 }, true);
+
+      if (!e.chargeHit && dist < 2.5) {
+        e.chargeHit = true;
+        const dmg = e.enraged ? 22 : 16;
+        this.damagePlayer(dmg, this.blocking);
+        this.knockPlayer(e.chargeDir, e.enraged ? 15 : 13);
+        this.sound.playBossSlam(0.9);
+        this.shakeIntensity = Math.max(this.shakeIntensity, 0.4);
+        e.pattern = 'none';
+        e.patternTimer = 0;
+        e.attackCooldown = e.enraged ? 1.0 : 1.35;
+        return;
+      }
+
+      let crash = Math.abs(t.x) > this.arena.halfSize - 2.3 || Math.abs(t.z) > this.arena.halfSize - 2.3;
+      if (!crash) {
+        for (const p of this.arena.pillarPositions) {
+          if (Math.hypot(t.x - p.x, t.z - p.y) < 2.55) {
+            crash = true;
+            break;
+          }
+        }
+      }
+      if (crash) {
+        e.pattern = 'none';
+        e.patternTimer = 0;
+        e.attackCooldown = 1.5;
+        e.stunTimer = 1.9;
+        e.torso.body.setLinvel({ x: 0, y: 1.2, z: 0 }, true);
+        this.dealDamageToEnemy(e, 42, new THREE.Vector3(t.x, t.y, t.z));
+        this.sound.playWallSlam(1.6);
+        this.shakeIntensity = Math.max(this.shakeIntensity, 0.5);
+        this.showBanner('MUHAFIZ DUVARA ÇARPTI!', 1.6);
+        this.emitFloatText(new THREE.Vector3(t.x, t.y + 1.4, t.z), 'DUVAR +42', '#ffd97d', true);
+        this.spawnParticles(new THREE.Vector3(t.x, t.y, t.z), 0xc9b5a0, 18, 9);
+        if (e.hp <= 0) this.killEnemy(e);
+        return;
+      }
+      if (e.patternTimer >= 0) {
+        e.pattern = 'none';
+        e.patternTimer = 0;
+        e.attackCooldown = 1.3;
+        if (dist < 4.4) {
+          // Hücum ıskaladı: Muhafız oyuncunun içine gömülmesin, kısa bir geri savrulma
+          e.torso.body.setLinvel({ x: -e.chargeDir.x * 6.5, y: 1.0, z: -e.chargeDir.z * 6.5 }, true);
+        }
+      }
+      return;
+    }
+
+    // Boşta: oyuncuya doğru ağır adımlarla yaklaş
+    e.windupTimer = 0;
+    const chaseSpeed = (e.enraged ? 2.6 : 1.9) * slow * esm;
+    let desiredVx = v.x * 0.85;
+    let desiredVz = v.z * 0.85;
+    // 4.8: ragdoll öne eğildiğinde kameranın içine girmesin, slam menzili (5.4) hâlâ kapsar
+    if (dist > 4.8) {
+      const n = toPlayer.clone().normalize();
+      desiredVx = n.x * chaseSpeed;
+      desiredVz = n.z * chaseSpeed;
+    }
+    e.torso.body.setLinvel(
+      {
+        x: THREE.MathUtils.lerp(v.x, desiredVx, dt * 6),
+        y: THREE.MathUtils.lerp(v.y, desiredVy, dt * 9),
+        z: THREE.MathUtils.lerp(v.z, desiredVz, dt * 6),
+      },
+      true
     );
+    const av2 = e.torso.body.angvel();
+    e.torso.body.setAngvel({ x: av2.x * 0.78, y: av2.y * 0.78, z: av2.z * 0.78 }, true);
+
+    if (e.attackCooldown <= 0) {
+      const roll = Math.random();
+      if (dist <= 5.2) {
+        e.pattern = 'slam';
+        e.patternTimer = e.enraged ? 0.68 : 0.9;
+        this.sound.playBossSlam(0.45);
+      } else if (e.enraged && (dist > 9 || roll < 0.35)) {
+        e.pattern = 'orb';
+        e.patternTimer = 0.6;
+      } else if (dist <= 13 || roll < 0.6) {
+        e.pattern = 'charge';
+        e.patternTimer = e.enraged ? 0.58 : 0.72;
+        this.sound.playBossSlam(0.35);
+      } else {
+        e.pattern = 'orb';
+        e.patternTimer = 0.6;
+      }
+    }
+  }
+
+  private executeWardenSlam(e: RagdollEnemy, dist: number, toPlayer: THREE.Vector3): void {
+    e.pattern = 'none';
+    e.patternTimer = 0;
+    e.windupTimer = 0;
+    e.attackCooldown = e.enraged ? 1.15 : 1.55;
+    const radius = e.enraged ? 6.3 : 5.4;
+    const t = e.torso.body.translation();
+    const center = new THREE.Vector3(t.x, 0.1, t.z);
+    this.sound.playBossSlam(e.enraged ? 1.3 : 1.0);
+    this.shakeIntensity = Math.max(this.shakeIntensity, 0.45);
+    this.spawnRing(center, 0xff5a26, radius, 0.4);
+    this.spawnRing(center.clone().add(new THREE.Vector3(0, 0.1, 0)), 0xffd97d, radius * 0.7, 0.3);
+    this.spawnParticles(center.clone().add(new THREE.Vector3(0, 0.3, 0)), 0xc9b5a0, 20, 10);
+    this.triggerFlashLight(center.clone().add(new THREE.Vector3(0, 1.5, 0)), 0xff5a26, 28, 0.2);
+    if (dist < radius) {
+      const away = toPlayer.lengthSq() > 0.01 ? toPlayer.clone().normalize() : new THREE.Vector3(0, 0, 1);
+      if (this.blocking && this.parryWindow > 0) {
+        this.sound.playParry();
+        this.hitstopTimer = Math.max(this.hitstopTimer, 0.09);
+        this.shakeIntensity = Math.max(this.shakeIntensity, 0.4);
+        this.showBanner('PARRY!', 1.0);
+        e.stunTimer = 2.2;
+        e.attackCooldown = 1.2;
+        this.dealDamageToEnemy(e, 34, new THREE.Vector3(t.x, t.y, t.z));
+        applyKnockbackToRagdoll(e, away, 18, 3.2, 3.0);
+        this.spawnRing(this.playerPos.clone().addScaledVector(away, 1.3), 0xffd97d, 5.5, 0.32, away);
+        if (e.hp <= 0 && !e.dead) this.killEnemy(e);
+      } else {
+        this.damagePlayer(e.enraged ? 26 : 20, this.blocking);
+        this.knockPlayer(away, 9);
+      }
+    }
+  }
+
+  private executeWardenOrbs(e: RagdollEnemy, t: { x: number; y: number; z: number }): void {
+    e.pattern = 'none';
+    e.patternTimer = 0;
+    e.windupTimer = 0;
+    e.attackCooldown = e.enraged ? 1.35 : 1.6;
+    const start = new THREE.Vector3(t.x, t.y + 0.9, t.z);
+    const aim = this.playerPos.clone().sub(start).normalize();
+    for (const off of [-0.22, 0.22]) {
+      const dir = aim.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), off);
+      const orbMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(0.42, 12, 12),
+        new THREE.MeshBasicMaterial({ color: 0xff5a26 })
+      );
+      orbMesh.position.copy(start);
+      this.scene.add(orbMesh);
+      this.enemyOrbs.push({
+        mesh: orbMesh,
+        pos: start.clone(),
+        vel: dir.multiplyScalar(13),
+        life: 4.5,
+        reflected: false,
+        radius: 0.42,
+        damage: 16,
+        reflectDmg: 90,
+        color: 0xff5a26,
+      });
+    }
+    this.sound.playCast('fire', 'heavyOrb');
+  }
+
+  /** Düşmana hasar verir; Muhafız'da hasarın %75'i önce zırha gider. */
+  private dealDamageToEnemy(enemy: RagdollEnemy, rawAmount: number, hitPos?: THREE.Vector3): number {
+    if (enemy.dead || rawAmount <= 0) return 0;
+    let hpDmg = rawAmount;
+    if (enemy.archetype === 'warden' && enemy.armor.some((p) => !p.broken)) {
+      const armorDmg = rawAmount * 0.75;
+      hpDmg = rawAmount * 0.25;
+      const res = damageWardenArmor(enemy, armorDmg);
+      if (res.brokenNames.length > 0) {
+        const t = enemy.torso.body.translation();
+        const pos = hitPos ?? new THREE.Vector3(t.x, t.y, t.z);
+        this.sound.playArmorBreak();
+        this.shakeIntensity = Math.max(this.shakeIntensity, 0.34);
+        this.hitstopTimer = Math.max(this.hitstopTimer, 0.05);
+        this.spawnParticles(pos, 0xffd97d, 16, 9);
+        this.spawnRing(pos, 0xffd97d, 3.2, 0.28);
+        this.emitFloatText(pos.clone().add(new THREE.Vector3(0, 1.1, 0)), `ZIRH KIRILDI: ${res.brokenNames.join(' + ')}`, '#ffd97d', true);
+        this.showBanner(`ZIRH KIRILDI: ${res.brokenNames.join(' · ')}`, 1.5);
+      }
+      if (res.allBroken && !enemy.enraged) {
+        enemy.enraged = true;
+        enemy.stunTimer = Math.max(enemy.stunTimer, 2.2);
+        enemy.pattern = 'none';
+        enemy.patternTimer = 0;
+        const tt = enemy.torso.body.translation();
+        this.showBanner(`${this.floorTheme.wardenName} ÖFKELENDİ!`, 2.0);
+        this.sound.playBossSlam(1.4);
+        this.shakeIntensity = Math.max(this.shakeIntensity, 0.5);
+        this.triggerFlashLight(new THREE.Vector3(tt.x, 3, tt.z), 0xff5a26, 36, 0.4);
+      }
+    }
+    enemy.hp -= hpDmg;
+    return hpDmg;
+  }
+
+  private damagePlayer(raw: number, blocked = false): void {
+    if (this.gameOver) return;
+    let dmg = blocked ? Math.round(raw * 0.25) : raw;
+    dmg = Math.max(1, Math.round(dmg * (this.save.damageTakenMult || 1)));
+    this.save.hp = Math.max(0, this.save.hp - dmg);
+    if (!blocked) {
+      this.damageFlash = 1;
+      this.shakeIntensity = Math.max(this.shakeIntensity, 0.24);
+    } else {
+      this.sound.playImpact(0.7);
+      this.damageFlash = Math.max(this.damageFlash, 0.35);
+    }
+    if (this.save.hp <= 0) {
+      this.gameOver = true;
+      this.showBanner('YENİLDİN', 3);
+    }
+  }
+
+  private knockPlayer(dir: THREE.Vector3, speed: number): void {
+    const d = new THREE.Vector3(dir.x, 0, dir.z);
+    if (d.lengthSq() < 0.0001) return;
+    d.normalize();
+    this.playerKnockTimer = 0.3;
+    this.playerVel.set(d.x * speed, 0, d.z * speed);
   }
 
   private clearCombatEntities(): void {
+    // Muhafız referansı burada bırakılırsa silinmiş Rapier gövdesine erişilip wasm panic olur.
+    this.warden = null;
+    if (this.bossTelegraph) this.bossTelegraph.visible = false;
     for (const e of this.enemies) disposeRagdollEnemy(this.scene, this.world, e);
     this.enemies = [];
     for (const p of this.projectiles) this.scene.remove(p.mesh);
@@ -990,14 +1934,19 @@ export class HexwrathEngine {
     const forward = this.getForwardXZ();
     const right = new THREE.Vector3(-forward.z, 0, forward.x).normalize();
 
-    if (this.bashTimer > 0) {
+    if (this.playerKnockTimer > 0) {
+      this.playerKnockTimer -= dt;
+      const wish = new THREE.Vector3().addScaledVector(right, this.moveX).addScaledVector(forward, this.moveY);
+      if (wish.lengthSq() > 1) wish.normalize();
+      this.playerVel.lerp(wish.multiplyScalar(4.0), dt * 2.0);
+    } else if (this.bashTimer > 0) {
       this.bashTimer -= dt;
       this.playerVel.copy(this.bashDir).multiplyScalar(19);
       for (const enemy of this.enemies) {
         if (enemy.dead) continue;
         const t = enemy.torso.body.translation();
         if (Math.hypot(t.x - this.playerPos.x, t.z - this.playerPos.z) < 2.25) {
-          enemy.hp -= 24 * this.save.damageMult;
+          this.dealDamageToEnemy(enemy, Math.round(24 * this.save.damageMult), new THREE.Vector3(t.x, t.y, t.z));
           enemy.stunTimer = Math.max(enemy.stunTimer, 1.4);
           applyKnockbackToRagdoll(enemy, this.bashDir, 16 * this.save.forceMult, 3.6, 2.8);
           this.sound.playImpact(1.3);
@@ -1027,6 +1976,20 @@ export class HexwrathEngine {
       }
     }
 
+    // Kapı geçişi
+    if (
+      this.gateOpen &&
+      this.transitionPhase === 'none' &&
+      !this.rewardChoices &&
+      !this.forgeOpen &&
+      !this.gameOver &&
+      this.playerPos.z < -(this.arena.halfSize - 2.6) &&
+      Math.abs(this.playerPos.x) < 2.35
+    ) {
+      this.startRoomTransition();
+    }
+    this.updateRoomInteraction();
+
     if (this.heldProp) {
       const holdPos = this.playerPos.clone().addScaledVector(this.getAimDirection(false), 2.35).add(new THREE.Vector3(0, -0.2, 0));
       const t = this.heldProp.body.translation();
@@ -1052,7 +2015,7 @@ export class HexwrathEngine {
             const et = enemy.torso.body.translation();
             if (Math.hypot(et.x - t.x, et.y - t.y, et.z - t.z) < 1.35) {
               const dmg = Math.round(48 * this.save.damageMult);
-              enemy.hp -= dmg;
+              this.dealDamageToEnemy(enemy, dmg, new THREE.Vector3(t.x, t.y, t.z));
               enemy.stunTimer = 1.9;
               applyKnockbackToRagdoll(enemy, new THREE.Vector3(v.x, 0, v.z).normalize(), 16.5, 3.8, 3.4);
               this.emitFloatText(new THREE.Vector3(t.x, t.y + 0.9, t.z), `FIRLAT +${dmg}`, '#a65eff', true);
@@ -1109,18 +2072,21 @@ export class HexwrathEngine {
           if (enemy.dead || proj.hitEnemyIds.has(enemy.id)) continue;
           const et = enemy.torso.body.translation();
           const dist = Math.hypot(et.x - proj.pos.x, et.y - proj.pos.y, et.z - proj.pos.z);
-          if (dist < proj.radius + (enemy.archetype === 'brute' ? 1.1 : 0.88)) {
+          const hitR = enemy.archetype === 'brute' ? 1.1 : enemy.archetype === 'warden' ? 1.75 : 0.88;
+          if (dist < proj.radius + hitR) {
             proj.hitEnemyIds.add(enemy.id);
             const form = SPELL_FORM_MAP[proj.spell.form];
             const isHeavy = proj.spell.seal === 'heavyMass';
             const dir = proj.vel.clone().normalize();
             if (proj.spell.seal === 'gravityPull') dir.multiplyScalar(-1);
+            const hmSp = this.sealPower('heavyMass');
+            const splitMult = proj.spell.seal === 'split' ? this.sealPower('split') : 1;
             this.applySpellHit(
               enemy,
               proj.spell,
-              form.baseDamage * this.save.damageMult * (isHeavy ? 1.28 : 1),
+              form.baseDamage * this.save.damageMult * this.formPower(form.id) * splitMult * (isHeavy ? 1.28 * hmSp : 1),
               dir,
-              form.baseForce * this.save.forceMult * (isHeavy ? 1.35 : 1)
+              form.baseForce * this.save.forceMult * (isHeavy ? 1.35 * hmSp : 1)
             );
             this.sound.playImpact(isHeavy ? 1.35 : 0.9);
             this.hitstopTimer = Math.max(this.hitstopTimer, isHeavy ? 0.042 : 0.02);
@@ -1128,7 +2094,11 @@ export class HexwrathEngine {
             if (proj.canSplit) {
               proj.canSplit = false;
               const baseDir = proj.vel.clone().normalize();
-              [-0.36, 0.36].forEach((ang) => {
+              const lvl = this.save.sealBoons['split'] ?? 0;
+              const angles = [-0.36, 0.36];
+              if (lvl >= 1) angles.push(-0.72, 0.72);
+              if (lvl >= 2) angles.push(-1.08, 1.08);
+              angles.forEach((ang) => {
                 const fanned = baseDir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), ang);
                 this.spawnProjectile(proj.spell, proj.pos.clone().addScaledVector(fanned, 0.7), fanned, false);
               });
@@ -1170,7 +2140,7 @@ export class HexwrathEngine {
 
       if (!remove && !orb.reflected) {
         const distPlayer = orb.pos.distanceTo(this.playerPos);
-        if (distPlayer < 1.35) {
+        if (distPlayer < orb.radius + 1.0) {
           if (this.blocking && this.parryWindow > 0) {
             orb.reflected = true;
             orb.life = 3.0;
@@ -1182,15 +2152,7 @@ export class HexwrathEngine {
             this.shakeIntensity = Math.max(this.shakeIntensity, 0.3);
             this.showBanner('YANSITILDI!', 0.85);
           } else {
-            const dmg = this.blocking ? 4 : 12;
-            this.save.hp = Math.max(0, this.save.hp - dmg);
-            if (!this.blocking) {
-              this.damageFlash = 0.9;
-              this.shakeIntensity = Math.max(this.shakeIntensity, 0.2);
-            } else {
-              this.sound.playImpact(0.7);
-            }
-            if (this.save.hp <= 0) this.gameOver = true;
+            this.damagePlayer(orb.damage, this.blocking);
             remove = true;
           }
         }
@@ -1198,14 +2160,14 @@ export class HexwrathEngine {
         for (const e of this.enemies) {
           if (e.dead) continue;
           const et = e.torso.body.translation();
-          if (Math.hypot(et.x - orb.pos.x, et.y - orb.pos.y, et.z - orb.pos.z) < 1.25) {
-            e.hp -= 65;
+          if (Math.hypot(et.x - orb.pos.x, et.y - orb.pos.y, et.z - orb.pos.z) < orb.radius + 0.95) {
+            this.dealDamageToEnemy(e, orb.reflectDmg, orb.pos.clone());
             e.stunTimer = 2.0;
             applyKnockbackToRagdoll(e, orb.vel.clone().normalize(), 17, 4.0, 3.0);
-            this.emitFloatText(orb.pos.clone(), 'PARRY +65', '#ffd97d', true);
+            this.emitFloatText(orb.pos.clone(), `PARRY +${orb.reflectDmg}`, '#ffd97d', true);
             this.spawnParticles(orb.pos, 0xffd97d, 16, 10);
             this.sound.playImpact(1.4);
-            if (e.hp <= 0) this.killEnemy(e);
+            if (e.hp <= 0 && !e.dead) this.killEnemy(e);
             remove = true;
             break;
           }
@@ -1238,7 +2200,7 @@ export class HexwrathEngine {
           if (dVec.length() > 6.2) continue;
           const dir = to.spell.seal === 'gravityPull' ? dVec.normalize().multiplyScalar(-1) : dVec.normalize();
           this.spawnBeam(to.pos.clone().add(new THREE.Vector3(0, 2.4, 0)), new THREE.Vector3(et.x, et.y, et.z), col);
-          this.applySpellHit(e, to.spell, 16 * this.save.damageMult, dir, 8.5, false);
+          this.applySpellHit(e, to.spell, 16 * this.save.damageMult * this.formPower('totem'), dir, 8.5, false);
         }
       }
 
@@ -1285,7 +2247,8 @@ export class HexwrathEngine {
           const dVec = new THREE.Vector3(et.x - pu.pos.x, 0, et.z - pu.pos.z);
           if (dVec.length() > pu.radius) continue;
           const pushDir = dVec.length() > 0.05 ? dVec.normalize() : new THREE.Vector3(1, 0, 0);
-          this.applySpellHit(enemy, pu.spell, 38 * this.save.damageMult, pushDir, 15.0 * this.save.forceMult);
+          const pForm = SPELL_FORM_MAP[pu.spell.form];
+          this.applySpellHit(enemy, pu.spell, 38 * this.save.damageMult * this.formPower(pForm.id) * this.sealPower(pu.spell.seal === 'gravityPull' ? 'gravityPull' : 'echoDelay'), pushDir, 15.0 * this.save.forceMult);
         }
         this.pulses.splice(i, 1);
       }
@@ -1297,7 +2260,7 @@ export class HexwrathEngine {
       const e = this.enemies[i];
       if (e.dead) {
         e.deadTimer -= dt;
-        syncRagdollVisuals(e, this.playerPos);
+        syncRagdollVisuals(e, this.playerPos, dt);
         if (e.deadTimer <= 0) {
           disposeRagdollEnemy(this.scene, this.world, e);
           this.enemies.splice(i, 1);
@@ -1322,6 +2285,12 @@ export class HexwrathEngine {
         }
       }
 
+      if (e.archetype === 'warden') {
+        this.updateWarden(e, dt);
+        syncRagdollVisuals(e, this.playerPos, dt);
+        continue;
+      }
+
       const t = e.torso.body.translation();
       const v = e.torso.body.linvel();
       const curVel = new THREE.Vector3(v.x, v.y, v.z);
@@ -1340,7 +2309,7 @@ export class HexwrathEngine {
         if (nearWall || nearPillar) {
           e.slamCooldown = 0.5;
           const slamDmg = Math.round(speedDrop * 3.0);
-          e.hp -= slamDmg;
+          this.dealDamageToEnemy(e, slamDmg, new THREE.Vector3(t.x, t.y, t.z));
           e.stunTimer = Math.max(e.stunTimer, 1.15);
           this.sound.playWallSlam(speedDrop / 8);
           this.emitFloatText(new THREE.Vector3(t.x, t.y + 1.0, t.z), `DUVAR +${slamDmg}`, '#ffd97d', true);
@@ -1419,7 +2388,7 @@ export class HexwrathEngine {
               );
               orbMesh.position.copy(orbStart);
               this.scene.add(orbMesh);
-              this.enemyOrbs.push({ mesh: orbMesh, pos: orbStart, vel: aim.multiplyScalar(11.5), life: 4.5, reflected: false });
+              this.enemyOrbs.push({ mesh: orbMesh, pos: orbStart, vel: aim.multiplyScalar(11.5), life: 4.5, reflected: false, radius: 0.28, damage: 12, reflectDmg: 65, color: 0xd936ff });
             } else {
               e.attackCooldown = e.archetype === 'brute' ? 1.85 : 1.3;
               if (dist < 2.95) {
@@ -1429,24 +2398,13 @@ export class HexwrathEngine {
                   this.shakeIntensity = Math.max(this.shakeIntensity, 0.36);
                   this.showBanner('PARRY!', 0.9);
                   e.stunTimer = 2.4;
-                  e.hp -= 24;
+                  this.dealDamageToEnemy(e, 24, new THREE.Vector3(t.x, t.y, t.z));
                   applyKnockbackToRagdoll(e, toPlayer.normalize().multiplyScalar(-1), 17.5, 3.8, 3.2);
                   this.spawnRing(this.playerPos.clone().addScaledVector(forward, 1.3), 0xffd97d, 5.5, 0.32, forward);
-                  if (e.hp <= 0) this.killEnemy(e);
+                  if (e.hp <= 0 && !e.dead) this.killEnemy(e);
                 } else {
                   const rawDmg = e.archetype === 'brute' ? 16 : 9;
-                  const finalDmg = this.blocking ? Math.round(rawDmg * 0.25) : rawDmg;
-                  this.save.hp = Math.max(0, this.save.hp - finalDmg);
-                  if (!this.blocking) {
-                    this.damageFlash = 1;
-                    this.shakeIntensity = Math.max(this.shakeIntensity, 0.24);
-                  } else {
-                    this.sound.playImpact(0.7);
-                  }
-                  if (this.save.hp <= 0) {
-                    this.gameOver = true;
-                    this.showBanner('YENİLDİN', 3);
-                  }
+                  this.damagePlayer(rawDmg, this.blocking);
                 }
               }
             }
@@ -1454,22 +2412,25 @@ export class HexwrathEngine {
         }
       }
 
-      syncRagdollVisuals(e, this.playerPos);
+      syncRagdollVisuals(e, this.playerPos, dt);
     }
 
-    // Room Clear -> Reward Altar choice!
-    if (aliveCount === 0 && !this.gameOver && !this.rewardChoices) {
+    // Oda temizliği
+    if (
+      this.roomHadEnemies &&
+      aliveCount === 0 &&
+      !this.gameOver &&
+      !this.rewardChoices &&
+      !this.save.roomCleared &&
+      this.transitionPhase === 'none'
+    ) {
       if (this.roomClearDelay <= 0) {
-        this.roomClearDelay = 1.25;
+        this.roomClearDelay = 1.1;
         this.sound.playRoomClear();
-        this.showBanner('ODA TEMİZLENDİ!', 1.2);
+        this.showBanner(this.roomKind === 'boss' ? 'MUHAFIZ DEVRİLDİ!' : 'ODA TEMİZLENDİ!', 1.2);
       } else {
         this.roomClearDelay -= dt;
-        if (this.roomClearDelay <= 0) {
-          this.rewardChoices = this.buildRewardChoices();
-          this.paused = true;
-          saveRunSave(this.save);
-        }
+        if (this.roomClearDelay <= 0) this.onRoomCleared();
       }
     }
 
@@ -1514,11 +2475,11 @@ export class HexwrathEngine {
   private onProjectileDetonate(proj: Projectile): void {
     const col = ESSENCE_MAP[proj.spell.essence].emissive;
     if (proj.spell.seal === 'gravityPull') {
-      this.schedulePulse(proj.pos, 7.2, proj.spell, 0.85);
+      this.schedulePulse(proj.pos, 7.2 + 1.2 * (this.save.sealBoons['gravityPull'] ?? 0), proj.spell, 0.85);
       return;
     }
     if (proj.spell.seal === 'echoDelay') {
-      this.schedulePulse(proj.pos, 6.8, proj.spell, 0.9);
+      this.schedulePulse(proj.pos, 6.8 + 1.2 * (this.save.sealBoons['echoDelay'] ?? 0), proj.spell, 0.9);
       return;
     }
 
@@ -1577,8 +2538,28 @@ export class HexwrathEngine {
     this.rafId = requestAnimationFrame(this.loop);
     const dt = Math.min(0.05, Math.max(0.001, (now - this.lastTime) / 1000));
     this.lastTime = now;
+    this.elapsed += dt;
 
-    if (this.running && !this.paused) {
+    // Oda geçişi (fade) yönetimi
+    if (this.transitionPhase === 'out') {
+      this.transitionTimer -= dt;
+      this.fadeAlpha = Math.min(1, Math.max(0, 1 - this.transitionTimer / 0.42));
+      if (this.transitionTimer <= 0) {
+        this.fadeAlpha = 1;
+        this.advanceRoom();
+        this.transitionPhase = 'in';
+        this.transitionTimer = 0.4;
+      }
+    } else if (this.transitionPhase === 'in') {
+      this.transitionTimer -= dt;
+      this.fadeAlpha = Math.min(1, Math.max(0, this.transitionTimer / 0.4));
+      if (this.transitionTimer <= 0) {
+        this.fadeAlpha = 0;
+        this.transitionPhase = 'none';
+      }
+    }
+
+    if (this.running && !this.paused && this.transitionPhase === 'none') {
       this.stepSimulation(dt);
     }
 
@@ -1586,6 +2567,9 @@ export class HexwrathEngine {
     this.arena.brazierLights.forEach((l, i) => {
       l.intensity = 17 + (i % 2 === 0 ? flicker : -flicker * 0.7);
     });
+    this.arena.update(dt, this.elapsed);
+    this.updateRoomPropsAnim(dt, this.elapsed);
+    this.updateBossTelegraph();
 
     this.updateCameraAndHands(dt);
     this.renderer.render(this.scene, this.camera);
@@ -1594,6 +2578,7 @@ export class HexwrathEngine {
     if (this.hudThrottle >= 0.05) {
       this.hudThrottle = 0;
       const alive = this.enemies.filter((e) => !e.dead).length;
+      const w = this.warden;
       this.onHud({
         hp: Math.round(this.save.hp),
         maxHp: this.save.maxHp,
@@ -1616,9 +2601,134 @@ export class HexwrathEngine {
         leftHand: this.save.leftHand,
         rightHand: this.save.rightHand,
         wheelBroken: this.save.wheelBroken,
+        floorName: getFloorName(this.save.floor),
+        roomKind: this.roomKind,
+        roomLabel: ROOM_KINDS[this.roomKind].label,
+        roomIndex: this.save.room,
+        roomCount: this.roomPlan.length,
+        embers: this.save.embers,
+        gateOpen: this.gateOpen,
+        doorPrompt: this.computeDoorPrompt(),
+        fade: this.fadeAlpha,
+        rewardEyebrow: this.rewardEyebrow,
+        rewardTitle: this.rewardTitle,
+        forgeOpen: this.forgeOpen,
+        forgeOffers: this.forgeOffers,
+        forgeEmbers: this.save.embers,
+        boss:
+          w && !w.dead
+            ? {
+                name: this.floorTheme.wardenName,
+                hpRatio: Math.max(0, Math.min(1, w.hp / w.maxHp)),
+                armorRatio: getWardenArmorRatio(w),
+                enraged: w.enraged,
+              }
+            : null,
       });
     }
   };
+
+  // ───────────────────────── TEST / DEBUG ─────────────────────────
+  debugState(): Record<string, unknown> {
+    const w = this.warden;
+    return {
+      floor: this.save.floor,
+      room: this.save.room,
+      loopCount: this.save.loopCount,
+      roomKind: this.roomKind,
+      roomPlan: [...this.roomPlan],
+      roomCleared: this.save.roomCleared,
+      gateOpen: this.gateOpen,
+      transitionPhase: this.transitionPhase,
+      fadeAlpha: r2(this.fadeAlpha),
+      hp: this.save.hp,
+      maxHp: this.save.maxHp,
+      embers: this.save.embers,
+      kills: this.save.kills,
+      enemiesAlive: this.enemies.filter((e) => !e.dead).length,
+      warden: w
+        ? {
+            hp: Math.round(w.hp),
+            maxHp: w.maxHp,
+            armor: getWardenArmorRatio(w),
+            enraged: w.enraged,
+            pattern: w.pattern,
+          }
+        : null,
+      rewardChoices: this.rewardChoices ? this.rewardChoices.map((r) => r.id) : null,
+      rewardTitle: this.rewardTitle,
+      forgeOpen: this.forgeOpen,
+      forgeOffers: this.forgeOffers
+        ? this.forgeOffers.map((o) => ({ id: o.id, cost: o.cost, affordable: o.affordable }))
+        : null,
+      playerPos: { x: r2(this.playerPos.x), z: r2(this.playerPos.z) },
+      paused: this.paused,
+      gameOver: this.gameOver,
+      running: this.running,
+      unlockedEssences: [...this.save.unlockedEssences],
+      banner: this.bannerText,
+    };
+  }
+
+  debugKillAll(): void {
+    for (const e of [...this.enemies]) {
+      if (e.dead) continue;
+      this.dealDamageToEnemy(e, e.hp + 500);
+      this.killEnemy(e);
+    }
+  }
+
+  debugSetPlayerPos(x: number, z: number): void {
+    this.playerPos.x = x;
+    this.playerPos.z = z;
+  }
+
+  debugDamageWarden(amount: number): void {
+    const w = this.warden;
+    if (!w || w.dead) return;
+    this.dealDamageToEnemy(w, amount);
+    if (w.hp <= 0) this.killEnemy(w);
+  }
+
+  debugBuyForge(id: string): boolean {
+    return this.buyForgeOffer(id);
+  }
+
+  debugCloseForge(): void {
+    this.closeForge();
+  }
+
+  debugPickReward(id: string): void {
+    this.pickReward(id);
+  }
+
+  debugSetEmbers(n: number): void {
+    this.save.embers = n;
+    saveRunSave(this.save);
+  }
+
+  debugGoToRoom(room: number, cleared = false): void {
+    this.save.room = room;
+    this.save.roomCleared = cleared;
+    this.enterRoom(cleared);
+  }
+
+  debugGoToFloor(floor: number, room = 1, cleared = false): void {
+    this.save.floor = floor;
+    this.save.room = room;
+    this.save.loopCount = getLoopCount(floor);
+    this.save.roomCleared = cleared;
+    this.enterRoom(cleared);
+  }
+
+  debugSkipRoom(): void {
+    if (this.transitionPhase !== 'none') return;
+    this.advanceRoom();
+  }
+
+  debugHealFull(): void {
+    this.save.hp = this.save.maxHp;
+  }
 
   private handleResize = (): void => {
     const w = this.container.clientWidth || window.innerWidth;

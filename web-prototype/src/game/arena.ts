@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type RAPIER_NS from '@dimforge/rapier3d-compat';
+import type { FloorTheme } from './rooms';
 
 export interface ThrowableProp {
   id: number;
@@ -9,6 +10,17 @@ export interface ThrowableProp {
   radius: number;
   thrownTimer: number;
   held: boolean;
+  kind: 'stone' | 'rune';
+  homePos: THREE.Vector3;
+}
+
+export interface GateController {
+  group: THREE.Group;
+  isOpen: boolean;
+  openRatio: number;
+  setOpen: (open: boolean, instant?: boolean) => void;
+  setColor: (color: number) => void;
+  update: (dt: number, elapsed: number) => void;
 }
 
 export interface ArenaContext {
@@ -20,6 +32,11 @@ export interface ArenaContext {
   pillarPositions: THREE.Vector2[];
   brazierLights: THREE.PointLight[];
   spawnThrowable: (pos: THREE.Vector3, kind?: 'stone' | 'rune') => ThrowableProp;
+  applyTheme: (theme: FloorTheme) => void;
+  gate: GateController;
+  update: (dt: number, elapsed: number) => void;
+  resetThrowables: () => void;
+  theme: FloorTheme | null;
 }
 
 function makeStoneTexture(baseHex: string, mortarHex: string, tiles = 6): THREE.CanvasTexture {
@@ -65,10 +82,205 @@ function makeStoneTexture(baseHex: string, mortarHex: string, tiles = 6): THREE.
   return tex;
 }
 
+/** Temaya özel dekor: katın kimliğini uzaktan okunur kılan basit, hafif geometriler. */
+function buildThemeDecor(theme: FloorTheme): THREE.Group {
+  const g = new THREE.Group();
+  const trimMat = new THREE.MeshStandardMaterial({ color: theme.trim, roughness: 0.5, metalness: 0.62 });
+  const glowA = new THREE.MeshBasicMaterial({ color: theme.runeA });
+  const glowB = new THREE.MeshBasicMaterial({ color: theme.runeB });
+  const darkMat = new THREE.MeshStandardMaterial({ color: 0x1b1720, roughness: 0.8, metalness: 0.3 });
+
+  if (theme.id === 'cathedral') {
+    // Yan duvarlarda kül sütunları ve asılı sunak flamaları
+    for (let i = 0; i < 4; i++) {
+      const z = -9 + i * 6;
+      for (const side of [-1, 1]) {
+        const col = new THREE.Mesh(new THREE.BoxGeometry(0.8, 5.2, 0.8), trimMat);
+        col.position.set(side * 13.9, 2.6, z);
+        g.add(col);
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.3, 1.15), trimMat);
+        cap.position.set(side * 13.9, 5.3, z);
+        g.add(cap);
+        const flame = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), glowA);
+        flame.position.set(side * 13.9, 5.85, z);
+        g.add(flame);
+        const banner = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.9, 0.85), glowB);
+        banner.position.set(side * 14.25, 5.75, z + 0.9);
+        g.add(banner);
+      }
+    }
+  } else if (theme.id === 'crypt') {
+    // Tavandan sarkan zincirler ve paslı kafesler
+    for (let i = 0; i < 10; i++) {
+      const x = (i % 5 - 2) * 5.2 + (i % 2 ? 1.3 : -1.1);
+      const z = i < 5 ? -11.2 : 11.2;
+      const len = 2.4 + (i % 3) * 0.9;
+      const chain = new THREE.Mesh(new THREE.BoxGeometry(0.12, len, 0.12), trimMat);
+      chain.position.set(x, 9.5 - len * 0.5, z);
+      g.add(chain);
+      const cage = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.07, 6, 10), trimMat);
+      cage.position.set(x, 9.5 - len - 0.3, z);
+      g.add(cage);
+      const ember = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), i % 2 ? glowA : glowB);
+      ember.position.set(x, 9.5 - len - 0.3, z);
+      g.add(ember);
+    }
+  } else if (theme.id === 'belltower') {
+    // Asılı dev çanlar ve buz sarkıtları
+    for (let i = 0; i < 6; i++) {
+      const x = (i % 3 - 1) * 8.2 + (i % 2 ? 1.4 : -0.6);
+      const z = i < 3 ? -10.6 : 10.6;
+      const bell = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.85, 1.25, 10), trimMat);
+      bell.position.set(x, 7.6, z);
+      g.add(bell);
+      const clapper = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), glowA);
+      clapper.position.set(x, 6.85, z);
+      g.add(clapper);
+      const rod = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.3, 0.1), darkMat);
+      rod.position.set(x, 8.85, z);
+      g.add(rod);
+      for (let k = 0; k < 3; k++) {
+        const ice = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.9 + k * 0.35, 5), glowB);
+        ice.rotation.x = Math.PI;
+        ice.position.set(x - 1.3 + k * 1.3, 9.1 - k * 0.2, z + 0.6);
+        g.add(ice);
+      }
+    }
+  } else {
+    // Yüzen Kemik Köprüleri: kemik kemerleri ve boşluk kristalleri
+    for (let i = 0; i < 6; i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      const z = -10 + Math.floor(i / 2) * 9.5;
+      const arch = new THREE.Mesh(new THREE.TorusGeometry(2.1, 0.16, 6, 18, Math.PI), trimMat);
+      arch.position.set(side * 13.4, 4.2, z);
+      arch.rotation.y = Math.PI / 2;
+      g.add(arch);
+      const shard = new THREE.Mesh(new THREE.ConeGeometry(0.34, 2.2, 5), i % 2 ? glowB : glowA);
+      shard.position.set(side * 13.6, 7.4, z + 1.5);
+      shard.rotation.z = side * 0.4;
+      g.add(shard);
+    }
+  }
+  return g;
+}
+
+function createGate(initialColor: number): GateController {
+  const group = new THREE.Group();
+  group.position.set(0, 0, -14.62);
+
+  const frameMat = new THREE.MeshStandardMaterial({ color: 0x241f2a, roughness: 0.72, metalness: 0.32 });
+  const postGeo = new THREE.BoxGeometry(1.05, 6.4, 1.35);
+  for (const x of [-2.62, 2.62]) {
+    const post = new THREE.Mesh(postGeo, frameMat);
+    post.position.set(x, 3.2, 0);
+    group.add(post);
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.45, 1.6), frameMat);
+    cap.position.set(x, 6.55, 0);
+    group.add(cap);
+  }
+  const lintel = new THREE.Mesh(new THREE.BoxGeometry(6.6, 1.05, 1.6), frameMat);
+  lintel.position.set(0, 6.95, 0);
+  group.add(lintel);
+
+  // Portal enerjisi
+  const portalMat = new THREE.MeshBasicMaterial({
+    color: initialColor,
+    transparent: true,
+    opacity: 0,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const portal = new THREE.Mesh(new THREE.PlaneGeometry(4.15, 6.4), portalMat);
+  portal.position.set(0, 3.2, -0.5);
+  group.add(portal);
+
+  const ringMat = new THREE.MeshBasicMaterial({
+    color: initialColor,
+    transparent: true,
+    opacity: 0,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const ringA = new THREE.Mesh(new THREE.RingGeometry(1.25, 1.42, 36), ringMat);
+  ringA.position.set(0, 3.0, -0.35);
+  group.add(ringA);
+  const ringB = new THREE.Mesh(new THREE.RingGeometry(0.72, 0.8, 28), ringMat);
+  ringB.position.set(0, 3.0, -0.3);
+  group.add(ringB);
+
+  // Parmaklık: kapalıyken kapıyı kapatır, açılınca zemine gömülür
+  const bars = new THREE.Group();
+  const barMat = new THREE.MeshStandardMaterial({ color: 0x3b3444, roughness: 0.36, metalness: 0.82 });
+  const tipMat = new THREE.MeshBasicMaterial({ color: initialColor });
+  const barGeo = new THREE.BoxGeometry(0.17, 6.0, 0.17);
+  for (let i = 0; i < 7; i++) {
+    const x = -1.8 + i * 0.6;
+    const bar = new THREE.Mesh(barGeo, barMat);
+    bar.position.set(x, 3.0, 0.18);
+    bars.add(bar);
+    const tip = new THREE.Mesh(new THREE.OctahedronGeometry(0.13, 0), tipMat);
+    tip.position.set(x, 5.75, 0.18);
+    bars.add(tip);
+  }
+  for (const y of [1.15, 4.6]) {
+    const cross = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.16, 0.2), barMat);
+    cross.position.set(0, y, 0.18);
+    bars.add(cross);
+  }
+  group.add(bars);
+
+  const light = new THREE.PointLight(initialColor, 0, 18, 1.6);
+  light.position.set(0, 3.4, 1.2);
+  group.add(light);
+
+  let targetOpen = false;
+  const gate: GateController = {
+    group,
+    isOpen: false,
+    openRatio: 0,
+    setOpen(open: boolean, instant = false) {
+      gate.isOpen = open;
+      targetOpen = open;
+      if (instant) {
+        gate.openRatio = open ? 1 : 0;
+        gate.update(0, 0);
+      }
+    },
+    setColor(color: number) {
+      portalMat.color.setHex(color);
+      ringMat.color.setHex(color);
+      tipMat.color.setHex(color);
+      light.color.setHex(color);
+    },
+    update(dt: number, elapsed: number) {
+      const target = targetOpen ? 1 : 0;
+      if (gate.openRatio !== target) {
+        const step = dt * 1.15;
+        if (gate.openRatio < target) gate.openRatio = Math.min(target, gate.openRatio + step);
+        else gate.openRatio = Math.max(target, gate.openRatio - step);
+      }
+      const r = gate.openRatio;
+      bars.position.y = -r * 5.95;
+      bars.visible = r < 0.985;
+      const pulse = 0.82 + 0.18 * Math.sin(elapsed * 3.1);
+      portalMat.opacity = r * 0.46 * pulse;
+      ringMat.opacity = r * 0.75 * pulse;
+      ringA.rotation.z = elapsed * 0.6;
+      ringB.rotation.z = -elapsed * 1.1;
+      const s = 0.9 + r * 0.12 * pulse;
+      ringA.scale.setScalar(s);
+      ringB.scale.setScalar(s);
+      light.intensity = r * 20 * pulse;
+    },
+  };
+  return gate;
+}
+
 export function buildArena(
   scene: THREE.Scene,
   RAPIER: typeof RAPIER_NS,
-  world: RAPIER_NS.World
+  world: RAPIER_NS.World,
+  initialTheme?: FloorTheme
 ): ArenaContext {
   const halfSize = 15;
   const wallHeight = 9.5;
@@ -132,18 +344,14 @@ export function buildArena(
   world.createCollider(RAPIER.ColliderDesc.cuboid(halfSize + 1, 0.5, halfSize + 1).setRestitution(0.2), ceilBody);
 
   // Center ritual floor ring (visual anchor)
-  const ritualRing = new THREE.Mesh(
-    new THREE.RingGeometry(3.2, 3.6, 36),
-    new THREE.MeshBasicMaterial({ color: 0xff6429, transparent: true, opacity: 0.22, side: THREE.DoubleSide })
-  );
+  const ritualRingMat = new THREE.MeshBasicMaterial({ color: 0xff6429, transparent: true, opacity: 0.22, side: THREE.DoubleSide });
+  const ritualRing = new THREE.Mesh(new THREE.RingGeometry(3.2, 3.6, 36), ritualRingMat);
   ritualRing.rotation.x = -Math.PI / 2;
   ritualRing.position.y = 0.02;
   group.add(ritualRing);
 
-  const outerRing = new THREE.Mesh(
-    new THREE.RingGeometry(6.8, 7.05, 48),
-    new THREE.MeshBasicMaterial({ color: 0x5ef2ff, transparent: true, opacity: 0.14, side: THREE.DoubleSide })
-  );
+  const outerRingMat = new THREE.MeshBasicMaterial({ color: 0x5ef2ff, transparent: true, opacity: 0.14, side: THREE.DoubleSide });
+  const outerRing = new THREE.Mesh(new THREE.RingGeometry(6.8, 7.05, 48), outerRingMat);
   outerRing.rotation.x = -Math.PI / 2;
   outerRing.position.y = 0.015;
   group.add(outerRing);
@@ -190,6 +398,7 @@ export function buildArena(
     new THREE.Vector2(-6.8, 6.8),
     new THREE.Vector2(6.8, 6.8),
   ];
+  const runeBandMats: THREE.MeshBasicMaterial[] = [];
 
   pillarPositions.forEach((p, idx) => {
     const pw = 1.65;
@@ -205,10 +414,9 @@ export function buildArena(
 
     // Emissive rune band (contrasts dark stone!)
     const runeColor = idx % 2 === 0 ? 0xff6429 : 0x5ef2ff;
-    const band = new THREE.Mesh(
-      new THREE.BoxGeometry(pw + 0.08, 0.18, pw + 0.08),
-      new THREE.MeshBasicMaterial({ color: runeColor })
-    );
+    const bandMat = new THREE.MeshBasicMaterial({ color: runeColor });
+    runeBandMats.push(bandMat);
+    const band = new THREE.Mesh(new THREE.BoxGeometry(pw + 0.08, 0.18, pw + 0.08), bandMat);
     band.position.set(p.x, 2.7, p.y);
     group.add(band);
 
@@ -227,16 +435,16 @@ export function buildArena(
     [-11.8, 11.8, 0xa65eff],
     [11.8, 11.8, 0xff6429],
   ];
+  const brazierOrbMats: THREE.MeshBasicMaterial[] = [];
 
   corners.forEach(([x, z, color]) => {
     const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.56, 2.1, 8), bronzeMat);
     stand.position.set(x, 1.05, z);
     group.add(stand);
 
-    const orb = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.38, 1),
-      new THREE.MeshBasicMaterial({ color })
-    );
+    const orbMat = new THREE.MeshBasicMaterial({ color });
+    brazierOrbMats.push(orbMat);
+    const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.38, 1), orbMat);
     orb.position.set(x, 2.48, z);
     group.add(orb);
 
@@ -245,6 +453,34 @@ export function buildArena(
     group.add(light);
     brazierLights.push(light);
   });
+
+  // North gate (floor exit)
+  const gate = createGate(initialTheme?.gateColor ?? 0xffb066);
+  group.add(gate.group);
+
+  // Theme decor + drifting dust
+  let decor: THREE.Group | null = null;
+  const dustCount = 170;
+  const dustPositions = new Float32Array(dustCount * 3);
+  const dustSpeeds = new Float32Array(dustCount);
+  for (let i = 0; i < dustCount; i++) {
+    dustPositions[i * 3] = (Math.random() - 0.5) * 28;
+    dustPositions[i * 3 + 1] = 0.3 + Math.random() * 8;
+    dustPositions[i * 3 + 2] = (Math.random() - 0.5) * 28;
+    dustSpeeds[i] = 0.25 + Math.random() * 0.65;
+  }
+  const dustGeo = new THREE.BufferGeometry();
+  dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPositions, 3));
+  const dustMat = new THREE.PointsMaterial({
+    color: 0xff6429,
+    size: 0.11,
+    transparent: true,
+    opacity: 0.55,
+    depthWrite: false,
+  });
+  const dust = new THREE.Points(dustGeo, dustMat);
+  dust.frustumCulled = false;
+  group.add(dust);
 
   let nextPropId = 1;
   const stonePropMat = new THREE.MeshStandardMaterial({
@@ -288,6 +524,8 @@ export function buildArena(
       radius,
       thrownTimer: 0,
       held: false,
+      kind,
+      homePos: pos.clone(),
     };
     throwables.push(prop);
     return prop;
@@ -300,9 +538,91 @@ export function buildArena(
   spawnThrowable(new THREE.Vector3(-9.5, 0.9, 1.5), 'rune');
   spawnThrowable(new THREE.Vector3(9.5, 0.9, 1.5), 'stone');
 
+  const resetThrowables = () => {
+    for (const prop of throwables) {
+      prop.held = false;
+      prop.thrownTimer = 0;
+      prop.body.setTranslation({ x: prop.homePos.x, y: prop.homePos.y, z: prop.homePos.z }, true);
+      prop.body.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true);
+      prop.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+      prop.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+      prop.mesh.position.copy(prop.homePos);
+      prop.mesh.quaternion.identity();
+    }
+  };
+
+  const applyTheme = (theme: FloorTheme) => {
+    scene.background = new THREE.Color(theme.bg);
+    if (scene.fog instanceof THREE.FogExp2) {
+      scene.fog.color.setHex(theme.fog);
+      scene.fog.density = theme.fogDensity;
+    }
+    hemi.color.setHex(theme.hemiSky);
+    hemi.groundColor.setHex(theme.hemiGround);
+    hemi.intensity = theme.hemiIntensity;
+    dir.color.setHex(theme.dirColor);
+    dir.intensity = theme.dirIntensity;
+
+    const newFloor = makeStoneTexture(theme.floorBase, theme.floorMortar, 4);
+    newFloor.repeat.set(6, 6);
+    const newWall = makeStoneTexture(theme.wallBase, theme.wallMortar, 4);
+    newWall.repeat.set(5, 2);
+    const newPillar = makeStoneTexture(theme.pillarBase, theme.pillarMortar, 3);
+    newPillar.repeat.set(1, 3);
+    floorMat.map?.dispose();
+    wallMat.map?.dispose();
+    pillarMat.map?.dispose();
+    floorMat.map = newFloor;
+    wallMat.map = newWall;
+    pillarMat.map = newPillar;
+    floorMat.needsUpdate = true;
+    wallMat.needsUpdate = true;
+    pillarMat.needsUpdate = true;
+
+    bronzeMat.color.setHex(theme.trim);
+    ritualRingMat.color.setHex(theme.ringA);
+    outerRingMat.color.setHex(theme.ringB);
+    runeBandMats.forEach((m, i) => m.color.setHex(i % 2 === 0 ? theme.runeA : theme.runeB));
+    brazierOrbMats.forEach((m, i) => m.color.setHex(theme.braziers[i % 4]));
+    brazierLights.forEach((l, i) => l.color.setHex(theme.braziers[i % 4]));
+    gate.setColor(theme.gateColor);
+    dustMat.color.setHex(theme.runeA);
+
+    if (decor) {
+      group.remove(decor);
+      decor.traverse((obj) => {
+        const mesh = obj as THREE.Mesh;
+        if (mesh.isMesh) {
+          mesh.geometry.dispose();
+          const mat = mesh.material;
+          if (Array.isArray(mat)) mat.forEach((m) => m.dispose());
+          else mat.dispose();
+        }
+      });
+    }
+    decor = buildThemeDecor(theme);
+    group.add(decor);
+    context.theme = theme;
+  };
+
+  const update = (dt: number, elapsed: number) => {
+    gate.update(dt, elapsed);
+    // Dust drift
+    const pos = dustGeo.getAttribute('position') as THREE.BufferAttribute;
+    for (let i = 0; i < dustCount; i++) {
+      let y = pos.getY(i) - dustSpeeds[i] * dt;
+      if (y < 0.15) y = 8.4 + Math.random() * 0.6;
+      pos.setY(i, y);
+      const x = pos.getX(i) + Math.sin(elapsed * 0.7 + i) * dt * 0.22;
+      pos.setX(i, x);
+    }
+    pos.needsUpdate = true;
+    dustMat.opacity = 0.42 + 0.14 * Math.sin(elapsed * 1.7);
+  };
+
   scene.add(group);
 
-  return {
+  const context: ArenaContext = {
     group,
     halfSize,
     wallHeight,
@@ -311,5 +631,16 @@ export function buildArena(
     pillarPositions,
     brazierLights,
     spawnThrowable,
+    applyTheme,
+    gate,
+    update,
+    resetThrowables,
+    theme: null,
   };
+
+  if (initialTheme) {
+    applyTheme(initialTheme);
+  }
+
+  return context;
 }

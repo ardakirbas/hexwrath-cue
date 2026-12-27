@@ -355,7 +355,7 @@ button {
 
 #banner-text {
   position: absolute;
-  top: 16%;
+  top: 27%;
   left: 50%;
   transform: translateX(-50%);
   font-size: clamp(16px, 2.8vw, 26px);
@@ -730,5 +730,259 @@ button {
 @media (orientation: portrait) and (max-width: 680px) {
   #rotate-hint {
     display: flex;
+  }
+}
+
+/* ───────────── ODA / KAT HUD EKLERİ ───────────── */
+.hud-left {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.ember-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(16, 14, 24, 0.82);
+  border: 1px solid rgba(255, 217, 125, 0.32);
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--gold);
+  letter-spacing: 0.04em;
+}
+.ember-chip i {
+  font-style: normal;
+  font-size: 9px;
+  color: var(--accent);
+}
+.ember-chip small {
+  font-size: 8px;
+  color: var(--muted);
+  letter-spacing: 0.12em;
+}
+
+.stage-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  pointer-events: none;
+}
+
+#floor-name {
+  font-size: clamp(10px, 2.6vw, 13px);
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  color: #f4ead6;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.85);
+  white-space: nowrap;
+}
+
+/* Muhafız (mini-boss) barı */
+#boss-bar {
+  position: absolute;
+  top: 70px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(420px, 62vw);
+  padding: 6px 12px 8px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(20, 12, 14, 0.86), rgba(12, 9, 14, 0.9));
+  border: 1px solid rgba(255, 90, 38, 0.45);
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+  z-index: 11;
+}
+.boss-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 5px;
+}
+#boss-name {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  color: #ffb347;
+}
+#boss-state {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: #ffd97d;
+}
+#boss-state.enraged {
+  color: #ff5a26;
+  animation: bossPulse 0.6s ease-in-out infinite alternate;
+}
+@keyframes bossPulse {
+  from { opacity: 0.65; }
+  to { opacity: 1; }
+}
+.boss-track {
+  height: 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+#boss-fill {
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, #ff3b2f, #ff8a3d);
+  border-radius: 999px;
+  transition: width 0.12s linear;
+}
+.boss-armor-track {
+  margin-top: 4px;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  overflow: hidden;
+}
+#boss-armor-fill {
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, #8f7440, #ffd97d);
+  border-radius: 999px;
+  transition: width 0.12s linear;
+}
+
+/* Kapı / etkileşim ipucu */
+#door-prompt {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: rgba(12, 10, 18, 0.86);
+  border: 1px solid rgba(255, 217, 125, 0.42);
+  color: var(--gold);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 11;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+}
+
+/* Oda geçişi karartması */
+#fade-overlay {
+  position: fixed;
+  inset: 0;
+  background: #050408;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 25;
+}
+
+/* Ödül kartı etiketi + 4'lü ızgara */
+.reward-card .tag {
+  font-style: normal;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  margin-bottom: 4px;
+  display: block;
+}
+.reward-grid.four {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-width: 540px;
+  margin: 0 auto;
+}
+.forge-ember-line {
+  text-align: center;
+  font-size: 12px;
+  color: var(--muted);
+  margin: -4px 0 14px;
+}
+.forge-ember-line strong {
+  color: var(--gold);
+  font-size: 15px;
+}
+.forge-card.poor {
+  opacity: 0.55;
+  filter: grayscale(0.4);
+}
+.forge-card .forge-cost {
+  margin-top: 8px;
+  margin-bottom: 0;
+}
+.forge-close {
+  display: block;
+  margin: 16px auto 0;
+}
+.chip.sealed {
+  opacity: 0.4;
+  border-style: dashed;
+}
+
+@media (max-height: 460px) {
+  #boss-bar {
+    top: 66px;
+    width: min(310px, 50vw);
+    padding: 3px 10px 5px;
+  }
+  #banner-text {
+    top: 31%;
+    font-size: 15px;
+  }
+  #floor-name {
+    font-size: 9px;
+  }
+  #door-prompt {
+    bottom: 8px;
+    font-size: 9px;
+    padding: 4px 12px;
+  }
+  .ember-chip {
+    padding: 1px 7px;
+    font-size: 10px;
+  }
+  .reward-grid.four {
+    gap: 8px;
+  }
+  /* Ocak paneli kısa ekrana sığsın (kapat butonu görünür kalsın) */
+  .forge-panel {
+    padding: 8px 12px 10px;
+  }
+  .forge-panel .eyebrow {
+    margin-bottom: 2px;
+  }
+  .forge-panel h2 {
+    font-size: 16px;
+    margin-bottom: 4px;
+  }
+  .forge-ember-line {
+    margin: -2px 0 6px;
+    font-size: 10px;
+  }
+  .forge-ember-line strong {
+    font-size: 13px;
+  }
+  .forge-panel .reward-card {
+    padding: 7px 8px;
+    gap: 2px;
+  }
+  .forge-panel .reward-card strong {
+    font-size: 12px;
+  }
+  .forge-panel .reward-card span {
+    font-size: 10px;
+  }
+  .forge-close {
+    margin-top: 8px;
+    padding: 6px 16px;
+  }
+}
+
+@media (max-width: 600px) {
+  .reward-grid.four {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

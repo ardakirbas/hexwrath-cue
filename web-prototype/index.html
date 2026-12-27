@@ -4,6 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <meta name="theme-color" content="#0b0a10" />
+    <link rel="icon" href="data:," />
     <title>HEXWRATH — Web 3D Prototip</title>
   </head>
   <body>
@@ -31,8 +32,8 @@
         <div class="eyebrow">3D · FP · ROGUELITE · AKTİF RAGDOLL</div>
         <h1>HEXWRATH</h1>
         <p class="subtitle">
-          <strong>6 Öz</strong> · <strong>6 Form</strong> · <strong>6 Mühür</strong> · 3 Düşman<br />
-          Termal Şok (Ateş↔Buz) · Tutulma (Işık↔Boşluk)
+          <strong>4 Kat</strong> · <strong>4 Oda</strong> · <strong>Muhafız</strong> · 6 Öz · 6 Form · 6 Mühür<br />
+          Savaş · Sunak · Bedel · Ocak · Gizli · Kat sonunda Muhafız
         </p>
         <div class="title-actions">
           <button id="btn-play" class="btn-primary">OYNA</button>
@@ -48,11 +49,24 @@
     <!-- Room Reward Altar -->
     <div id="reward-modal" class="overlay hidden">
       <div class="reward-panel">
-        <div class="eyebrow">ODA TEMİZLENDİ</div>
-        <h2>SUNAK SEÇİMİ</h2>
+        <div id="reward-eyebrow" class="eyebrow">ODA TEMİZLENDİ</div>
+        <h2 id="reward-title">SUNAK SEÇİMİ</h2>
         <div id="reward-cards" class="reward-grid"></div>
       </div>
     </div>
+
+    <!-- Forge (Bedel Odası) -->
+    <div id="forge-modal" class="overlay hidden">
+      <div class="reward-panel forge-panel">
+        <div class="eyebrow">BEDEL OCAĞI</div>
+        <h2>KORLA DÖV</h2>
+        <div class="forge-ember-line">Kesende <strong id="forge-embers">0</strong> Kor var</div>
+        <div id="forge-offers" class="reward-grid four"></div>
+        <button id="btn-close-forge" class="btn-secondary forge-close">OCAĞI KAPAT</button>
+      </div>
+    </div>
+
+    <div id="fade-overlay"></div>
 
     <!-- Game Over overlay -->
     <div id="gameover-screen" class="overlay hidden">
@@ -67,18 +81,26 @@
     <!-- HUD (shown during active run) -->
     <div id="hud" class="hidden">
       <div class="hud-top">
-        <div class="hp-panel">
-          <div class="hp-label">
-            <span>CAN</span>
-            <strong id="hp-text">100 / 100</strong>
+        <div class="hud-left">
+          <div class="hp-panel">
+            <div class="hp-label">
+              <span>CAN</span>
+              <strong id="hp-text">100 / 100</strong>
+            </div>
+            <div class="hp-track"><div id="hp-fill"></div></div>
           </div>
-          <div class="hp-track"><div id="hp-fill"></div></div>
+          <div class="ember-chip" title="Kor">
+            <i>◆</i><span id="ember-count">0</span><small>KOR</small>
+          </div>
         </div>
 
-        <div class="stage-pill">
-          <span id="stage-text">FLOOR 1 · ROOM 1</span>
-          <span class="dot">•</span>
-          <span id="enemy-count">0 DÜŞMAN</span>
+        <div class="stage-wrap">
+          <div id="floor-name">KÜLLÜ KATEDRAL</div>
+          <div class="stage-pill">
+            <span id="stage-text">1/4 · SAVAŞ</span>
+            <span class="dot">•</span>
+            <span id="enemy-count">0 DÜŞMAN</span>
+          </div>
         </div>
 
         <button id="btn-open-craft" class="craft-toggle">
@@ -87,7 +109,17 @@
         </button>
       </div>
 
+      <div id="boss-bar" class="hidden">
+        <div class="boss-head">
+          <span id="boss-name">KÜL MUHAFIZI</span>
+          <span id="boss-state">ZIRHLI</span>
+        </div>
+        <div class="boss-track"><div id="boss-fill"></div></div>
+        <div class="boss-armor-track"><div id="boss-armor-fill"></div></div>
+      </div>
+
       <div id="banner-text"></div>
+      <div id="door-prompt" class="hidden"></div>
 
       <!-- Touch Look Area -->
       <div id="look-zone"></div>
@@ -154,7 +186,7 @@
             </div>
 
             <div class="picker-group">
-              <label>1. ÖZ (6 Aktif / 12 Toplam)</label>
+              <label>1. ÖZ (Açılan Özler — Sunakta yenileri açılır)</label>
               <div id="essence-picker" class="chip-grid"></div>
             </div>
 

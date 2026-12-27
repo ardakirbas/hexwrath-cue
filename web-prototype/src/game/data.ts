@@ -71,18 +71,52 @@ export interface CraftedSpell {
 }
 
 export interface RunSaveData {
+  version: number;
   floor: number;
   room: number;
   loopCount: number;
+  floorSeed: number;
+  roomCleared: boolean;
   hp: number;
   maxHp: number;
   kills: number;
+  embers: number;
   damageMult: number;
   forceMult: number;
+  cooldownMult: number;
+  damageTakenMult: number;
+  enemySpeedMult: number;
   wheelBroken: boolean;
+  unlockedEssences: EssenceId[];
+  formBoons: Record<SpellFormId, number>;
+  sealBoons: Record<SpellSealId, number>;
+  relics: string[];
   leftHand: CraftedSpell;
   rightHand: CraftedSpell;
   savedAt: number;
+}
+
+export function createDefaultFormBoons(): Record<SpellFormId, number> {
+  return { heavyOrb: 0, thinSpear: 0, shockwave: 0, heavyFist: 0, cleaveScythe: 0, totem: 0 };
+}
+
+export function createDefaultSealBoons(): Record<SpellSealId, number> {
+  return { heavyMass: 0, gravityPull: 0, ricochet: 0, echoDelay: 0, split: 0, linkChain: 0 };
+}
+
+export const DEFAULT_UNLOCKED_ESSENCES: EssenceId[] = ['fire', 'frost', 'void'];
+export const LOCKED_ESSENCE_POOL: EssenceId[] = ['light', 'stone', 'lightning'];
+
+/** Form ustalığı: her seviye +%18 hasar, -%10 bekleme. */
+export function formBoonPower(level: number): number {
+  return 1 + 0.18 * Math.max(0, level);
+}
+export function formBoonCooldownMult(level: number): number {
+  return Math.max(0.4, 1 - 0.1 * Math.max(0, level));
+}
+/** Mühür ustalığı: her seviye +%12 mühür gücü (ek etkiler). */
+export function sealBoonPower(level: number): number {
+  return 1 + 0.12 * Math.max(0, level);
 }
 
 /** 12'li Büyük Öz Dairesi (saat kadranı sırası 0..11 — EssenceWheel.cs ile birebir aynı). */
@@ -179,15 +213,26 @@ export const SAVE_KEY = 'hexwrath_run_save_v2';
 
 export function createDefaultSave(): RunSaveData {
   return {
+    version: 3,
     floor: 1,
     room: 1,
     loopCount: 0,
+    floorSeed: 20261227,
+    roomCleared: false,
     hp: 100,
     maxHp: 100,
     kills: 0,
+    embers: 0,
     damageMult: 1,
     forceMult: 1,
+    cooldownMult: 1,
+    damageTakenMult: 1,
+    enemySpeedMult: 1,
     wheelBroken: false,
+    unlockedEssences: [...DEFAULT_UNLOCKED_ESSENCES],
+    formBoons: createDefaultFormBoons(),
+    sealBoons: createDefaultSealBoons(),
+    relics: [],
     leftHand: { essence: 'frost', form: 'thinSpear', seal: 'gravityPull' },
     rightHand: { essence: 'fire', form: 'heavyOrb', seal: 'heavyMass' },
     savedAt: Date.now(),
@@ -198,12 +243,40 @@ export function loadRunSave(): RunSaveData | null {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as RunSaveData;
+    const parsed = JSON.parse(raw) as Partial<RunSaveData>;
     if (!parsed || !parsed.leftHand || !parsed.rightHand) return null;
-    return {
-      ...createDefaultSave(),
+    const base = createDefaultSave();
+    const merged: RunSaveData = {
+      ...base,
       ...parsed,
+      version: 3,
+      unlockedEssences: Array.isArray(parsed.unlockedEssences)
+        ? (parsed.unlockedEssences as EssenceId[])
+        : [...base.unlockedEssences],
+      formBoons: { ...base.formBoons, ...(parsed.formBoons ?? {}) },
+      sealBoons: { ...base.sealBoons, ...(parsed.sealBoons ?? {}) },
+      relics: Array.isArray(parsed.relics) ? parsed.relics : [],
     };
+    // Eski kayıtlardan geçiş: ellerdeki özler açılmış sayılır, döngü kat sayısından türetilir.
+    for (const hand of [merged.leftHand, merged.rightHand]) {
+      if (hand?.essence && !merged.unlockedEssences.includes(hand.essence)) {
+        merged.unlockedEssences.push(hand.essence);
+      }
+    }
+    if (typeof parsed.floorSeed !== 'number' || !Number.isFinite(parsed.floorSeed)) {
+      merged.floorSeed = base.floorSeed;
+    }
+    if (typeof parsed.loopCount !== 'number') {
+      merged.loopCount = Math.floor((Math.max(1, merged.floor) - 1) / 6);
+    }
+    if (!Number.isFinite(merged.floor) || merged.floor < 1) merged.floor = 1;
+    if (!Number.isFinite(merged.room) || merged.room < 1) merged.room = 1;
+    if (!Number.isFinite(merged.cooldownMult) || merged.cooldownMult <= 0) merged.cooldownMult = 1;
+    if (!Number.isFinite(merged.damageTakenMult) || merged.damageTakenMult <= 0) merged.damageTakenMult = 1;
+    if (!Number.isFinite(merged.enemySpeedMult) || merged.enemySpeedMult <= 0) merged.enemySpeedMult = 1;
+    if (!Number.isFinite(merged.embers)) merged.embers = 0;
+    merged.roomCleared = Boolean(merged.roomCleared);
+    return merged;
   } catch {
     return null;
   }

@@ -1,13 +1,32 @@
 import * as THREE from 'three';
 import type RAPIER_NS from '@dimforge/rapier3d-compat';
 
-export type EnemyArchetype = 'runner' | 'brute' | 'caster';
+export type EnemyArchetype = 'runner' | 'brute' | 'caster' | 'warden';
+export type WardenPattern = 'none' | 'slam' | 'charge' | 'orb';
 
 interface LimbPart {
   body: RAPIER_NS.RigidBody;
   mesh: THREE.Mesh;
   colliderHandle: number;
   offsetY: number;
+}
+
+export interface ArmorPiece {
+  id: string;
+  nameTr: string;
+  hp: number;
+  maxHp: number;
+  mesh: THREE.Mesh;
+  broken: boolean;
+}
+
+export interface DebrisPiece {
+  mesh: THREE.Mesh;
+  vel: THREE.Vector3;
+  angVel: THREE.Vector3;
+  life: number;
+  maxLife: number;
+  resting: boolean;
 }
 
 export interface RagdollEnemy {
@@ -37,10 +56,20 @@ export interface RagdollEnemy {
   baseMat: THREE.MeshStandardMaterial;
   armorMat: THREE.MeshStandardMaterial;
   coreMat: THREE.MeshBasicMaterial;
+  plateMat: THREE.MeshStandardMaterial;
   hpBarBg: THREE.Mesh;
   hpBarFill: THREE.Mesh;
   shadowMesh: THREE.Mesh;
   scale: number;
+  scene: THREE.Scene;
+  // Muhafız (warden) alanları
+  armor: ArmorPiece[];
+  debris: DebrisPiece[];
+  enraged: boolean;
+  pattern: WardenPattern;
+  patternTimer: number;
+  chargeDir: THREE.Vector3;
+  chargeHit: boolean;
 }
 
 let nextEnemyId = 1;
@@ -60,24 +89,34 @@ export function createRagdollEnemy(
   archetype: EnemyArchetype,
   scaleMult = 1
 ): RagdollEnemy {
+  const isWarden = archetype === 'warden';
   const isBrute = archetype === 'brute';
   const isCaster = archetype === 'caster';
-  const s = (isBrute ? 1.3 : isCaster ? 1.04 : 0.96) * Math.min(1.28, scaleMult);
-  const density = isBrute ? 3.2 : isCaster ? 1.4 : 1.7;
+  const s = isWarden
+    ? 1.72 * Math.min(1.12, scaleMult)
+    : (isBrute ? 1.3 : isCaster ? 1.04 : 0.96) * Math.min(1.28, scaleMult);
+  const density = isWarden ? 4.2 : isBrute ? 3.2 : isCaster ? 1.4 : 1.7;
 
-  const baseColor = isBrute ? 0x382832 : isCaster ? 0x261f38 : 0x2d293a;
-  const armorColor = isBrute ? 0x6b4e38 : isCaster ? 0x4b3b63 : 0x454054;
-  const accentColor = isBrute ? 0xff5a26 : isCaster ? 0xa65eff : 0x5ef2ff;
+  const baseColor = isWarden ? 0x2a2320 : isBrute ? 0x382832 : isCaster ? 0x261f38 : 0x2d293a;
+  const armorColor = isWarden ? 0x5e4a2a : isBrute ? 0x6b4e38 : isCaster ? 0x4b3b63 : 0x454054;
+  const accentColor = isWarden ? 0xffb347 : isBrute ? 0xff5a26 : isCaster ? 0xa65eff : 0x5ef2ff;
 
   const baseMat = new THREE.MeshStandardMaterial({
     color: baseColor,
-    roughness: isBrute ? 0.42 : 0.62,
-    metalness: isBrute ? 0.72 : 0.35,
+    roughness: isWarden ? 0.5 : isBrute ? 0.42 : 0.62,
+    metalness: isWarden ? 0.55 : isBrute ? 0.72 : 0.35,
   });
   const armorMat = new THREE.MeshStandardMaterial({
     color: armorColor,
     roughness: 0.38,
     metalness: 0.78,
+  });
+  const plateMat = new THREE.MeshStandardMaterial({
+    color: isWarden ? 0xa07a3e : armorColor,
+    roughness: isWarden ? 0.3 : 0.38,
+    metalness: isWarden ? 0.88 : 0.78,
+    emissive: isWarden ? 0x2a1a06 : 0x000000,
+    emissiveIntensity: isWarden ? 0.55 : 0,
   });
   const coreMat = new THREE.MeshBasicMaterial({ color: accentColor });
 
@@ -147,14 +186,14 @@ export function createRagdollEnemy(
   head.mesh.add(eyeMesh);
 
   // Horns / Hood crown for unmistakable dark-fantasy silhouettes
-  const hornGeo = new THREE.ConeGeometry(0.065 * s, (isBrute ? 0.42 : isCaster ? 0.36 : 0.24) * s, 5);
-  const hornL = new THREE.Mesh(hornGeo, isCaster ? coreMat : armorMat);
+  const hornGeo = new THREE.ConeGeometry(0.065 * s, (isWarden ? 0.6 : isBrute ? 0.42 : isCaster ? 0.36 : 0.24) * s, 5);
+  const hornL = new THREE.Mesh(hornGeo, isCaster ? coreMat : isWarden ? plateMat : armorMat);
   hornL.position.set(-hr * 0.72, hr * 0.92, 0);
-  hornL.rotation.z = 0.35;
+  hornL.rotation.z = isWarden ? 0.55 : 0.35;
   head.mesh.add(hornL);
-  const hornR = new THREE.Mesh(hornGeo, isCaster ? coreMat : armorMat);
+  const hornR = new THREE.Mesh(hornGeo, isCaster ? coreMat : isWarden ? plateMat : armorMat);
   hornR.position.set(hr * 0.72, hr * 0.92, 0);
-  hornR.rotation.z = -0.35;
+  hornR.rotation.z = isWarden ? -0.55 : -0.35;
   head.mesh.add(hornR);
 
   // Arms
@@ -229,6 +268,56 @@ export function createRagdollEnemy(
     { x: 0, y: lh * 0.48, z: 0 }
   );
 
+  // Parçalanabilir Muhafız zırhı (göğüs, miğfer, iki omuz)
+  const armor: ArmorPiece[] = [];
+  if (isWarden) {
+    const armorScale = Math.min(1.35, scaleMult);
+    const addArmorPiece = (
+      id: string,
+      nameTr: string,
+      baseHp: number,
+      geom: THREE.BufferGeometry,
+      parent: THREE.Mesh,
+      x: number,
+      y: number,
+      z: number
+    ) => {
+      const mesh = new THREE.Mesh(geom, plateMat);
+      mesh.position.set(x, y, z);
+      parent.add(mesh);
+      armor.push({
+        id,
+        nameTr,
+        hp: Math.round(baseHp * armorScale),
+        maxHp: Math.round(baseHp * armorScale),
+        mesh,
+        broken: false,
+      });
+    };
+    addArmorPiece('chest', 'Göğüs Zırhı', 70, new THREE.BoxGeometry(tw * 1.14, th * 0.82, td * 1.24), torso.mesh, 0, th * 0.04, 0);
+    addArmorPiece('helmet', 'Miğfer', 55, new THREE.BoxGeometry(hr * 2.08, hr * 1.56, hr * 2.08), head.mesh, 0, hr * 0.3, 0);
+    addArmorPiece(
+      'shoulderL',
+      'Sol Omuz Zırhı',
+      50,
+      new THREE.BoxGeometry(0.5 * s, 0.38 * s, 0.54 * s),
+      torso.mesh,
+      -(tw * 0.5 + 0.16 * s),
+      th * 0.4,
+      0
+    );
+    addArmorPiece(
+      'shoulderR',
+      'Sağ Omuz Zırhı',
+      50,
+      new THREE.BoxGeometry(0.5 * s, 0.38 * s, 0.54 * s),
+      torso.mesh,
+      tw * 0.5 + 0.16 * s,
+      th * 0.4,
+      0
+    );
+  }
+
   // Diegetic floating HP bar above head
   const hpBarBg = new THREE.Mesh(
     new THREE.PlaneGeometry(0.95 * s, 0.11 * s),
@@ -251,7 +340,9 @@ export function createRagdollEnemy(
 
   const parts = [torso, head, leftArm, rightArm, leftLeg, rightLeg];
   const allColliderHandles = new Set(parts.map((p) => p.colliderHandle));
-  const maxHp = Math.round((isBrute ? 155 : isCaster ? 78 : 68) * scaleMult);
+  const maxHp = Math.round(
+    (isWarden ? 360 : isBrute ? 155 : isCaster ? 78 : 68) * scaleMult
+  );
 
   return {
     id: nextEnemyId++,
@@ -280,11 +371,121 @@ export function createRagdollEnemy(
     baseMat,
     armorMat,
     coreMat,
+    plateMat,
     hpBarBg,
     hpBarFill,
     shadowMesh,
     scale: s,
+    scene,
+    armor,
+    debris: [],
+    enraged: false,
+    pattern: 'none',
+    patternTimer: 0,
+    chargeDir: new THREE.Vector3(0, 0, 1),
+    chargeHit: false,
   };
+}
+
+export function getWardenArmorRatio(enemy: RagdollEnemy): number {
+  if (enemy.armor.length === 0) return 0;
+  let total = 0;
+  let max = 0;
+  for (const p of enemy.armor) {
+    total += Math.max(0, p.hp);
+    max += p.maxHp;
+  }
+  return max > 0 ? total / max : 0;
+}
+
+export interface ArmorDamageResult {
+  brokenNames: string[];
+  allBroken: boolean;
+  armorRatio: number;
+}
+
+/** Muhafız zırhına hasar uygular; kırılan plakalar sahneye fizikli parça olarak düşer. */
+export function damageWardenArmor(enemy: RagdollEnemy, amount: number): ArmorDamageResult {
+  const brokenNames: string[] = [];
+  let remaining = amount;
+  for (const piece of enemy.armor) {
+    if (piece.broken || remaining <= 0) continue;
+    const applied = Math.min(piece.hp, remaining);
+    piece.hp -= applied;
+    remaining -= applied;
+    if (piece.hp <= 0.001) {
+      piece.hp = 0;
+      piece.broken = true;
+      brokenNames.push(piece.nameTr);
+      spawnArmorDebris(enemy, piece);
+    }
+  }
+  const allBroken = enemy.armor.length > 0 && enemy.armor.every((p) => p.broken);
+  return { brokenNames, allBroken, armorRatio: getWardenArmorRatio(enemy) };
+}
+
+function spawnArmorDebris(enemy: RagdollEnemy, piece: ArmorPiece): void {
+  piece.mesh.updateWorldMatrix(true, false);
+  const wp = new THREE.Vector3();
+  const wq = new THREE.Quaternion();
+  piece.mesh.getWorldPosition(wp);
+  piece.mesh.getWorldQuaternion(wq);
+  if (piece.mesh.parent) piece.mesh.parent.remove(piece.mesh);
+  const mesh = new THREE.Mesh(piece.mesh.geometry, enemy.plateMat);
+  mesh.position.copy(wp);
+  mesh.quaternion.copy(wq);
+  enemy.scene.add(mesh);
+  const angle = Math.random() * Math.PI * 2;
+  const speed = 2.2 + Math.random() * 2.6;
+  const vel = new THREE.Vector3(Math.cos(angle) * speed, 3.4 + Math.random() * 2.8, Math.sin(angle) * speed);
+  const angVel = new THREE.Vector3(
+    (Math.random() - 0.5) * 9,
+    (Math.random() - 0.5) * 9,
+    (Math.random() - 0.5) * 9
+  );
+  enemy.debris.push({ mesh, vel, angVel, life: 4.2, maxLife: 4.2, resting: false });
+}
+
+function updateDebris(enemy: RagdollEnemy, dt: number): void {
+  if (enemy.debris.length === 0) return;
+  for (let i = enemy.debris.length - 1; i >= 0; i--) {
+    const d = enemy.debris[i];
+    d.life -= dt;
+    if (!d.resting) {
+      d.vel.y -= 21 * dt;
+      d.mesh.position.addScaledVector(d.vel, dt);
+      d.mesh.rotation.x += d.angVel.x * dt;
+      d.mesh.rotation.y += d.angVel.y * dt;
+      d.mesh.rotation.z += d.angVel.z * dt;
+      if (d.mesh.position.y < 0.16) {
+        d.mesh.position.y = 0.16;
+        if (Math.abs(d.vel.y) < 1.4) {
+          d.vel.set(d.vel.x * 0.7, 0, d.vel.z * 0.7);
+          d.angVel.multiplyScalar(0.6);
+          if (d.vel.lengthSq() < 0.09) d.resting = true;
+        } else {
+          d.vel.y = -d.vel.y * 0.38;
+          d.vel.x *= 0.72;
+          d.vel.z *= 0.72;
+          d.angVel.multiplyScalar(0.72);
+        }
+      }
+      // Sütun/sınır dışına taşmasın
+      const lim = 14.2;
+      if (d.mesh.position.x > lim) { d.mesh.position.x = lim; d.vel.x = -Math.abs(d.vel.x) * 0.4; }
+      if (d.mesh.position.x < -lim) { d.mesh.position.x = -lim; d.vel.x = Math.abs(d.vel.x) * 0.4; }
+      if (d.mesh.position.z > lim) { d.mesh.position.z = lim; d.vel.z = -Math.abs(d.vel.z) * 0.4; }
+      if (d.mesh.position.z < -lim) { d.mesh.position.z = -lim; d.vel.z = Math.abs(d.vel.z) * 0.4; }
+    }
+    if (d.life < 1.1) {
+      const k = Math.max(0.001, d.life / 1.1);
+      d.mesh.scale.setScalar(k);
+    }
+    if (d.life <= 0) {
+      enemy.scene.remove(d.mesh);
+      enemy.debris.splice(i, 1);
+    }
+  }
 }
 
 /**
@@ -298,9 +499,15 @@ export function applyKnockbackToRagdoll(
   liftSpeed = 3.2,
   spin = 1.8
 ): void {
-  const massMult = enemy.archetype === 'brute' ? 0.78 : 1.0;
+  let massMult = enemy.archetype === 'brute' ? 0.78 : 1.0;
+  let liftCap = 5.6;
+  if (enemy.archetype === 'warden') {
+    const armored = enemy.armor.some((p) => !p.broken);
+    massMult = armored ? 0.28 : 0.72;
+    liftCap = 2.4;
+  }
   const speed = Math.min(20, targetSpeed * massMult);
-  const up = Math.min(5.6, Math.max(0.8, liftSpeed * massMult));
+  const up = Math.min(liftCap, Math.max(0.6, liftSpeed * massMult));
 
   const horiz = new THREE.Vector3(dir.x, 0, dir.z);
   if (horiz.lengthSq() > 0.0001) horiz.normalize();
@@ -322,7 +529,7 @@ export function applyKnockbackToRagdoll(
   );
 }
 
-export function syncRagdollVisuals(enemy: RagdollEnemy, cameraPos: THREE.Vector3): void {
+export function syncRagdollVisuals(enemy: RagdollEnemy, cameraPos: THREE.Vector3, dt = 0): void {
   for (const part of enemy.parts) {
     const t = part.body.translation();
     // Hard safety clamp so no limb ever escapes skyward
@@ -336,6 +543,8 @@ export function syncRagdollVisuals(enemy: RagdollEnemy, cameraPos: THREE.Vector3
     part.mesh.quaternion.set(r.x, r.y, r.z, r.w);
   }
 
+  if (dt > 0) updateDebris(enemy, dt);
+
   const tt = enemy.torso.body.translation();
   enemy.shadowMesh.position.set(tt.x, 0.03, tt.z);
   const heightFade = Math.max(0.15, 1 - Math.max(0, tt.y - 1.2) * 0.16);
@@ -345,12 +554,27 @@ export function syncRagdollVisuals(enemy: RagdollEnemy, cameraPos: THREE.Vector3
     enemy.baseMat.color.setHex(0x18161e);
     enemy.armorMat.color.setHex(0x23202a);
     enemy.coreMat.color.setHex(0x3a3540);
+    enemy.plateMat.emissiveIntensity = 0;
     enemy.hpBarBg.visible = false;
     return;
   }
 
-  const defaultBase = enemy.archetype === 'brute' ? 0x382832 : enemy.archetype === 'caster' ? 0x261f38 : 0x2d293a;
-  const defaultCore = enemy.archetype === 'brute' ? 0xff5a26 : enemy.archetype === 'caster' ? 0xa65eff : 0x5ef2ff;
+  const defaultBase =
+    enemy.archetype === 'warden'
+      ? 0x2a2320
+      : enemy.archetype === 'brute'
+        ? 0x382832
+        : enemy.archetype === 'caster'
+          ? 0x261f38
+          : 0x2d293a;
+  const defaultCore =
+    enemy.archetype === 'warden'
+      ? 0xffb347
+      : enemy.archetype === 'brute'
+        ? 0xff5a26
+        : enemy.archetype === 'caster'
+          ? 0xa65eff
+          : 0x5ef2ff;
 
   if (enemy.frostTimer > 0) {
     enemy.baseMat.color.setHex(0x2c7894);
@@ -372,6 +596,16 @@ export function syncRagdollVisuals(enemy: RagdollEnemy, cameraPos: THREE.Vector3
     enemy.coreMat.color.setHex(defaultCore);
   }
 
+  if (enemy.archetype === 'warden') {
+    if (enemy.enraged) {
+      const pulse = Math.sin(performance.now() * 0.008) > 0;
+      enemy.coreMat.color.setHex(pulse ? 0xff5a26 : 0xffe08a);
+      enemy.plateMat.emissiveIntensity = 0.25;
+    } else {
+      enemy.plateMat.emissiveIntensity = 0.55 + 0.2 * Math.sin(performance.now() * 0.004);
+    }
+  }
+
   const ratio = Math.max(0, enemy.hp / enemy.maxHp);
   enemy.hpBarFill.scale.x = Math.max(0.001, ratio);
   enemy.hpBarFill.position.x = -(1 - ratio) * 0.44 * enemy.scale;
@@ -383,6 +617,14 @@ export function syncRagdollVisuals(enemy: RagdollEnemy, cameraPos: THREE.Vector3
 }
 
 export function disposeRagdollEnemy(scene: THREE.Scene, world: RAPIER_NS.World, enemy: RagdollEnemy): void {
+  for (const d of enemy.debris) {
+    scene.remove(d.mesh);
+  }
+  enemy.debris.length = 0;
+  for (const piece of enemy.armor) {
+    if (piece.mesh.parent) piece.mesh.parent.remove(piece.mesh);
+    piece.mesh.geometry.dispose();
+  }
   for (const part of enemy.parts) {
     scene.remove(part.mesh);
     part.mesh.geometry.dispose();
@@ -393,4 +635,5 @@ export function disposeRagdollEnemy(scene: THREE.Scene, world: RAPIER_NS.World, 
   enemy.baseMat.dispose();
   enemy.armorMat.dispose();
   enemy.coreMat.dispose();
+  enemy.plateMat.dispose();
 }

@@ -171,6 +171,89 @@ export class SoundEngine {
     });
   }
 
+  /** Muhafız yer sarsıntısı: derin gümleme + taş uğultusu. */
+  playBossSlam(intensity = 1): void {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    const s = Math.min(1.6, Math.max(0.5, intensity));
+    this.playSubThump(86, 20, 0.5, 0.42 * s);
+    this.playFilteredNoise(240, 0.34, 0.28 * s);
+    this.playSubThump(140, 46, 0.16, 0.16 * s);
+  }
+
+  /** Zırh plakası kırılması: metalik çatlama + parça sesi. */
+  playArmorBreak(): void {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    const now = this.ctx.currentTime;
+    [920, 1380, 640].forEach((f, i) => {
+      if (!this.ctx) return;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = i === 2 ? 'square' : 'triangle';
+      osc.frequency.setValueAtTime(f, now + i * 0.03);
+      osc.frequency.exponentialRampToValueAtTime(f * 0.55, now + i * 0.03 + 0.22);
+      gain.gain.setValueAtTime(0.09 / (i + 1), now + i * 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.03 + 0.24);
+      osc.connect(gain).connect(this.ctx.destination);
+      osc.start(now + i * 0.03);
+      osc.stop(now + i * 0.03 + 0.26);
+    });
+    this.playFilteredNoise(3200, 0.16, 0.16);
+    this.playSubThump(120, 38, 0.24, 0.22);
+  }
+
+  /** Kapı açılırken ağır taş sürtünmesi + yükselen portal tonu. */
+  playDoorOpen(): void {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    const now = this.ctx.currentTime;
+    this.playFilteredNoise(420, 0.7, 0.14);
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(110, now);
+    osc.frequency.exponentialRampToValueAtTime(330, now + 0.55);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.08, now + 0.2);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.75);
+    osc.connect(gain).connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.78);
+  }
+
+  /** Sunak etkileşimi: yükselen koro benzeri arpej. */
+  playAltar(): void {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    const now = this.ctx.currentTime;
+    [330, 415, 494, 660].forEach((f, i) => {
+      if (!this.ctx) return;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(f, now + i * 0.09);
+      gain.gain.setValueAtTime(0.001, now + i * 0.09);
+      gain.gain.linearRampToValueAtTime(0.075, now + i * 0.09 + 0.04);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.09 + 0.6);
+      osc.connect(gain).connect(this.ctx.destination);
+      osc.start(now + i * 0.09);
+      osc.stop(now + i * 0.09 + 0.62);
+    });
+  }
+
+  /** Kor toplama / satın alma tıngırtısı. */
+  playEmber(): void {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(880, now);
+    osc.frequency.exponentialRampToValueAtTime(1320, now + 0.08);
+    gain.gain.setValueAtTime(0.06, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+    osc.connect(gain).connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.16);
+  }
+
   private playSubThump(startFreq: number, endFreq: number, duration: number, volume: number): void {
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
