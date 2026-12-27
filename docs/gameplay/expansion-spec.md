@@ -699,3 +699,35 @@ Neden: "rastgele çekilişte bana ne çıktı" hissini hub'a taşır; oyuncu ilk
 | Boyut | 1600×900: 961×32 px · 1280×800: 762×24 px · 844×390: 425×18 px (rekor gizli, öneri kalır; 6 px metin) | — |
 | Ses/etki | Yok; yalnız yönlendirme. Kırık harcandıkça öneri kendiliğinden sonraki adıma kayar | — |
 Neden: hub "kırık harca" diyen bir dükkân değil, "şu koşuda şunu gör" diyen bir hedef tahtası olur; oyuncu ilk 10 dakikada (1) işaretli dilimi oyar, (2) Paslı Pala'yı alır ya da Eldiven Ocağı'nı açar, (3) K4 hedefini görür. Mockup: `#hubView` sağ sütun başı `#hubGoal`, sol panelde `OYAMALI / İLK AÇILIŞ` anahtarı (`#hubToggle`), ilk açılış durumu `preview-cember-ilk.png`.
+
+## 13. Vuruş hissi ve UI düzeltme listesi (Byte, 23:53 — Ordis onayı)
+### 13a. Vuruş hissi (hit feedback) — 6 kural, hepsi mevcut VFX/ses dosyasıyla
+Kaynak: `docs/ui-mockups/icons` ve `unity/Docs/overnight/17–21` denetimi (23:52). Yeni dosya yok. Ortak ilke: her vuruşta en az iki kanal (kıvılcım + ses, ağır vuruşta + sarsıntı/durma) çalışır; sıradan vuruş 0,1 sn'yi geçmez.
+| # | Kural | Sayı | Dosya / ses |
+|---|---|---|---|
+| H1 | Kıvılcım yönü | `hit_spark_sheet` satır 0, vuruş yönünde %120 uzatılmış, ±15° rastgele döndürme, her vuruşta yeni kare; ömür 0,12 sn, ölçek 0,6→1,0 | `hit_spark_sheet.png` satır 0; `hit_melee_1` / `weapon_rust_hit_1` |
+| H2 | Ağır vuruşta mikro durma | Mühür taşıyan vuruş ya da 4. vuruş: 0,06 sn zaman durması (`timeScale 0`), ardından normal; `hit_spark_sheet` satır 2 halkası %60 ölçek, `gold` | `hit_spark_sheet.png` satır 2; `weapon_hit_heavy_1` |
+| H3 | Hasar sayısı | Düşmanın 0,45 m üstünde belirir, 0,6 sn'de 0,25 m yükselip söner; normal `ink` #f0e9dd, zayıf nokta `gold` #ffd97d %130 ölçek, direnç `muted` #a79a9d; sayı yoksa (direnç) yalnız renk | Ses yok; 9–11 px, kalın |
+| H4 | Ekran sarsıntısı | Normal vuruş 0,06 sn / 2 px; ağır vuruş ya da patlama 0,12 sn / 5 px; kare başına %20 sönüm; yatay ağırlıklı | `weapon_hit_*`, `enemy_explode_1` |
+| H5 | Düşman tepkisi | Her isabette 0,08 sn beyaz flaş (emission ×2) + 0,15 sn geri savrulma (0,2 m); ölümde `ash_stain_1..3` zemine + `enemy_death_alt_1/2`; elit ağır vuruşta `elite_roar_1` yalnız elit için | `ash_stain_1..3.png`, `enemy_death_alt_1/2`, `elite_roar_1` |
+| H6 | Son vuruş onayı | Öldüren vuruş: `hit_spark_sheet` satır 2 `gold` + 0,04 sn durma + `essence_full_1` %50 ses; normal ölüm sesi `enemy_death_alt_2` | `hit_spark_sheet.png` satır 2; `essence_full_1`, `enemy_death_alt_2` |
+`hit_spark_sheet.png` (4×4) satır eşlemesi: satır 0 = vuruş kıvılcımı (H1), satır 1 = parry yayı (§10h), satır 2 = patlama halkası (H2, H6), satır 3 = duman. Tint: kıvılcım öz rengi ya da `ink`, ağır/son vuruş `gold` #ffd97d, duman #4a444e %60. Hasar sayısı renkleri: normal `ink` #f0e9dd, zayıf nokta `gold` #ffd97d, direnç `muted` #a79a9d — palet dışı renk yok.
+### 13b. UI düzeltme listesi — `unity/Docs/overnight/17–21` denetimi (16 madde, kısa)
+| # | Dosya | Sorun | Tek satır düzeltme |
+|---|---|---|---|
+| 1 | 19_minimap_start | Aynı anda iki düğüm altın (başlangıç + sunak); mevcut oda belirsiz | Mevcut oda yalnız tek düğümde (altın halka + alev aynı yerde); başlangıç `muted` %60 |
+| 2 | 17/19/20 | Panel arkasından dünya yazısı sızıyor ("BLOK", "ATILMA") | Panel opaklığı %80 → %94 |
+| 3 | 19_minimap_start | Kilitli düğümde savaş ikonu görünmüyor (#644a33 / #382f38) | Kilitli ikon `muted` #a79a9d %55; düğüm 26 → 32 px |
+| 4 | 19_minimap_start | Mevcut oda dolgusu #a1884f, boss halkası #844226 | Mevcut oda `gold` #ffd97d alfa 1,0; açık komşu `bronzeLight` #d8b184 kenar; boss `bossHigh` #ff7a33 2 px |
+| 5 | 19_minimap_start | `map_combat` 26 px'te "X"e dönüşüyor | Düğüm 32 px (madde 3 ile birlikte) |
+| 6 | 17_sunak_pedestals | — (doğru: 3 kaide `form_linkChain`, `form_chain`, `essence_light`, altın #f9ca60) | Değişiklik yok |
+| 7 | 18_sunak_picked | Seçilen orta kaide de sönmüş (tabla #836234; 17'de #e8c78d) | Seçilen kaidenin tablası açık + 0,9 m `gold` halka; sadece diğer ikisi sönsün |
+| 8 | 18_sunak_picked | Alt yazıda "FORM" hapın dışında (pill ~x370, yazı ~x355) | Pill'e sol dolgu +12 px ya da yazıyı orta |
+| 9 | 20_bedel_pedestals | Üç anlaşma kaidesi de aynı `pact` ikonunu taşıyor | `deal_stoneoath.png`, `deal_twinseal.png`, `deal_greed.png` kullan ya da altına tek kelime ad |
+| 10 | 20_bedel_pedestals | Bedel ikon rengi #fe7a06 (palet dışı; `fire` #ff6429 dışı) | Emission'ı kıs; `exception` #ff7f3f ya da `ember` #ffb36e |
+| 11 | 21_boss_reward_pedestals | Üç eser ikonu da kan kırmızısı (#df1609; `blood` #d92638 değil) | Boss ödülü ikonları `gold` #ffd97d (ya da eserin öz rengi); kırmızı Bedel'de kalsın |
+| 12 | 17/18/20/21 | Kaide gövdesi mor-pembe (#32161d–#4a2a33) | Gövde tintini `panel2` #1b1520'ye çek, ışık tür renginden |
+| 13 | 17–21 üst sağ | "YENİ RUN" savaş içinde de var; yanlışlıkla basınca koşu gider | Savaşta kaldır; yalnız duraklatma ve run sonu ekranında |
+| 14 | 17–21 | El mühürleri mockup'la birebir (doğru); sağ el silah kartı yok | Değişiklik yok (silah kartı ayrı iş) |
+| 15 | 19_minimap_start | Sol joystick tabanı gri-kahve, düz | `panel` dolgu + `bronze` %28 halka |
+| 16 | 19/13/16 | "Development Build" yazısı; `13_hud.png` ile `16_hud_sigils.png` birebir aynı | Yayın derlemesinde kapat; 16'yı mühür değişikliğinden sonra yeniden çek |
