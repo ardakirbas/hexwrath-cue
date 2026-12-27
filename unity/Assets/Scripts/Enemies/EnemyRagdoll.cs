@@ -74,6 +74,11 @@ namespace Hexwrath.Enemies
         public Transform Core;
         public EnemyAI AI;
         public WorldHealthBar HealthBar;
+        // H5: 0,08 sn beyaz flaş — orijinal materyaller saklanır, flaş boyunca tek beyaz materyal basılır
+        float flashTimer;
+        Material flashMat;
+        Renderer[] flashRenderers;
+        Material[] flashOrig;
         public float FacingYaw;
         public Vector3 DesiredVelocity;
         public bool Dead { get; private set; }
@@ -667,6 +672,7 @@ namespace Hexwrath.Enemies
 
         void LateUpdate()
         {
+            UpdateFlash();
             if (HealthBar == null || Dead) return;
             var cam = Phase1Bootstrap.MainCamera;
             if (cam == null) return;
@@ -745,9 +751,14 @@ namespace Hexwrath.Enemies
             HitCount++;
             SlamDamageMult = wallSlamMult;
             Hp -= dmg;
+            bool heavyHit = forceSpeed >= 15f || dmg >= 20f;
             if (Hp <= 0f)
             {
                 Hp = 0f;
+                // H6: öldüren vuruş → altın halka (satır 2) + 0,04 sn durma + essence_full_1 %50
+                HitSparkFx.Spark(hitPoint, dir, HitFeedback.Gold, true, true);
+                GameFeel.HitStop(0.04f);
+                Sfx.PlayNamed("essence_full_1", 0.5f);
                 Die(dir, forceSpeed);
                 return;
             }
@@ -755,6 +766,59 @@ namespace Hexwrath.Enemies
             float stun = Mathf.Clamp(0.5f + f * 0.055f, 0.55f, 2.2f);
             StunTimer = Mathf.Max(StunTimer, stun);
             ApplyKnockback(dir, f, 3.2f, 1.8f);
+            // H1/H2/H5: kıvılcım (ağır → satır 2 altın halka) + 0,08 sn beyaz flaş
+            HitSparkFx.Spark(hitPoint, dir, heavyHit ? HitFeedback.Gold : HitFeedback.Ink, heavyHit, false);
+            TriggerFlash(0.08f);
+        }
+
+        /// <summary>H5: 0,08 sn beyaz flaş — parçaların materyalleri geçici olarak beyaz emissive'e döner.</summary>
+        public void TriggerFlash(float seconds)
+        {
+            flashTimer = Mathf.Max(flashTimer, seconds);
+            if (flashMat == null && Phase1Bootstrap.Instance != null && Phase1Bootstrap.Instance.Palette != null)
+            {
+                var p = Phase1Bootstrap.Instance.Palette;
+                Material src = p.fx != null ? p.fx : p.brazier;
+                if (src != null)
+                {
+                    flashMat = new Material(src);
+                    flashMat.EnableKeyword("_EMISSION");
+                    if (flashMat.HasProperty("_EmissionColor")) flashMat.SetColor("_EmissionColor", Color.white * 2.4f);
+                    if (flashMat.HasProperty("_BaseColor")) flashMat.SetColor("_BaseColor", new Color(1f, 1f, 1f, 1f));
+                }
+            }
+            if (flashMat == null) return;
+            if (flashRenderers == null && partRenderers != null)
+            {
+                var list = new System.Collections.Generic.List<Renderer>();
+                for (int i = 0; i < partRenderers.Length; i++) if (partRenderers[i] != null) list.Add(partRenderers[i]);
+                flashRenderers = list.ToArray();
+                flashOrig = new Material[flashRenderers.Length];
+            }
+            if (flashRenderers != null && flashTimer > 0f)
+            {
+                for (int i = 0; i < flashRenderers.Length; i++)
+                {
+                    var r = flashRenderers[i];
+                    if (r == null) continue;
+                    if (flashOrig[i] == null) flashOrig[i] = r.sharedMaterial;
+                    r.sharedMaterial = flashMat;
+                }
+            }
+        }
+        void UpdateFlash()
+        {
+            if (flashTimer <= 0f) return;
+            flashTimer -= Time.deltaTime;
+            if (flashTimer > 0f) return;
+            if (flashRenderers != null && flashOrig != null)
+            {
+                for (int i = 0; i < flashRenderers.Length; i++)
+                {
+                    if (flashRenderers[i] != null && flashOrig[i] != null) flashRenderers[i].sharedMaterial = flashOrig[i];
+                    flashOrig[i] = null;
+                }
+            }
         }
 
         public void ExtendStun(float seconds)
@@ -826,7 +890,13 @@ namespace Hexwrath.Enemies
             if (coreRenderer != null) coreRenderer.enabled = false;
             if (HealthBar != null) HealthBar.SetVisible(false);
             if (AI != null) AI.enabled = false;
-            Sfx.PlayAt(SfxId.Kill, TorsoPosition, IsBoss ? 1f : 0.72f, IsBoss ? 0.7f : 1f);
+            Sfx.PlayNamed("enemy_death_alt_" + (IsBoss ? 2 : UnityEngine.Random.Range(1, 3)), IsBoss ? 1f : 0.72f, IsBoss ? 0.7f : 1f);
+            // H5: zemine kül lekesi (ash_stain_1..3)
+            if (Phase1Bootstrap.Instance != null && Phase1Bootstrap.Instance.Palette != null)
+            {
+                Vector3 floorPos = new Vector3(TorsoPosition.x, 0f, TorsoPosition.z);
+                HitFeedback.AshStain(floorPos);
+            }
 
             // Bombacı: ölünce (veya fünye bitince) anında patlar
             if (Archetype == EnemyArchetype.Bomber && !exploded)

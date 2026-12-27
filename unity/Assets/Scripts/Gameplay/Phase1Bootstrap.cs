@@ -227,6 +227,14 @@ namespace Hexwrath.Gameplay
 
         // ------------------------------------------------------------------ Yardımcılar
 
+        /// <summary>§13a H4: vuruş sarsıntısı — normal 0,06 sn / 2 px, ağır ya da patlama 0,12 sn / 5 px.</summary>
+        public static void HitShake(bool heavy)
+        {
+            if (Instance != null) Instance.DoShake(heavy ? 0.12f : 0.05f);
+            if (Instance != null && Instance.Player != null && Instance.Player.Shake != null)
+                Instance.Player.Shake.Punch(heavy ? 5f : 2f, heavy ? 0.12f : 0.06f);
+        }
+
         public void DoShake(float amount)
         {
             if (Player != null && Player.Shake != null) Player.Shake.Add(amount);

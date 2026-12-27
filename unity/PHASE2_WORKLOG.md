@@ -129,3 +129,10 @@ Amaç: web prototipinin çok ötesine geçmek — görsel dil, his, ses imzalar�
 - Taş Çekiç: ağır vuruş 2,5 m yarıçap, merkeze 1,2 m içindekiler 1,2 sn sarsma; bekleme ×1,6.
 - Ses: ambiyans adları *_loop, ses 0.40; boss müziği music_boss_loop (0.55) + Enraged'da music_boss_phase2_loop katmanı; ölüm/zafer sting'leri; silaha özel savurma/isabet kayıtları (Sfx.PlayNamed).
 - PlayMode 41/41. Linux build 273,348,008 bayt.
+
+## 00:26 — §13a vuruş hissi H1–H6 tamam (commit 5)
+- Yeni `Enemies/HitFeedback.cs`: `HitSparkFx` (hit_spark_sheet 4×4; satır 0 kıvılcım, satır 2 halka; 0,12 sn, 4 kare, 0,6→1,0 ölçek, vuruş yönünde %120 uzatma, ±15° dönme, kameraya billboard) ve `HitFeedback` (renkler ink/gold/muted; `AshStain` 1,3–1,9 m kül lekesi, en fazla 26, eski leke silinir).
+- `EnemyRagdoll`: her isabette 0,08 sn beyaz flaş (`TriggerFlash`, emission ×2,4, `LateUpdate`→`UpdateFlash` ile geri alınır), 0,15 sn geri savrulma zaten knockback ile; ağır vuruşta altın halka; öldüren vuruşta altın halka + 0,04 sn durma + `essence_full_1` %50; ölümde `enemy_death_alt_1/2` (boss alt_2, 0,7 pitch) + zemine kül lekesi. Elit ağır vuruş `elite_roar_1` elit türü eklenince bağlanacak.
+- H3: hasar sayısı düşmanın 0,45 m üstünde (torso + 0,75), 0,6 sn'de 0,25 m yükselir; normal ink, ağır/aşılanmış öz rengi; silah vuruşu ink, ağır vuruş gold.
+- H4: `CameraShake.Punch(piksel, süre)` — normal 2 px / 0,06 sn, ağır 5 px / 0,12 sn, kare başına %20 sönüm, yatay ağırlıklı (X tam, Y %35); `Phase1Bootstrap.HitShake(heavy)` silah ve büyü vuruşlarından çağrılır.
+- Testler: EditMode 30/30, PlayMode 41/41. Linux build 273.402.036 bayt. SS: `Docs/overnight/32_hit_h3_number.png`, `33_combat_h3_numbers.png`.

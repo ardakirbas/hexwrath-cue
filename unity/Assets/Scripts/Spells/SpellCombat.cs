@@ -153,7 +153,9 @@ namespace Hexwrath.Spells
                 owner.HitCounter++;
                 owner.PulseHitmarker();
             }
-            if (boot != null) boot.DoFloatText(enemy.AimPoint + Vector3.up * 0.3f, Mathf.RoundToInt(dmg).ToString(), col);
+            bool heavyHit = spell.seal != SpellSealType.None || (owner != null && owner.HitCounter % 4 == 0);
+            if (boot != null) boot.DoFloatText(enemy.TorsoPosition + Vector3.up * 0.75f, Mathf.RoundToInt(dmg).ToString(), col);   // H3
+            if (!enemy.Dead) Phase1Bootstrap.HitShake(heavyHit);   // H4 (öldüren vuruş kendi sarsıntısını TakeHit içinde verir)
 
             // 3) Ek sersemletme: frost +1.85, stone +0.6, time +0.35
             if (!enemy.Dead)

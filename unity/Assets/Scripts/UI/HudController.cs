@@ -528,7 +528,7 @@ namespace Hexwrath.UI
                 nextFloat = (nextFloat + 1) % floating.Count;
             }
             e.worldPos = worldPos + new Vector3(Random.Range(-0.15f, 0.15f), 0f, Random.Range(-0.15f, 0.15f));
-            e.maxLife = 0.95f;
+            e.maxLife = 0.6f;   // H3: 0,6 sn
             e.life = e.maxLife;
             e.drift = new Vector2(Random.Range(-26f, 26f), 0f);
             e.scalePop = 1f;
@@ -715,7 +715,7 @@ namespace Hexwrath.UI
                 }
                 e.life -= udt;
                 float t = 1f - Mathf.Clamp01(e.life / e.maxLife);
-                Vector3 pos = e.worldPos + Vector3.up * (t * 0.9f);
+                Vector3 pos = e.worldPos + Vector3.up * (t * 0.25f);   // H3: 0,25 m yükselir
                 Vector2 anchored = new Vector2(0f, -200f);
                 if (cam != null)
                 {

@@ -75,6 +75,21 @@ namespace Hexwrath.Gameplay
     public class CameraShake : MonoBehaviour
     {
         float trauma;
+        // §13a H4: darbe sarsıntısı — piksel genlikli, kare başına %20 sönümlü, yatay ağırlıklı
+        float punchAmp, punchTimer, punchDur, punchSign = 1f;
+        public const float PxToMeters = 0.002f;
+
+        public void Punch(float pixels, float duration)
+        {
+            float amp = pixels * PxToMeters;
+            if (amp >= punchAmp || punchTimer <= 0f)
+            {
+                punchAmp = amp;
+                punchDur = Mathf.Max(0.01f, duration);
+                punchTimer = punchDur;
+                punchSign = Random.value < 0.5f ? -1f : 1f;
+            }
+        }
 
         public void Add(float amount)
         {
@@ -88,20 +103,41 @@ namespace Hexwrath.Gameplay
 
         void LateUpdate()
         {
-            if (trauma <= 0f) return;
-            trauma = Mathf.Max(0f, trauma - Time.unscaledDeltaTime * 1.45f);
-            float t = trauma * trauma;
-            float time = Time.unscaledTime * 34f;
-            Vector3 offset = new Vector3(
-                (Mathf.PerlinNoise(time, 0.3f) - 0.5f) * 0.28f,
-                (Mathf.PerlinNoise(0.7f, time) - 0.5f) * 0.28f,
-                0f) * t;
-            Vector3 euler = new Vector3(
-                (Mathf.PerlinNoise(time, 3.1f) - 0.5f) * 5f,
-                (Mathf.PerlinNoise(1.9f, time) - 0.5f) * 5f,
-                (Mathf.PerlinNoise(time * 0.7f, 7.7f) - 0.5f) * 6f) * t;
-            transform.localPosition += offset;
-            transform.localRotation = transform.localRotation * Quaternion.Euler(euler);
+            float dt = Time.unscaledDeltaTime;
+            Vector3 offset = Vector3.zero;
+            Vector3 euler = Vector3.zero;
+            if (trauma > 0f)
+            {
+                trauma = Mathf.Max(0f, trauma - dt * 1.45f);
+                float t = trauma * trauma;
+                float time = Time.unscaledTime * 34f;
+                offset += new Vector3(
+                    (Mathf.PerlinNoise(time, 0.3f) - 0.5f) * 0.28f,
+                    (Mathf.PerlinNoise(0.7f, time) - 0.5f) * 0.28f,
+                    0f) * t;
+                euler += new Vector3(
+                    (Mathf.PerlinNoise(time, 3.1f) - 0.5f) * 5f,
+                    (Mathf.PerlinNoise(1.9f, time) - 0.5f) * 5f,
+                    (Mathf.PerlinNoise(time * 0.7f, 7.7f) - 0.5f) * 6f) * t;
+            }
+            if (punchTimer > 0f)
+            {
+                punchTimer -= dt;
+                if (punchTimer <= 0f) { punchAmp = 0f; }
+                else
+                {
+                    // yatay ağırlıklı: X tam, Y %35; her karede %20 sönüm
+                    float wob = Mathf.Sin(Time.unscaledTime * 110f);
+                    offset += new Vector3(punchSign * punchAmp, punchAmp * 0.35f * wob, 0f);
+                    euler += new Vector3(0f, 0f, -punchSign * punchAmp * 22f);
+                    punchAmp *= Mathf.Pow(0.8f, dt * 60f);
+                }
+            }
+            if (offset != Vector3.zero)
+            {
+                transform.localPosition += offset;
+                transform.localRotation = transform.localRotation * Quaternion.Euler(euler);
+            }
         }
     }
 

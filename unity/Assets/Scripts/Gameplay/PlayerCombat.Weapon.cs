@@ -418,7 +418,7 @@ namespace Hexwrath.Gameplay
             if (anyHit)
             {
                 GameFeel.HitStop(heavy ? 0.09f : 0.035f);
-                Bootstrap.DoShake(heavy ? 0.42f : 0.16f);
+                Phase1Bootstrap.HitShake(heavy);   // H4
                 PlayWeaponSfx(true, heavy);
                 if (Palette != null && Player != null)
                 {
@@ -476,8 +476,9 @@ namespace Hexwrath.Gameplay
                 e.TakeHit(dmg, dir, force, e.AimPoint, 1f);
                 HitCounter++;
                 PulseHitmarker();
-                Color col = new Color(1f, 0.86f, 0.58f);
-                Bootstrap?.DoFloatText(e.AimPoint + Vector3.up * 0.3f, Mathf.RoundToInt(dmg).ToString(), col);
+                // H3: normal ink #f0e9dd, ağır vuruş gold #ffd97d (aşılanmış vuruş rengi SpellCombat'ten öz rengiyle gelir)
+                Color col = heavy ? HitFeedback.Gold : HitFeedback.Ink;
+                Bootstrap?.DoFloatText(e.TorsoPosition + Vector3.up * 0.75f, Mathf.RoundToInt(dmg).ToString(), col);   // H3: düşmanın 0,45 m üstü
             }
         }
 
