@@ -113,3 +113,23 @@ Hepsi 3D sahnede **billboard quad** olarak dönecek (kameraya dönük quad, hafi
 | `pickup_kirik_kese.png` | Kırık Kese (boss ödülü) | ≈ 0.3 m | Küçük deri kese: gövde + boyun, kıvrımlar, yama, koyu ağız, ağızdan yükselen altın ışık huzmesi + zerreler, büzgü ipi, ağız çevresi altın yansıma | deri `bronze`/`stone`/`bgDeep`; ışık `gold`/`ember`/`ink` |
 | `pickup_can.png` | Can Kristali | ≈ 0.25–0.3 m | Kırmızı fasetli damla kristal: sivri tepe, iki omuz, 6 faset (sol açık, sağ koyu), iç çekirdek parıltısı, sol-üst kenarda `ink`'e çalan kenar ışığı + `hpHigh` kenar, kan kırmızısı halo, küçük yıldız | `hpHigh` (#e04945), `blood`, `hpLow`, `ink` |
 Notlar: Altın Rün'deki H rünü 28–32 px'te de okunur (tek harf, kalın çizgi); Kor Kırığı bilinçli olarak diğerlerinden daha parlak/doygun (ölüm ve hub'da göze çarpmalı). Kese sprite'ındaki ışık huzmesi üst kenara 22 px kala söner, quad üst kenarında kesilme görünmez. Küçük ölçekte (≤ 32 px) en zor okunan sprite Kor'dur; o mesafede bir `point light` (ember, intensity 0.6, range 2 m) veya hafif büyütme (quad 0.3 m) yeterli. Can kristali ve Kor Kırığı için hafif nabız (emission 0.25↔0.45, 1.2 s) doğal durur; Altın Rün sabit kalsın.
+
+## Boss arenası — kırık mühür zemin motifi
+`unity/Assets/Resources/Art/Env/BossFloor/` · 2 dosya · **1024×1024 RGBA**, çerçeve `RuneCircle` ile aynı: merkez doku ortasında, r = 1 doku kenarı (512 px). Önizleme: `_contact-sheet-boss-arch.png`.
+| Dosya | Tür | Kullanım |
+|---|---|---|
+| `boss_seal_broken.png` | beyaz + alfa (additive) | `RuneCircleMat._BaseMap`'e doğrudan; `_BaseColor = theme.rune * (0.55 + 0.25*pulse)` ya da boss fazında 1.0, enrage'te 1.3. Quad 15–18 m, `y = 0.025` (RuneCircle_Floor ile aynı yerde üst üste binmesin; RuneCircle_Floor'u boss odasında bu dokuyla değiştirin). |
+| `boss_seal_broken_ember.png` | hazır renkli (Alpha Blend) | `bossHigh → ember → gold → ink` sıcaklık rampası; ayrı materyal açmak istemezseniz decal gibi: Unlit/Transparent ya da Lit + emission 0.3. |
+İçerik: dış çift altıgen halka + 72 diş; 30 rünlük kuşak (6 kenar × 5, hagalaz hariç); iç altıgen halka; iç içe 60° petek örgüsü (kopuk hücreler); merkezde altı köşeli yıldız + iç altıgen + hagalaz rünü; sağ üstten ≈55°'lik kopan parça (eksik halkalar, yok olan rünler); 4 ana kırık + 5 dal, ikincil cam çatlağı, 150 zerre. Kırıklar en parlak (gold→ink), dış halka daha soğuk (bossHigh). Renkler `palette.json` dışına çıkmaz.
+`Resources.Load<Texture2D>("Art/Env/BossFloor/boss_seal_broken")`.
+
+## Biyom mimari parçaları ("ilk izlenim" duvar quadları)
+`unity/Assets/Resources/Art/Env/Arch/arch_<id>_<parça>.png` · 6 dosya · **512×512 RGBA**, şeffaf zemin. Kapı çerçeveleriyle aynı paslı dövme bronz + patina + perçin dili; aksan rengi ilgili biyomun kapı çerçevesiyle birebir aynı. Duvara paralel quad, önerilen dünya boyu **≈ 3.2 × 3.2 m** (duvarın 0.06–0.10 m önünde, göz hizasının üstünde ~2.8–3.4 m), `Alpha Blend`, gölge kapalı, Lit materyal + hafif emission (0.15–0.25) ya da Unlit. `Resources.Load<Texture2D>("Art/Env/Arch/arch_<id>_<parça>")`.
+| Dosya | Biyom | Parça | Aksan | Not |
+|---|---|---|---|---|
+| `arch_cathedral_rose.png` | Küllü Katedral | gül pencere | `#ff6429` | 12 taç yapraklı bronz ışık halkası + cam (fire→gold→ink, merkez parlak); tamamen opak, pencere gibi okunur. |
+| `arch_crypt_niche.png` | Zincirli Mahzen | kemerli niş | `#ff3b3b` | Sivri gotik niş, sütuncuklar + yivler, kilit taşında kan damlası madalyonu, kemer boyunca aksan şeridi; niş içi %12–22 koyu dolgulu (duvar gözükmez). |
+| `arch_belltower_clock.png` | Donmuş Çan Kulesi | saat kadranı | `#5ef2ff` | 60 dakika tiki, 12 rün (r=134), 10:10 akrep/yelkovan, kadranda cam çatlakları, göbek ve uçlarda aksan elmasları; tamamen opak. |
+| `arch_bonebridges_ribs.png` | Yüzen Kemik Köprüleri | kaburga kemeri | `#e6d9a8` | 9 eklemli fildişi kemik yay, içeride 4 sarkan kaburga, tepe omurunda bronz madalyon; kemerin altında mor (void) sis. |
+| `arch_acidpit_pipe.png` | Asit Kuyusu | çatlak boru + kanal | `#8ef02c` | Dövme bronz boru, flanşlar + perçinler, sol yanda vana çarkı, gövdede zikzak çatlak + akan asit, altta kabarcıklı asit havuzu; ağızdan yükselen damlalar. |
+| `arch_timefracture_gear.png` | Zaman Çöküğü | kırık çark | `#e6b8ff` | 14 dişli bronz çark, 6 kol, sağ alttan kırık kama (mor ışıma), 2 kopmuş parça, çark üzerinde aksan çatlakları, göbekte mor parıltı. |
