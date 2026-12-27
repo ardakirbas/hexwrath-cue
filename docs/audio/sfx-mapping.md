@@ -145,3 +145,26 @@ Temel: `SfxId.EssenceHit` (sentez). Katman aynı anda 0.30 ses seviyesini geçme
 | Zaman | `#e6b8ff` | 0.50 | `TimeSlow` 0.5 ses (kısa ters çınlama) | 1 sn saat ibresi |
 
 Not: §11 tablosunda katman adı olarak geçen `LightBurst`, `Zap`, `VoidPulse`, `FrostCrackle`, `TimeSlow`, `EchoPulse`, `Ember`, `Leech`, `StoneCrush`, `Impact` zaten `SfxId` olarak var (sentez). Katmanlar ana isabet sesinin %30'unda çalınır; Su/Kan/Kemik/Zaman satırlarında katman zaten boğuk ve kısa olduğu için %50 kabul edilir, ana sesi geçmesin diye üst sınır %60. Renkler `palette.json` ile birebir.
+
+### Tür imza sesleri (11 yeni düşman — kalabalıkta kulakla ayırt etme)
+
+Her tür için tek dosya, tek kritik an (telegraf/spawn), 44.1 kHz mono PCM16, tepe −3 dBFS. Sentez; ilk 150 ms'de karakteristik bant duyulur. Kalabalıkta ayırt etme ilkesi: her türün ayrı ana bandı ve ayrı vuruş deseni var.
+
+| Tür | Dosya | Çalma anı | Süre | Karakter (bant + doku) | Ayrıştığı mevcut ses |
+|---|---|---|---|---|---|
+| Kül Yarasası | `enemy_ash_bat_1` | Dalış telegrafı (kanat kapanışı) | 0.55 | 900→2400 Hz yükselen kuru gıcırtı + 500 Hz toz patırtısı | `enemy_fly_1` sürekli vızıltı; bu tek seferlik kül savrulması |
+| Rün Fıçısı | `enemy_rune_barrel_1` | Yuvarlanma/fünye başlangıcı | 0.70 | 180 Hz içi boş gövde + 1.2 kHz tahta çıtırtı, üç "tok-tok-tok" | `enemy_fuse_1` cızırtı; bu ahşap takırtı |
+| Kemik Sürüsü | `enemy_bone_ticks_1` | Zeminden çıkış (spawn) | 0.60 | 1.5–3 kHz kuru tıkırtı, 5–6 düzensiz tık | `enemy_swarm_1` tırmık/patırtı; bu kuru, boş tık sesi |
+| Kemik Arbaletçisi | `enemy_arbalest_load_1` | Nişan öncesi kurma | 0.70 | 250 Hz kiriş gıcırtısı + 2.5 kHz kemik çıtırtı + metal kilit "klik" | `arbalest_aim_1` nişan gerilimi; bu kurma, klikle biter |
+| Mezar Muhafızı | `enemy_grave_guard_1` | Spawn (kalkan kaldırma) | 1.00 | 60 Hz gövde + 300 Hz metalik sürtünme, yavaş "taşta sürünen kalkan" | `enemy_shield_block_1` anlık tık; bu uzun sürtünme |
+| Sessiz Suikastçı | `enemy_silent_assassin_1` | Belirme (blink) | 0.45 | 2–5 kHz bıçak ıslığı + kumaş hışırtısı + altta 90 Hz boşluk vuruşu | `weapon_throw_1` dönerek giden ağır bıçak; bu tek, temiz, kısa |
+| Kırağı Kristali | `enemy_frost_crystal_1` | Tetiklenme (çatlama başı) | 0.60 | 3–5 kHz tek tonlu cam "ting" + kısa ikinci çatlama | `crystal_chain_1` zincir şakırtısı; bu tek notalı cam tonu |
+| Kemik Çağırıcı | `enemy_bone_caller_1` | `Spellcast_Summon` kanal başı | 1.20 | 110 + 165 Hz (beşli) açılan kemik boru uğultusu | `enemy_summon_1` genel uğultu; bu net perdeli boru |
+| Süzülen Kâhin | `enemy_seer_1` | Üçlü yelpaze telegrafı | 1.10 | 700–1400 Hz formantlı ters nefes fısıltısı, vibrato | `enemy_summon_1` alçak uğultu; bu nefesli, tiz |
+| Zincir Yüzbaşısı | `enemy_chain_captain_1` | Geniş kesme telegrafı | 0.90 | 50 Hz ağır zırh adımı + 3–6 kHz kalın zincir halkaları | `crystal_chain_1` kristal tıkırtı; bu demir zincir + adım |
+| Küf Anası | `enemy_mold_mother_1` | %60 can `Wave` çağırma | 1.00 | 80–200 Hz kabarcıklı ıslak geğirti + sonunda spor "pff" | `enemy_spit_1` tükürme; bu gövdesel, alçak, ıslak |
+
+Notlar:
+- Üretim sırası (Ordis onayı): Kül Yarasası → Rün Fıçısı → Kemik Sürüsü → Kemik Arbaletçisi → Mezar Muhafızı → Sessiz Suikastçı → Kırağı Kristali → Kemik Çağırıcı → Süzülen Kâhin → Zincir Yüzbaşısı → Küf Anası.
+- Telegraf anına denk gelme: dosya başladığı anda (ilk 150 ms) karakteristik bant duyulmalı; uzun açılış (fade-in) yok, baş sıfırdan 2–3 ms içinde yükselir.
+- Yeni SfxId önerisi (Unity): `EnemyAshBat`, `EnemySeer`, `EnemyRuneBarrel`, `EnemyFrostCrystal`, `EnemyGraveGuard`, `EnemyArbalestLoad`, `EnemyBoneCaller`, `EnemyBoneTicks`, `EnemyMoldMother`, `EnemyChainCaptain`, `EnemySilentAssassin`. Hepsi `SfxSynth.Recorded` sözlüğüne dosya adıyla bağlanır; `SfxSynth.Build` case'leri gerekmez (Recorded yolu sentez üretmez).
