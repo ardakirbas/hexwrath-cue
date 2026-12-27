@@ -44,3 +44,29 @@ Unity yükleme yolu: `Resources.Load<Texture2D>("Art/Vfx/<ad>")` (Uzantısız). 
 
 ## Renk kaynağı
 Tüm renkler `docs/ui-mockups/palette.json`: `gold #ffd97d`, `ember #ffb36e`, `bronzeLight #d8b184`, `ink #f0e9dd`, `blood #d92638`, `hpHigh #e04945`, `hpLow #8c1f2b`, `void #a65eff`, `time #e6b8ff`, `fire #ff6429`, `frost #5ef2ff`, `water #3b9eff`, `acid #8ef02c`, `bone #d4ccb8`, `bg #0b090e`, `bgDeep #050406`. Yeni renk eklenmedi.
+
+## Öncelik 2 — Biyom imza motifleri (decal)
+`unity/Assets/Resources/Art/Env/Motifs/motif_<id>.png` · 512×512 RGBA, şeffaf zemin, düz alfa (premultiply yok). Duvar ya da zemin yüzeyine 1.0–1.6 m'lik quad olarak bindirilir; `Resources.Load<Texture2D>("Art/Env/Motifs/motif_<id>")`.
+Önizleme: `_contact-sheet-motifs-gates.png` (her motif kendi biyom duvarı üzerinde).
+| Dosya | Biyom | İçerik | Önerilen kullanım |
+|---|---|---|---|
+| `motif_cathedral.png` | Küllü Katedral | Kül yığını silueti, içten kor `fire`/`ember`/`gold` parıltısı, süzülen kıvılcımlar | Duvara yaslanmış kül öbekleri, koridor dibi; 1.2–1.6 m, `Alpha Blend`, hafif emission (`fire` ×0.4) sıcak kısımlar için. |
+| `motif_crypt.png` | Zincirli Mahzen | Üstte perçinli bronz başlık, çatlak yarık ve aşağı akan pas-kan damlaları (`blood`/`hpLow`) | Duvardan aşağı sızan pas; dikey 1.0×1.4 m quad, yarık üst kenarı duvar bandına yakın. |
+| `motif_belltower.png` | Donmuş Çan Kulesi | 7 kollu donmuş çatlak (`frost`→`water`), uçlarda kar tanesi kristalleri, soğuk ışıma | Donmuş duvar çatlağı; 1.2–1.5 m kare quad, `Alpha Blend`, `_EmissionColor = frost ×0.6`. |
+| `motif_bonebridges.png` | Yüzen Kemik Köprüleri | Yatay koyu yarık, içinden yükselen 5 kaburga kemiği (`bone`/`ink`), mor `void`→`time` sızma ve damlalar | Duvara gömülü kemik; 1.2–1.6 m, zeminden 0.3–0.6 m yukarıda. |
+| `motif_acidpit.png` | Asit Kuyusu | Üstte asılı yeşil sıvı bandı (`acid`), aşağı sarkan 7 damla, kabarcıklar | Duvar sızıntısı / zemin kenarı; 1.0–1.4 m, `acid ×0.5` emission önerilir. |
+| `motif_timefracture.png` | Zaman Çöküğü | Dallanan mor damar ağı (`time`→`void`), kristal elmaslar | Köşe/diagonal duvar yarığı; 1.4–1.8 m, yavaş nabız (0.5 Hz) alfa 0.75–1.0. |
+
+## Öncelik 2 — Biyom kapı çerçeveleri
+`unity/Assets/Resources/Art/Env/Gates/<id>_gate.png` · 512×512 RGBA, şeffaf zemin; **kapı boşluğu şeffaftır** (arka plan/portal görünür). `Resources.Load<Texture2D>("Art/Env/Gates/<id>_gate")`.
+Tasarım: dövme paslı bronz çerçeve (iki dikme + kemerli lento + iç kemer payandaları + ayak blokları + perçinler + yivler), lento ortasında koyu zeminli bronz halka içinde biyom amblemi, dikmelerde aksan renginde rün glifleri.
+Ölçek: dosyada pencere **429×474 px** (x 36..465, y 38..512) → **3.8 m × 4.2 m boşluk = 112.8 px/m**; çerçeve dış ölçüsü 512 px = **4.54 m × 4.54 m**. Pencere alt kenarı görüntünün alt kenarındadır (ayaklar zemine oturur, eşik yok).
+| Dosya | Biyom | Amblem (madalyon) | Rün aksanı |
+|---|---|---|---|
+| `cathedral_gate.png` | Küllü Katedral | Alev damlası | `#ff6429` fire |
+| `crypt_gate.png` | Zincirli Mahzen | Kan damlası + iki damla izi | `#ff3b3b` |
+| `belltower_gate.png` | Donmuş Çan Kulesi | Altı kollu kar tanesi | `#5ef2ff` frost |
+| `bonebridges_gate.png` | Yüzen Kemik Köprüleri | Üç kaburga yayı | `#e6d9a8` |
+| `acidpit_gate.png` | Asit Kuyusu | Damla + iki kabarcık | `#8ef02c` acid |
+| `timefracture_gate.png` | Zaman Çöküğü | Elmas kristal + damarlar | `#e6b8ff` time |
+Unity notu: `ArenaBuilder` içindeki `GateFrame_*` (Trim) kutularının önüne tek quad olarak (ya da onların yerine): kapı düzlemine, kanadın ön yüzünden ~2–3 cm dışarı; **4.54 m × 4.54 m kare quad**, alt kenarı zemin kotunda, yatayda kapı boşluğuyla aynı merkezde. Quad'ın pencere içi şeffaf olduğundan `Gate` kanadı / `PortalGlow` arkasından görünür. Materyal: `Alpha Blend`, `_BaseColor = white` (renk dosyada), smoothness ~0.25, emission yok; istenirse `_EmissionColor` aksan ×0.25 (rünler zaten parlak çizilmiştir). `Gate`/`Gate_*` materyali (`Kind.Gate`, bronz doku + trim tint) değişmeden kalır; çerçeve onun önünde durur.
