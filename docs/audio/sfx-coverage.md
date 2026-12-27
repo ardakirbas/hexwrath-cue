@@ -1,18 +1,19 @@
 # Ses kapsam denetimi — hangi WAV kodda bağlı, hangisi boşta
 
-**Güncel tarama: 28 Aralık 2026, 02:41 — main `017d69c`** (B5 ilk oda öğreticisi; 53 C# dosyası).
-**83 WAV → 71'i kodda bağlı, 12'si kodda hiç geçmiyor, kodda adı geçip diskte olmayan 0.**
-İlk tarama 02:00 (main `0a1683c`): 86 WAV / 70 / 16 → 6 ölü `amb_*` silindi (`e287ff3`), `music_combat_loop` eklendi (`96eab8b`), `weapon_infuse_1` + `weak_open_1` eklendi (`3a122d3`).
-02:41'de ilerleme: **Koşucu telegrafı bağlandı** — `enemy_runner_telegraph_1` artık `EnemyKinds.cs:217` (`sfx = "enemy_runner_telegraph_1"`), `EnemyAI.cs:162–163` Windup başında 0.72 ile çalıyor. Öncelikli listede kalan 8 + 3 yeni bağlama (toplam 11) bekliyor.
+**Güncel tarama: 28 Aralık 2026, 02:54 — main `dba9d41`** (§6c/B2 parry yavaş çekimi + mükemmel parry; 53 C# dosyası).
+**83 WAV → 72'si kodda bağlı, 11'i kodda hiç geçmiyor, kodda adı geçip diskte olmayan 0.**
+İlerleme sırası: 02:00 (main `0a1683c`) 86 WAV / 70 / 16 → 6 ölü `amb_*` silindi (`e287ff3`), `music_combat_loop` eklendi (`96eab8b`), `weapon_infuse_1` + `weak_open_1` eklendi (`3a122d3`).
+02:41 (`017d69c`): **Koşucu telegrafı bağlandı** — `enemy_runner_telegraph_1`, `EnemyKinds.cs:217` (`sfx = ...`), `EnemyAI.cs:162–163` Windup başında 0.72 ile çalıyor.
+02:54 (`dba9d41`): **Mükemmel parry bağlandı** — `parry_perfect_1`, `PlayerCombat.cs:547` (yakın parry) ve `605` (mermi yansıtma): `perfect = parryWindow > ParryWindow * 0.5f`; mükemmelde `Sfx.Duck(0.25f, 0.45f)` + `Sfx.PlayNamedUnducked("parry_perfect_1", 0.9f, 1.0f)` (yeni API `Sfx.PlayNamedUnducked`, Sfx.cs:120; duck'sız ve yavaş çekim perdesinden etkilenmez). Normal parry hâlâ `parry_1`. `dba9d41` ayrıca `Sfx.cs` içine `GameFeel.SlowPitch` (yavaş çekimde pitch ×0,9) ekledi. Öncelikli listede **10 bağlama** bekliyor (11. bağsız dosya arşivdeki `enemy_shade_fade_1`).
 
 C# dosyaları Ordis/Unity tarafından sürekli değişiyor; **satır numaraları kayabilir**, bu yüzden her satırda dosya:satır + olay adı birlikte verildi. Bir satır kaydıysa aynı dosyada dosya adını (tırnak içindeki `"..."`) ara.
 Tüm yollar `unity/Assets/Scripts/` altına göredir; dosyalar `unity/Assets/Resources/Audio/` içindedir.
 
-Nasıl tarandı: `Resources/Audio/*.wav` adları, `Scripts/**/*.cs` içindeki tüm dize sabitleriyle eşleştirildi (Recorded sözlüğü, `Sfx.PlayNamed`, `PlayMusic`, `PlayMusicLayer`, `AmbienceNames`, `KindDef.sfx`, `ExplodeAt(..., sfx)`, boss telegraf `bs` değişkeni). Dinamik üretilen adlar (`"enemy_death_alt_" + ...`) elle bağlandı.
+Nasıl tarandı: `Resources/Audio/*.wav` adları, `Scripts/**/*.cs` içindeki tüm dize sabitleriyle eşleştirildi (Recorded sözlüğü, `Sfx.PlayNamed`, `PlayNamedUnducked`, `PlayMusic`, `PlayMusicLayer`, `AmbienceNames`, `KindDef.sfx`, `ExplodeAt(..., sfx)`, boss telegraf `bs` değişkeni). Dinamik üretilen adlar (`"enemy_death_alt_" + ...`) elle bağlandı. Betik: `/workspace/audio_gen/scan_sfx.py`.
 
 ---
 
-## 1. Kodda bağlı sesler (71)
+## 1. Kodda bağlı sesler (72)
 
 `PlayNamed("ad", vol, pitch)` → `Resources/Audio/ad.wav`; `SfxId` → `SfxSynth.Recorded` sözlüğü (SfxSynth.cs:548–566) aynı dosyayı `Resources.Load` eder, sentezlenmez.
 
@@ -21,17 +22,18 @@ Nasıl tarandı: `Resources/Audio/*.wav` adları, `Scripts/**/*.cs` içindeki t�
 | Dosya | Çağrı yeri | Olay |
 |---|---|---|
 | hit_melee_1 | SfxSynth.cs:552 (`SfxId.Impact`); EnemyProjectile.cs:79, 126; PlayerCombat.Weapon.cs:349, 467; SpellEffects.cs:243, 368; SpellProjectile.cs:223, 331 | Yakın dövüş / mermi / büyü isabeti |
-| parry_1 | SfxSynth.cs:553 (`SfxId.Parry`); PlayerCombat.cs:526, 573 | Başarılı parry (yakın) / mermi yansıtma |
-| orb_apocalypse_1 | SfxSynth.cs:554–555 (`ApocalypseCast`/`ApocalypseHit`); PlayerCombat.cs:341; SpellProjectile.cs:221, 318 | Kıyamet Küresi çıkışı ve isabeti |
-| spear_silent_cast | SfxSynth.cs:556 (`SilentSpearCast`); PlayerCombat.cs:346 | Sessiz Mızrak çıkışı (Duck 0.12 / 0.26 eşliğinde) |
+| parry_1 | SfxSynth.cs:553 (`SfxId.Parry`); PlayerCombat.cs:540, 600 | Başarılı parry (yakın) / mermi yansıtma — her parry'de; mükemmelde üstüne `parry_perfect_1` biner |
+| parry_perfect_1 | PlayerCombat.cs:547, 605 (`PlayNamedUnducked`, 0.9, duck'sız) | **YENİ BAĞLANDI (dba9d41)**: mükemmel parry (pencerenin ilk yarısı); `Sfx.Duck(0.25f, 0.45f)` eşliğinde |
+| orb_apocalypse_1 | SfxSynth.cs:554–555 (`ApocalypseCast`/`ApocalypseHit`); PlayerCombat.cs:344; SpellProjectile.cs:221, 318 | Kıyamet Küresi çıkışı ve isabeti |
+| spear_silent_cast | SfxSynth.cs:556 (`SilentSpearCast`); PlayerCombat.cs:349 | Sessiz Mızrak çıkışı (Duck 0.12 / 0.26 eşliğinde) |
 | spear_silent_hit | SfxSynth.cs:557 (`SilentSpearHit`); SpellProjectile.cs:222 | Sessiz Mızrak isabeti |
-| death_1 | SfxSynth.cs:558–559 (`Kill` ve `PlayerDeath`); PlayerCombat.cs:590; RunManager.cs:857 | Oyuncu ölümü |
+| death_1 | SfxSynth.cs:558–559 (`Kill` ve `PlayerDeath`); PlayerCombat.cs:624; RunManager.cs:857 | Oyuncu ölümü |
 | weapon_swing_1 | SfxSynth.cs:560 (`WeaponSwing`); PlayerCombat.Weapon.cs:449 (orak 1.14), 450 (pala 1.08), 452 (diğer silahlar) | Silah savurma |
 | weapon_hit_heavy_1 | SfxSynth.cs:561 (`WeaponHeavy`); PlayerCombat.Weapon.cs:460, 461, 463, 467, 621 | Ağır silah isabeti (çekiç normal, balta, zincirli topuz) |
 | weapon_throw_1 | SfxSynth.cs:562 (`WeaponThrow`); PlayerCombat.Weapon.cs:521 | Silah fırlatma ıslığı |
 | essence_charge_1 | SfxSynth.cs:563 (`EssenceCharge`); PlayerCombat.Weapon.cs:150 (pitch 0.90 / 1.00 / 1.12) | Öz Yükü 1/2/3 |
 | essence_full_1 | SfxSynth.cs:564 (`EssenceFull`); PlayerCombat.Weapon.cs:154; EnemyRagdoll.cs:867, 1284 | Öz Yükü doldu / öldüren vuruş (2 yerde ayrıca dosya adıyla) |
-| charged_cast_1 | SfxSynth.cs:565 (`ChargedCast`); PlayerCombat.cs:383 | Yüklü büyü çıkışı |
+| charged_cast_1 | SfxSynth.cs:565 (`ChargedCast`); PlayerCombat.cs:386 | Yüklü büyü çıkışı |
 
 ### 1b. Silah varyantları (PlayerCombat.Weapon.cs, `WeaponSwing`/`WeaponHit` switch'leri)
 
@@ -88,8 +90,8 @@ Nasıl tarandı: `Resources/Audio/*.wav` adları, `Scripts/**/*.cs` içindeki t�
 |---|---|---|
 | amb_cathedral_loop … amb_time_loop (6) | ArenaVisuals.cs:721 `AmbienceNames` → ArenaVisuals.cs:739 `GameArt.Clip` | Biyoma göre arena ambiyans yatağı |
 | amb_hub_loop | HubScreen.cs:532 `PlayMusic(..., 0.45f)` | Çember ambiyansı |
-| music_boss_loop | Sfx.cs:177 (`SyncBossMusic`) | Boss savaşı ritim yatağı |
-| music_boss_phase2_loop | Sfx.cs:178 (`PlayMusicLayer`) | Boss 2. faz öfke katmanı |
+| music_boss_loop | Sfx.cs:186 (`SyncBossMusic`); Sfx.cs:148 (`PlayMusic`) | Boss savaşı ritim yatağı |
+| music_boss_phase2_loop | Sfx.cs:187 (`PlayMusicLayer`) | Boss 2. faz öfke katmanı |
 | sting_death / sting_victory | HudController.cs:438 (0.70) | Run sonu ölüm / zafer tınısı |
 | ui_hub_open_1 | HubScreen.cs:531 | Çember'e giriş |
 | ui_click_1 | HubScreen.cs:541, 555, 716, 718 | Genel tık / yağmur kaydırma / silah seçimi |
@@ -102,15 +104,14 @@ Nasıl tarandı: `Resources/Audio/*.wav` adları, `Scripts/**/*.cs` içindeki t�
 
 ---
 
-## 2. Diskte olup kodda hiç geçmeyen sesler (12)
+## 2. Diskte olup kodda hiç geçmeyen sesler (11)
 
 | Dosya | Durum | Bağlanması gereken yer (öneri) |
 |---|---|---|
 | door_open_1 | Bağlanmalı | GateController.cs:32 `Sfx.Play(SfxId.DoorOpen, 0.85f)` şu an sentez DoorOpen çalıyor → `Sfx.PlayNamed("door_open_1", 0.85f)` (boss kapısı 0.78 pitch) |
-| player_hurt_1 | Bağlanmalı | PlayerCombat.cs:587 `Sfx.Play(SfxId.PlayerHurt, 0.8f)` → `Sfx.PlayNamed("player_hurt_1", 0.8f)` |
+| player_hurt_1 | Bağlanmalı | PlayerCombat.cs:621 `Sfx.Play(SfxId.PlayerHurt, 0.8f)` → `Sfx.PlayNamed("player_hurt_1", 0.8f)` |
 | pedestal_accept_1 | Bağlanmalı | RunManager.cs:1513 `opt.onPick?.Invoke()` sonrası (başarılı kaide seçimi) → `Sfx.PlayNamed("pedestal_accept_1", 0.85f)` |
 | pedestal_reject_1 | Bağlanmalı | RunManager.cs:1503 "YETERLİ KOR YOK" dalı `Sfx.Play(SfxId.ShieldClank, 0.6f, 0.7f)` → `Sfx.PlayNamed("pedestal_reject_1", 0.75f)` |
-| parry_perfect_1 | Bağlanmalı (tam zamanlama ayrımı yeni kod ister) | PlayerCombat.cs:526 (yakın parry) ve 573 (mermi yansıtma) `Sfx.Play(SfxId.Parry, 0.9f)`; `ParryWindow = 0.32f` (satır 48) penceresinin son yarısına denk gelen parry'de `parry_1` yerine `parry_perfect_1` + `Sfx.Duck(0.25f, 0.45f)`. Şu an "tam zamanlama" ayrımı kodda yok |
 | enemy_swarm_1 | Bağlanmalı | Kemik Sürüsü doğuşu: RunManager.cs:571–574 (`k == EnemyKind.BoneSwarm`, 3–4 üye) → grup başına bir kez `PlayNamed("enemy_swarm_1", 0.6f)` |
 | enemy_fly_1 | Bağlanmalı | Uçan tür doğuşu/kanat: EnemyAI.cs:152, 160–161 (`KindFlags.Flying`, `StandHeight` → `flightAlt`). Uçuş başlangıcında `PlayNamed("enemy_fly_1", 0.5f)` (AshBat, Seer) |
 | arbalest_aim_1 | Bağlanmalı (opsiyonel ikinci an) | Arbaletçi Windup başında zaten `enemy_arbalest_load_1` var (EnemyKinds.cs:255). `arbalest_aim_1` için ayrı nişan anı yok; öneri: nişan çizgisi belirirken (`enemy_arbalest_load_1` yerine veya ondan 0.2 sn sonra) ya da `enemy_hunter_aim_1` karşılığı olarak 1.25 pitch. Yoksa bu dosya `load` sesinin yedeği olarak arşivde kalabilir |
@@ -128,26 +129,26 @@ Silindi: eski 6 ölü ambiyans (`amb_cathedral/crypt/belltower/bonebridges/acid/
 **Yok. Eksik dosya yok.** Taranan adların hepsi `Resources/Audio/` içinde mevcut.
 
 - `enemy_death_alt_` taraması tek başına "eksik" görünür; `"enemy_death_alt_" + 1|2` dinamik birleştirme, `enemy_death_alt_1.wav` ve `enemy_death_alt_2.wav` diskte var.
-- `SfxId.Kill` → `death_1` Recorded'da bağlı (SfxSynth.cs:558) ama kodda `SfxId.Kill` çağrısı yok; ölüm sesi `PlayerDeath` üzerinden aynı dosyayı çalıyor (PlayerCombat.cs:590, RunManager.cs:658). Hata değil, ölü enum girişi.
+- `SfxId.Kill` → `death_1` Recorded'da bağlı (SfxSynth.cs:558) ama kodda `SfxId.Kill` çağrısı yok; ölüm sesi `PlayerDeath` üzerinden aynı dosyayı çalıyor (PlayerCombat.cs:624, RunManager.cs:857). Hata değil, ölü enum girişi.
 
 ---
 
-## Öncelikli bağlama listesi (final APK öncesi, 11 ses bekliyor)
+## Öncelikli bağlama listesi (final APK öncesi, 10 ses bekliyor)
 
-Hepsi `PlayNamed` ile bağlanır; **yeni `SfxId` gerekmez** (SfxSynth.Build'e case eklemek gerekmiyor). Sesler zaten diskte. Satırlar main `017d69c`'e göre; Ordis kararı: kalan bağlamalar Unity'nin 6. adımında (ses bağlama) toplu yapılacak.
+Hepsi `PlayNamed` ile bağlanır; **yeni `SfxId` gerekmez** (SfxSynth.Build'e case eklemek gerekmiyor). Sesler zaten diskte. Satırlar main `dba9d41`'e göre; Ordis kararı: kalan bağlamalar Unity'nin 6. adımında (ses bağlama) toplu yapılacak.
 
-| # | Dosya | Yer (017d69c) | Değişiklik (tek satır) | Durum 02:41 |
+| # | Dosya | Yer (dba9d41) | Değişiklik (tek satır) | Durum 02:54 |
 |---|---|---|---|---|
 | 1 | door_open_1 | GateController.cs:32 | `Sfx.Play(SfxId.DoorOpen, 0.85f)` → `Sfx.PlayNamed("door_open_1", 0.85f)` | Bekliyor |
-| 2 | player_hurt_1 | PlayerCombat.cs:587 | `Sfx.Play(SfxId.PlayerHurt, 0.8f)` → `Sfx.PlayNamed("player_hurt_1", 0.8f)` | Bekliyor |
+| 2 | player_hurt_1 | PlayerCombat.cs:621 | `Sfx.Play(SfxId.PlayerHurt, 0.8f)` → `Sfx.PlayNamed("player_hurt_1", 0.8f)` | Bekliyor |
 | 3 | pedestal_accept_1 | RunManager.cs:1513 | `opt.onPick?.Invoke()` sonrası `Sfx.PlayNamed("pedestal_accept_1", 0.85f)` | Bekliyor |
 | 4 | pedestal_reject_1 | RunManager.cs:1503 | `Sfx.Play(SfxId.ShieldClank, 0.6f, 0.7f)` → `Sfx.PlayNamed("pedestal_reject_1", 0.75f)` | Bekliyor |
 | 5 | enemy_runner_telegraph_1 | EnemyKinds.cs:217 → EnemyAI.cs:162–163 | Koşucu `KindDef`'ine `sfx = "enemy_runner_telegraph_1"` eklendi; `def.sfx` 0.72 ile çalıyor | ✅ Bağlandı (017d69c) |
 | 6 | enemy_swarm_1 | RunManager.cs:571–574 | Kemik Sürüsü yuvası doğarken `Sfx.PlayNamed("enemy_swarm_1", 0.6f)` | Bekliyor |
 | 7 | enemy_fly_1 | EnemyAI.cs:152, 160–161 | Uçan tür ilk yükselirken (veya `SpawnEnemyKind` içinde Flying ise) `Sfx.PlayNamed("enemy_fly_1", 0.5f)` | Bekliyor |
 | 8 | arbalest_aim_1 | EnemyKinds.cs:255 → EnemyAI.cs:162–163 | Arbaletçi nişanında `load` yerine ya da ek olarak `arbalest_aim_1` (0.72); Unity T6'da nişan çizgisine bağlayacak | Bekliyor |
-| 9 | parry_perfect_1 | PlayerCombat.cs:526, 573 | `parryWindow > ParryWindow * 0.5f` ise `parry_1` yerine `parry_perfect_1` + `Sfx.Duck(0.25f, 0.45f)` (küçük kod değişikliği) | Bekliyor |
-| 10 | music_combat_loop | Sfx.cs:140 + savaş odası giriş/çıkışı | `PlayMusic`'e `fadeIn` parametresi; savaşta 0.6 sn fade-in, temizlikte 1.2 sn fade-out | Bekliyor |
+| 9 | parry_perfect_1 | PlayerCombat.cs:547, 605 | Mükemmel parryde `Sfx.Duck(0.25f, 0.45f)` + `Sfx.PlayNamedUnducked("parry_perfect_1", 0.9f, 1.0f)` (duck'sız, yavaş çekim perdesinden bağımsız); `parry_1` de çalmaya devam ediyor | ✅ Bağlandı (dba9d41) |
+| 10 | music_combat_loop | Sfx.cs:149 + savaş odası giriş/çıkışı | `PlayMusic`'e `fadeIn` parametresi; savaşta 0.6 sn fade-in, temizlikte 1.2 sn fade-out | Bekliyor |
 | 11 | weapon_infuse_1 | RunManager.cs:1345 / PlayerCombat.Weapon.cs:639 (`UpgradeWeaponInfusion`) | Aşılama +1 kaidesi onPick'inde `Sfx.PlayNamed("weapon_infuse_1", 0.75f)` | Bekliyor |
 | 12 | weak_open_1 | EnemyRagdoll.cs:1249 (`SetWeakness`), 1253 (`WeakTimer = seconds`) | `WeakTimer` 0'dan >0'a ilk geçişte `Sfx.PlayNamed("weak_open_1", 0.60f)`; 0.25 sn cooldown | Bekliyor |
 
@@ -161,4 +162,4 @@ Not: `enemy_shade_fade_1` Gölge türü eklenene kadar arşivde. Yeni `music_com
 - Arayüz: `ui_click_1`, `ui_tab_1`, `ui_buy_1`, `ui_error_1`, `ui_hub_open_1`, `carve_1`, `rune_pickup_1`, `kor_ember_pickup_1`
 - Kapanış: `sting_death`, `sting_victory`
 - Yeni ambiyans/müzik: `amb_*_loop` (6), `amb_hub_loop`, `music_boss_loop`, `music_boss_phase2_loop` (yalnız yeni `music_combat_loop` henüz bağsız)
-- Çekirdek: `hit_melee_1`, `parry_1`, `orb_apocalypse_1`, `spear_silent_cast/hit`, `death_1`, `essence_charge_1`, `essence_full_1`, `charged_cast_1`
+- Çekirdek: `hit_melee_1`, `parry_1`, `parry_perfect_1`, `orb_apocalypse_1`, `spear_silent_cast/hit`, `death_1`, `essence_charge_1`, `essence_full_1`, `charged_cast_1`
