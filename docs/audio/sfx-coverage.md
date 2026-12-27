@@ -1,10 +1,11 @@
 # Ses kapsam denetimi — hangi WAV kodda bağlı, hangisi boşta
 
 Tarama anı: **28 Aralık 2026, 02:00** (main `0a1683c` + o an çalışma ağacındaki C# değişiklikleri).
+Güncelleme 02:06: eski 6 `amb_*` dosyası silindi (`e287ff3`), `music_combat_loop.wav` eklendi.
 C# dosyaları Ordis/Unity tarafından sürekli değişiyor; **satır numaraları kayabilir**, bu yüzden her satırda dosya:satır + olay adı birlikte verildi. Bir satır kaydıysa aynı dosyada dosya adını (tırnak içindeki `"..."`) ara.
 Tüm yollar `unity/Assets/Scripts/` altına göredir; dosyalar `unity/Assets/Resources/Audio/` içindedir.
 
-**Özet: 86 WAV → 70'i kodda bağlı, 16'sı kodda hiç geçmiyor, kodda adı geçip diskte olmayan 0.**
+**Özet (güncel): 81 WAV → 70'i kodda bağlı, 11'i kodda hiç geçmiyor, kodda adı geçip diskte olmayan 0.** (İlk tarama 86 WAV / 70 / 16 idi; 6 ölü ambiyans silindi, 1 yeni savaş döngüsü eklendi.)
 
 Nasıl tarandı: `Resources/Audio/*.wav` adları, `Scripts/**/*.cs` içindeki tüm dize sabitleriyle eşleştirildi (Recorded sözlüğü, `Sfx.PlayNamed`, `PlayMusic`, `PlayMusicLayer`, `AmbienceNames`, `KindDef.sfx`, `ExplodeAt(..., sfx)`, boss telegraf `bs` değişkeni). Dinamik üretilen adlar (`"enemy_death_alt_" + ...`) elle bağlandı.
 
@@ -99,7 +100,7 @@ Nasıl tarandı: `Resources/Audio/*.wav` adları, `Scripts/**/*.cs` içindeki t�
 
 ---
 
-## 2. Diskte olup kodda hiç geçmeyen sesler (16)
+## 2. Diskte olup kodda hiç geçmeyen sesler (11)
 
 | Dosya | Durum | Bağlanması gereken yer (öneri) |
 |---|---|---|
@@ -113,14 +114,9 @@ Nasıl tarandı: `Resources/Audio/*.wav` adları, `Scripts/**/*.cs` içindeki t�
 | enemy_fly_1 | Bağlanmalı | Uçan tür doğuşu/kanat: EnemyAI.cs:149, 157 (`KindFlags.Flying`, `StandHeight` → `flightAlt`). `Phase1Bootstrap.SpawnEnemyKind` (satır 127) veya EnemyAI'da uçuş başlangıcında `PlayNamed("enemy_fly_1", 0.5f)` (AshBat, Seer) |
 | arbalest_aim_1 | Bağlanmalı (opsiyonel ikinci an) | Arbaletçi Windup başında zaten `enemy_arbalest_load_1` var (EnemyKinds.cs:255). `arbalest_aim_1` için ayrı nişan anı yok; öneri: nişan çizgisi belirirken (`enemy_arbalest_load_1` yerine veya ondan 0.2 sn sonra) ya da `enemy_hunter_aim_1` karşılığı olarak 1.25 pitch. Yoksa bu dosya `load` sesinin yedeği olarak arşivde kalabilir |
 | enemy_shade_fade_1 | Şimdilik kullanılamaz | Kodda Gölge/Shade türü yok (`EnemyKind`: Runner, Brute, Caster, Shielder, Bomber + 11 yeni tür). İleride gölge türü eklenirse ya da Sessiz Suikastçı blink'ine ikinci ses olarak (EnemyAI.cs:377) kullanılır |
-| amb_cathedral | Ölü dosya | ArenaVisuals.cs:721 artık `amb_cathedral_loop` kullanıyor; eski 8 sn'lik yatak. Silinebilir (git rm) ya da arşiv |
-| amb_crypt | Ölü dosya | Aynı — yerine `amb_crypt_loop` |
-| amb_belltower | Ölü dosya | Aynı — yerine `amb_belltower_loop` |
-| amb_bonebridges | Ölü dosya | Aynı — yerine `amb_bonebridges_loop` |
-| amb_acid | Ölü dosya | Aynı — yerine `amb_acid_loop` |
-| amb_time | Ölü dosya | Aynı — yerine `amb_time_loop` |
+| music_combat_loop | Yeni, bağlanmalı | Savaş odası ritim yatağı (100 BPM, 9.600 sn, tepe −12 dBFS, RMS −27). Öneri: savaş odasına girince `Sfx.PlayMusic("music_combat_loop", 0.6f)` 0.6 sn fade-in, oda temizlenince 1.2 sn fade-out; boss odasında çalmaz. `Sfx.PlayMusic` şu an fade parametresi almıyor; fade için `Sfx.cs`'e küçük bir `fadeIn` parametresi gerekir |
 
-Not: `amb_*_loop` dosyalarına dikkat — eski dosyalar `_loop` eki olmadan duruyor; karıştırılmamalı.
+Silindi: eski 6 ölü ambiyans (`amb_cathedral/crypt/belltower/bonebridges/acid/time.wav` + .meta'ları) `e287ff3` ile kaldırıldı; ArenaVisuals.cs:721 yalnız `_loop` adlarını kullanıyor. `enemy_shade_fade_1` Ordis kararıyla arşivde kalıyor.
 
 ---
 
@@ -149,7 +145,7 @@ Hepsi `PlayNamed` ile bağlanır; **yeni `SfxId` gerekmez** (SfxSynth.Build'e ca
 | 8 | arbalest_aim_1 | EnemyKinds.cs:255 / EnemyAI.cs:160 | Arbaletçi nişanında `load` yerine ya da ek olarak `arbalest_aim_1` (0.72); olmazsa arşiv |
 | 9 | parry_perfect_1 | PlayerCombat.cs:526, 573 | `parryWindow > ParryWindow * 0.5f` ise `parry_1` yerine `parry_perfect_1` + `Sfx.Duck(0.25f, 0.45f)` (küçük kod değişikliği) |
 
-Ayrıca öneri: **6 eski `amb_*` dosyası** (bölüm 2'nin sonu) ölü; `git rm` ile silinmek üzere onay bekliyor. `enemy_shade_fade_1` Gölge türü eklenene kadar beklemede.
+Not: `enemy_shade_fade_1` Gölge türü eklenene kadar arşivde; `arbalest_aim_1` Unity tarafından Arbaletçi nişan çizgisine bağlanacak. Yeni `music_combat_loop` için kanca: savaş odası girişi/çıkışı (yukarıda bölüm 2).
 
 ### Zaten bağlı, dokunma
 
@@ -158,5 +154,5 @@ Ayrıca öneri: **6 eski `amb_*` dosyası** (bölüm 2'nin sonu) ölü; `git rm`
 - Boss telegrafları: `boss_ash_guard_shield_1`, `boss_ash_guard_charge_1`, `boss_ash_ring_1`, `boss_colossus_windup_1`, `boss_time_lord_blink_1`, `boss_time_lord_cast_1`, `boss_phase2_1`, `boss_rewind_1`, `corruption_rise_1`
 - Arayüz: `ui_click_1`, `ui_tab_1`, `ui_buy_1`, `ui_error_1`, `ui_hub_open_1`, `carve_1`, `rune_pickup_1`, `kor_ember_pickup_1`
 - Kapanış: `sting_death`, `sting_victory`
-- Yeni ambiyans/müzik: `amb_*_loop` (6), `amb_hub_loop`, `music_boss_loop`, `music_boss_phase2_loop`
+- Yeni ambiyans/müzik: `amb_*_loop` (6), `amb_hub_loop`, `music_boss_loop`, `music_boss_phase2_loop` (yalnız yeni `music_combat_loop` henüz bağsız)
 - Çekirdek: `hit_melee_1`, `parry_1`, `orb_apocalypse_1`, `spear_silent_cast/hit`, `death_1`, `essence_charge_1`, `essence_full_1`, `charged_cast_1`

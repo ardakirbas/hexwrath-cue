@@ -239,3 +239,8 @@ Notlar:
 - `ui_hub_open_1` içindeki D4 çan, `amb_hub_loop`'taki 4.2 sn'deki D4 çanla aynı perde ve kısmi oranlarında yazıldı; `ui_hub_open_1` bittiği anda `amb_hub_loop` başlatılırsa geçiş dikişsiz duyulur.
 - Arayüz sesleri düşük RMS'li olduğundan (kısa, yumuşak transient) önerilen ses 0.55–0.65; SFX'lerin −3 dBFS tepesinin altında kalır.
 - `boss_time_lord_blink_1` sonunda 0.05 sn sessizlik var (ters çan zarfı 0.45 sn'de kesiliyor); belirme anında çalınırsa 0.05 sn'lik "kayboluş" boşluğu verir.
+
+## Savaş odası nabzı
+| Dosya | Süre | Seviye | Nerede |
+|---|---|---|---|
+| `music_combat_loop` | 9.600 sn (100 BPM, 4 bar 4/4, kesintisiz döngü) | tepe −12.0 dBFS, RMS −27.0 dBFS (boss yatağından ~9 dB kısık) | Normal savaş odaları: savaş başlarken `Sfx.PlayMusic("music_combat_loop", 0.6f)` 0.6 sn fade-in, oda temizlenince 1.2 sn fade-out. Boss odasında çalmaz (boss müziği öncelikli); elit katmanı yok. İçerik: alçak taş davul nabzı (D1/D2 darbe + hayalet darbe) + çok hafif boğuk metalik tık, sürekli alçak taş uğultusu |
