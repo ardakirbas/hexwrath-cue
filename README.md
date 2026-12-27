@@ -46,3 +46,12 @@ Telefondan aç: https://ardakirbas.github.io/hexwrath-cue/
 - **Boss'lar (3 tip):** **Muhafız** (zırhlı, duvara çarpınca büyük hasar), **Asit Kolosu** (kat 5 — dev zırh, yavaş ama yıkıcı; canı yarıya inince 2 runner çağırır), **Zaman Hükümdarı** (kat 6 — 5'li orb yağmuru, yansıtılabilir; öfkeliyken ışınlanır)
 - **Döngü 2+ ölçekleme:** her döngüde düşman canı ×1.25, verilen hasar ×1.15, kazanılan kor ×1.2, dalga boyutu +1, düşman ölçeği +%12
 - **Pürüz düzeltmeleri:** Bomber cesedi patlamadan sonra 4.6 sn kalır, için için söner (kor → is), zemine küçülerek gömülür; patlama yerinde sönümlenen is lekesi; hasar vinyeti
+
+## Ham Model Kütüphanesi (KayKit + Quaternius)
+
+Oyundaki iskelet/şövalye karakterleri ve arena parçaları KayKit (CC0) ve Quaternius paketlerinden geliyor; hangi modelin seçildiği, poligon/animasyon bilgisi ve tema kararı [docs/models/catalog-props.md](docs/models/catalog-props.md) kataloğunda.
+
+Ham model dosyaları (`.glb`, `.fbx`, dokular) repoda tutulmuyor, `.gitignore` ile dışarıda: `unity/Assets/ArtGenerated/Models/_raw/`. Quaternius paket sayfaları CC0 dese de sitenin genel lisansı (QAL v1.0) ham varlıkların başlı başına yeniden dağıtımını yasaklıyor; KayKit CC0 olsa da tutarlılık için iki kaynağın ham dosyaları da depoya girmiyor.
+
+- **Başka bir makinede derleyecek olan** depo kökünde bir kez `bash tools/fetch-models.sh` çalıştırmalı (curl + python3 gerekir, ~80 MB indirir, var olan dosyaların üzerine yazmaz; `--dry-run` sadece listeler). Script dosyaları kataloğun beklediği klasör düzeniyle `_raw/` altına indirir.
+- **Oyuna paketlenmiş hâli serbest:** Modeller ileride Unity sahnesine/derlemeye konduğunda oyunun içinde gitmeleri sorun değil; kısıt yalnızca ham dosyaların depoda durmaması.
