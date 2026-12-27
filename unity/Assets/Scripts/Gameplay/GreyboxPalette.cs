@@ -35,6 +35,8 @@ namespace Hexwrath.Gameplay
 
         [Header("FX & HUD (world)")]
         public Material fx;
+        /// <summary>Eklemeli (additive) parçacık/hale/rün quad materyali — URP Particles/Unlit, Cull Off.</summary>
+        public Material vfxAdditive;
         public Material hpBarBg;
         public Material hpBarFill;
 
@@ -53,6 +55,13 @@ namespace Hexwrath.Gameplay
                 return essenceMaterials[i];
             return fx;
         }
+
+        /// <summary>
+        /// Halka/yay/ışın çizgileri (LineRenderer) için renkli eklemeli parlama materyali.
+        /// fx opak beyaz olduğundan çizgiler bloom'da beyaz lekeye dönüşüyordu; burada
+        /// köşe rengini (LineRenderer startColor/endColor) çarpan saydam eklemeli materyal döner.
+        /// </summary>
+        public Material FxGlow => vfxAdditive != null ? vfxAdditive : fx;
 
         /// <summary>Palet yoksa (ör. testlerde doğrudan kurulum) URP/Lit ile geçici palet üretir.</summary>
         public static GreyboxPalette CreateRuntimeFallback()
@@ -75,6 +84,7 @@ namespace Hexwrath.Gameplay
             p.bruteCore = MakeEmissive("FallbackBruteCore", Color.black, new Color(1f, 0.35f, 0.15f) * 2.5f);
             p.corpse = MakeLit("FallbackCorpse", new Color(0.22f, 0.20f, 0.27f), 0f, 0.3f);
             p.fx = MakeEmissive("FallbackFx", Color.white, Color.white * 2f);
+            p.vfxAdditive = null;
             p.hpBarBg = MakeEmissive("FallbackHpBg", new Color(0.06f, 0.05f, 0.08f), Color.black);
             p.hpBarFill = MakeEmissive("FallbackHpFill", new Color(0.85f, 0.25f, 0.22f), new Color(0.5f, 0.05f, 0.05f));
             p.essenceMaterials = new Material[12];

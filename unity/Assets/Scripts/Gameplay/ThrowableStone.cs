@@ -129,7 +129,7 @@ namespace Hexwrath.Gameplay
                 Phase1Bootstrap.FloatText(point + Vector3.up * 0.5f, "FIRLAT +" + Mathf.RoundToInt(ThrowDamage), new Color(0.65f, 0.37f, 1f));
                 if (palette != null)
                 {
-                    RingVfx.Spawn(palette.fx, point, new Color(0.65f, 0.37f, 1f), 0.3f, 1.6f, 0.22f, Vector3.up, 0.1f);
+                    RingVfx.Spawn(palette.FxGlow, point, new Color(0.65f, 0.37f, 1f), 0.3f, 1.6f, 0.22f, Vector3.up, 0.1f);
                     FlashLightVfx.Spawn(point, new Color(0.65f, 0.37f, 1f), 8f, 6f, 0.15f);
                 }
                 return;

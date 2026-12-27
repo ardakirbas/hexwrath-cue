@@ -28,12 +28,15 @@ namespace Hexwrath.Gameplay
         float bobPhase;
         float stepDistance;
 
-        // Görünüm modeli (eller + blok kalkanı)
-        Transform leftHand, rightHand, blockShield;
-        Vector3 leftBase, rightBase;
-        float leftRecoil, rightRecoil;
-        float blockVisual;
-        Renderer blockShieldRenderer;
+        // Görünüm modeli (prosedürel eller) + kamera hissi
+        public ViewmodelRig Rig;
+        float baseFov = 74f;
+        float fovPunch;
+        float pitchKick;
+        float strafeRoll;
+        float dip, dipVel;
+        bool wasGrounded = true;
+        float eyeHeight = 1.66f;
 
         public static PlayerController Create(GreyboxPalette palette, Vector3 pos, float yawDeg)
         {
@@ -83,45 +86,10 @@ namespace Hexwrath.Gameplay
         void BuildViewmodel(GreyboxPalette palette)
         {
             if (palette == null) return;
-            Transform camT = Cam.transform;
-
-            leftHand = MakeHand("LeftHandViewmodel", camT, new Vector3(-0.34f, -0.30f, 0.56f), palette, out leftBase);
-            rightHand = MakeHand("RightHandViewmodel", camT, new Vector3(0.34f, -0.30f, 0.56f), palette, out rightBase);
-
-            // Blok / parry kalkanı görseli
-            var shield = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            shield.name = "BlockShield";
-            Destroy(shield.GetComponent<Collider>());
-            shield.transform.SetParent(camT, false);
-            shield.transform.localPosition = new Vector3(-0.06f, -0.08f, 0.78f);
-            shield.transform.localScale = new Vector3(1.05f, 0.9f, 0.03f);
-            blockShieldRenderer = shield.GetComponent<Renderer>();
-            if (blockShieldRenderer != null && palette.fx != null) blockShieldRenderer.sharedMaterial = palette.fx;
-            blockShield = shield.transform;
-            blockShield.gameObject.SetActive(false);
-        }
-
-        static Transform MakeHand(string name, Transform parent, Vector3 localPos, GreyboxPalette palette, out Vector3 basePos)
-        {
-            var hand = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            hand.name = name;
-            Destroy(hand.GetComponent<Collider>());
-            hand.transform.SetParent(parent, false);
-            hand.transform.localPosition = localPos;
-            hand.transform.localScale = new Vector3(0.16f, 0.14f, 0.46f);
-            var mr = hand.GetComponent<MeshRenderer>();
-            if (mr != null && palette.player != null) mr.sharedMaterial = palette.player;
-            basePos = localPos;
-
-            var orb = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            orb.name = "RuneOrb";
-            Destroy(orb.GetComponent<Collider>());
-            orb.transform.SetParent(hand.transform, false);
-            orb.transform.localPosition = new Vector3(0f, 0.1f, 0.55f);
-            orb.transform.localScale = new Vector3(0.55f, 0.62f, 0.22f);
-            var omr = orb.GetComponent<MeshRenderer>();
-            if (omr != null && palette.fx != null) omr.sharedMaterial = palette.fx;
-            return hand.transform;
+            baseFov = Cam.fieldOfView;
+            eyeHeight = CameraPivot.localPosition.y;
+            Rig = Cam.gameObject.AddComponent<ViewmodelRig>();
+            Rig.Build(palette);
         }
 
         public void SetMoveInput(float x, float y)
@@ -153,9 +121,34 @@ namespace Hexwrath.Gameplay
             impulse = Vector3.zero;
         }
 
+        /// <summary>Büyü atışı geri tepmesi: el animasyonu + FOV nabzı + hafif baş kalkışı.</summary>
         public void Recoil(bool left)
         {
-            if (left) leftRecoil = 1f; else rightRecoil = 1f;
+            if (Rig != null) Rig.Cast(left);
+            PunchFov(2.4f);
+            pitchKick += 0.9f;
+        }
+
+        /// <summary>FOV nabzı (derece): pozitif genişletir, negatif daraltır; yumuşakça sönümlenir.</summary>
+        public void PunchFov(float degrees)
+        {
+            fovPunch = Mathf.Clamp(fovPunch + degrees, -12f, 12f);
+        }
+
+        /// <summary>Ağır atılma geri bildirimi: iki el öne + geniş FOV + kısa yukarı tepme.</summary>
+        public void BashFeedback()
+        {
+            if (Rig != null) Rig.Bash();
+            PunchFov(4.2f);
+            pitchKick += 1.4f;
+        }
+
+        /// <summary>Hasar geri bildirimi: eller sarsılır, kamera geriye yaslanır ve FOV kısılır.</summary>
+        public void HurtFeedback()
+        {
+            if (Rig != null) Rig.Jolt();
+            PunchFov(-3.2f);
+            pitchKick -= 1.6f;
         }
 
         public Vector3 Forward => Quaternion.Euler(0f, Yaw, 0f) * Vector3.forward;
@@ -183,40 +176,40 @@ namespace Hexwrath.Gameplay
             Controller.Move(motion);
 
             transform.rotation = yawRot;
-            CameraPivot.localRotation = Quaternion.Euler(Pitch, 0f, 0f);
+
+            // İniş yayı: havadan sert inişte kamera bir miktar çöker ve yaylanır
+            bool grounded = Controller.isGrounded;
+            if (grounded && !wasGrounded && verticalVel < -3f)
+            {
+                dipVel -= Mathf.Min(1.2f, -verticalVel * 0.055f);
+            }
+            wasGrounded = grounded;
 
             // Yürüme salınımı
             Vector3 flatVel = new Vector3(horizVel.x, 0f, horizVel.z);
             float sp = flatVel.magnitude;
             if (sp > 0.4f) bobPhase += dt * sp * 1.9f;
             stepDistance += sp * dt;
+
+            // Kamera hissi sönümleri (ölçeksiz zaman: hitstop sırasında da toparlanır)
+            float udt = Mathf.Min(Time.unscaledDeltaTime, 0.05f);
+            fovPunch = Mathf.Lerp(fovPunch, 0f, 1f - Mathf.Exp(-9f * udt));
+            pitchKick = Mathf.Lerp(pitchKick, 0f, 1f - Mathf.Exp(-8f * udt));
+            dipVel += (-dip * 130f - dipVel * 15f) * udt;
+            dip += dipVel * udt;
+            dip = Mathf.Clamp(dip, -0.28f, 0.1f);
+            // Yana eğilme: yatay hız yönüne göre hafif kamera yatışı
+            Vector3 localVel = Quaternion.Inverse(yawRot) * flatVel;
+            float targetRoll = Mathf.Clamp(-localVel.x / Mathf.Max(1f, MoveSpeed) * 2.6f, -3f, 3f);
+            strafeRoll = Mathf.Lerp(strafeRoll, targetRoll, 1f - Mathf.Exp(-7f * udt));
+
+            CameraPivot.localRotation = Quaternion.Euler(Pitch - pitchKick, 0f, strafeRoll);
+            CameraPivot.localPosition = new Vector3(0f, eyeHeight + dip, 0f);
         }
 
         void LateUpdate()
         {
-            float dt = Time.unscaledDeltaTime;
-            float bob = Mathf.Sin(bobPhase) * 0.012f * Mathf.Clamp01(new Vector3(horizVel.x, 0f, horizVel.z).magnitude / MoveSpeed);
-            float bobY = Mathf.Abs(Mathf.Cos(bobPhase)) * 0.012f * Mathf.Clamp01(new Vector3(horizVel.x, 0f, horizVel.z).magnitude / MoveSpeed);
-
-            leftRecoil = Mathf.Max(0f, leftRecoil - dt * 7f);
-            rightRecoil = Mathf.Max(0f, rightRecoil - dt * 7f);
-
-            if (leftHand != null)
-                leftHand.localPosition = leftBase + new Vector3(bob, bobY - leftRecoil * 0.06f, -leftRecoil * 0.16f);
-            if (rightHand != null)
-                rightHand.localPosition = rightBase + new Vector3(bob, bobY - rightRecoil * 0.06f, -rightRecoil * 0.16f);
-
-            blockVisual = Mathf.MoveTowards(blockVisual, IsBlocking ? 1f : 0f, dt * 9f);
-            if (blockShield != null)
-            {
-                bool show = blockVisual > 0.02f;
-                if (blockShield.gameObject.activeSelf != show) blockShield.gameObject.SetActive(show);
-                if (show)
-                {
-                    blockShield.localPosition = new Vector3(-0.06f, -0.08f + blockVisual * 0.05f, 0.78f - blockVisual * 0.06f);
-                    blockShield.localScale = new Vector3(1.05f, 0.9f, 0.03f) * Mathf.Lerp(0.6f, 1f, blockVisual);
-                }
-            }
+            if (Cam != null) Cam.fieldOfView = baseFov + fovPunch;
         }
     }
 }

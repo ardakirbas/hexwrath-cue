@@ -195,6 +195,28 @@ namespace Hexwrath.Gameplay
             SetSpell(hand, s);
         }
 
+        /// <summary>
+        /// Daire ustası kuralıyla büyü kuşanma (web tryEquipSpell): öz açık olmalı ve diğer elin özüyle
+        /// aynı/komşu/istisna çifti olmalı (Daireyi Kır aktifse tüm kısıtlar kalkar).
+        /// </summary>
+        public bool TryEquipSpell(HandSide hand, CraftedSpell next, out string reason)
+        {
+            reason = null;
+            if (!RunMods.IsUnlocked(next.essence))
+            {
+                reason = SpellData.GetEssence(next.essence).nameTr + " özü henüz kilitli — Sunakta aç!";
+                return false;
+            }
+            CraftedSpell other = GetSpell(hand == HandSide.Left ? HandSide.Right : HandSide.Left);
+            if (!EssenceWheel.CanPair(next.essence, other.essence, RunMods.WheelBroken))
+            {
+                reason = SpellData.GetEssence(next.essence).nameTr + " ile " + SpellData.GetEssence(other.essence).nameTr + " dairede uyumsuz!";
+                return false;
+            }
+            SetSpell(hand, next);
+            return true;
+        }
+
         /// <summary>10 form arasında sırayla geçer (data.ts Forms sırası).</summary>
         public void CycleForm(HandSide hand)
         {
@@ -263,11 +285,13 @@ namespace Hexwrath.Gameplay
             {
                 case SpellFormType.HeavyOrb:
                     SpellEffects.CastProjectile(this, spell, dir, true);
-                    Sfx.Play(SfxId.CastOrb, 0.75f);
+                    if (SpellSignatures.IsApocalypse(spell)) Sfx.Play(SfxId.ApocalypseCast, 0.9f);
+                    else Sfx.Play(SfxId.CastOrb, 0.75f);
                     break;
                 case SpellFormType.ThinSpear:
                     SpellEffects.CastProjectile(this, spell, dir, false);
-                    Sfx.Play(SfxId.CastSpear, 0.7f);
+                    if (SpellSignatures.IsSilentSpear(spell)) { Sfx.Play(SfxId.SilentSpearCast, 0.85f); Sfx.Duck(0.12f, 0.26f); }
+                    else Sfx.Play(SfxId.CastSpear, 0.7f);
                     break;
                 case SpellFormType.Shockwave:
                     SpellEffects.Shockwave(this, spell, dir);
@@ -317,12 +341,13 @@ namespace Hexwrath.Gameplay
                 bashHit.Clear();
                 BashCount++;
                 Player.AddImpulse(bashDir * 5.5f);
+                Player.BashFeedback();
                 Bootstrap?.DoShake(0.22f);
                 Bootstrap?.Hud?.ShowBanner("AĞIR ATILMA!", 0.6f);
                 Sfx.Play(SfxId.Bash, 0.8f);
                 if (Palette != null)
                 {
-                    ArcVfx.Spawn(Palette.fx, Player.transform.position + Vector3.up * 1.0f, bashDir, BashRange * 0.8f, 40f, new Color(1f, 0.85f, 0.5f), 0.2f);
+                    ArcVfx.Spawn(Palette.FxGlow, Player.transform.position + Vector3.up * 1.0f, bashDir, BashRange * 0.8f, 40f, new Color(1f, 0.85f, 0.5f), 0.2f);
                 }
             }
             else
@@ -416,7 +441,7 @@ namespace Hexwrath.Gameplay
                 Vector3 parryPos = Player.EyePosition + Player.Forward * 1.3f;
                 if (Palette != null)
                 {
-                    RingVfx.Spawn(Palette.fx, parryPos, new Color(1f, 0.85f, 0.49f), 0.4f, 3.2f, 0.3f, Player.Forward, 0.16f);
+                    RingVfx.Spawn(Palette.FxGlow, parryPos, new Color(1f, 0.85f, 0.49f), 0.4f, 3.2f, 0.3f, Player.Forward, 0.16f);
                     FlashLightVfx.Spawn(parryPos, new Color(1f, 0.85f, 0.49f), 16f, 8f, 0.2f);
                 }
                 GameFeel.HitStop(0.085f);
@@ -463,7 +488,7 @@ namespace Hexwrath.Gameplay
             Vector3 parryPos = Player.EyePosition + Player.Forward * 1.2f;
             if (Palette != null)
             {
-                RingVfx.Spawn(Palette.fx, parryPos, new Color(1f, 0.85f, 0.49f), 0.4f, 3.0f, 0.28f, Player.Forward, 0.16f);
+                RingVfx.Spawn(Palette.FxGlow, parryPos, new Color(1f, 0.85f, 0.49f), 0.4f, 3.0f, 0.28f, Player.Forward, 0.16f);
                 FlashLightVfx.Spawn(parryPos, new Color(1f, 0.85f, 0.49f), 16f, 8f, 0.2f);
             }
             GameFeel.HitStop(0.07f);
@@ -480,6 +505,7 @@ namespace Hexwrath.Gameplay
             float final = dmg * RunMods.DamageTakenMult;
             Hp = Mathf.Max(0f, Hp - final);
             damageFlash = 1f;
+            Player?.HurtFeedback();
             Bootstrap?.DoShake(blocking ? 0.18f : 0.45f);
             Bootstrap?.DoFloatText(Player.EyePosition + Vector3.down * 0.45f + Player.Forward * 0.6f, "-" + Mathf.RoundToInt(final), new Color(1f, 0.3f, 0.28f));
             Sfx.Play(SfxId.PlayerHurt, 0.8f);
@@ -494,6 +520,7 @@ namespace Hexwrath.Gameplay
         {
             Hp = MaxHp;
             damageFlash = 0f;
+            if (Player != null && Player.Rig != null) Player.Rig.ResetPose();
         }
 
         void Update()
@@ -555,7 +582,7 @@ namespace Hexwrath.Gameplay
                 Bootstrap.DoFloatText(e.AimPoint + Vector3.up * 0.3f, "ATILMA +" + Mathf.RoundToInt(BashDamage * RunMods.DamageMult), new Color(1f, 0.85f, 0.5f));
                 if (Palette != null)
                 {
-                    RingVfx.Spawn(Palette.fx, e.TorsoPosition, new Color(1f, 0.85f, 0.5f), 0.3f, 2.2f, 0.22f, Vector3.up, 0.12f);
+                    RingVfx.Spawn(Palette.FxGlow, e.TorsoPosition, new Color(1f, 0.85f, 0.5f), 0.3f, 2.2f, 0.22f, Vector3.up, 0.12f);
                 }
             }
         }

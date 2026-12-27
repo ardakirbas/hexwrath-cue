@@ -29,11 +29,20 @@ namespace Hexwrath.Enemies
             go.transform.position = pos;
             go.transform.localScale = Vector3.one * (radius * 2f);
             var mr = go.GetComponent<MeshRenderer>();
-            var mat = new Material(Shader.Find("Universal Render Pipeline/Unlit"));
-            mat.color = color;
-            mat.EnableKeyword("_EMISSION");
-            mat.SetColor("_EmissionColor", color * 2.2f);
-            if (mr != null) mr.sharedMaterial = mat;
+            // Paletten klonlanan materyal: oyuncu derlemesinde Shader.Find("...Unlit") null döner
+            var palette = Phase1Bootstrap.Instance != null ? Phase1Bootstrap.Instance.Palette : null;
+            Material baseMat = palette != null ? (palette.fx != null ? palette.fx : palette.bruteCore) : null;
+            if (baseMat != null)
+            {
+                var mat = new Material(baseMat);
+                if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", color * 0.7f);
+                if (mat.HasProperty("_EmissionColor"))
+                {
+                    mat.EnableKeyword("_EMISSION");
+                    mat.SetColor("_EmissionColor", color * 2.6f);
+                }
+                if (mr != null) mr.sharedMaterial = mat;
+            }
 
             var glowGo = new GameObject("Glow");
             glowGo.transform.SetParent(go.transform, false);

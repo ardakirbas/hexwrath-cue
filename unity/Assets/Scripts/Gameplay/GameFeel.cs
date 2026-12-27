@@ -191,6 +191,63 @@ namespace Hexwrath.Gameplay
         }
     }
 
+    /// <summary>
+    /// Yer uyarı halkası: boss yer sarsıntısı gibi geniş alan saldırılarında hazırlık boyunca
+    /// yerde sabit yarıçaplı, hızlanan nabızlı bir halka çizer; süre bitince kaybolur.
+    /// </summary>
+    public class TelegraphRing : MonoBehaviour
+    {
+        LineRenderer line;
+        float radius;
+        float duration;
+        float timer;
+        Color color;
+        int count = 56;
+
+        public static TelegraphRing Spawn(Material fxMaterial, Vector3 pos, Color color, float radius, float duration, float width = 0.2f)
+        {
+            var go = new GameObject("TelegraphRing");
+            go.transform.position = pos;
+            var lr = go.AddComponent<LineRenderer>();
+            lr.useWorldSpace = false;
+            lr.loop = true;
+            lr.positionCount = 56;
+            lr.widthMultiplier = width;
+            lr.material = fxMaterial;
+            lr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            lr.receiveShadows = false;
+            var r = go.AddComponent<TelegraphRing>();
+            r.line = lr;
+            r.radius = radius;
+            r.duration = Mathf.Max(0.05f, duration);
+            r.color = color;
+            r.SetRadius(radius);
+            return r;
+        }
+
+        void SetRadius(float r)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                float a = (i / (float)count) * Mathf.PI * 2f;
+                line.SetPosition(i, new Vector3(Mathf.Cos(a) * r, 0f, Mathf.Sin(a) * r));
+            }
+        }
+
+        void Update()
+        {
+            timer += Time.deltaTime;
+            float k = Mathf.Clamp01(timer / duration);
+            if (timer >= duration + 0.08f) { Destroy(gameObject); return; }
+            // Halka hedef yarıçapa kilitlenir; iç halka dolar (küçükten büyüğe) ve nabız hızlanır
+            float pulse = 0.45f + 0.55f * Mathf.Abs(Mathf.Sin(timer * (5f + 22f * k)));
+            float alpha = timer >= duration ? Mathf.Clamp01(1f - (timer - duration) / 0.08f) : pulse;
+            Color c = color; c.a = alpha;
+            line.startColor = c; line.endColor = c;
+            line.widthMultiplier = 0.18f + 0.1f * k;
+        }
+    }
+
     /// <summary>Küçük taş parçası (duvar/sütun çarpması ve patlamalarda saçılır).</summary>
     public class DebrisPiece : MonoBehaviour
     {

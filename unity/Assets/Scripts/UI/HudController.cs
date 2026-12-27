@@ -56,6 +56,17 @@ namespace Hexwrath.UI
         int shownPanelVersion = -1;
         RunManager rooms;
 
+        // Run sonu ekranı (ölüm / zafer)
+        GameObject RunEndRoot;
+        Text runEndTitle;
+        Text runEndSubtitle;
+        Text[] runEndStatLines;
+        Image runEndPrimaryBg;
+        Text runEndPrimaryLabel;
+        Text runEndSecondaryLabel;
+        GameObject runEndSecondaryObj;
+        int shownRunEndVersion = -1;
+
         public static HudController Build(TouchControls controls, PlayerController player, PlayerCombat combat)
         {
             var hud = controls.gameObject.AddComponent<HudController>();
@@ -127,6 +138,7 @@ namespace Hexwrath.UI
             }
 
             BuildPanel(root);
+            BuildRunEnd(root);
         }
 
         void BuildPanel(Transform root)
@@ -157,6 +169,83 @@ namespace Hexwrath.UI
             closeButton = closeImg.gameObject;
 
             PanelRoot.SetActive(false);
+        }
+
+        void BuildRunEnd(Transform root)
+        {
+            var end = UiFactory.Rect("RunEndScreen", root, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
+            end.offsetMin = Vector2.zero;
+            end.offsetMax = Vector2.zero;
+            RunEndRoot = end.gameObject;
+
+            var bg = UiFactory.MakeImage("Backdrop", end, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero,
+                new Color(0.025f, 0.015f, 0.04f, 0.94f), null, true);
+            bg.rectTransform.offsetMin = Vector2.zero;
+            bg.rectTransform.offsetMax = Vector2.zero;
+            // Üstte ince altın çizgi + altta koyu vinyet hissi için ikinci katman
+            UiFactory.MakeImage("TopBand", end, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, 0f), new Vector2(1920f, 10f),
+                new Color(1f, 0.78f, 0.4f, 0.55f), null, false);
+            UiFactory.MakeImage("BottomBand", end, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 0f), new Vector2(1920f, 10f),
+                new Color(1f, 0.78f, 0.4f, 0.55f), null, false);
+
+            runEndTitle = UiFactory.MakeText("RunEndTitle", end, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 300f), new Vector2(1500f, 130f),
+                "ÖLDÜN", 104, new Color(1f, 0.86f, 0.5f, 1f), TextAnchor.MiddleCenter, true);
+            runEndSubtitle = UiFactory.MakeText("RunEndSubtitle", end, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 196f), new Vector2(1500f, 52f),
+                "", 31, new Color(0.9f, 0.86f, 0.98f, 0.95f), TextAnchor.MiddleCenter, false);
+
+            var statsBg = UiFactory.MakeImage("StatsBg", end, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 30f), new Vector2(1080f, 300f),
+                new Color(0.1f, 0.085f, 0.14f, 0.9f), UiFactory.Rounded, false);
+            runEndStatLines = new Text[4];
+            for (int i = 0; i < 4; i++)
+            {
+                runEndStatLines[i] = UiFactory.MakeText("Stat" + i, statsBg.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 96f - i * 64f), new Vector2(1020f, 50f),
+                    "", i == 0 ? 34 : 29, i == 0 ? new Color(1f, 0.86f, 0.5f, 1f) : new Color(0.92f, 0.9f, 0.98f, 0.96f), TextAnchor.MiddleCenter, i == 0);
+            }
+
+            runEndPrimaryBg = UiFactory.MakeImage("PrimaryButton", end, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -206f), new Vector2(560f, 96f),
+                new Color(0.42f, 0.31f, 0.1f, 0.98f), UiFactory.Rounded, true);
+            var pTap = runEndPrimaryBg.gameObject.AddComponent<TapButtonWidget>();
+            pTap.onClick = () => { if (rooms != null) rooms.StartNewRun(); };
+            runEndPrimaryLabel = UiFactory.MakeText("Label", runEndPrimaryBg.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(560f, 90f),
+                "YENİ RUN", 38, new Color(1f, 0.95f, 0.82f, 1f), TextAnchor.MiddleCenter, true);
+
+            var secBg = UiFactory.MakeImage("SecondaryButton", end, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -322f), new Vector2(560f, 82f),
+                new Color(0.14f, 0.13f, 0.24f, 0.96f), UiFactory.Rounded, true);
+            var sTap = secBg.gameObject.AddComponent<TapButtonWidget>();
+            sTap.onClick = () =>
+            {
+                if (rooms == null) return;
+                if (rooms.Victory) rooms.ContinueAfterVictory();
+                else rooms.ReviveRun();
+            };
+            runEndSecondaryLabel = UiFactory.MakeText("Label", secBg.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(560f, 78f),
+                "DİRİL", 32, new Color(0.9f, 0.88f, 1f, 0.96f), TextAnchor.MiddleCenter, true);
+            runEndSecondaryObj = secBg.gameObject;
+
+            UiFactory.MakeText("RunEndHint", end, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -412f), new Vector2(1500f, 40f),
+                "R: yeni run · Boşluk: diril / devam", 22, new Color(0.72f, 0.68f, 0.85f, 0.75f), TextAnchor.MiddleCenter, false);
+
+            RunEndRoot.SetActive(false);
+        }
+
+        void RefreshRunEnd()
+        {
+            if (rooms == null || RunEndRoot == null) return;
+            bool victory = rooms.Victory;
+            if (runEndTitle != null)
+            {
+                runEndTitle.text = rooms.RunEndTitle;
+                runEndTitle.color = victory ? new Color(1f, 0.86f, 0.42f, 1f) : new Color(0.95f, 0.3f, 0.26f, 1f);
+            }
+            if (runEndSubtitle != null) runEndSubtitle.text = rooms.RunEndSubtitle;
+            var stats = rooms.RunEndStats();
+            if (runEndStatLines != null)
+            {
+                for (int i = 0; i < runEndStatLines.Length; i++)
+                    runEndStatLines[i].text = stats != null && i < stats.Length ? stats[i] : "";
+            }
+            if (runEndSecondaryLabel != null) runEndSecondaryLabel.text = victory ? "DÖNGÜYE DEVAM" : "DİRİL";
+            if (runEndSecondaryObj != null) runEndSecondaryObj.SetActive(true);
         }
 
         public void SetStage(int floor, int room, int roomCount, string kindLabel)
@@ -317,8 +406,24 @@ namespace Hexwrath.UI
                         RefreshPanel();
                     }
                 }
+                if (RunEndRoot != null)
+                {
+                    bool over = rooms.RunOver;
+                    if (RunEndRoot.activeSelf != over) RunEndRoot.SetActive(over);
+                    if (over && shownRunEndVersion != rooms.RunEndVersion)
+                    {
+                        shownRunEndVersion = rooms.RunEndVersion;
+                        RefreshRunEnd();
+                    }
+                }
             }
             if (PanelRoot != null && PanelRoot.activeSelf)
+            {
+                if (controls.GrabRoot != null && controls.GrabRoot.activeSelf) controls.GrabRoot.SetActive(false);
+                if (PromptText != null && PromptText.text.Length > 0) PromptText.text = "";
+                return;
+            }
+            if (RunEndRoot != null && RunEndRoot.activeSelf)
             {
                 if (controls.GrabRoot != null && controls.GrabRoot.activeSelf) controls.GrabRoot.SetActive(false);
                 if (PromptText != null && PromptText.text.Length > 0) PromptText.text = "";

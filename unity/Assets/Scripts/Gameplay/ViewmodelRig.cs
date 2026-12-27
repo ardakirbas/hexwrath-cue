@@ -1,0 +1,367 @@
+using Hexwrath.Magic;
+using UnityEngine;
+
+namespace Hexwrath.Gameplay
+{
+    /// <summary>
+    /// Birinci şahıs el/kol görsel modeli ve tamamen prosedürel animasyonları (harici varlık yok):
+    /// parmaklı eldiven + ön kol + avuç içi rün küresi (esas rengine boyanır, çevresini ısıtır).
+    /// Nefes salınımı, yürüme sallanması, bakış gecikmesi, atış (geri çekilme → ileri savurma → sönüm),
+    /// blok duruşu (eller önde çapraz), ağır atılma (iki el öne), hasar sarsıntısı.
+    /// </summary>
+    public class ViewmodelRig : MonoBehaviour
+    {
+        class Hand
+        {
+            public bool left;
+            public float side;                 // -1 sol, +1 sağ
+            public Transform root;
+            public Transform[] fingerPivots = new Transform[4];
+            public Transform[] fingerTips = new Transform[4];
+            public Transform thumbPivot;
+            public Transform orb;
+            public Material orbMat;
+            public Light orbLight;
+            public Vector3 restPos;
+            public Vector3 restEuler;
+            public float castT = -1f;          // 0..1 atış animasyonu (-1 = yok)
+            public float castDur = 0.32f;
+            public float bashT = -1f;
+            public float recoil;               // atış sonrası sönümlenen geri tepme
+            public float block;                // yumuşak 0..1
+            public float jolt;                 // hasar sarsıntısı 0..1
+            public float swayX, swayY;         // bakış gecikmesi
+            public float spread;               // parmak açıklığı 0..1
+            public float glow;                 // küre parlaklığı 0..~1.7
+            public float orbPulse;             // küre ölçek nabzı
+        }
+
+        Hand left, right;
+        GreyboxPalette palette;
+        float lastYaw, lastPitch;
+        float breath;
+        float swayX, swayY;
+        float bobPhase;
+        bool built;
+
+        public void Build(GreyboxPalette pal)
+        {
+            palette = pal;
+            if (pal == null) return;
+            left = BuildHand(true);
+            right = BuildHand(false);
+            built = true;
+        }
+
+        Hand BuildHand(bool isLeft)
+        {
+            var h = new Hand { left = isLeft, side = isLeft ? -1f : 1f };
+            float s = h.side;
+            h.restPos = new Vector3(0.33f * s, -0.30f, 0.56f);
+            h.restEuler = new Vector3(-5f, 13f * s, 5f * s);
+            h.glow = 0.55f;
+
+            var rootGo = new GameObject(isLeft ? "LeftHandRig" : "RightHandRig");
+            h.root = rootGo.transform;
+            h.root.SetParent(transform, false);
+            h.root.localPosition = h.restPos;
+            h.root.localRotation = Quaternion.Euler(h.restEuler);
+            h.root.localScale = Vector3.one * 0.82f;
+
+            // Eldiven: koyu, mat deri; plakalar: eski bronz. Palet materyalleri parlak/metalik olduğundan
+            // (bloom'da bembeyaz patlıyordu) klonlanıp burada kısılır.
+            Material srcMat = palette.player != null ? palette.player : palette.fx;
+            Material glove = srcMat;
+            Material plate = srcMat;
+            if (srcMat != null)
+            {
+                glove = new Material(srcMat);
+                glove.name = "ViewmodelGlove";
+                if (glove.HasProperty("_BaseColor")) glove.SetColor("_BaseColor", new Color(0.17f, 0.14f, 0.22f, 1f));
+                if (glove.HasProperty("_Metallic")) glove.SetFloat("_Metallic", 0.08f);
+                if (glove.HasProperty("_Smoothness")) glove.SetFloat("_Smoothness", 0.38f);
+
+                plate = new Material(srcMat);
+                plate.name = "ViewmodelPlate";
+                if (plate.HasProperty("_BaseColor")) plate.SetColor("_BaseColor", new Color(0.36f, 0.29f, 0.2f, 1f));
+                if (plate.HasProperty("_Metallic")) plate.SetFloat("_Metallic", 0.55f);
+                if (plate.HasProperty("_Smoothness")) plate.SetFloat("_Smoothness", 0.42f);
+            }
+
+            // Ön kol + bilek zırhı
+            AddBox(h.root, "Forearm", new Vector3(0f, -0.012f, -0.21f), new Vector3(0.115f, 0.115f, 0.38f), glove);
+            AddBox(h.root, "Bracer", new Vector3(0f, 0.05f, -0.075f), new Vector3(0.14f, 0.05f, 0.15f), plate);
+            AddBox(h.root, "KnucklePlate", new Vector3(0f, 0.038f, 0.10f), new Vector3(0.15f, 0.022f, 0.06f), plate);
+            // Avuç
+            AddBox(h.root, "Palm", new Vector3(0f, 0f, 0.05f), new Vector3(0.155f, 0.062f, 0.16f), glove);
+
+            // Dört parmak (iki eklemli)
+            float[] xs = { -0.054f, -0.018f, 0.018f, 0.054f };
+            float[] len = { 0.86f, 1.0f, 0.96f, 0.80f };
+            for (int i = 0; i < 4; i++)
+            {
+                var pivot = new GameObject("Finger" + i).transform;
+                pivot.SetParent(h.root, false);
+                pivot.localPosition = new Vector3(xs[i], 0.002f, 0.125f);
+                pivot.localRotation = Quaternion.Euler(-22f, 0f, 0f);
+                AddBox(pivot, "Proximal", new Vector3(0f, 0f, 0.036f * len[i]), new Vector3(0.03f, 0.03f, 0.072f * len[i]), glove);
+                var tip = new GameObject("Tip").transform;
+                tip.SetParent(pivot, false);
+                tip.localPosition = new Vector3(0f, 0f, 0.072f * len[i]);
+                tip.localRotation = Quaternion.Euler(-20f, 0f, 0f);
+                AddBox(tip, "Distal", new Vector3(0f, 0f, 0.028f * len[i]), new Vector3(0.026f, 0.026f, 0.056f * len[i]), plate);
+                h.fingerPivots[i] = pivot;
+                h.fingerTips[i] = tip;
+            }
+
+            // Baş parmak
+            var th = new GameObject("Thumb").transform;
+            th.SetParent(h.root, false);
+            th.localPosition = new Vector3(0.082f * s, -0.006f, 0.05f);
+            th.localRotation = Quaternion.Euler(-18f, 52f * s, 0f);
+            AddBox(th, "ThumbA", new Vector3(0f, 0f, 0.034f), new Vector3(0.034f, 0.034f, 0.068f), glove);
+            AddBox(th, "ThumbB", new Vector3(0f, 0f, 0.082f), new Vector3(0.03f, 0.03f, 0.054f), plate);
+            h.thumbPivot = th;
+
+            // Avuç içi rün küresi
+            var orb = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            orb.name = "RuneOrb";
+            var oc = orb.GetComponent<Collider>();
+            if (oc != null) Destroy(oc);
+            orb.transform.SetParent(h.root, false);
+            orb.transform.localPosition = new Vector3(0f, 0.07f, 0.10f);
+            orb.transform.localScale = Vector3.one * 0.085f;
+            h.orb = orb.transform;
+            var omr = orb.GetComponent<MeshRenderer>();
+            if (omr != null)
+            {
+                Material baseMat = palette.fx != null ? palette.fx : palette.bruteCore;
+                if (baseMat != null)
+                {
+                    h.orbMat = new Material(baseMat);
+                    h.orbMat.name = "HandOrbMat";
+                    omr.sharedMaterial = h.orbMat;
+                }
+                omr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                omr.receiveShadows = false;
+            }
+
+            var lgo = new GameObject("OrbLight");
+            lgo.transform.SetParent(orb.transform, false);
+            var l = lgo.AddComponent<Light>();
+            l.type = LightType.Point;
+            l.range = 2.8f;
+            l.intensity = 0.9f;
+            l.shadows = LightShadows.None;
+            h.orbLight = l;
+            return h;
+        }
+
+        static void AddBox(Transform parent, string name, Vector3 localPos, Vector3 size, Material mat)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            go.name = name;
+            var c = go.GetComponent<Collider>();
+            if (c != null) Destroy(c);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPos;
+            go.transform.localScale = size;
+            var mr = go.GetComponent<MeshRenderer>();
+            if (mr != null)
+            {
+                if (mat != null) mr.sharedMaterial = mat;
+                mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                mr.receiveShadows = false;
+            }
+        }
+
+        // ── Tetikleyiciler ────────────────────────────────────────────────────────
+
+        public void Cast(bool isLeft)
+        {
+            if (!built) return;
+            var h = isLeft ? left : right;
+            h.castT = 0f;
+            h.castDur = isLeft ? 0.30f : 0.34f;
+        }
+
+        public void Bash()
+        {
+            if (!built) return;
+            left.bashT = 0f;
+            right.bashT = 0.05f;
+        }
+
+        public void Jolt()
+        {
+            if (!built) return;
+            left.jolt = 1f;
+            right.jolt = 1f;
+        }
+
+        public void ResetPose()
+        {
+            if (!built) return;
+            for (int i = 0; i < 2; i++)
+            {
+                var h = i == 0 ? left : right;
+                h.castT = -1f; h.bashT = -1f; h.recoil = 0f; h.jolt = 0f; h.block = 0f; h.spread = 0f;
+            }
+        }
+
+        // ── Animasyon ─────────────────────────────────────────────────────────────
+
+        void LateUpdate()
+        {
+            if (!built) return;
+            float dt = Mathf.Min(Time.deltaTime, 0.05f);
+            float udt = Mathf.Min(Time.unscaledDeltaTime, 0.05f);
+            var boot = Phase1Bootstrap.Instance;
+            var combat = boot != null ? boot.Combat : null;
+            var pc = boot != null ? boot.Player : null;
+
+            float speed01 = 0f;
+            bool blocking = false;
+            if (pc != null)
+            {
+                Vector3 v = pc.Velocity; v.y = 0f;
+                speed01 = Mathf.Clamp01(v.magnitude / Mathf.Max(1f, pc.MoveSpeed));
+                blocking = pc.IsBlocking;
+                float dyaw = Mathf.DeltaAngle(lastYaw, pc.Yaw);
+                float dpitch = pc.Pitch - lastPitch;
+                lastYaw = pc.Yaw;
+                lastPitch = pc.Pitch;
+                float inv = 1f / Mathf.Max(udt, 0.001f);
+                float tx = Mathf.Clamp(-dyaw * inv * 0.035f, -1f, 1f);
+                float ty = Mathf.Clamp(dpitch * inv * 0.03f, -1f, 1f);
+                swayX = Mathf.Lerp(swayX, tx, 1f - Mathf.Exp(-8f * udt));
+                swayY = Mathf.Lerp(swayY, ty, 1f - Mathf.Exp(-8f * udt));
+            }
+            if (speed01 > 0.05f) bobPhase += dt * (5.5f + 5.0f * speed01);
+            breath = Mathf.Sin(Time.unscaledTime * 1.7f) * 0.006f;
+
+            AnimateHand(left, combat, dt, udt, speed01, blocking, 0f);
+            AnimateHand(right, combat, dt, udt, speed01, blocking, 1.9f);
+        }
+
+        void AnimateHand(Hand h, PlayerCombat combat, float dt, float udt, float speed01, bool blocking, float phase)
+        {
+            float s = h.side;
+
+            // Zamanlayıcılar
+            if (h.castT >= 0f)
+            {
+                h.castT += dt / h.castDur;
+                if (h.castT >= 1f) { h.castT = -1f; h.recoil = 1f; }
+            }
+            if (h.bashT >= 0f)
+            {
+                h.bashT += dt / 0.28f;
+                if (h.bashT >= 1f) h.bashT = -1f;
+            }
+            h.recoil = Mathf.Max(0f, h.recoil - udt * 5.2f);
+            h.jolt = Mathf.Max(0f, h.jolt - udt * 3.0f);
+            h.block = Mathf.MoveTowards(h.block, blocking ? 1f : 0f, udt * 7.5f);
+            h.spread = Mathf.Max(0f, h.spread - udt * 4.5f);
+            h.glow = Mathf.MoveTowards(h.glow, 0.55f + 0.12f * Mathf.Sin(Time.unscaledTime * 2.4f + phase), udt * 2.5f);
+            h.orbPulse = Mathf.Lerp(h.orbPulse, 1f, 1f - Mathf.Exp(-10f * udt));
+
+            // Taban poz: nefes + yürüme + bakış gecikmesi
+            Vector3 pos = h.restPos;
+            Vector3 euler = h.restEuler;
+            float bobAmt = speed01 * (1f - h.block * 0.65f);
+            pos.x += -Mathf.Sin(bobPhase) * 0.013f * bobAmt * s;
+            pos.y += -Mathf.Abs(Mathf.Cos(bobPhase)) * 0.015f * bobAmt + breath + Mathf.Sin(Time.unscaledTime * 1.3f + phase) * 0.004f;
+            pos.z += Mathf.Cos(bobPhase * 2f) * 0.006f * bobAmt;
+            pos.x += swayX * 0.04f;
+            pos.y += -swayY * 0.032f;
+            euler.z += swayX * -6f;
+            euler.x += swayY * 5f;
+            euler.y += swayX * 4f * s;
+
+            // Atış: 0–0.34 geri çekilme (şarj), 0.34–0.62 ileri savurma, 0.62–1 toparlanma
+            if (h.castT >= 0f)
+            {
+                float t = h.castT;
+                float wind = t < 0.34f ? Mathf.SmoothStep(0f, 1f, t / 0.34f) : Mathf.Max(0f, 1f - (t - 0.34f) / 0.12f);
+                float thrust = t < 0.34f ? 0f : Mathf.Sin(Mathf.Clamp01((t - 0.34f) / 0.36f) * Mathf.PI);
+                pos += new Vector3(-0.035f * s, 0.03f, -0.11f) * wind;
+                euler += new Vector3(12f * wind, 0f, -10f * s * wind);
+                pos += new Vector3(-0.07f * s, 0.05f, 0.26f) * thrust;
+                euler += new Vector3(-22f * thrust, -12f * s * thrust, 26f * s * thrust);
+                h.spread = Mathf.Max(h.spread, thrust);
+                h.glow = Mathf.Max(h.glow, 0.6f + 1.1f * Mathf.Max(wind * 0.6f, thrust));
+                h.orbPulse = Mathf.Max(h.orbPulse, 1f + 0.5f * wind + 0.35f * thrust);
+            }
+
+            // Geri tepme sönümü
+            pos += new Vector3(0.012f * s, 0.022f, -0.075f) * h.recoil;
+            euler += new Vector3(15f * h.recoil, 4f * s * h.recoil, -9f * s * h.recoil);
+
+            // Ağır atılma: iki el birden öne
+            if (h.bashT >= 0f)
+            {
+                float bt = Mathf.Sin(Mathf.Clamp01(h.bashT) * Mathf.PI);
+                pos += new Vector3(-0.09f * s, 0.04f, 0.30f) * bt;
+                euler += new Vector3(-14f * bt, 0f, -8f * s * bt);
+            }
+
+            // Blok pozu: eller göğüs hizasında çapraz
+            if (h.block > 0.001f)
+            {
+                Vector3 bpos = new Vector3(0.15f * s, -0.12f, 0.60f);
+                Vector3 beuler = new Vector3(-48f, 34f * s, 30f * s);
+                pos = Vector3.Lerp(pos, bpos, h.block);
+                euler = Vector3.Lerp(euler, beuler, h.block);
+            }
+
+            // Hasar sarsıntısı
+            if (h.jolt > 0f)
+            {
+                float j = h.jolt * h.jolt;
+                pos += new Vector3(Mathf.Sin(Time.unscaledTime * 47f + phase) * 0.035f * j, -0.06f * j, -0.04f * j);
+                euler += new Vector3(Mathf.Sin(Time.unscaledTime * 39f) * 10f * j, 0f, Mathf.Cos(Time.unscaledTime * 31f + phase) * 12f * j);
+            }
+
+            h.root.localPosition = pos;
+            h.root.localRotation = Quaternion.Euler(euler);
+
+            // Parmaklar: dinlenmede hafif kıvrık, atışta açık, blokta yumruk
+            float curlBase = Mathf.Lerp(-22f, -80f, h.block) + h.spread * 36f;
+            for (int i = 0; i < 4; i++)
+            {
+                float off = i - 1.5f;
+                h.fingerPivots[i].localRotation = Quaternion.Euler(curlBase + off * 3f * h.spread, 0f, off * 7f * h.spread * s);
+                h.fingerTips[i].localRotation = Quaternion.Euler(-20f + curlBase * 0.85f - 24f * h.block, 0f, 0f);
+            }
+            h.thumbPivot.localRotation = Quaternion.Euler(-18f - 26f * h.block, 52f * s, 0f);
+
+            // Rün küresi: esas rengi + parlaklık + nabız
+            if (h.orb != null)
+            {
+                float sc = 0.085f * Mathf.Lerp(0.85f, 1.25f, Mathf.Clamp01(h.orbPulse - 1f)) * (1f + 0.12f * (h.glow - 0.55f));
+                h.orb.localScale = Vector3.one * sc;
+            }
+            if (combat != null && palette != null)
+            {
+                EssenceType es = combat.GetSpell(h.left ? HandSide.Left : HandSide.Right).essence;
+                EssenceDef def = SpellData.GetEssence(es);
+                Color c = def.color;
+                if (h.orbMat != null)
+                {
+                    if (h.orbMat.HasProperty("_BaseColor")) h.orbMat.SetColor("_BaseColor", c * 0.75f);
+                    if (h.orbMat.HasProperty("_EmissionColor"))
+                    {
+                        h.orbMat.EnableKeyword("_EMISSION");
+                        h.orbMat.SetColor("_EmissionColor", c * (0.9f + 2.4f * h.glow));
+                    }
+                }
+                if (h.orbLight != null)
+                {
+                    h.orbLight.color = c;
+                    h.orbLight.intensity = 0.6f + 2.2f * h.glow;
+                }
+            }
+        }
+    }
+}

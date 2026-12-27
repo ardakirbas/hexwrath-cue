@@ -307,6 +307,7 @@ namespace Hexwrath.UI
         public Text GrabText;
         public Image LeftAimRing;
         public Image RightAimRing;
+        public CraftWheelUi Craft;
 
         PlayerController player;
         PlayerCombat combat;
@@ -410,6 +411,8 @@ namespace Hexwrath.UI
                 Sfx.Muted = !Sfx.Muted;
                 if (SoundText != null) SoundText.text = Sfx.Muted ? "SES: KAPALI" : "SES: AÇIK";
             };
+            var craftBtn = BuildCornerButton("CraftButton", root, new Vector2(1f, 1f), new Vector2(-602f, -40f), new Vector2(232f, 54f), "DAİRE (TAB)", out _);
+            craftBtn.onClick = () => { if (Craft != null) Craft.Toggle(); };
 
             // 5) Bağlamsal kap / fırlat düğmesi
             var grabImg = UiFactory.MakeImage("GrabButton", root, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0.5f), new Vector2(-335f, 500f), new Vector2(176f, 176f),
@@ -420,6 +423,9 @@ namespace Hexwrath.UI
                 "AL", 30, Color.white, TextAnchor.MiddleCenter, true);
             GrabRoot = grabImg.gameObject;
             GrabRoot.SetActive(false);
+
+            // 6) Tam daire büyü ustası arayüzü (kendi tuvalinde, en üstte)
+            Craft = CraftWheelUi.Build(this, combat);
         }
 
         Image BuildSpellButton(string name, Transform root, Vector2 pos, Color color, string tagText, HandSide hand, out Image cooldownOverlay, out Image aimRing)
@@ -543,6 +549,37 @@ namespace Hexwrath.UI
         void Update()
         {
             if (player == null || combat == null) return;
+
+            // Run sonu ekranı açıkken: dünya girdisi kapalı, klavye kısayolları R / Boşluk
+            var rooms = Phase1Bootstrap.Instance != null ? Phase1Bootstrap.Instance.Rooms : null;
+            if (rooms != null && rooms.RunOver)
+            {
+                player.SetMoveInput(0f, 0f);
+                if (Craft != null && Craft.IsOpen) Craft.Close();
+                var endKb = Keyboard.current;
+                if (endKb != null)
+                {
+                    if (endKb.rKey.wasPressedThisFrame) { rooms.StartNewRun(); RefreshAllLabels(); }
+                    if (endKb.spaceKey.wasPressedThisFrame) { if (rooms.Victory) rooms.ContinueAfterVictory(); else rooms.ReviveRun(); }
+                }
+                return;
+            }
+
+            // Büyü Dairesi açıkken: dünya girdisi kapalı (Tab / C aç-kapat, Esc kapat)
+            if (Craft != null)
+            {
+                var craftKb = Keyboard.current;
+                if (craftKb != null)
+                {
+                    if (craftKb.tabKey.wasPressedThisFrame || craftKb.cKey.wasPressedThisFrame) Craft.Toggle();
+                    else if (Craft.IsOpen && craftKb.escapeKey.wasPressedThisFrame) Craft.Close();
+                }
+                if (Craft.IsOpen)
+                {
+                    if (StickActive) SetMove(0f, 0f);
+                    return;
+                }
+            }
 
             // Masaüstü test yedeği: WASD hareket, Sağ Fare bakış, Boşluk savunma, Q/F büyü, E kap/fırlat, 1/2 form
             var kb = Keyboard.current;

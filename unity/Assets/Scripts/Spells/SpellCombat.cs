@@ -190,7 +190,7 @@ namespace Hexwrath.Spells
                         Vector3 to = next.TorsoPosition - enemy.TorsoPosition;
                         to.y = 0f;
                         ChainZapCount++;
-                        if (palette != null) BeamVfx.Spawn(palette.fx, origin, next.AimPoint, col, 0.1f, 0.18f);
+                        if (palette != null) BeamVfx.Spawn(palette.FxGlow, origin, next.AimPoint, col, 0.1f, 0.18f);
                         Sfx.Play(SfxId.ChainZap, 0.6f);
                         ApplyHit(owner, next, spell, damage * 0.35f, to.sqrMagnitude > 0.001f ? to.normalized : dir, force * 0.4f, false);
                     }
@@ -351,8 +351,8 @@ namespace Hexwrath.Spells
 
             if (palette != null)
             {
-                RingVfx.Spawn(palette.fx, center + Vector3.up * 0.2f, col, 0.6f, radius, 0.42f, Vector3.up, 0.3f);
-                RingVfx.Spawn(palette.fx, center + Vector3.up * 1.0f, col, 0.4f, radius * 0.7f, 0.34f, Vector3.up, 0.16f);
+                RingVfx.Spawn(palette.FxGlow, center + Vector3.up * 0.2f, col, 0.6f, radius, 0.42f, Vector3.up, 0.3f);
+                RingVfx.Spawn(palette.FxGlow, center + Vector3.up * 1.0f, col, 0.4f, radius * 0.7f, 0.34f, Vector3.up, 0.16f);
                 FlashLightVfx.Spawn(center + Vector3.up * 1.0f, col, 34f, radius * 1.6f, 0.3f);
                 SpellEffects.SpawnDebris(palette, new Vector3(center.x, 0.15f, center.z), 6, 5f, 0.07f, 0.2f);
             }

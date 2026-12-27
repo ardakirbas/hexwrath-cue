@@ -74,7 +74,7 @@ namespace Hexwrath.Spells
             l.shadows = LightShadows.None;
 
             Active = t;
-            if (palette != null) RingVfx.Spawn(palette.fx, new Vector3(pos.x, 0.12f, pos.z), t.color, 0.4f, 4.0f, 0.32f, Vector3.up, 0.16f);
+            if (palette != null) RingVfx.Spawn(palette.FxGlow, new Vector3(pos.x, 0.12f, pos.z), t.color, 0.4f, 4.0f, 0.32f, Vector3.up, 0.16f);
             return t;
         }
 
@@ -104,7 +104,7 @@ namespace Hexwrath.Spells
             bool pull = spell.seal == SpellSealType.GravityPull;
             Vector3 top = transform.position + Vector3.up * 2.5f;
 
-            if (palette != null) RingVfx.Spawn(palette.fx, transform.position + Vector3.up * 0.2f, color, 0.6f, PulseRange, 0.34f, Vector3.up, 0.14f);
+            if (palette != null) RingVfx.Spawn(palette.FxGlow, transform.position + Vector3.up * 0.2f, color, 0.6f, PulseRange, 0.34f, Vector3.up, 0.14f);
 
             if (boot != null)
             {
@@ -118,7 +118,7 @@ namespace Hexwrath.Spells
                     if (to.magnitude - e.BodyRadius > PulseRange) continue;
                     Vector3 dir = to.sqrMagnitude > 0.0001f ? to.normalized : Vector3.forward;
                     if (pull) dir = -dir;
-                    if (palette != null) BeamVfx.Spawn(palette.fx, top, e.AimPoint, color, 0.11f, 0.2f);
+                    if (palette != null) BeamVfx.Spawn(palette.FxGlow, top, e.AimPoint, color, 0.11f, 0.2f);
                     SpellCombat.ApplyHit(owner, e, spell, PulseDamage, dir, PulseForce, false);
                 }
             }

@@ -29,6 +29,7 @@ MonoBehaviour:
   bruteCore: {fileID: 2100000, guid: 9571fa90062d44d89bedc1a95c291e06, type: 2}
   corpse: {fileID: 2100000, guid: ea0c04e04a1bb65a3b15f43ae9d75539, type: 2}
   fx: {fileID: 2100000, guid: 06cb9df88d27a9cefa3ed364d9384e94, type: 2}
+  vfxAdditive: {fileID: 2100000, guid: 327df9c4e0aea6b04b145e8ee57b8049, type: 2}
   hpBarBg: {fileID: 2100000, guid: 41aea988960cc38f9b8a5828ba4795dc, type: 2}
   hpBarFill: {fileID: 2100000, guid: 6f1f48deee9ea4ff69f44ee128442f93, type: 2}
   essenceMaterials:

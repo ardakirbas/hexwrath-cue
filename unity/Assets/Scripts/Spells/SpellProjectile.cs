@@ -94,7 +94,22 @@ namespace Hexwrath.Spells
             var mr = go.GetComponent<MeshRenderer>();
             if (mr != null && owner.Palette != null)
             {
-                mr.sharedMaterial = owner.Palette.Essence(spell.essence);
+                // Mermi gövdesi: esas materyalin parlaklığı bloom'da ekranı doldurmasın diye klonlanıp kısılır
+                Material src = owner.Palette.Essence(spell.essence);
+                EssenceDef edef = SpellData.GetEssence(spell.essence);
+                if (src != null)
+                {
+                    var pmat = new Material(src);
+                    pmat.name = "ProjectileMat_" + spell.essence;
+                    if (pmat.HasProperty("_BaseColor")) pmat.SetColor("_BaseColor", edef.color * 0.45f);
+                    if (pmat.HasProperty("_EmissionColor"))
+                    {
+                        pmat.EnableKeyword("_EMISSION");
+                        pmat.SetColor("_EmissionColor", edef.emissive * 1.15f);
+                    }
+                    mr.sharedMaterial = pmat;
+                }
+                else mr.sharedMaterial = src;
                 mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             }
 
@@ -130,8 +145,8 @@ namespace Hexwrath.Spells
             var l = lgo.AddComponent<Light>();
             l.type = LightType.Point;
             l.color = SpellData.GetEssence(spell.essence).emissive;
-            l.intensity = kind == ProjectileKind.Vortex ? 12f : (isOrb ? 14f : 9f);
-            l.range = kind == ProjectileKind.Vortex ? 7f : (isOrb ? 8f : 5.5f);
+            l.intensity = kind == ProjectileKind.Vortex ? 9f : (isOrb ? 7f : 6f);
+            l.range = kind == ProjectileKind.Vortex ? 7f : (isOrb ? 6.5f : 5.5f);
             l.shadows = LightShadows.None;
 
             if (owner.Palette != null)
@@ -203,7 +218,9 @@ namespace Hexwrath.Spells
                         SpellCombat.ApplyHit(owner, enemy, spell, damage, flatDir, force, true, true, heavy ? 1.4f : 1f);
                         GameFeel.HitStop(IsOrb ? 0.04f : 0.02f);
                         Phase1Bootstrap.Shake(IsOrb ? 0.16f : 0.06f);
-                        Sfx.Play(SfxId.Impact, 0.55f, IsOrb ? 0.85f : 1.35f);
+                        if (SpellSignatures.IsApocalypse(spell)) { Sfx.Play(SfxId.ApocalypseHit, 0.95f); GameFeel.HitStop(0.07f); Phase1Bootstrap.Shake(0.34f); }
+                        else if (SpellSignatures.IsSilentSpear(spell)) Sfx.Play(SfxId.SilentSpearHit, 0.9f);
+                        else Sfx.Play(SfxId.Impact, 0.55f, IsOrb ? 0.85f : 1.35f);
 
                         // Bölünme mührü: ilk düşman vuruşunda 3 yelpazeye ayrılır
                         if (canSplit && spell.seal == SpellSealType.Split)
@@ -271,7 +288,7 @@ namespace Hexwrath.Spells
             }
             if (owner.Palette != null)
             {
-                RingVfx.Spawn(owner.Palette.fx, point, SpellData.GetEssence(spell.essence).color, 0.2f, 1.4f, 0.2f, Vector3.up, 0.1f);
+                RingVfx.Spawn(owner.Palette.FxGlow, point, SpellData.GetEssence(spell.essence).color, 0.2f, 1.4f, 0.2f, Vector3.up, 0.1f);
             }
             Sfx.Play(SfxId.CastSpear, 0.7f, 1.2f);
         }
@@ -298,6 +315,7 @@ namespace Hexwrath.Spells
             else
             {
                 SpellEffects.Explode(owner, spell, point, blastRadius, damage, force, travel, directHit, IsOrb);
+                if (SpellSignatures.IsApocalypse(spell)) Sfx.Play(SfxId.ApocalypseHit, 0.8f);
             }
             Destroy(gameObject);
         }
@@ -307,7 +325,7 @@ namespace Hexwrath.Spells
             var palette = owner != null ? owner.Palette : null;
             if (palette != null)
             {
-                RingVfx.Spawn(palette.fx, point, SpellData.GetEssence(spell.essence).color, 0.3f, 2.2f, 0.24f, Vector3.up, 0.12f);
+                RingVfx.Spawn(palette.FxGlow, point, SpellData.GetEssence(spell.essence).color, 0.3f, 2.2f, 0.24f, Vector3.up, 0.12f);
                 FlashLightVfx.Spawn(point, SpellData.GetEssence(spell.essence).emissive, 10f, 6f, 0.16f);
             }
             Sfx.Play(SfxId.Impact, 0.5f, 1.2f);
@@ -384,7 +402,7 @@ namespace Hexwrath.Spells
                     SpellCombat.ApplyHit(owner, e, spell, 13f * (heavy ? 1.2f : 1f), inward, 2.2f, false);
                 }
             }
-            if (palette != null) RingVfx.Spawn(palette.fx, transform.position, col, 0.3f, VortexInnerRadius * vortexSizeMult, 0.22f, Vector3.up, 0.1f);
+            if (palette != null) RingVfx.Spawn(palette.FxGlow, transform.position, col, 0.3f, VortexInnerRadius * vortexSizeMult, 0.22f, Vector3.up, 0.1f);
             Sfx.Play(SfxId.VortexTick, 0.5f);
         }
 
@@ -423,8 +441,8 @@ namespace Hexwrath.Spells
 
             if (palette != null)
             {
-                RingVfx.Spawn(palette.fx, point, col, 0.4f, r, 0.32f, Vector3.up, 0.2f);
-                RingVfx.Spawn(palette.fx, point + Vector3.up * 0.6f, col, 0.3f, r * 0.65f, 0.26f, Vector3.up, 0.12f);
+                RingVfx.Spawn(palette.FxGlow, point, col, 0.4f, r, 0.32f, Vector3.up, 0.2f);
+                RingVfx.Spawn(palette.FxGlow, point + Vector3.up * 0.6f, col, 0.3f, r * 0.65f, 0.26f, Vector3.up, 0.12f);
                 FlashLightVfx.Spawn(point + Vector3.up * 0.5f, em, 18f, r * 2f, 0.2f);
             }
             GameFeel.HitStop(0.06f);
@@ -553,7 +571,7 @@ namespace Hexwrath.Spells
             var palette = owner != null ? owner.Palette : null;
             if (palette != null)
             {
-                RingVfx.Spawn(palette.fx, point, SpellData.GetEssence(spell.essence).color, 0.15f, 1.1f, 0.16f, Vector3.up, 0.08f);
+                RingVfx.Spawn(palette.FxGlow, point, SpellData.GetEssence(spell.essence).color, 0.15f, 1.1f, 0.16f, Vector3.up, 0.08f);
                 FlashLightVfx.Spawn(point, SpellData.GetEssence(spell.essence).emissive, 6f, 4f, 0.1f);
             }
             Sfx.Play(SfxId.ChainLink, 0.6f);

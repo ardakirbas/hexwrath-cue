@@ -71,6 +71,10 @@ namespace Hexwrath.Audio
         Relic,
         Forge,
         Portal,
+        ApocalypseCast,     // Boşluk + Ağır Gülle ("KIYAMET GÜLLESİ") — derin sub-bass
+        ApocalypseHit,      // Kıyamet Gülle çarpması — sub thump + patlama
+        SilentSpearCast,    // Zaman + İnce Mızrak ("SESSİZ MIYZRAK") — boğuk duck + ince ıslık
+        SilentSpearHit,     // Sessiz Mızrak isabeti — cam kırıkları
         Count
     }
 
@@ -162,16 +166,21 @@ namespace Hexwrath.Audio
                 }
             }
 
-            public AudioClip ToClip(string name)
+            /// <summary>Kırpma koruması: tepe değeri sınırı aşarsa tüm tamponu ölçekler.</summary>
+            public void Normalize(float ceiling = 0.95f)
             {
-                // Kırpma koruması: tepe 0.95'i aşarsa tüm tamponu ölçekle
                 float peak = 0f;
                 for (int i = 0; i < Data.Length; i++) peak = Mathf.Max(peak, Mathf.Abs(Data[i]));
-                if (peak > 0.95f)
+                if (peak > ceiling)
                 {
-                    float g = 0.95f / peak;
+                    float g = ceiling / peak;
                     for (int i = 0; i < Data.Length; i++) Data[i] *= g;
                 }
+            }
+
+            public AudioClip ToClip(string name)
+            {
+                Normalize();
                 var clip = AudioClip.Create(name, Data.Length, 1, SampleRate, false);
                 clip.SetData(Data, 0);
                 return clip;
@@ -466,15 +475,66 @@ namespace Hexwrath.Audio
                     b.Noise(900f, 0f, 0.6f, 0.14f);
                     b.Triangle(523f, 1046f, 0.1f, 0.5f, 0.07f);
                     break;
+                case SfxId.ApocalypseCast:  // playApocalypseOrbCast: sine 96→42 .5s + testere 150→50 + gürültü 250 + sine 620→170
+                    b.Sine(96f, 42f, 0f, 0.5f, 0.44f, 0.5f);
+                    b.Osc(2, 150f, 50f, 0f, 0.46f, 0.2f, 0.4f);
+                    b.Noise(250f, 0f, 0.5f, 0.24f);
+                    b.Sine(620f, 170f, 0.04f, 0.3f, 0.1f, 0.4f);
+                    break;
+                case SfxId.ApocalypseHit:   // playApocalypseOrbHit: subThump 88→17 .85s + 150→30 + gürültü 170/900 + testere 60→22 + sine 1200→240
+                    b.Sine(88f, 17f, 0f, 0.85f, 0.62f, 0.45f);
+                    b.Sine(150f, 30f, 0f, 0.5f, 0.34f, 0.4f);
+                    b.Noise(170f, 0f, 0.7f, 0.3f);
+                    b.Noise(900f, 0f, 0.3f, 0.22f);
+                    b.Osc(2, 60f, 22f, 0f, 0.6f, 0.18f, 0.4f);
+                    b.Sine(1200f, 240f, 0f, 0.22f, 0.1f, 0.35f);
+                    break;
+                case SfxId.SilentSpearCast: // playSilentSpearCast: sub 72→40 + ince ıslık 3600→5200 + gürültü 700
+                    b.Sine(72f, 40f, 0f, 0.22f, 0.28f, 0.5f);
+                    b.Sine(3600f, 5200f, 0f, 0.14f, 0.07f, 0.5f);
+                    b.Noise(700f, 0f, 0.12f, 0.1f);
+                    break;
+                case SfxId.SilentSpearHit:  // playSilentSpearHit: 7 cam kırığı 2200–5600 + yüksek geçiren gürültü + sub 160→48
+                    b.Sine(2200f, 2500f, 0f, 0.12f, 0.08f, 0.4f);
+                    b.Sine(2700f, 2300f, 0.012f, 0.14f, 0.07f, 0.4f);
+                    b.Sine(3200f, 3600f, 0.02f, 0.1f, 0.06f, 0.4f);
+                    b.Sine(3700f, 3300f, 0.03f, 0.16f, 0.055f, 0.4f);
+                    b.Sine(4200f, 4600f, 0.042f, 0.1f, 0.05f, 0.4f);
+                    b.Sine(4800f, 4400f, 0.055f, 0.15f, 0.045f, 0.4f);
+                    b.Sine(5600f, 5100f, 0.07f, 0.12f, 0.04f, 0.4f);
+                    b.Noise(6200f, 0f, 0.16f, 0.2f, 13);
+                    b.Sine(160f, 48f, 0f, 0.2f, 0.26f);
+                    break;
             }
             return b;
         }
 
-        /// <summary>Önbellekten ses klibi döndürür (ilk çağrıda sentezler).</summary>
+        /// <summary>
+        /// Kayıtlı (Resources/Audio) gerçek ses klibi olan SfxId'ler. Varsa sentez yerine bu çalınır;
+        /// yoksa (ör. testlerde) prosedürel sentez devreye girer.
+        /// </summary>
+        public static readonly System.Collections.Generic.Dictionary<SfxId, string> Recorded =
+            new System.Collections.Generic.Dictionary<SfxId, string>
+            {
+                { SfxId.Impact, "hit_melee_1" },
+                { SfxId.Parry, "parry_1" },
+                { SfxId.ApocalypseCast, "orb_apocalypse_1" },
+                { SfxId.ApocalypseHit, "orb_apocalypse_1" },
+                { SfxId.SilentSpearCast, "spear_silent_cast" },
+                { SfxId.SilentSpearHit, "spear_silent_hit" },
+                { SfxId.Kill, "death_1" },
+                { SfxId.PlayerDeath, "death_1" },
+            };
+
+        /// <summary>Önbellekten ses klibi döndürür: önce kayıtlı klip, yoksa ilk çağrıda sentezler.</summary>
         public static AudioClip Get(SfxId id)
         {
             if (Cache.TryGetValue(id, out var clip) && clip != null) return clip;
-            clip = Create(id);
+            if (Recorded.TryGetValue(id, out var resName))
+            {
+                clip = Resources.Load<AudioClip>("Audio/" + resName);
+            }
+            if (clip == null) clip = Create(id);
             Cache[id] = clip;
             return clip;
         }
@@ -488,7 +548,9 @@ namespace Hexwrath.Audio
         /// <summary>Test/telemetri: sentezlenen örnek tamponu (tepe değeri > 0 doğrulaması için).</summary>
         public static float[] BuildSamples(SfxId id)
         {
-            return Build(id).Data;
+            var b = Build(id);
+            b.Normalize();
+            return b.Data;
         }
 
         public static void ClearCache()

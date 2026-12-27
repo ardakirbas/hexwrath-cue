@@ -26,12 +26,13 @@ namespace Hexwrath.Gameplay
         public readonly List<ArenaSurface> Surfaces = new List<ArenaSurface>();
         public Transform Root { get; private set; }
         public Volume PostVolume { get; private set; }
+        public Hexwrath.Rendering.ArenaVisuals Visuals { get; private set; }
         public GateController Gate { get; private set; }
         public Transform AltarRoot { get; private set; }
         public GameObject PortalGlow { get; private set; }
         public int CurrentTheme { get; private set; }
-        Light keyLight;
-        Light fillLight;
+        public Light keyLight;
+        public Light fillLight;
 
         public const float GateHalfWidth = 1.9f;
         public const float GateHeight = 4.2f;
@@ -105,6 +106,12 @@ namespace Hexwrath.Gameplay
             arena.Root = root.transform;
             arena.BuildContent(palette);
             arena.ApplyAtmosphere();
+            if (palette != null)
+            {
+                arena.Visuals = root.AddComponent<Hexwrath.Rendering.ArenaVisuals>();
+                arena.Visuals.Init(arena, palette);
+                arena.ApplyTheme(1);
+            }
             return arena;
         }
 
@@ -313,6 +320,7 @@ namespace Hexwrath.Gameplay
             {
                 fillLight.color = Color.Lerp(ThemeDir[t], new Color(0.35f, 0.42f, 0.75f), 0.65f);
             }
+            if (Visuals != null) Visuals.ApplyTheme(t);
         }
 
         void ApplyAtmosphere()

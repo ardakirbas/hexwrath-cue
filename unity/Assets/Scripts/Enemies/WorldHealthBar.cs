@@ -3,26 +3,36 @@ using UnityEngine;
 
 namespace Hexwrath.Enemies
 {
-    /// <summary>Düşman üstünde billboard sağlık çubuğu (iki quad, kameraya döner).</summary>
+    /// <summary>
+    /// Düşman üstünde billboard sağlık çubuğu (iki quad, kameraya döner).
+    /// Kök nesne düşmana ebeveynlenmez: düşman hiyerarşisindeki dönük/ölçekli parçalar
+    /// dünya-uzayı billboard'unu eğip bozmasın diye bağımsız durur ve sahibiyle birlikte silinir.
+    /// Çubuk her karede kameranın kendi dönüşüne eşitlenir: böylece görüntü düzlemine tam paralel
+    /// kalır ve perspektifte eğik/paralelkenar görünmez.
+    /// </summary>
     public class WorldHealthBar : MonoBehaviour
     {
         Transform fill;
+        Transform owner;
         float width = 0.9f;
         float height = 0.11f;
         float lastRatio = -1f;
+        bool hidden;
 
         public static WorldHealthBar Create(Transform parent, GreyboxPalette palette, float width, float height)
         {
             var root = new GameObject("HealthBar");
-            root.transform.SetParent(parent, false);
+            root.transform.position = parent != null ? parent.position + Vector3.up * 2.4f : Vector3.zero;
             var bar = root.AddComponent<WorldHealthBar>();
             bar.width = width;
             bar.height = height;
+            bar.owner = parent;
 
             var bg = GameObject.CreatePrimitive(PrimitiveType.Quad);
             bg.name = "Bg";
             Object.Destroy(bg.GetComponent<Collider>());
             bg.transform.SetParent(root.transform, false);
+            bg.transform.localRotation = Quaternion.identity;
             bg.transform.localScale = new Vector3(width, height, 1f);
             var bgR = bg.GetComponent<MeshRenderer>();
             if (palette != null) bgR.sharedMaterial = palette.hpBarBg;
@@ -32,6 +42,7 @@ namespace Hexwrath.Enemies
             f.name = "Fill";
             Object.Destroy(f.GetComponent<Collider>());
             f.transform.SetParent(root.transform, false);
+            f.transform.localRotation = Quaternion.identity;
             f.transform.localPosition = new Vector3(0f, 0f, -0.01f);
             f.transform.localScale = new Vector3(width * 0.92f, height * 0.72f, 1f);
             var fR = f.GetComponent<MeshRenderer>();
@@ -43,6 +54,7 @@ namespace Hexwrath.Enemies
 
         public void SetVisible(bool visible)
         {
+            hidden = !visible;
             if (gameObject.activeSelf != visible) gameObject.SetActive(visible);
         }
 
@@ -58,11 +70,25 @@ namespace Hexwrath.Enemies
             fill.localPosition = new Vector3(-(full - w) * 0.5f, 0f, -0.01f);
         }
 
-        public void Face(Vector3 worldPos, Vector3 camPos)
+        /// <summary>Çubuğu konumlandırır ve kamera düzlemine paralel hizalar.</summary>
+        public void Face(Vector3 worldPos, Transform camTransform)
         {
+            if (owner == null)
+            {
+                // Sahibi silindiyse çubuğu da kaldır
+                Destroy(gameObject);
+                return;
+            }
+            if (hidden || camTransform == null) return;
             transform.position = worldPos;
-            Vector3 dir = worldPos - camPos;
-            if (dir.sqrMagnitude > 0.0001f) transform.rotation = Quaternion.LookRotation(dir, Vector3.up);
+            transform.rotation = camTransform.rotation;
+            // Yakınlaşınca çubuğu küçült (kamerayı kapatmasın); çok yakında tamamen gizle
+            float d = Vector3.Distance(worldPos, camTransform.position);
+            float s = Mathf.Clamp(d / 3.2f, 0.0f, 1f);
+            bool show = s > 0.05f;
+            if (fill != null && fill.parent.gameObject.activeSelf != show) fill.parent.gameObject.SetActive(show);
+            float k = Mathf.Lerp(0.5f, 1f, s);
+            transform.localScale = new Vector3(k, k, 1f);
         }
     }
 }

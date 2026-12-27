@@ -220,6 +220,7 @@ namespace Hexwrath.Enemies
         float walkPhase;
         float swingCurrent;
         float telegraph;
+        float attackSnap;      // saldırı anı: kollar öne savrulur (1 → 0 sönümlenir)
         float coreBaseScale;
         Vector3[] partSinkOffsets;
 
@@ -557,12 +558,26 @@ namespace Hexwrath.Enemies
                 targetSwing = Mathf.Sin(walkPhase) * (Archetype == EnemyArchetype.Brute ? 24f : 34f);
             }
             swingCurrent = Mathf.Lerp(swingCurrent, targetSwing, Mathf.Clamp01(dt * 12f));
+            // Saldırı hazırlığı (windup): iki kol yukarı-geri kalkar, gövde hafifçe geri yaslanır.
+            // Saldırı anı (snap): kollar öne savrulur, gövde öne atılır.
+            float w = telegraph;
+            float snap = attackSnap;
+            float armUp = Archetype == EnemyArchetype.Brute ? 78f : (Archetype == EnemyArchetype.Caster ? 62f : 52f);
+            float armFwd = Archetype == EnemyArchetype.Brute ? 88f : 74f;
+            float armL = -w * armUp + snap * armFwd - swingCurrent * 0.7f * (1f - Mathf.Max(w, snap));
+            float armR = w * armUp - snap * armFwd + swingCurrent * 0.7f * (1f - Mathf.Max(w, snap));
             if (joints != null)
             {
-                joints[3].targetRotation = Quaternion.Euler(swingCurrent, 0f, 0f);
-                joints[4].targetRotation = Quaternion.Euler(-swingCurrent, 0f, 0f);
-                joints[1].targetRotation = Quaternion.Euler(-swingCurrent * 0.7f, 0f, 0f);
-                joints[2].targetRotation = Quaternion.Euler(swingCurrent * 0.7f, 0f, 0f);
+                joints[3].targetRotation = Quaternion.Euler(swingCurrent - w * 10f, 0f, 0f);
+                joints[4].targetRotation = Quaternion.Euler(-swingCurrent + w * 10f, 0f, 0f);
+                joints[1].targetRotation = Quaternion.Euler(armL, 0f, w * 16f);
+                joints[2].targetRotation = Quaternion.Euler(armR, 0f, -w * 16f);
+            }
+            if (w > 0.05f)
+            {
+                // Hazırlıkta gövdeyi hafifçe geriye yasla (denge için ayaklar yerde kalır)
+                Vector3 back = Quaternion.Euler(0f, FacingYaw, 0f) * Vector3.back;
+                Torso.AddForce(back * (w * 6.5f), ForceMode.Acceleration);
             }
 
             if (moveMag > MaxKnockbackSpeed) MaxKnockbackSpeed = moveMag;
@@ -574,18 +589,19 @@ namespace Hexwrath.Enemies
             // Kor çekirdeği: saldırı telegraph'ı + sersemleme soluklaşması
             if (Core != null)
             {
-                float target = 1f + telegraph * 1.1f + Mathf.Sin(Time.time * 6f) * 0.06f;
+                float target = 1f + telegraph * 1.1f + attackSnap * 0.9f + Mathf.Sin(Time.time * 6f) * 0.06f;
                 Core.localScale = Vector3.Lerp(Core.localScale, Vector3.one * (coreBaseScale * target), Time.deltaTime * 14f);
                 telegraph = Mathf.MoveTowards(telegraph, 0f, Time.deltaTime * 4f);
             }
+            attackSnap = Mathf.MoveTowards(attackSnap, 0f, Time.deltaTime * 4.2f);
         }
 
         void LateUpdate()
         {
-            if (HealthBar == null) return;
+            if (HealthBar == null || Dead) return;
             var cam = Phase1Bootstrap.MainCamera;
             if (cam == null) return;
-            HealthBar.Face(TorsoPosition + Vector3.up * (StandHeight * 0.95f + 0.75f), cam.transform.position);
+            HealthBar.Face(TorsoPosition + Vector3.up * (StandHeight * 0.8f + 0.35f), cam.transform);
         }
 
         void UpdateHealthBar()
@@ -596,6 +612,18 @@ namespace Hexwrath.Enemies
         public void SetTelegraph(float amount)
         {
             telegraph = Mathf.Clamp01(amount);
+        }
+
+        /// <summary>Saldırı anı: kollar öne savrulur ve gövde ileri atılır (hız m/s).</summary>
+        public void AttackSnap(float forwardSpeed = 5f)
+        {
+            if (Dead) return;
+            attackSnap = 1f;
+            if (Torso != null && forwardSpeed > 0f)
+            {
+                Vector3 fwd = Quaternion.Euler(0f, FacingYaw, 0f) * Vector3.forward;
+                Torso.AddForce(fwd * forwardSpeed, ForceMode.VelocityChange);
+            }
         }
 
         // ── Hasar & ragdoll ────────────────────────────────────────────────────────
@@ -773,6 +801,7 @@ namespace Hexwrath.Enemies
 
         void OnDestroy()
         {
+            if (HealthBar != null) Destroy(HealthBar.gameObject);
             if (Phase1Bootstrap.Instance != null) Phase1Bootstrap.Instance.NotifyEnemyRemoved(this);
         }
     }

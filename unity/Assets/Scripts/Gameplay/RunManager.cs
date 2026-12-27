@@ -71,6 +71,15 @@ namespace Hexwrath.Gameplay
         public bool RoomCleared { get; private set; }
         public bool AutoAdvance = true;
 
+        // ── Run sonu ekranı (ölüm / zafer) ─────────────────────────────────────────
+        /// <summary>Ölümde anında yeniden doğuş (eski Faz 1 davranışı) yerine istatistikli run sonu ekranı.</summary>
+        public bool RunEndEnabled = true;
+        public bool RunOver { get; private set; }
+        public bool Victory { get; private set; }
+        public string RunEndTitle { get; private set; } = "";
+        public string RunEndSubtitle { get; private set; } = "";
+        public int RunEndVersion { get; private set; }
+
         public int RoomCount => Plan != null ? Plan.Length : 0;
         public RoomKind CurrentKind => Plan != null && RoomIndex >= 0 && RoomIndex < Plan.Length ? Plan[RoomIndex] : RoomKind.Combat;
 
@@ -144,6 +153,10 @@ namespace Hexwrath.Gameplay
             Embers = 0;
             RunMods.Embers = 0;
             RoomCleared = false;
+            RunOver = false;
+            Victory = false;
+            RunEndTitle = "";
+            RunEndSubtitle = "";
             BuildPlan();
             LoadRoom();
             if (AutoAdvance) SaveNow();
@@ -292,7 +305,7 @@ namespace Hexwrath.Gameplay
                 Boot.Enemies.Add(e);
                 if (Boot.Palette != null)
                 {
-                    RingVfx.Spawn(Boot.Palette.fx, new Vector3(pos.x, 0.08f, pos.z), new Color(1f, 0.3f, 0.35f), 0.4f, 4.2f, 0.6f, Vector3.up, 0.16f);
+                    RingVfx.Spawn(Boot.Palette.FxGlow, new Vector3(pos.x, 0.08f, pos.z), new Color(1f, 0.3f, 0.35f), 0.4f, 4.2f, 0.6f, Vector3.up, 0.16f);
                     FlashLightVfx.Spawn(pos + Vector3.up * 1.5f, new Color(1f, 0.3f, 0.35f), 16f, 10f, 0.35f);
                 }
             }
@@ -398,12 +411,14 @@ namespace Hexwrath.Gameplay
             Sfx.Play(SfxId.FloorTransition, 0.85f);
             Boot?.Hud?.ShowBanner(ArenaBuilder.FloorName(Floor), 1.8f);
             if (AutoAdvance) SaveNow();
+            // 6 katlık döngünün muhafızı düştüyse zafer ekranı (DÖNGÜYE DEVAM ile sürer)
+            if (RunEndEnabled && AutoAdvance && (Floor - 1) % SpellData.FloorsPerLoop == 0) ShowRunEnd(true);
         }
 
         void Update()
         {
             if (Boot == null) return;
-            if (PanelOpen) return;
+            if (PanelOpen || RunOver) return;
             if (waitingClear)
             {
                 clearTimer -= Time.deltaTime;
@@ -425,8 +440,119 @@ namespace Hexwrath.Gameplay
 
         public void OnPlayerDied()
         {
-            // Şimdilik ölüm yeniden doğuştur (Phase 1 davranışı); kayıt korunur.
+            if (RunEndEnabled)
+            {
+                // Yeni davranış: run sonu ekranı (DİRİL veya YENİ RUN). Kayıt temizlenir.
+                ShowRunEnd(false);
+                return;
+            }
+            // Eski Faz 1 davranışı: anında yeniden doğuş; kayıt korunur.
             if (AutoAdvance) SaveNow();
+        }
+
+        void ShowRunEnd(bool victory)
+        {
+            if (RunOver && Victory == victory) return;
+            RunOver = true;
+            Victory = victory;
+            RunEndTitle = victory ? "ZAFER" : "ÖLDÜN";
+            RunEndSubtitle = victory
+                ? "Döngü " + Mathf.Max(1, Loop) + " tamamlandı — " + SpellData.FloorsPerLoop + ". katın muhafızı düştü"
+                : "Kat " + Floor + " · Oda " + (RoomIndex + 1) + " — " + KindLabel(CurrentKind) + " odasında düştün";
+            RunEndVersion++;
+            waitingClear = false;
+            if (!victory && AutoAdvance) RunSaveSystem.Clear();
+            Sfx.Play(victory ? SfxId.RoomClear : SfxId.PlayerDeath, 0.9f);
+            if (Boot != null)
+            {
+                if (Boot.Player != null) Boot.Player.SetMoveInput(0f, 0f);
+                Boot.DoShake(victory ? 0.3f : 0.55f);
+            }
+        }
+
+        /// <summary>Run sonu ekranındaki istatistik satırları.</summary>
+        public string[] RunEndStats()
+        {
+            var combat = Boot != null ? Boot.Combat : null;
+            int casts = combat != null ? combat.CastCount : 0;
+            int parries = combat != null ? combat.ParryCount : 0;
+            int bashes = combat != null ? combat.BashCount : 0;
+            string sig = "";
+            if (combat != null)
+            {
+                if (SpellSignatures.IsApocalypse(combat.RightSpell) || SpellSignatures.IsApocalypse(combat.LeftSpell)) sig = "  ·  İMZA: " + SpellSignatures.ApocalypseName;
+                else if (SpellSignatures.IsSilentSpear(combat.RightSpell) || SpellSignatures.IsSilentSpear(combat.LeftSpell)) sig = "  ·  İMZA: " + SpellSignatures.SilentSpearName;
+            }
+            return new[]
+            {
+                "KAT " + Floor + "  ·  DÖNGÜ " + Loop,
+                "ÖLDÜRME " + Kills + "  ·  KOR " + Embers,
+                "ESER " + RunMods.Relics.Count + "  ·  ANLAŞMA " + RunMods.Deals.Count + (RunMods.WheelBroken ? "  ·  DAİRE KIRIK" : ""),
+                "BÜYÜ " + casts + "  ·  PARRY " + parries + "  ·  ATILMA " + bashes + sig,
+            };
+        }
+
+        /// <summary>Zafer ekranını doğrudan gösterir (ekran görüntüsü / test kancası).</summary>
+        public void ShowVictoryScreen()
+        {
+            RunOver = false;
+            Victory = false;
+            ShowRunEnd(true);
+        }
+
+        /// <summary>Ölüm ekranından "DİRİL": aynı odada tam canla doğuş, ilerleme korunur.</summary>
+        public void ReviveRun()
+        {
+            if (!RunOver || Victory) return;
+            RunOver = false;
+            RunEndTitle = "";
+            RunEndSubtitle = "";
+            RunEndVersion++;
+            var combat = Boot != null ? Boot.Combat : null;
+            if (combat != null)
+            {
+                combat.ResetHealth();
+                combat.ReleaseHeldStone();
+                combat.ResetCooldowns();
+            }
+            if (Boot != null && Boot.Player != null)
+            {
+                Vector3 spawn = Boot.PlayerSpawnPoint;
+                Boot.Player.Teleport(spawn, Boot.PlayerSpawnYaw);
+                for (int i = 0; i < Boot.Enemies.Count; i++)
+                {
+                    var e = Boot.Enemies[i];
+                    if (e == null || e.Dead) continue;
+                    Vector3 away = e.TorsoPosition - spawn;
+                    away.y = 0f;
+                    if (away.sqrMagnitude < 0.01f) away = Vector3.back;
+                    e.ExtendStun(1.4f);
+                    e.ApplyKnockback(away.normalized, 15f, 4f, 1.2f);
+                }
+                if (Boot.Palette != null)
+                {
+                    RingVfx.Spawn(Boot.Palette.FxGlow, new Vector3(spawn.x, 0.1f, spawn.z), new Color(1f, 0.85f, 0.5f), 0.4f, 4.5f, 0.5f, Vector3.up, 0.16f);
+                    FlashLightVfx.Spawn(spawn + Vector3.up * 1.2f, new Color(1f, 0.85f, 0.5f), 14f, 8f, 0.3f);
+                }
+                Boot.DoShake(0.4f);
+                Boot.Hud?.ShowBanner("DİRİLDİN", 1.3f);
+            }
+            Sfx.Play(SfxId.Altar, 0.85f);
+            if (AutoAdvance) SaveNow();
+            UpdateStage();
+        }
+
+        /// <summary>Zafer ekranından "DÖNGÜYE DEVAM": bir sonraki döngü (daha sert) başlar.</summary>
+        public void ContinueAfterVictory()
+        {
+            if (!RunOver || !Victory) return;
+            RunOver = false;
+            Victory = false;
+            RunEndTitle = "";
+            RunEndSubtitle = "";
+            RunEndVersion++;
+            if (AutoAdvance) SaveNow();
+            Boot?.Hud?.ShowBanner("DÖNGÜ " + (Loop + 1) + " BAŞLADI", 1.5f);
         }
 
         // ── Etkileşim / paneller ───────────────────────────────────────────────────

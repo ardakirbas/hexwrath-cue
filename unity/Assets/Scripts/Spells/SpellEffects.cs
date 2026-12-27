@@ -115,7 +115,7 @@ namespace Hexwrath.Spells
             float dmgMult = DamageMult(spell);
 
             float speed = isOrb ? 22f / Mathf.Sqrt(sizeMult) : 44f;
-            float radius = isOrb ? 0.30f * sizeMult : 0.13f;
+            float radius = isOrb ? 0.17f * sizeMult : 0.13f;
             float gravity = isOrb ? 4.5f : 1.2f;
             float life = isOrb ? 3.2f : 1.6f;
             float blastRadius = isOrb ? 2.3f * sizeMult : 0f;
@@ -123,7 +123,7 @@ namespace Hexwrath.Spells
 
             Vector3 right = Vector3.Cross(Vector3.up, dir).normalized;
             float side = (owner.ActiveHand == HandSide.Left ? -1f : 1f) * 0.28f;
-            Vector3 spawn = spawnOverride ?? (owner.Player.EyePosition + dir * 1.0f + right * side - Vector3.up * 0.08f);
+            Vector3 spawn = spawnOverride ?? (owner.Player.EyePosition + dir * 1.2f + right * side - Vector3.up * 0.08f);
 
             var proj = SpellProjectile.Create(owner, spell, spawn, dir.normalized * speed, isOrb ? ProjectileKind.Orb : ProjectileKind.Spear, radius, gravity, life,
                 form.baseDamage * dmgMult * damageScale, form.baseForce * forceMult, blastRadius, pierce, allowSplit);
@@ -225,13 +225,13 @@ namespace Hexwrath.Spells
             {
                 if (isOrb)
                 {
-                    RingVfx.Spawn(palette.fx, center, col, 0.35f, radius, 0.28f, Vector3.up, 0.16f);
+                    RingVfx.Spawn(palette.FxGlow, center, col, 0.35f, radius, 0.28f, Vector3.up, 0.16f);
                     FlashLightVfx.Spawn(center, em, 18f, radius * 2.4f, 0.2f);
                     SpawnDebris(palette, center, heavy ? 7 : 4, 4.5f, 0.07f, 0.18f);
                 }
                 else
                 {
-                    RingVfx.Spawn(palette.fx, center, col, 0.15f, 0.9f, 0.16f, Vector3.up, 0.08f);
+                    RingVfx.Spawn(palette.FxGlow, center, col, 0.15f, 0.9f, 0.16f, Vector3.up, 0.08f);
                     FlashLightVfx.Spawn(center, em, 8f, 5f, 0.12f);
                 }
             }
@@ -296,8 +296,8 @@ namespace Hexwrath.Spells
 
             if (palette != null)
             {
-                RingVfx.Spawn(palette.fx, playerPos + Vector3.up * 0.15f, col, 0.5f, radius, 0.3f, Vector3.up, 0.18f);
-                RingVfx.Spawn(palette.fx, playerPos + Vector3.up * 0.9f, col, 0.3f, radius * 0.75f, 0.22f, Vector3.up, 0.1f);
+                RingVfx.Spawn(palette.FxGlow, playerPos + Vector3.up * 0.15f, col, 0.5f, radius, 0.3f, Vector3.up, 0.18f);
+                RingVfx.Spawn(palette.FxGlow, playerPos + Vector3.up * 0.9f, col, 0.3f, radius * 0.75f, 0.22f, Vector3.up, 0.1f);
                 FlashLightVfx.Spawn(center + Vector3.up * 0.8f, em, 14f, radius * 2f, 0.18f);
                 SpawnDebris(palette, playerPos + fwd * 1.2f + Vector3.up * 0.1f, 4, 3.5f, 0.06f, 0.15f);
             }
@@ -357,7 +357,7 @@ namespace Hexwrath.Spells
 
             if (palette != null)
             {
-                ArcVfx.Spawn(palette.fx, origin, fwd, range * 0.85f, halfAngle, col, 0.2f);
+                ArcVfx.Spawn(palette.FxGlow, origin, fwd, range * 0.85f, halfAngle, col, 0.2f);
                 FlashLightVfx.Spawn(origin + fwd * 1.1f, em, 9f, 5.5f, 0.12f);
             }
 
@@ -406,8 +406,8 @@ namespace Hexwrath.Spells
 
             if (palette != null)
             {
-                RingVfx.Spawn(palette.fx, center, col, 0.5f, radius, 0.34f, Vector3.up, 0.22f);
-                RingVfx.Spawn(palette.fx, center + Vector3.up * 0.5f, col, 0.3f, radius * 0.6f, 0.26f, Vector3.up, 0.12f);
+                RingVfx.Spawn(palette.FxGlow, center, col, 0.5f, radius, 0.34f, Vector3.up, 0.22f);
+                RingVfx.Spawn(palette.FxGlow, center + Vector3.up * 0.5f, col, 0.3f, radius * 0.6f, 0.26f, Vector3.up, 0.12f);
                 FlashLightVfx.Spawn(center + Vector3.up * 0.6f, em, 18f, radius * 2f, 0.2f);
                 SpawnDebris(palette, center + Vector3.up * 0.05f, 8, 4.6f, 0.07f, 0.2f);
             }
@@ -492,8 +492,8 @@ namespace Hexwrath.Spells
 
             if (palette != null)
             {
-                ArcVfx.Spawn(palette.fx, origin, fwd, radius * 0.9f, 150f, col, 0.24f);
-                RingVfx.Spawn(palette.fx, new Vector3(playerPos.x, 0.15f, playerPos.z), col, 0.4f, radius, 0.26f, Vector3.up, 0.14f);
+                ArcVfx.Spawn(palette.FxGlow, origin, fwd, radius * 0.9f, 150f, col, 0.24f);
+                RingVfx.Spawn(palette.FxGlow, new Vector3(playerPos.x, 0.15f, playerPos.z), col, 0.4f, radius, 0.26f, Vector3.up, 0.14f);
                 FlashLightVfx.Spawn(origin + fwd * 1.4f, em, 12f, 7f, 0.14f);
             }
 

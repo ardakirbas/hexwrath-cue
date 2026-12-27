@@ -32,6 +32,7 @@ namespace Hexwrath.Enemies
         float windupTime;
         float attackCooldown;
         float windupTimer;
+        bool slamWarned;
         float recoveryTimer;
 
         // Boss
@@ -139,6 +140,21 @@ namespace Hexwrath.Enemies
                 }
                 float k = 1f - Mathf.Clamp01(windupTimer / Mathf.Max(0.01f, windupTime));
                 ragdoll.SetTelegraph(k);
+                // Boss yer sarsıntısı uyarısı: hazırlık boyunca yerde nabızlı halka
+                if (ragdoll.IsBoss && bossAttack == 0 && !slamWarned)
+                {
+                    slamWarned = true;
+                    var wpal = Phase1Bootstrap.Instance != null ? Phase1Bootstrap.Instance.Palette : null;
+                    if (wpal != null)
+                    {
+                        float wr = ragdoll.Boss == BossKind.Colossus ? 6.8f : ragdoll.Boss == BossKind.Sovereign ? 5.6f : 5.4f;
+                        if (ragdoll.Enraged) wr += 0.8f;
+                        Color wc = ragdoll.Boss == BossKind.Colossus ? new Color(0.55f, 1f, 0.3f) : ragdoll.Boss == BossKind.Sovereign ? new Color(0.7f, 0.5f, 1f) : new Color(1f, 0.45f, 0.2f);
+                        Vector3 wp = torsoPos + dirToPlayer * 1.6f;
+                        wp.y = 0.07f;
+                        TelegraphRing.Spawn(wpal.FxGlow, wp, wc, wr, windupTimer + 0.02f, 0.24f);
+                    }
+                }
                 if (windupTimer <= 0f)
                 {
                     ResolveAttack(dirToPlayer, dist);
@@ -273,7 +289,7 @@ namespace Hexwrath.Enemies
                 if (ragdoll.Torso != null) ragdoll.Torso.position = from;
                 Sfx.PlayAt(SfxId.TimeSlow, from, 0.8f);
                 Phase1Bootstrap.Shake(0.3f);
-                if (boot != null && boot.Palette != null) RingVfx.Spawn(boot.Palette.fx, new Vector3(from.x, 0.2f, from.z), new Color(0.7f, 0.5f, 1f), 0.4f, 3.2f, 0.35f, Vector3.up, 0.14f);
+                if (boot != null && boot.Palette != null) RingVfx.Spawn(boot.Palette.FxGlow, new Vector3(from.x, 0.2f, from.z), new Color(0.7f, 0.5f, 1f), 0.4f, 3.2f, 0.35f, Vector3.up, 0.14f);
                 return;
             }
 
@@ -335,6 +351,7 @@ namespace Hexwrath.Enemies
         {
             Vector3 torsoPos = ragdoll.TorsoPosition;
             ragdoll.SetTelegraph(0f);
+            ragdoll.AttackSnap(ragdoll.Boss == BossKind.Colossus ? 6.5f : 7.5f);
             if (bossAttack == 0)
             {
                 // Yer sarsıntısı
@@ -348,7 +365,7 @@ namespace Hexwrath.Enemies
                 if (pal != null)
                 {
                     Color c = ragdoll.Boss == BossKind.Colossus ? new Color(0.55f, 1f, 0.3f) : ragdoll.Boss == BossKind.Sovereign ? new Color(0.7f, 0.5f, 1f) : new Color(1f, 0.45f, 0.2f);
-                    RingVfx.Spawn(pal.fx, slamPoint, c, 0.6f, radius, 0.38f, Vector3.up, 0.2f);
+                    RingVfx.Spawn(pal.FxGlow, slamPoint, c, 0.6f, radius, 0.38f, Vector3.up, 0.2f);
                     FlashLightVfx.Spawn(slamPoint + Vector3.up * 0.5f, c, 14f, 8f, 0.2f);
                 }
                 Phase1Bootstrap.Shake(0.55f);
@@ -428,6 +445,8 @@ namespace Hexwrath.Enemies
             toPlayer.y = 0f;
             float dist = toPlayer.magnitude;
             ragdoll.SetTelegraph(0f);
+            slamWarned = false;
+            ragdoll.AttackSnap(ragdoll.Archetype == EnemyArchetype.Caster ? 2.5f : (ragdoll.Archetype == EnemyArchetype.Brute ? 5.5f : 6.5f));
 
             if (ragdoll.IsBoss)
             {
@@ -467,7 +486,7 @@ namespace Hexwrath.Enemies
                 if (Phase1Bootstrap.Instance != null && Phase1Bootstrap.Instance.Palette != null)
                 {
                     var pal = Phase1Bootstrap.Instance.Palette;
-                    RingVfx.Spawn(pal.fx, slamPoint, new Color(1f, 0.45f, 0.2f), 0.5f, 3.0f, 0.3f, Vector3.up, 0.16f);
+                    RingVfx.Spawn(pal.FxGlow, slamPoint, new Color(1f, 0.45f, 0.2f), 0.5f, 3.0f, 0.3f, Vector3.up, 0.16f);
                     FlashLightVfx.Spawn(slamPoint + Vector3.up * 0.4f, new Color(1f, 0.45f, 0.2f), 10f, 6f, 0.15f);
                 }
                 Phase1Bootstrap.Shake(0.35f);
@@ -499,7 +518,7 @@ namespace Hexwrath.Enemies
             Color col = new Color(1f, 0.55f, 0.2f);
             if (boot != null && boot.Palette != null)
             {
-                RingVfx.Spawn(boot.Palette.fx, new Vector3(center.x, 0.15f, center.z), col, 0.5f, 3.5f, 0.32f, Vector3.up, 0.22f);
+                RingVfx.Spawn(boot.Palette.FxGlow, new Vector3(center.x, 0.15f, center.z), col, 0.5f, 3.5f, 0.32f, Vector3.up, 0.22f);
                 FlashLightVfx.Spawn(center + Vector3.up * 0.4f, col, 16f, 8f, 0.2f);
             }
             Sfx.PlayAt(SfxId.BomberExplode, center, 0.95f);

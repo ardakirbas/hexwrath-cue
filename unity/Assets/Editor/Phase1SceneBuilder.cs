@@ -87,6 +87,7 @@ namespace Hexwrath.EditorTools
             palette.corpse = Lit("Greybox_Corpse", new Color(0.22f, 0.20f, 0.27f), 0f, 0.3f);
 
             palette.fx = Emissive("Greybox_Fx", Color.white, Color.white * 2.2f);
+            palette.vfxAdditive = ParticleAdditive("Greybox_VfxAdditive");
             palette.hpBarBg = Emissive("Greybox_HpBarBg", new Color(0.06f, 0.05f, 0.08f), Color.black);
             palette.hpBarFill = Emissive("Greybox_HpBarFill", new Color(0.85f, 0.25f, 0.22f), new Color(0.5f, 0.05f, 0.05f));
 
@@ -164,6 +165,39 @@ namespace Hexwrath.EditorTools
                 m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeIndirectEmission;
             }
             SaveMaterial(m, isNew);
+            return m;
+        }
+
+        /// <summary>Eklemeli (additive) saydam parçacık/hale/rün materyali: URP Particles/Unlit, Cull Off, ZWrite Off.</summary>
+        static Material ParticleAdditive(string name)
+        {
+            string path = MaterialsDir + "/" + name + ".mat";
+            var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+            var shader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
+            if (shader == null) shader = LitShader();
+            if (m == null)
+            {
+                m = new Material(shader);
+                m.name = name;
+                AssetDatabase.CreateAsset(m, path);
+            }
+            else if (m.shader != shader)
+            {
+                m.shader = shader;
+            }
+            m.SetFloat("_Surface", 1f);
+            m.SetFloat("_Blend", 1f);
+            m.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            m.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.One);
+            m.SetFloat("_SrcBlendAlpha", 1f);
+            m.SetFloat("_DstBlendAlpha", 1f);
+            m.SetFloat("_ZWrite", 0f);
+            m.SetFloat("_Cull", 0f);
+            m.SetColor("_BaseColor", Color.white);
+            m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            m.DisableKeyword("_ALPHATEST_ON");
+            m.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+            EditorUtility.SetDirty(m);
             return m;
         }
 

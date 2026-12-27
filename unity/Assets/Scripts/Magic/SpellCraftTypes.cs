@@ -75,4 +75,17 @@ namespace Hexwrath.Magic
             this.seal = seal;
         }
     }
+
+    /// <summary>
+    /// Web sound.ts'teki imza sesleri: Boşluk + Ağır Gülle = "KIYAMET GÜLLESİ" (derin sub-bass),
+    /// Zaman + İnce Mızrak = "SESSİZ MIYZRAK" (boğuk duck + cam kırıkları).
+    /// </summary>
+    public static class SpellSignatures
+    {
+        public const string ApocalypseName = "KIYAMET GÜLLESİ";
+        public const string SilentSpearName = "SESSİZ MIYZRAK";
+
+        public static bool IsApocalypse(CraftedSpell s) => s.essence == EssenceType.Fire && s.form == SpellFormType.HeavyOrb;
+        public static bool IsSilentSpear(CraftedSpell s) => s.essence == EssenceType.Frost && s.form == SpellFormType.ThinSpear;
+    }
 }

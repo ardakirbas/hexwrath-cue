@@ -158,8 +158,8 @@ namespace Hexwrath.Spells
             LastHitCount = hits;
             if (palette != null)
             {
-                RingVfx.Spawn(palette.fx, pos + Vector3.up * 0.2f, col, 0.4f, radius, 0.38f, Vector3.up, 0.2f);
-                RingVfx.Spawn(palette.fx, pos + Vector3.up * 1.0f, col, 0.3f, radius * 0.7f, 0.3f, Vector3.up, 0.12f);
+                RingVfx.Spawn(palette.FxGlow, pos + Vector3.up * 0.2f, col, 0.4f, radius, 0.38f, Vector3.up, 0.2f);
+                RingVfx.Spawn(palette.FxGlow, pos + Vector3.up * 1.0f, col, 0.3f, radius * 0.7f, 0.3f, Vector3.up, 0.12f);
                 FlashLightVfx.Spawn(pos + Vector3.up * 1.0f, SpellData.GetEssence(spell.essence).emissive, 30f, radius * 1.5f, 0.25f);
             }
             GameFeel.HitStop(0.06f);

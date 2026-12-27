@@ -457,18 +457,114 @@ namespace Hexwrath.Tests
         }
 
         [UnityTest]
-        public IEnumerator PlayerDeath_RespawnsAtSpawnWithFullHp()
+        public IEnumerator PlayerDeath_ShowsRunEndScreen_ReviveRestores_LegacyFlagStillRespawns()
         {
             player.Teleport(new Vector3(3f, 0.1f, 5f), 0f);
             yield return null;
             int deaths = boot.Deaths;
             combat.Hp = 5f;
             combat.TakeDamage(20f, player.transform.position + Vector3.forward);
-            Assert.AreEqual(100f, combat.Hp, 0.01f, "yeniden doğunca HP dolmalı");
+            Assert.AreEqual(0f, combat.Hp, 0.01f, "can sıfırlanmalı");
             Assert.AreEqual(deaths + 1, boot.Deaths, "ölüm sayacı");
+            Assert.IsTrue(boot.Rooms.RunOver, "ölümde run sonu ekranı açılmalı");
+            Assert.IsFalse(boot.Rooms.Victory, "ölüm zafer değil");
+            Assert.AreEqual("ÖLDÜN", boot.Rooms.RunEndTitle);
+            Assert.GreaterOrEqual(boot.Rooms.RunEndStats().Length, 3, "istatistik satırları");
+            yield return null;
+            yield return null;
+            // DİRİL: aynı odada tam canla doğuş
+            boot.Rooms.ReviveRun();
+            yield return null;
+            Assert.IsFalse(boot.Rooms.RunOver, "dirilince ekran kapanmalı");
+            Assert.AreEqual(100f, combat.Hp, 0.01f, "dirilince HP dolmalı");
             Vector3 p = player.transform.position;
             Assert.Less(Vector3.Distance(new Vector3(p.x, 0.1f, p.z), boot.PlayerSpawnPoint), 0.6f, "doğuş noktasına dönmeli");
-            Assert.IsTrue(boot.Hud.BannerVisible, "yeniden doğuş duyurusu");
+            // Eski Faz 1 davranışı bayrakla korunur
+            boot.Rooms.RunEndEnabled = false;
+            combat.Hp = 5f;
+            combat.TakeDamage(20f, player.transform.position + Vector3.forward);
+            Assert.AreEqual(100f, combat.Hp, 0.01f, "eski modda anında yeniden doğuş");
+            Assert.IsFalse(boot.Rooms.RunOver);
+            boot.Rooms.RunEndEnabled = true;
+        }
+
+        [UnityTest]
+        public IEnumerator RunEnd_VictoryScreen_ContinueResumesLoop()
+        {
+            boot.Rooms.ShowVictoryScreen();
+            yield return null;
+            yield return null;
+            Assert.IsTrue(boot.Rooms.RunOver && boot.Rooms.Victory, "zafer ekranı açılmalı");
+            Assert.AreEqual("ZAFER", boot.Rooms.RunEndTitle);
+            boot.Rooms.ContinueAfterVictory();
+            yield return null;
+            Assert.IsFalse(boot.Rooms.RunOver, "devam edince ekran kapanmalı");
+            Assert.IsFalse(boot.Rooms.Victory);
+        }
+
+        [UnityTest]
+        public IEnumerator CraftWheel_TryEquipSpell_EnforcesWheelRules()
+        {
+            combat.ResetRun();
+            // Sağ el Ateş (1). Su (5): ne komşu ne istisna → red
+            RunMods.UnlockEssence(EssenceType.Water);
+            var next = combat.GetSpell(HandSide.Left);
+            next.essence = EssenceType.Water;
+            Assert.IsFalse(combat.TryEquipSpell(HandSide.Left, next, out string reason), "Ateş ile Su uyumsuz olmalı");
+            Assert.IsNotNull(reason);
+            Assert.AreEqual(EssenceType.Frost, combat.LeftSpell.essence, "reddedilince eski öz kalmalı");
+            // Buz (10) ↔ Ateş (1): istisna çifti (Termal Şok) → izinli
+            next.essence = EssenceType.Frost;
+            Assert.IsTrue(combat.TryEquipSpell(HandSide.Left, next, out _), "Buz ile Ateş istisna çifti");
+            // Kilitli öz reddedilir
+            next.essence = EssenceType.Blood;
+            Assert.IsFalse(combat.TryEquipSpell(HandSide.Left, next, out reason), "kilitli öz kuşanılamaz");
+            // Daire Kırık: her öz uyar
+            RunMods.WheelBroken = true;
+            RunMods.UnlockEssence(EssenceType.Blood);
+            Assert.IsTrue(combat.TryEquipSpell(HandSide.Left, next, out _), "Daire Kırık iken her öz uyar");
+            Assert.AreEqual(EssenceType.Blood, combat.LeftSpell.essence);
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator CraftWheelUi_Opens_SelectsSignatures_AndRejectsLocked()
+        {
+            var craft = boot.Controls.Craft;
+            Assert.IsNotNull(craft, "CraftWheelUi kurulmalı");
+            Assert.IsFalse(craft.IsOpen);
+            craft.Open();
+            yield return null;
+            Assert.IsTrue(craft.IsOpen, "daire arayüzü açılmalı");
+            // Varsayılan sağ el: Ateş + Ağır Gülle → KIYAMET GÜLLESİ (web: Ateş + Ağır Küre)
+            craft.SelectHand(HandSide.Right);
+            Assert.IsTrue(SpellSignatures.IsApocalypse(combat.RightSpell), "Ateş + Ağır Gülle Kıyamet Güllesi olmalı");
+            // Sağ el Boşluk: sol el Buz(10) komşusu(9) → izinli; imza artık yok
+            craft.SelectEssence(EssenceType.Void);
+            yield return null;
+            Assert.AreEqual(EssenceType.Void, combat.RightSpell.essence);
+            Assert.IsFalse(SpellSignatures.IsApocalypse(combat.RightSpell));
+            // Sol el: Boşluk (komşu) izinli; Zaman kilitli → red
+            craft.SelectHand(HandSide.Left);
+            craft.SelectEssence(EssenceType.Void);
+            Assert.AreEqual(EssenceType.Void, combat.LeftSpell.essence);
+            craft.SelectEssence(EssenceType.Time);
+            Assert.AreEqual(EssenceType.Void, combat.LeftSpell.essence, "kilitli Zaman reddedilmeli");
+            // Daireyi Kır: Zaman + İnce Mızrak (imza değil); Buz + İnce Mızrak → SESSİZ MIYZRAK
+            RunMods.WheelBroken = true;
+            RunMods.UnlockEssence(EssenceType.Time);
+            craft.SelectEssence(EssenceType.Time);
+            craft.SelectForm(SpellFormType.ThinSpear);
+            yield return null;
+            Assert.IsFalse(SpellSignatures.IsSilentSpear(combat.LeftSpell), "Zaman + İnce Mızrak imza değil");
+            craft.SelectEssence(EssenceType.Frost);
+            Assert.IsTrue(SpellSignatures.IsSilentSpear(combat.LeftSpell), "Buz + İnce Mızrak Sessiz Mızrak olmalı");
+            // Mühür seçimi
+            craft.SelectSeal(SpellSealType.Ricochet);
+            Assert.AreEqual(SpellSealType.Ricochet, combat.LeftSpell.seal);
+            craft.Close();
+            Assert.IsFalse(craft.IsOpen, "KAPAT ile kapanmalı");
+            yield return null;
         }
 
         [UnityTest]

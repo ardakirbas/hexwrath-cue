@@ -111,7 +111,7 @@ namespace Hexwrath.Gameplay
                 // Doğumda kısa bir toz halkası
                 if (Palette != null)
                 {
-                    RingVfx.Spawn(Palette.fx, new Vector3(pos.x, 0.08f, pos.z), archetype == EnemyArchetype.Brute ? new Color(1f, 0.45f, 0.2f) : new Color(0.45f, 0.9f, 1f),
+                    RingVfx.Spawn(Palette.FxGlow, new Vector3(pos.x, 0.08f, pos.z), archetype == EnemyArchetype.Brute ? new Color(1f, 0.45f, 0.2f) : new Color(0.45f, 0.9f, 1f),
                         0.2f, 1.6f, 0.4f, Vector3.up, 0.1f);
                 }
             }
@@ -154,7 +154,7 @@ namespace Hexwrath.Gameplay
             if (Palette != null)
             {
                 SpellEffects.SpawnDebris(Palette, point, Mathf.Clamp(Mathf.RoundToInt(3 + strength * 0.4f), 3, 10), 3.2f + strength * 0.18f, 0.07f, 0.2f);
-                RingVfx.Spawn(Palette.fx, point, new Color(1f, 0.62f, 0.25f), 0.25f, 1.5f + strength * 0.05f, 0.26f, Vector3.up, 0.1f);
+                RingVfx.Spawn(Palette.FxGlow, point, new Color(1f, 0.62f, 0.25f), 0.25f, 1.5f + strength * 0.05f, 0.26f, Vector3.up, 0.1f);
                 FlashLightVfx.Spawn(point, new Color(1f, 0.62f, 0.25f), 9f, 5.5f, 0.14f);
             }
             GameFeel.HitStop(0.05f);
@@ -168,7 +168,7 @@ namespace Hexwrath.Gameplay
                 Sfx.PlayAt(SfxId.Shrapnel, point, 0.75f);
                 if (Palette != null)
                 {
-                    RingVfx.Spawn(Palette.fx, point, new Color(1f, 0.85f, 0.55f), 0.3f, 3.2f, 0.28f, Vector3.up, 0.12f);
+                    RingVfx.Spawn(Palette.FxGlow, point, new Color(1f, 0.85f, 0.55f), 0.3f, 3.2f, 0.28f, Vector3.up, 0.12f);
                     SpellEffects.SpawnDebris(Palette, point, 6, 4.5f, 0.06f, 0.24f);
                 }
                 for (int i = 0; i < Enemies.Count; i++)
@@ -190,6 +190,12 @@ namespace Hexwrath.Gameplay
         public void OnPlayerDied()
         {
             Deaths++;
+            if (Rooms != null && Rooms.RunEndEnabled)
+            {
+                // Yeni davranış: anında yeniden doğuş yerine run sonu ekranı (DİRİL / YENİ RUN).
+                Rooms.OnPlayerDied();
+                return;
+            }
             Rooms?.OnPlayerDied();
             Combat?.ResetHealth();
             Combat?.ReleaseHeldStone();
@@ -207,7 +213,7 @@ namespace Hexwrath.Gameplay
             }
             if (Palette != null)
             {
-                RingVfx.Spawn(Palette.fx, new Vector3(spawnPoint.x, 0.1f, spawnPoint.z), new Color(1f, 0.85f, 0.5f), 0.4f, 4.5f, 0.5f, Vector3.up, 0.16f);
+                RingVfx.Spawn(Palette.FxGlow, new Vector3(spawnPoint.x, 0.1f, spawnPoint.z), new Color(1f, 0.85f, 0.5f), 0.4f, 4.5f, 0.5f, Vector3.up, 0.16f);
                 FlashLightVfx.Spawn(spawnPoint + Vector3.up * 1.2f, new Color(1f, 0.85f, 0.5f), 14f, 8f, 0.3f);
             }
             DoShake(0.5f);
