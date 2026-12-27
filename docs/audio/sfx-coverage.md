@@ -2,6 +2,7 @@
 
 Tarama anı: **28 Aralık 2026, 02:00** (main `0a1683c` + o an çalışma ağacındaki C# değişiklikleri).
 Güncelleme 02:06: eski 6 `amb_*` dosyası silindi (`e287ff3`), `music_combat_loop.wav` eklendi.
+**Yeniden tarama 02:24, main `74f531a`** (§18 üç boss + düşman modelleri paleti; 53 C# dosyası): sayılar değişmedi — **81 WAV: 70 bağlı, 11 bağsız, eksik 0**. Yeni commit'te ses tarafına dokunulmamış: `BossFx.cs` ve `EnemyAI.cs` boss sesleri zaten bağlıydı (satırlar aynı), `Sfx.cs` hâlâ fade parametresi almıyor (`PlayMusic(name, vol)` satır 140), öncelikli 9 bağlamanın hiçbiri henüz yapılmamış, `music_combat_loop` bağlanmamış. Bir tek yeni ses çağrısı: `Sfx.PlayAt(SfxId.BossSlam, ...)` (EnemyAI.cs:655 ve 711; Recorded'da yok, sentez) — eksik dosya değil.
 C# dosyaları Ordis/Unity tarafından sürekli değişiyor; **satır numaraları kayabilir**, bu yüzden her satırda dosya:satır + olay adı birlikte verildi. Bir satır kaydıysa aynı dosyada dosya adını (tırnak içindeki `"..."`) ara.
 Tüm yollar `unity/Assets/Scripts/` altına göredir; dosyalar `unity/Assets/Resources/Audio/` içindedir.
 
@@ -133,17 +134,18 @@ Silindi: eski 6 ölü ambiyans (`amb_cathedral/crypt/belltower/bonebridges/acid/
 
 Hepsi `PlayNamed` ile bağlanır; **yeni `SfxId` gerekmez** (SfxSynth.Build'e case eklemek gerekmiyor). Sesler zaten diskte.
 
-| # | Dosya | Yer | Değişiklik (tek satır) |
-|---|---|---|---|
-| 1 | door_open_1 | GateController.cs:32 | `Sfx.Play(SfxId.DoorOpen, 0.85f)` → `Sfx.PlayNamed("door_open_1", 0.85f)` |
-| 2 | player_hurt_1 | PlayerCombat.cs:587 | `Sfx.Play(SfxId.PlayerHurt, 0.8f)` → `Sfx.PlayNamed("player_hurt_1", 0.8f)` |
-| 3 | pedestal_accept_1 | RunManager.cs:1300 | `opt.onPick?.Invoke()` sonrası `Sfx.PlayNamed("pedestal_accept_1", 0.85f)` |
-| 4 | pedestal_reject_1 | RunManager.cs:1290 | `Sfx.Play(SfxId.ShieldClank, 0.6f, 0.7f)` → `Sfx.PlayNamed("pedestal_reject_1", 0.75f)` |
-| 5 | enemy_runner_telegraph_1 | EnemyKinds.cs:216 / EnemyAI.cs:160 | Koşucu `KindDef`'ine `sfx = "enemy_runner_telegraph_1"` |
-| 6 | enemy_swarm_1 | RunManager.cs:389–392 | Kemik Sürüsü yuvası doğarken `Sfx.PlayNamed("enemy_swarm_1", 0.6f)` |
-| 7 | enemy_fly_1 | EnemyAI.cs:149–157 | Uçan tür ilk yükselirken (veya `SpawnEnemyKind` içinde Flying ise) `Sfx.PlayNamed("enemy_fly_1", 0.5f)` |
-| 8 | arbalest_aim_1 | EnemyKinds.cs:255 / EnemyAI.cs:160 | Arbaletçi nişanında `load` yerine ya da ek olarak `arbalest_aim_1` (0.72); olmazsa arşiv |
-| 9 | parry_perfect_1 | PlayerCombat.cs:526, 573 | `parryWindow > ParryWindow * 0.5f` ise `parry_1` yerine `parry_perfect_1` + `Sfx.Duck(0.25f, 0.45f)` (küçük kod değişikliği) |
+| # | Dosya | Yer (74f531a) | Değişiklik (tek satır) | Durum 02:24 |
+|---|---|---|---|---|
+| 1 | door_open_1 | GateController.cs:32 | `Sfx.Play(SfxId.DoorOpen, 0.85f)` → `Sfx.PlayNamed("door_open_1", 0.85f)` | Bekliyor |
+| 2 | player_hurt_1 | PlayerCombat.cs:587 | `Sfx.Play(SfxId.PlayerHurt, 0.8f)` → `Sfx.PlayNamed("player_hurt_1", 0.8f)` | Bekliyor |
+| 3 | pedestal_accept_1 | RunManager.cs:1300 | `opt.onPick?.Invoke()` sonrası `Sfx.PlayNamed("pedestal_accept_1", 0.85f)` | Bekliyor |
+| 4 | pedestal_reject_1 | RunManager.cs:1290 | `Sfx.Play(SfxId.ShieldClank, 0.6f, 0.7f)` → `Sfx.PlayNamed("pedestal_reject_1", 0.75f)` | Bekliyor |
+| 5 | enemy_runner_telegraph_1 | EnemyKinds.cs:217 / EnemyAI.cs:160 | Koşucu `KindDef`'ine `sfx = "enemy_runner_telegraph_1"` | Bekliyor |
+| 6 | enemy_swarm_1 | RunManager.cs:389–392 | Kemik Sürüsü yuvası doğarken `Sfx.PlayNamed("enemy_swarm_1", 0.6f)` | Bekliyor |
+| 7 | enemy_fly_1 | EnemyAI.cs:149–157 | Uçan tür ilk yükselirken (veya `SpawnEnemyKind` içinde Flying ise) `Sfx.PlayNamed("enemy_fly_1", 0.5f)` | Bekliyor |
+| 8 | arbalest_aim_1 | EnemyKinds.cs:255 / EnemyAI.cs:160 | Arbaletçi nişanında `load` yerine ya da ek olarak `arbalest_aim_1` (0.72); olmazsa arşiv | Bekliyor |
+| 9 | parry_perfect_1 | PlayerCombat.cs:526, 573 | `parryWindow > ParryWindow * 0.5f` ise `parry_1` yerine `parry_perfect_1` + `Sfx.Duck(0.25f, 0.45f)` (küçük kod değişikliği) | Bekliyor |
+| 10 | music_combat_loop | Sfx.cs:140 + savaş odası giriş/çıkışı | `PlayMusic`'e `fadeIn` parametresi; savaşta 0.6 sn fade-in, temizlikte 1.2 sn fade-out | Bekliyor |
 
 Not: `enemy_shade_fade_1` Gölge türü eklenene kadar arşivde; `arbalest_aim_1` Unity tarafından Arbaletçi nişan çizgisine bağlanacak. Yeni `music_combat_loop` için kanca: savaş odası girişi/çıkışı (yukarıda bölüm 2).
 
