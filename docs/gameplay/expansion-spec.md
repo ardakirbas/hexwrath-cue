@@ -905,3 +905,150 @@ Yedek: **Kırağı Arısı** — `quaternius/AnimatedEnemies_glb/Wasp.glb` (`Was
 **8) Sahne bütçesi (aynı anda en fazla).** Kül Yarasası 3 · Süzülen Kâhin 2 · Rün Fıçısı 3 · Kırağı Kristali 6 · Mezar Muhafızı 2 · Kemik Arbaletçisi 2 · Kemik Çağırıcı 1 · Kemik Sürüsü 1 grup (3–4) · Küf Anası 1 (+3 Mushnub) · Zincir Yüzbaşısı 1 · Sessiz Suikastçı 1. Poligon toplamı: insansı 6–7 bin + ekipman; aynı anda 3–5 KayKit iskeleti sınırı korunur.
 
 **9) Uygulama sırası (öneri).** (1) Rün Fıçısı → Kırağı Kristali → Kemik Sürüsü → Kül Yarasası (erken kat, en basit: Bomber/sürü/uçuş bayrağı) → (2) Kemik Arbaletçisi → Mezar Muhafızı → Kemik Çağırıcı → Süzülen Kâhin → (3) elit-rol üçlü: Sessiz Suikastçı → Zincir Yüzbaşısı → Küf Anası. Her tür geldikçe mevcut kutu gövde placeholder'ının yerine prefab takılır; 32/33'teki kutu görünüm bu sırayla kaybolur.
+
+## 18. Boss savaşları uygulama tablosu (Byte 00:58)
+
+Kaynak: §3 (boss 2. fazı), GDD boss hamleleri, §10g B (3 yeni hamle), `mechanics-addendum.md` §4 (parry + zayıflık) ve §6 (çarpıklaşma 3), `docs/audio/sfx-mapping.md` (boss sesleri + telegraflar), `docs/vfx/README.md` (BossFloor, Sigils, Arch, sis renkleri), `docs/models/catalog.md` (model, animasyon, tema giydirme), `docs/models/enemy-roster.md`, `docs/gameplay/brainstorm-overnight.md` (S10), `docs/gameplay/roguelite-progression.md` (§8b), Unity kodu (`RunManager.SpawnBoss`/`OpenBossReward`, `EnemyAI.ResolveBoss`, `EnemyRagdoll.Create`/`TakeHit`, `PlayerCombat.ReceiveEnemyAttack`, `Sfx.SyncBossMusic`, `MetaProgress.ComputeRunShards`) ve web prototipi (`engine.ts`, `ragdoll.ts`). Sayılar kaynaktan aynen; kaynakta olmayan ya da Unity'de henüz uygulanmamış olanlar `(öneri)` / "Unity'de yok" diye işaretli. Ölçüler: m, sn, hasar puanı.
+
+Kısaltmalar: **T** = telegraf süresi (vuruş öncesi uyarı), **r** = yarıçap, **D1 / D2** = Döngü 1 / Döngü 2, **öfke** = tüm zırh kırılınca açılan mevcut öfke (§3: faz 2 ile ayrı, birlikte olabilir, sayılar toplanmaz, öfke sayıları geçerli).
+
+### 18a. Genel bakış
+
+| Boss | Katlar | Model FBX (kök: `unity/Assets/ArtGenerated/Models/_raw/quaternius/`) + yedek | Animasyonlar (FBX klip adı) | Hedef boy | Can D1 → D2 | Zırh parçaları (§3) | Faz eşiği | Tema (gövde · vurgu · rün) | Ana biyom (öneri) |
+|---|---|---|---|---|---|---|---|---|---|
+| **Kül Muhafızı** (`warden`) | 1–4, 7–10, 13–16… | `UltimateMonsters_fbx/Demon-LnfIziKv4o/Demon.fbx` · yedek `Blue Demon.glb` | `Idle, Walk, Run, Punch, Weapon, HitReact, Death, Duck, Jump, Jump_Idle, Jump_Land, Wave, Yes, No` | ~3,2 m | K1 360 → 585; K2 396 → 630; K3 432 → 675; K4 468 → 720; K7 576 → 855 | göğüs 70, miğfer 55, omuz 50+50 (4 parça) | %50 | deri `stageCenter` #2c2024 · bronz #a47c53 boynuz/pençe · rün `fire` #ff6429 göğüs yarığı/gözler; öfkede `bossHigh` #ff7a33 | Küllü Katedral |
+| **Asit Kolosu** (`colossus`) | 5, 11, 17… | `Goleling Evolved/Goleling_Evolved.fbx` · yedek `Mushroom King.glb` | `Headbutt, Punch, HitReact, Death, Fast_Flying, Flying_Idle, Yes, No` (yürüme klibi yok) | ~3,6 m | K5 672 → 990; K11 960 → 1350 | göğüs 100, miğfer 60, 4 omuz/diz 60 (6 parça) | %50 | taş `panel2` #1b1520 · `bronzeLight` #d8b184 taç/omuz · rün `acid` #8ef02c göğüs çekirdeği | Asit Kuyusu |
+| **Zaman Hükümdarı** (`sovereign`) | 6, 12, 18… | `Monkroose/Monkroose.fbx` · yedek `Tribal.glb` | `Idle, Walk, Run, Punch, Weapon, HitReact, Death, Duck, Jump, Jump_Idle, Jump_Land, Wave, Yes, No` | ~3,0 m | K6 645 → 940; K12 903 → 1262 | göğüs 90, miğfer 65, omuz 55+55 (4 parça) | %50 | tüy/gövde `panel` #141018 · `bronzeLight` #d8b184 boynuz · rün `time` #e6b8ff halka/göğüs | Zaman Çöküğü |
+
+- Kat eşlemesi (`RunManager.BossKindForFloor`): `(kat − 1) mod 6` → 0–3 Warden, 4 Colossus, 5 Sovereign. K6 = döngünün son boss'u (FloorsPerLoop 6); döngü tamamlanınca zafer ("Döngü N tamamlandı — 6. katın muhafızı düştü").
+- Can formülü (`RunManager.SpawnBoss`): `baseHp` Warden 360 / Colossus 480 / Sovereign 430; `scale = 1 + 0,1×(kat−1) + döngü×(Warden 0,30; diğer 0,25)`; `loopHp = 1 + 0,25×döngü`; `hp = Round(Round(baseHp×scale)×loopHp)`. D1 = döngü 0, D2 = döngü 1. Web `ragdoll.ts` aynı taban ve `loopHpMult`. Yani **Döngü 2 ayrı bir sayı değil, aynı formülün döngü 1 sonucu** (kat ölçeği + %25–30, ardından ×1,25).
+- Hedef boylar `(öneri)`: kaynakta yok. Dayanak: web `s` değerleri Warden 1,72 / Colossus 2,15 / Sovereign 2,0 ve Unity `Create` ölçekleri ×1,4 / ×1,6 / ×1,3 → bu spec 3 boss'u 1,8–1,9 katına çıkarır (oyuncu göz hizası ~1,6 m; boss başı 2 kat yukarıda kalır, dar arenada sığar). Model import ölçeği bu boya göre normalize edilir (§17a ölçek normalizasyonu).
+- Ana biyom eşlemesi `(öneri)`: Kül Muhafızı K1–4'te Küllü Katedral; K2–4'te o katın biyomu (Zincirli Mahzen, Donmuş Çan Kulesi, Kemik Köprüler) mimariyi ve sisi verir, boss aynı kalır. K5 Asit Kuyusu, K6 Zaman Çöküğü kaynakla uyumlu (K5 Asit Kolosu, K6 Zaman Hükümdarı).
+- Zırh parçaları §3'ten; web'de karşılığı `chest / helmet / shoulderL / shoulderR` (+ Colossus `legL / legR`). Unity'de parçalı zırh **henüz yok** (18h/1).
+- Anim kullanımı `(öneri)`: Slam → `Punch` (Colossus `Headbutt` da olur), Hücum → `Run`, mermi → `Weapon`, ışınlanma/çağrı → `Wave`/`Yes`, isabet → `HitReact`, ölüm → `Death`. 2. faz hamleleri (Kül Halkası, Emme, Saat Kadranı, Kül Yağmuru) için özel klip yok; mevcut klipler + VFX ile oynatılır.
+
+### 18b. Kül Muhafızı — hamleler
+
+Mevcut: `attackCooldown` taban 1,5 (başlangıç 1,8); yürüme hızı 1,9 (öfke 2,6); yakınlık eşiği 5,2 m → Slam. Roll sırası (web `engine.ts`): Slam → (öfke ve (dist>9 ya da roll<0,35)) Orb → (dist≤13 ya da roll<0,6) Hücum → Orb.
+
+| Hamle | T | Hasar | Menzil / alan | Hız / sayı | Ses | Parry | Zayıflık penceresi |
+|---|---|---|---|---|---|---|---|
+| **Slam** (Yer Sarsıntısı) | 0,90 (öfke 0,68) | 20 (öfke ×1,3 = 26) | r 5,4 m (öfke +0,8 = 6,2); isabet `dist < r+0,3`; merkez: gövde + ileri 1,6 m | tetik `dist ≤ 5,2`; nabızlı halka `fire` #ff6429 (öfkede kırmızı-turuncu) | telegraf `boss_ash_guard_shield_1` 0,90; vuruş `BossSlam` 0,95 | **Evet** (`ReceiveEnemyAttack`, savurma 9): 24 hasar, 2,4 sn ragdoll, "YANKI!" 0,9 sn, `Sfx Parry` 0,9 | Parry → 2,5 sn (§4); duvara hücum çarpması → 1,9 sn sersem (zırh hasarı ×1,5) |
+| **Hücum** | 0,72 (öfke 0,58; faz 2: 0,62) | 16 (faz 2: 20; öfke ×1,3) | isabet 2,5 m; tetik `dist ≤ 13` ya da roll<0,6 | 17 m/s (öfke ×1,25); `chargeTimer` 0,62 sn; çarpışma sonrası bekleme 1,35, ıska 1,3, `chargeCd` 1,3 | telegraf `boss_ash_guard_charge_1` 0,80; atılış `BossRoar` 0,7 pitch 1,15 | **Kural: hayır** (§4: boss parry yalnız mermi/alan; kod şu an evet — 18h/8) | — ; duvara çarpma → 1,9 sn sersem, zırh hasarı ×1,5 |
+| **Orb** | 0,60 | 16 (öfke ×1,2 = 19,2) | 2 mermi, 13 m/s, r 0,42, spread 0,22 | ömür 6 sn | `CastOrb` 0,8 pitch 0,7 (sfx-mapping önerisi: `enemy_spit_1`) | **Evet** — mermi geri yansır: en yakın düşmana 32 m/s, 65 hasar, `Reflected`, savurma 9, ömür 3 sn | Parry → 2,5 sn |
+
+**Faz 2'de eklenen (ve değişen):**
+
+| Hamle | T | Hasar | Menzil / alan | Hız / sayı | Ses | Parry | Zayıflık penceresi |
+|---|---|---|---|---|---|---|---|
+| **Kül Yağmuru** (faz 2, her 8 sn) | 0,90 | 14 | oyuncunun çevresine 5 yanma dairesi × r 1,8 m; aralarda 1,2 m güvenli boşluk; 3 sn alev izi | 5 daire, 8 sn'de 1 kez | (öneri) `enemy_spit_1` 0,75 pitch 0,85 — kaynakta yok | Hayır — kaçılır (blok zararı %25'e indirir) | **1,6 sn zırh hasara açık: zırh hasarı ×1,5** (parry penceresiyle aynı anda → çarpılmaz, büyük olan geçer) |
+| **Kül Halkası** (yeni, §3 + §10g B) | genişleme §3: 0,6 → 6 m, 0,5 sn'de (§10g: 1,2 sn'de 0,8 → 6 m; **§3 esas**, fark için 18h/8) | 18 | halka: ayağından dışa genişler; r 0,6 → 6 m | genişlik ölçüsü kaynakta yok (öneri: 0,5 m şerit) | giriş `enemy_summon_1` 0,8 → çıkış `elite_roar_1` 0,6; yeni `boss_ash_ring_1` | **Evet** — halkayı yansıtır ve boss'u sersemletir: **1,5 sn sersem** | Parry sersemlemesi 1,5 sn; halkayı blokla geçmek ya da zamanında içinden çıkmak da mümkün |
+| Hücum (değişen) | 0,72 → 0,62 | 16 → 20 | — | — | — | Hayır | — |
+| Öfke eklentisi (faz 2'den bağımsız) | Slam T ×0,78; Hücum T ×0,80 | Slam/Hücum ×1,3; mermi ×1,2 | Slam r +0,8 m | hız 2,6; bekleme 1,15 (slam) / 1,35 (baraj) / 1,6 (orb) | — | — | — |
+
+### 18c. Asit Kolosu — hamleler
+
+Mevcut: yürüme hızı 1,9 × 0,78 (Colossus yavaşlığı) = 1,48 (öfke 2,6 × 0,78 = 2,03); `attackCooldown` 1,5 (başlangıç 1,8). Roll sırası: Slam → (öfke && !summoned && hp<50%) Çağrı → (dist≤13 ya da roll<0,6) Hücum → Hücum.
+
+| Hamle | T | Hasar | Menzil / alan | Hız / sayı | Ses | Parry | Zayıflık penceresi |
+|---|---|---|---|---|---|---|---|
+| **Slam** (Çekiç) | 0,96 (öfke 0,74) | 24 (öfke ×1,3 = 31,2) | r 6,8 m (öfke +0,8 = 7,6) | tetik `dist ≤ 5,2`; halka `acid` #8ef02c | telegraf `boss_colossus_windup_1` 1,20; vuruş `BossSlam` 0,95 | **Evet** (savurma 9) → 24 hasar, 2,4 sn ragdoll, "YANKI!" | Parry → 2,5 sn; faz 2'de Slam sonrası 2,0 sn çekirdek açık (aşağıda) |
+| **Hücum** | 0,82 (öfke 0,66) | 20 (öfke ×1,3 = 26) | isabet 3,0 m | 13 m/s (öfke ×1,25 = 16,25); `chargeTimer` 0,62 | atılış `BossRoar` 0,7 pitch 1,15 (öneri: `boss_colossus_roar_1` — dosya yok, `BossRoar` + `enemy_spit_1` 0,7 pitch sentezi) | **Kural: hayır** (§4; kod şu an evet — 18h/8) | — |
+| **Mermi** (asit güllesi) | 0,60 | 18 (öfke ×1,2 = 21,6) | 3 mermi, 11 m/s, r 0,42, spread 0,30 | ömür 6 sn | `CastOrb` 0,8 pitch 0,7 (öneri: `enemy_spit_1`) | **Evet** — yansıtma 65 hasar | Parry → 2,5 sn |
+| **Çağrı** (%50, bir kez, faz 2 ile) | 0,90 | — | 2 Runner: gövde ±2,2 m, z −1,5 | `attackCooldown` 1,6; `summoned=true` | banner "ASİT KOLOSU ÇAĞIRIYOR!" 1,2 sn; `BossRoar` 0,9 (sfx-mapping önerisi: `enemy_summon_1` 1,6) | Hayır | — |
+
+**Faz 2'de eklenen (ve değişen):**
+
+| Hamle | T | Hasar | Menzil / alan | Hız / sayı | Ses | Parry | Zayıflık penceresi |
+|---|---|---|---|---|---|---|---|
+| **Asit Havuzu** (her slam yerinde) | Slam telegrafıyla birlikte (ek T yok) | saniyede 5 | r 2,2 m, 8 sn kalır | en fazla 3 havuz (dördüncüsü en eskisini söndürür — öneri) | mevcut slam/asit sesleri | Hayır (alanda durmak) | Slam'dan sonra **2,0 sn göğüs çekirdeği açık: alınan hasar ×1,6; havuzlar bu sırada söner** |
+| **Emme** (yeni) | 1,2 sn çekim | geniş slam **32** | 1,2 sn boyunca oyuncuyu saniyede 2,5 m/s kendine çeker; sonra r 7,6 m slam | — | (öneri) `boss_colossus_windup_1` 1,0 pitch 0,85 — kaynakta yok | **Hayır — bloklanamaz, parry edilmez, yalnız kaçılır** | Emme'den sonra 2,0 sn çekirdek açık (×1,6) |
+| **Balçık Dalgası** (§10g B, öneri aşamasında) | slam sonrası | göl: saniyede 5 (Asit Havuzu ile aynı — öneri) | asit gölü kalır: oyuncu zehirlenir, Kolos da yavaşlar | göl 3 sn (§10g) ↔ havuz 8 sn (§3): **§3 esas**; Sessiz Mızrak gölü 1,5 sn dondurur; Kıyamet Güllesi iter | mevcut slam/asit sesleri | Hayır | Göl donunca (1,5 sn) çekirdek penceresi sayılmaz (öneri) |
+
+### 18d. Zaman Hükümdarı — hamleler
+
+Mevcut: yürüme hızı 1,9 (öfke 2,6); `attackCooldown` 1,5 (başlangıç 1,8). Roll sırası: Slam → (öfke && dist>8 && roll<0,45) Baraj → (roll<0,5) Baraj → (dist≤13 ya da roll<0,75) Hücum → Orb. Öfke: dist>11 ve `blinkCd` hazır → Işınlanma.
+
+| Hamle | T | Hasar | Menzil / alan | Hız / sayı | Ses | Parry | Zayıflık penceresi |
+|---|---|---|---|---|---|---|---|
+| **Slam** | 0,88 (öfke 0,66) | 20 (öfke ×1,3 = 26) | r 5,6 m (öfke +0,8 = 6,4) | tetik `dist ≤ 5,2`; halka `time` #e6b8ff | telegraf (öneri) `boss_time_lord_cast_1` 0,8 — kaynakta özel windup yok; vuruş `BossSlam` 0,95 | **Evet** (savurma 9) | Parry → 2,5 sn |
+| **Hücum** | 0,70 (öfke 0,56) | 16 (öfke ×1,3 = 20,8) | isabet 2,5 m | 16 m/s (öfke ×1,25 = 20) | atılış `BossRoar` 0,7 pitch 1,15 | **Kural: hayır** (§4; kod şu an evet — 18h/8) | — |
+| **Baraj / Orb** | 0,55 (baraj) / 0,60 (orb) | 14 (baraj; öfke ×1,2 = 16,8) / 15 (orb) | baraj: 5 mermi (faz 2: **6**), 12 m/s, r 0,36, spread 0,19; orb: 2 mermi, 13 m/s, r 0,42, spread 0,22 | ömür 6 sn | `CastOrb` 0,8 pitch 0,7 (öneri: `enemy_spit_1`) | **Evet** — yansıtma 65 hasar | Parry → 2,5 sn |
+| **Işınlanma** (öfke) | — | — | oyuncudan 7,5 m uzağa, ±11 sınır; tetik dist>11 | bekleme 6 sn (faz 2: 4 sn) | `boss_time_lord_blink_1` (0,50 sn, ters çan, 0,45'te kesilir) belirme öncesi + varışta 2 kez, ikincisi 1,1 pitch; `TimeSlow` 0,8; `Shake` 0,3; `RingVfx` (0,7;0,5;1) 0,4→3,2 m, 0,35 sn | Hayır | — |
+
+**Faz 2'de eklenen (ve değişen):**
+
+| Hamle | T | Hasar | Menzil / alan | Hız / sayı | Ses | Parry | Zayıflık penceresi |
+|---|---|---|---|---|---|---|---|
+| **Zaman Alanı** (her ışınlandığı yerde) | — | — (oyuncu %35 yavaşlar, bekleme süreleri %20 uzar) | r 3 m, 5 sn kalır | ışınlanma başına 1 alan | `boss_time_lord_cast_1` 1,00 (zaman yavaşlatma başlangıcı) | Hayır | — |
+| **Baraj 5 → 6 mermi** | 0,55 | 14 | 6 mermi, 12 m/s, r 0,36, spread 0,19 | — | `CastOrb` 0,8 pitch 0,7 | Evet | Parry → 2,5 sn |
+| **Saat Kadranı** (yeni) | oklar arası 0,15 sn | 14 / ok | 12, 2, 4, 6, 8, 10 yönlerine (12'li Öz Dairesi'nin çift saatleri) sırayla 6 zaman oku, 12 m/s | iki ok arası boşluktan kaçılır | (öneri) `boss_time_lord_cast_1` 0,9 pitch 1,15 — kaynakta yok | **Evet** — mermiler yansıtılabilir | **Sonrası 1,8 sn taş gibi donar: hasar ×1,4; mermileri yansıtılabilir (yansıyan 80)** |
+| **Geri Sarma (sınırlı)** (§10g B) | — | can %8 geri | 1 sn içinde 2 vuruş yiyince 0,6 sn öncesine döner | 8 sn'de en fazla 1 | `corruption_rise_1` 0,9 + ters rün; yeni `boss_rewind_1` | **Parry kilitler: 1 sn** | Parry sonrası 1 sn kilit |
+
+### 18e. Faz geçişi anı (3 boss için ortak)
+
+| Adım | Zaman | Ne olur | Kaynak / durum |
+|---|---|---|---|
+| Tetik | 0,00 | `Hp < MaxHp × 0,50` → `Enraged = true`, bir kez, ölüme kadar | `EnemyRagdoll.Enraged` var; `phase2Played` bayrağı `EnemyAI`'da tutulur (`boss_phase2_1` bugün çağrılmıyor) |
+| Müzik | 0,00 | `music_boss_phase2_loop` katmanı 0,55, `PlayMusicLayer` dspTime+0,05 | `Sfx.SyncBossMusic` (var) |
+| Ses | 0,00 | `boss_phase2_1` 1,8 sn (dosya diskte, **çağrılmıyor**); `boss_phase2_roar_1` yalnız öneri ★ | sfx-mapping |
+| VFX | 0,00–0,60 | `RingVfx` `bossHigh` #ff7a33 0,4 → 4,2 m, 0,6 sn + `FlashLightVfx` (öneri: 16/10/0,35, boss doğuşuyla aynı) | §17a VFX dili; spawn'da kırmızı (1,0,3,0,35) kullanılıyor |
+| Sarsıntı | 0,00 | `DoShake(0,4)` (öneri) | boss doğuşuyla aynı |
+| Banner | 0,00–1,80 | "`<AD>` İKİNCİ FAZA GEÇTİ" 1,8 sn (öneri metin; kaynakta faz banner metni yok) | `ShowBanner` 1,8 sn |
+| Kısa duruş | 0–1,8 | boss saldırmaz, yeni hamle havuzu 1,8 sn sonra açılır (öneri) | — |
+| S10 Boss Yarığı | faz geçişiyle | Arenada 1 rün yarığı açılır; içine büyü atılırsa boss 1 sn sersemler ve yarık kapanır | §10c S10 (seçildi); Unity'de yok |
+| Çarpıklaşma 3 | — | Boss 2. fazı K1'de bile açılır ve boss çarpık elit sıfatıyla gelir | `mechanics-addendum.md` §6 |
+| Döngü 3 | — | 3. faz + yeni biyom (içerik henüz yazılmadı, §8d) | §8d |
+
+### 18f. Ölüm / zafer anı
+
+| An | Ne olur | Ses | Not |
+|---|---|---|---|
+| Boss düşer | `EnemyRagdoll.Die`: ragdoll serbest, boss müziği durur (`StopMusic`) | `enemy_death_alt_2` 1,0 pitch 0,7; `BossSlam` yok | — |
+| Zafer | Banner "`<AD>` DEVRİLDİ" 1,8 sn; `Sfx RoomClear`; boss odası temizlenir | `Sfx Relic` 0,8; `sting_victory` 0,70 run sonu ekranında (`HudController.cs:435`) | `sting_death` yalnız ölümde |
+| Ödül kaideleri | `RunManager.OpenBossReward`: `ShowPedestals(RoomKind.Boss, true)` — odanın içinde 3 kaide, seçilmeyen söner | — | Aşağıdaki tablo |
+| Kor (run içi) | `25 + 2×kat` × (1 + 0,2×döngü) | — | Ödül kesesi ikonu `pickup_kirik_kese.png` |
+| Kor Kırığı (kalıcı) | Run sonunda `MetaProgress.AwardRun`: kat×2 + elit×1 + boss×3; zafer tam, ölüm yarısı (yukarı yuvarlanır) | — | Boss başına **+3** (18h/6) |
+| Döngü sonu | K6 (Zaman Hükümdarı) düşünce döngü tamamlanır; zafer ekranı "Döngü N tamamlandı — 6. katın muhafızı düştü" | `sting_victory` | K1–K5 Warden/Colossus düşünce "KAT GEÇİDİ AÇILDI" |
+
+| Kaide (Unity'de mevcut) | Etki | İkon |
+|---|---|---|
+| KADİM ÖFKE | +%30 tüm hasar, +%15 savurma | `essence_fire` |
+| MUHAFIZ KALBİ | +30 maks can, tam iyileşme, alınan hasar −%15 | `essence_blood` |
+| USTALIK | Rastgele form + mühür | `form_heavyOrb` |
+| ÖZ AÇILIŞI (yalnız kilitli öz varsa, 4. seçenek; web'de var) | Kilitli bir özü açar | — |
+
+- §8b (C-3) "Boss sonrası üçlü pedestal" (eser / mühür-form / kırık kesesi 3–5 kırık (öneri)) yukarıdaki mevcut 3 kaideden farklı bir öneri; hangisinin geçerli olacağı Arda/Ordis kararı — ikisi aynı anda gösterilmez.
+
+### 18g. Arena (3 boss için ortak kabuk + boss'a özel giydirme)
+
+Ortak: HalfSize 15 m, duvar 9,5 m, 4 sütun ±6,8 m; boss doğuşu `(0; 0,05; −5,5)`, `RingVfx` kırmızı (1,0;0,3;0,35) 0,4→4,2 m 0,6 sn + `FlashLightVfx` 16/10/0,35 + `BossRoar` 0,9 + `DoShake(0,4)` + banner "`<AD>` UYANDI" 1,8 sn.
+
+| Öğe | Kural | Dosya |
+|---|---|---|
+| Zemin motifi | `boss_seal_broken.png` (beyaz + alfa), quad 15–18 m, y = 0,025, `RuneCircle_Floor` boss odasında bununla değiştirilir; `RuneCircleMat._BaseColor = theme.rune × (0,55 + 0,25×pulse)`, boss fazında 1,0, enrage 1,3 | `unity/Assets/Resources/Art/Env/BossFloor/boss_seal_broken.png`; hazır renkli alternatif `boss_seal_broken_ember.png` (Unlit/Transparent ya da Lit emission 0,3) |
+| Kapı eşiği | Boss kapısı rünü `bossHigh` → `gold`, boss odasında tam parlak | `Env/Sigils/sigil_boss.png` |
+| Mimari | Biyomun `arch_<id>_<parça>.png` quadı, 3,2×3,2 m duvar | aşağıdaki tablo |
+| Aydınlatma (öneri) | Ana dolgu düşük yoğunluk `ember` #ffb36e; boss rün ışığı öz rengi; öfke/faz 2'de rün ışığı `bossHigh` #ff7a33'e kayar; doğuş flaşı kırmızı-turuncu | palette.json |
+
+| Boss | Biyom | Mimari quad | Sis rengi / fog | Rün + ışık rengi (öneri) |
+|---|---|---|---|---|
+| Kül Muhafızı | Küllü Katedral (K1) | `arch_cathedral_rose.png` (#ff6429) | `fire` #ff6429 / `#260f06` | #ff6429 → faz 2 #ff7a33 |
+| Kül Muhafızı | Zincirli Mahzen (K2) | `arch_crypt_niche.png` (#ff3b3b) | `blood` #d92638 | #ff3b3b |
+| Kül Muhafızı | Donmuş Çan Kulesi (K3) | `arch_belltower_clock.png` (#5ef2ff) | `frost` #5ef2ff | #5ef2ff |
+| Kül Muhafızı | Kemik Köprüler (K4) | `arch_bonebridges_ribs.png` (#e6d9a8) | `void` #a65eff | #e6d9a8 |
+| Asit Kolosu | Asit Kuyusu (K5) | `arch_acidpit_pipe.png` (#8ef02c) | `acid` #8ef02c | #8ef02c |
+| Zaman Hükümdarı | Zaman Çöküğü (K6) | `arch_timefracture_gear.png` (#e6b8ff) | `time` #e6b8ff | #e6b8ff |
+
+Biyom kapıları (`cathedral_gate.png`, `crypt_gate.png`, `belltower_gate.png`, `bonebridges_gate.png`, `acidpit_gate.png`, `timefracture_gate.png`, 4,54 m kare) boss kapısında `sigil_boss.png` ile birlikte kalır. K7+ döngüde aynı sıra tekrar eder.
+
+### 18h. Ortak kural
+
+1. **Zırh parçaları.** Zırh varken alınan hasarın %75'i zırha, %25'i cana gider; asit işaretli vuruş zırha ×1,25. Parçalar: Warden göğüs 70 / miğfer 55 / omuz 50 + 50; Colossus göğüs 100 / miğfer 60 / 4 omuz-diz 60; Sovereign göğüs 90 / miğfer 65 / omuz 55 + 55. Hasar sırayla parçalardan düşer; kırılan parça fizikli düşer; hepsi kırılınca öfke açılır. Web'de `armorScale = min(1,35, scaleMult)`. **Unity'de parçalı zırh henüz yok** (tek havuz + `ArmorDamageMult`); bu blok uygulanacak.
+2. **Sersemleme direnci.** Bugün `EnemyRagdoll.TakeHit` her vuruşta `StunTimer = max(StunTimer, clamp(0,5 + f×0,055, 0,55, 2,2))` veriyor; bosslarda bu uygulanmaz (yoksa boss her vuruşta 0,55–2,2 sn durur). Boss sersemlemesi yalnız şu anlarda `(öneri)`: duvara hücum çarpması 1,9 sn (Warden, zırh hasarı ×1,5), parry 2,4 sn ragdoll, Kül Halkası parry 1,5 sn, Geri Sarma parry kilidi 1 sn, S10 yarık 1 sn, tüm zırh kırılma anı 1,2 sn. Normal vuruş sersemletmez.
+3. **Parry.** `PlayerCombat.ParryWindow = 0,32 sn`; blok ama parry değilse hasar %25 (`BlockedDamageMult`). Parry: 24 hasar, 17,5 kuvvet, 2,4 sn ragdoll, `ParryCount++`, `Sfx Parry` 0,9, `parry_ring_gold.png`, "YANKI!" 0,9 sn, 0,085 hitstop. Başarılı parry → 0,45 sn dünya yavaşlaması (timeScale 1→0,35→1, giriş 0,05, çıkış 0,15; art arda parry'de üst üste binmez). Parry edilen hedef 2,5 sn zayıflık (hasar ×1,4, zırh sayılmaz, %30 yavaş; elit 1,5 sn). **Bosslarda parry yalnız mermi/alan saldırılarında tetiklenir** (Slam, Kül Halkası, orb/baraj/Saat Kadranı okları); Hücum ve Emme parry edilmez. Zayıflık çakışması: boss penceresi + parry penceresi aynı anda → çarpanlar çarpılmaz, boss penceresi geçerli. HUD: zayıflık can barı altında ince altın çizgi.
+4. **Sarsıntıya bağışıklık.** `EnemyRagdoll.Create` boss için `KnockbackResist ≤ 0,35`, `SlamMassFactor × 0,8`; ağır savurma boss'u kaldırmaz, yalnız iter. Web'de savrulma çarpanı zırhlıyken 0,2–0,26, zırhsız 0,5–0,66, kaldırma tavanı 1,9–2,4 m. Ragdoll domino bonusu boss üzerinde tetiklenmez.
+5. **Öfke.** Tüm zırh kırılınca açılır, faz 2'den bağımsızdır; ikisi birlikte olabilir, sayılar toplanmaz, öfke sayıları geçerli. Öfke sayıları: Slam T ×0,78 / Hücum T ×0,80, hız ×1,25, Slam r +0,8 m, Slam-Hücum hasarı ×1,3, mermi hasarı ×1,2, saldırı beklemesi 1,15 / 1,35 / 1,6, yürüme hızı 2,6 (Colossus ×0,78).
+6. **Kor Kırığı hesabı.** Run sonunda `MetaProgress.AwardRun`: `tam = kat×2 + elit×1 + boss×3`; zafer → tam, ölüm → `max(1, ceil(tam×0,5))`. Boss başına +3. Örnek: K3'te 1 boss + 2 elit ile ölüm → tam 11, kırık 6; aynı koşu zaferle biterse 11. K6 zafer + 3 elit + 1 boss → 12 + 3 + 3 = 18.
+7. **Boy ve ölçek.** `Create` ölçekleri ×1,4 (Warden) / ×1,6 (Colossus) / ×1,3 (Sovereign); hedef boylar 18a'da (öneri 3,2 / 3,6 / 3,0 m). Materyal giydirme §17a kuralına tabi: gövde `#0b090e`–`#141018`, zırh bronz #a47c53 / #d8b184, tek rün öz rengi emission 0,3–0,5, smoothness düşük.
+8. **Kaynaklar arası farklar ve Unity'de henüz olmayanlar.** (a) Kül Halkası: §3 "0,6 → 6 m, 0,5 sn'de", §10g B "1,2 sn'de 0,8 → 6 m" — §3 esas; 1,2 sn/0,8 m'yi genişleme değil telegraf süresi okumak gerekirse o da kullanılabilir (öneri: T 0,5 sn, genişleme 0,5 sn). (b) Balçık Dalgası gölü 3 sn (§10g) ↔ Asit Havuzu 8 sn (§3): §3 esas. (c) `boss_phase2_1` çağrılmıyor, parçalı zırh yok, boss sersem direnci yok, parry boss'ta mermi/alan ile sınırlı değil, 2. faz hamleleri (Kül Yağmuru, Kül Halkası, Asit Havuzu, Emme, Zaman Alanı, Saat Kadranı, Geri Sarma, Balçık Dalgası) ve S10 yarık yok; yeni sesler `boss_ash_ring_1`, `boss_rewind_1` diskte var, `boss_phase2_1` (1,8 sn) var. (d) Model animasyonlarında uçma/yüzme klipleri var ama boss için kullanılmaz; `Monkroose` ve `Demon` insansı seti taşır, `Goleling_Evolved` yalnız `Punch`/`Headbutt` saldırı klipleri taşır.
