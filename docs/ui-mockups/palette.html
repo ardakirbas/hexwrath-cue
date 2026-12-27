@@ -12,8 +12,8 @@ p.sub{margin:0;color:#a79a9d;font-size:12px}
 .icons{display:grid;grid-template-columns:repeat(7,1fr);gap:10px}
 .ic{border:1px solid rgba(196,154,104,.22);border-radius:10px;background:#141018;padding:8px 6px 6px;text-align:center}
 .ic img{width:84px;height:84px;display:block;margin:0 auto;filter:none}
-.ic small{display:block;font-size:9px;color:#c9bbb3;margin-top:4px;letter-spacing:.04em}
-.ic code{display:block;font-size:8px;color:#7d7078;margin-top:2px}
+.ic small{display:block;font-size:9px;color:#f0e9dd;margin-top:4px;letter-spacing:.04em}
+.ic code{display:block;font-size:8px;color:#a79a9d;margin-top:2px}
 .ic.ess img{filter:drop-shadow(0 0 8px currentColor)}
 .ic.ess{border-color:color-mix(in srgb,currentColor 45%,#141018)}
 </style></head><body>
@@ -25,7 +25,7 @@ p.sub{margin:0;color:#a79a9d;font-size:12px}
 <h2>10 Form</h2><div class="icons" id="forms"></div>
 <h2>6 Mühür</h2><div class="icons" id="seals"></div>
 <script>
-const PALETTE={"base": {"bg": "#0b090e", "bgDeep": "#050406", "stageCenter": "#2c2024", "stageMid": "#171117", "stageEdge": "#0a080c", "panel": "#141018", "panel2": "#1b1520", "ink": "#f0e9dd", "muted": "#a79a9d", "line": "rgba(196,154,104,0.28)"}, "metal": {"bronze": "#a47c53", "bronzeLight": "#d8b184", "gold": "#ffd97d", "ember": "#ffb36e"}, "states": {"hpLow": "#8c1f2b", "hpHigh": "#e04945", "bossLow": "#7e2c1c", "bossHigh": "#ff7a33", "armorLow": "#5f6d78", "armorHigh": "#c9d7df", "exception": "#ff7f3f", "exceptionSoft": "#ffad6a", "neighbor": "#7ad4ff", "compatible": "#66bfe8", "incompatible": "#ff8c7c", "locked": "#4f485c"}, "essences": {"light": "#ffd97d", "fire": "#ff6429", "stone": "#c48f5a", "lightning": "#78d5ff", "wind": "#a8f0c6", "water": "#3b9eff", "blood": "#d92638", "acid": "#8ef02c", "bone": "#d4ccb8", "void": "#a65eff", "frost": "#5ef2ff", "time": "#e6b8ff"}, "icons": {"tint": "#f4ecdf", "note": "Tek renk silüet; Unity'de Image.color ile öz rengine boyanabilir. Form/mühür ikonları nötr krem tonundadır."}};
+const PALETTE={"base": {"bg": "#0b090e", "bgDeep": "#050406", "stageCenter": "#2c2024", "stageMid": "#171117", "stageEdge": "#0a080c", "panel": "#141018", "panel2": "#1b1520", "ink": "#f0e9dd", "muted": "#a79a9d", "line": "rgba(196,154,104,0.28)", "chipSelBg": "#3a2a14", "onColor": "#0b090e", "note": "Arayüz yalnız bu renkleri kullanır; ek ton gerekirse bu palete eklenir."}, "metal": {"bronze": "#a47c53", "bronzeLight": "#d8b184", "gold": "#ffd97d", "ember": "#ffb36e"}, "states": {"hpLow": "#8c1f2b", "hpHigh": "#e04945", "bossLow": "#7e2c1c", "bossHigh": "#ff7a33", "armorLow": "#5f6d78", "armorHigh": "#c9d7df", "exception": "#ff7f3f", "exceptionSoft": "#ffad6a", "neighbor": "#7ad4ff", "compatible": "#66bfe8", "incompatible": "#ff8c7c", "locked": "#4f485c"}, "essences": {"light": "#ffd97d", "fire": "#ff6429", "stone": "#c48f5a", "lightning": "#78d5ff", "wind": "#a8f0c6", "water": "#3b9eff", "blood": "#d92638", "acid": "#8ef02c", "bone": "#d4ccb8", "void": "#a65eff", "frost": "#5ef2ff", "time": "#e6b8ff"}, "icons": {"tint": "#f4ecdf", "note": "Tek renk silüet; Unity'de Image.color ile öz rengine boyanabilir. Form/mühür ikonları nötr krem tonundadır."}};
 const P=PALETTE;
 const add=(id,obj,map={})=>{const el=document.getElementById(id);for(const[k,v]of Object.entries(obj)){if(typeof v!=='string'||!v.startsWith('#'))continue;const d=document.createElement('div');d.innerHTML=`<i style="background:${v}"></i><b>${map[k]||k}</b><span>${v}</span>`;el.appendChild(d)}};
 add('base',{...P.base,...P.metal},{bg:'bg',bgDeep:'bgDeep',stageCenter:'stageCenter',stageMid:'stageMid',stageEdge:'stageEdge',panel:'panel',panel2:'panel2',ink:'ink',muted:'muted',bronze:'bronze',bronzeLight:'bronzeLight',gold:'gold',ember:'ember'});

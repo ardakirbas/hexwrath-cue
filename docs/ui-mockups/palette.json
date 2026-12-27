@@ -9,7 +9,10 @@
     "panel2": "#1b1520",
     "ink": "#f0e9dd",
     "muted": "#a79a9d",
-    "line": "rgba(196,154,104,0.28)"
+    "line": "rgba(196,154,104,0.28)",
+    "chipSelBg": "#3a2a14",
+    "onColor": "#0b090e",
+    "note": "Arayüz yalnız bu renkleri kullanır; ek ton gerekirse bu palete eklenir."
   },
   "metal": {
     "bronze": "#a47c53",
