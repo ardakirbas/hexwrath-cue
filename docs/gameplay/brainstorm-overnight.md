@@ -88,3 +88,26 @@ Risk: disk (5.4 GB boş) ve Android derleme süresi. 04:00 civarı bir ara APK d
 - 6 Panik Dalgası: HAYIR (Syntax 11 ile aynı isim/benzer etki; Syntax'ın patlama-donma sürümü seçildi).
 - 7 Son Kırık Hedefi: SEÇİLDİ (hub satırlarında "elinde 9 kırık · sonraki oyma 4 → alınabilir" ilerleme çubuğu).
 - 8 Yeni Rekor Damgası: SEÇİLDİ (kat geçişinde "YENİ REKOR · K4" 1 sn altın etiket; run sonunda "En iyi: K5 · Döngü 1").
+
+## E. Üçüncü tur — Syntax (23:27) seçimler
+
+### A) Tür mekanikleri
+- 1 Kül Yarasası — Kor Yağmuru: SEÇİLDİ (dalışta 3 kor kıvılcımı, 0,4 sn yanıp 1 m patlar). Düşük.
+- 2 Süzülen Kâhin — Üç Ok Bir Rün: SEÇİLDİ (üç ok da ıskalayıp duvara çarparsa Kâhin 1,5 sn sersemler). Orta.
+- 3 Rün Fıçısı — Sekmeli Kor: SEÇİLDİ (patlama izi 2 sn yanar; içinden geçen düşman 1,2 sn yavaşlar). Düşük.
+- 4 Kırağı Kristali — Kırılınca Sıçrama: SEÇİLDİ (1 m içindeki Kristal tetiklenir; zincir 3+ ise oda 1 sn buz tonuna bürünür, oyuncuya 0,5 sn kırağı). Düşük.
+- 5 Mezar Muhafızı — Siper Duvarı: SEÇİLDİ (kalkan açıkken arkadaki 1,5 m koniye %30 azaltma; kalkan kırılınca biter). Orta.
+- 6 Kemik Arbaletçisi — Nişan Çizgisi: SEÇİLDİ (1,1 sn nişanda yerde rün çizgisi; parry ile kesilirse ok arbaletçiye döner: 20 hasar + 1 sn sersem). Orta.
+- 7 Kemik Çağırıcı — Kesilen Kanal: SEÇİLDİ (2,2 sn kanal; kesilirse çağrılanlar patlar, Çağırıcı 2 sn sersem). Düşük.
+- 8 Kemik Sürüsü — Tek Kemik, Tek Vuruş: SEÇİLDİ (3–4 üye aynı anda vurulursa hepsi dağılır, her biri 1 kor). Düşük.
+- 9 Küf Anası — Spor Bulutu Çemberi: SEÇİLDİ, düşük öncelik (4 m çember; içindeysen zehir, dışındaysan Anası 2 sn sersem). Orta.
+- 10 Zincir Yüzbaşısı — Zincir Bağı: SEÇİLDİ (can yarıya inince 2,5 m'deki Koşucu'yu kalkan yapar; o ölürse Yüzbaşı +%20 hız). Orta. Zincir Kopması ile birlikte: Yüzbaşı ölünce sersemletme, bağlı Koşucu serbest.
+- 11 Sessiz Suikastçı — Yansıyan Duman: SEÇİLDİ (belirme izi 1,5 m; içinden geçen oyuncu sonraki belirmeyi 0,6 sn geciktirir ve görünür kılar). Düşük.
+
+### B) Boss 2. faz hamleleri
+- 1 Kül Muhafızı — Kül Halkası: SEÇİLDİ (1,2 sn'de 0,8→6 m genişleyen halka; üstünden atlanır ya da beklenir; parry halkayı yansıtır, 1,5 sn sersem). Ses: enemy_summon_1 0.8 + çıkışta elite_roar_1 0.6.
+- 2 Asit Kolosu — Balçık Dalgası: SEÇİLDİ (slam sonrası 3 sn asit gölü; oyuncu zehirlenir, Kolos da yavaşlar; Sessiz Mızrak gölü 1,5 sn dondurur, Kıyamet Güllesi iter).
+- 3 Zaman Hükümdarı — Geri Sarma: SEÇİLDİ, sınırlı (1 sn içinde iki vuruş → 0,6 sn öncesine döner, %8 can geri alır; 8 sn'de bir en fazla; parry 1 sn kilitler). Ses: corruption_rise_1 0.9 + ters rün.
+
+### C) Yeni ses isteği (Syntax üretecek)
+- boss_ash_ring_1 (1,2 sn genişleyen kül halkası), boss_rewind_1 (ters rün / geri sarma), arbalest_aim_1 (1,1 sn nişan çizgisi gerilimi), crystal_chain_1 (Kırağı zinciri).
