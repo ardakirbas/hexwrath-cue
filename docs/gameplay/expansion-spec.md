@@ -1063,7 +1063,7 @@ Kaynak: `unity/Docs/overnight/34–43` (Kor Kırığı + Çember hub, `64bc505`,
 |---:|---|---|---|
 | 1 | 34, 42 | Zaferde kat numarası yanlış olacak: `RunManager.NextFloor` önce `Floor++` sonra `ShowRunEnd(true)` çağırıyor → gerçek zaferde `BuildShardLine` "K7 · +N kırık (tam)" yazar, üstte "DÖNGÜ 1 tamamlandı — 6. katın muhafızı düştü" ve "KAT 7" çelişir. 42'de "K1 / KAT 1" görünmesi `AutoShot.cs:553` `ShowVictoryScreen`'i doğrudan çağırmasından (Floor artmıyor). 34'te K3 doğru | Zaferde kat = döngü sonu katı (`Mathf.Min(Floor, FloorsPerLoop)` → K6) ya da `AwardRun` `Floor++` öncesi çağrılsın. 42 gerçek `NextFloor` akışından alınsın |
 | 2 | 42 | Zafer istatistik kartı: "KAT 1" (gerçekte 7 olur); "KOR 40" run içi kor (ödül kesesi), kırık satırı ayrı → karışıyor; "DÖNGÜ 1" hem başlık üstünde hem kartta; "BÜYÜ 1" CAST sayısı (§14b M8'deki Büyü ile karışır); alt ipucu "R: yeni run · Boşluk: döngüye devam" klavye odaklı | "KOR (RUN İÇİ)" ya da kırık satırına kat; kartta "DÖNGÜ 1/6"; "BÜYÜ" → "ATIŞ"; dokunmatikte ipucu "DÖNGÜYE DEVAM: 2. döngü" ya da gizle |
-| 3 | 34 | Ölüm ekranında 3 buton: YENİ RUN / DİRİL / ÇEMBER. DİRİL "ölümde kırığın yarısı" kuralıyla çelişiyor; dirilip run'a dönülürse ikinci `AwardRun` ile kırık mükerrer yazılabilir | DİRİL gerçek akışta yoksa SS gerçek ölümden alınsın; varsa "kırıksız geri dönüş" olarak belgelenip `AwardRun` yalnız run gerçekten bitince çağrılsın |
+| 3 | 34 | Ölüm ekranında 3 buton: YENİ RUN / DİRİL / ÇEMBER. DİRİL "ölümde kırığın yarısı" kuralıyla çelişiyor; dirilip run'a dönülürse ikinci `AwardRun` ile kırık mükerrer yazılabilir | **Karara bağlandı (§20d):** bedava DİRİL kalkar, yerine "Bir Oda Daha" gelir (5 kırık, run'da 1 kez, %50 can, aynı oda baştan; yetmezse `muted` kilitli) |
 | 4 | 35, 36, 37, 38 | Sayaç pill'i taşıyor: `ShardBox` 348 px, sağ kolon 1263'te bitiyor, kutu 35/36'da 1272'ye 9 px dışarı. Pill zemini #836a4d (bronz-kahve) `panel` #1e1318 üstünde; "bu koşu" `muted` yazı #b8a581 üstünde düşük kontrast. Mockup: koyu zemin + bronz kenar | `ShardBox` sağ kenardan 24 px içeride sabit; zemin `panel2` %90 ya da `chipSelBg` %55, kenar `bronzeLight` %65 |
 | 5 | 35, 36, 41 | "bu koşu: +N" sıkışması: 36'da değerin sağında ayırıcıya (x≈1200) dayanıyor; 3 yuva 1240–1272'ye sıkışmış; kilitli 3. yuva (ikon alfa 0,28 + `locked` %45) neredeyse görünmez | Değer 17 px, "bu koşu" satır altına; kilitli yuva zemini `bgDeep` %60 + `locked` 1,5 px kenar, ikon alfa 0,35; 4 px yuva aralığı korunsun |
 | 6 | 36, 37 | O4 yuva 1 (oyma) ve 2 (ocak) ikonları okunmuyor: 26 px, beyaz, `essence_fire` tanınmıyor; ilk yuva nokta halkası gibi | İkon 28 px; alınabilir yuvalarda öz rengiyle (ateş #ff6429), ocak `gold`; kilitli 3. yuvada silik `weapon_pala` ya da nötr "?" |
@@ -1096,3 +1096,50 @@ Doğru bulunanlar: kilitli / oyulmuş / açık / kilitli-OY durumları ayrı; se
 Doğru bulunanlar: 44/45'te 11 türün tamamı doğuruldu (karede görünmese de `Enemies.Count` 15); boynuzlu tan, fıçı, sihirbaz şapkalı ve blob silüetleri bir bakışta ayrılıyor; 46'da dört elitten üçünün baş üstünde ◆ işareti var; can barları tür boyuna göre ölçekleniyor (Küf/Dev için 1,15); HUD 22–27'den farklı bozulmamış, iki el mühürleri ve Öz Yükü göstergesi yerinde; 44–46'da düşman modeli olarak hâlâ gri kutu görünmüyor (modeller takılmış).
 
 Açık kalan: 1280×800 ve 844×390 hub SS'i gelmedi, ölçülemedi; 19b #2 (Recolor) ve #7 (altın elips) kod tarafında doğrulanmalı. İstenirse yeni SS'lerle ikinci tur.
+
+## 20. İlk oda öğretici (B5) + DİRİL kararı (Ordis 02:00, Byte 02:05)
+Kaynak: §10a B5, §16 (T1–T8), §19a #3. Unity 3. sıradaki işte bunu uygular. Yeni dosya yok; ses/VFX mevcut (`hit_spark_sheet`, `weapon_rust_hit_1`, `enemy_death_alt_1/2`).
+### 20a. Kural — öğretici oda
+| Öğe | Kural | Sayı |
+|---|---|---|
+| Kapsam | Yalnız **ilk run** (kayıtta hiç run yoksa: `MetaProgress` sıfır ve `RunSave` yok) ve yalnız **1. katın ilk savaş odası**. İkinci run'dan itibaren ilk oda normal savaş odasıdır | 1 oda, 1 kez |
+| Düşmanlar | 2 zayıf Koşucu; tek sıra hâlinde gelir (önce biri, 1,2 sn sonra diğeri) | 2 Koşucu · can %60 (41) · hasar %60 (3) · hız %85 (4,25 m/s) |
+| Kapalı sistem | Öz Yükü kapalı: vuruş yük biriktirmez, sağ el dairesindeki 3 nokta gizli, `EssenceFull`/`ChargedCast` çalmaz. Diğer her şey açık (3'lü kombo, ağır vuruş, blok) | yük 0/3 sabit |
+| Pedestal / ödül | Odada pedestal, sunak, kor ya da eser yok. Oda temizlenince **kor verilmez**, yalnız kapı açılır ve bir sonraki oda normal akışa döner | 0 ödül |
+| Süre | İki koşucu da ölünce kapı 0,6 sn sonra açılır; oda yenilgiyle biterse (oyuncu ölürse) bir sonraki run'da öğretici tekrar etmez, normal başlar | — |
+| Görsel/ses | Oda normal 1. kat odası görünümünde; ek aydınlatma yok. İlk koşucu görününce `enemy_runner_telegraph_1` normal çalar | — |
+| Neden | Oyuncunun ilk 30 saniyesi "savur, duvara çarptır" fiziğini tek başına öğrensin; sistemler (Öz Yükü, pedestal, elit) sonraki odalarda sırayla açılır | — |
+
+### 20b. Öğretici ipuçları (yeni, T1–T8 ile çakışmaz)
+Mevcut kutu dili (§16) aynen: `panel` %92, 1 px `gold` çerçeve, köşe 10, metin `ink` 12 px (1280×720) / 9 px (844×390), en fazla 6 kelime, her biri yalnız bir kez, aynı anda 1 ipucu, 0,15 sn solma, dokununca kapanır. Bayrak: `tip_tut_<id>` (PlayerPrefs 0/1, yeni run'da sıfırlanmaz). Öğretici odada T1–T8 gösterilmez (bkz. 20c).
+| # | Metin | Tetik (bir kez) | Süre | Ekranda yeri | Bayrak |
+|---|---|---|---|---|---|
+| O1 | "Savur, duvara çarptır" | Öğretici oda açıldıktan 0,8 sn sonra, ilk koşucu görünmeden önce | 2,5 sn | Ekran ortasının 56 px üstü, altında yön oku yok | `tip_tut_savur` |
+| O2 | "Basılı tut: ağır vuruş" | İlk koşucuya ilk vuruş yapıldıktan 0,4 sn sonra (sağ el düğmesinde altın nabız eşlik eder) | 2,2 sn | Sağ el düğmesinin 28 px üstü, ok aşağı | `tip_tut_agir` |
+| O3 | "Sırtını duvara verme" | İlk koşucu duvara çarptıktan 0,3 sn sonra (duvar çarpma hasarı görüldükten sonra) | 2,2 sn | Ekran ortasının 56 px üstü | `tip_tut_duvar` |
+Kural: O2 ilk vuruş yapılmadan tetiklenmez; O3 hiç duvara çarptırma olmazsa hiç gösterilmez (oda biterse bayrak yazılmaz, sonraki run'da normal odada da çıkmaz; öğreticiye özeldir). Öğretici oda yenilgiyle biterse gösterilmiş bayraklar korunur.
+
+### 20c. İlk run ipucu sırası
+| Sıra | Nerede | İpuçları | Not |
+|---|---|---|---|
+| 1 | Öğretici oda (1. kat, ilk savaş) | O1 → O2 → O3 | T1–T8 kapalı; Öz Yükü kapalı olduğu için T3 tetiklenmez |
+| 2 | 1. kat 2. savaş odası | T1 "Sağ el: Kör Pala" → T2 "Sol el: büyün" | Oda açılırken 0,8 sn arayla; T1 bitince 0,5 sn sonra T2 |
+| 3 | Öz Yükü açıldıktan sonra (1. kat 2. oda ya da Eldiven Ocağı "Öz Yükü" katmanı açıksa) ilk 3/3 | T3 "Sol büyün güçlendi" | Yalnız `LayerEssenceCharge` açıkken |
+| 4 | İlk düşman saldırı penceresi | T4 "İsabet anında savun" | — |
+| 5 | İlk silah kuşanmış hâlde odaya giriş (3 sn sonra) | T8 "Basılı tut: ağır vuruş" | O2 öğreticide görüldüyse T8 atlanır (aynı metin) |
+| 6 | İlk ölüm ekranı | T5 "Kırıklar seni güçlendirir" | — |
+| 7 | İlk hub dönüşü, O1 yağmuru bitince | T6 "Kor Kırığı harca" | — |
+| 8 | İlk silah alımı (Paslı Pala), damga söndükten sonra | T7 "Silah artık sağ elde" | — |
+Kural: T8 ile O2 aynı metni taşıdığı için biri gösterilince diğerinin bayrağı da yazılır (`tip_agirVurus` ↔ `tip_tut_agir`).
+
+### 20d. DİRİL butonu kararı — "Bir Oda Daha" (S9)
+§19a #3'teki bedava DİRİL kalkar; yerine §10c S9'un onaylı hâli gelir.
+| Öğe | Kural | Sayı |
+|---|---|---|
+| Ad | DİRİL · Bir Oda Daha | Buton metni "DİRİL ◆5" (kırık simgesi `gold`) |
+| Bedel | Ölüm ekranı açıldığında elde edilecek kırıklardan **5 Kor Kırığı** düşülür; yetmiyorsa buton `muted` #a79a9d yazı + `locked` #4f485c çerçeve, basılamaz (kilit ikonu yok) | 5 kırık |
+| Kullanım | Run başına 1 kez. Kullanıldıysa ölüm ekranında buton hiç görünmez (yerine yalnız YENİ RUN + ÇEMBER) | 1/run |
+| Sonuç | Aynı oda baştan başlar: aynı düşman dizilimi, oda durumu sıfırlanır; oyuncu %50 canla doğar (maks canın yarısı), büyü beklemesi ve Öz Yükü sıfır, geçici yavaşlamalar temiz | %50 can, aynı oda |
+| Kırık hesabı | DİRİL kırıkları run sonu kazancından düşülür; ikinci ölümde `AwardRun` bir kez çalışır, mükerrer yazım olmaz (`runAwarded` bayrağı DİRİL'de sıfırlanmaz, yalnız kullanılan 5 kırık düşülür) | tek `AwardRun` |
+| Görsel | Buton 3'lü düzende ortada (YENİ RUN · DİRİL · ÇEMBER), `bronze` çerçeve; basınca 0,3 sn `gold` flaş + `ui_click_1` | — |
+| Ses | `corruption_rise_1` 0,7 (dirilme) + ekran 0,4 sn `ember` vinyet | — |
