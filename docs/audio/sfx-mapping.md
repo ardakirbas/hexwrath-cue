@@ -1,0 +1,85 @@
+# Hexwrath — Ses Eşlemesi, Eksik Sesler ve Gece Fikirleri (27→28 Aralık)
+
+Bu not iki işi yapar: (1) `unity/Assets/Resources/Audio/` altındaki 24 WAV'ın hangi olayda çalınacağını kod satırlarıyla eşler, (2) henüz sesi olmayan anlar için eksik listesini ve gece fikirlerini verir. C# dosyalarına dokunulmadı; eşlemeyi Ordis bağlar.
+
+## 1. Durum: hangi WAV koda bağlı?
+
+`SfxSynth.Recorded` (SfxSynth.cs:516) şu an yalnızca 8 `SfxId`'yi WAV'a bağlıyor:
+
+| SfxId | WAV | Durum |
+|---|---|---|
+| Impact | hit_melee_1 | Bağlı |
+| Parry | parry_1 | Bağlı |
+| ApocalypseCast, ApocalypseHit | orb_apocalypse_1 | Bağlı (ikisi aynı dosya) |
+| SilentSpearCast | spear_silent_cast | Bağlı |
+| SilentSpearHit | spear_silent_hit | Bağlı |
+| Kill, PlayerDeath | death_1 | Bağlı (ikisi aynı dosya, Kill 0.7 pitch) |
+| — (6 ambiyans) | amb_cathedral … amb_time | `ArenaVisuals.cs:665` `GameArt.Clip` ile ayrıca bağlı |
+
+**12 yeni sesin hiçbiri kodda çağrılmıyor** (`enemy_fly_1` … `rune_pickup_1` için `SfxId` girdisi yok, `Recorded` sözlüğünde yok, `Sfx.Play` çağrısı yok). Aşağıdaki eşleme dosya adı → tetikleyen olay → önerilen `SfxId` → kod noktası sırasıyla verilmiştir.
+
+## 2. Yeni 12 ses için eşleme listesi
+
+Önerilen yeni `SfxId` adları enum'a eklenir, `Recorded` sözlüğüne birer satır yazılır, sonra aşağıdaki noktada `Sfx.Play`/`PlayAt` çağrılır. Hazır bir `SfxId` varsa yeni ad açılmaz.
+
+| WAV | Tetikleyen olay | SfxId önerisi | Kod noktası | Not |
+|---|---|---|---|---|
+| enemy_fly_1 | Uçan düşman (Kül Yarasası, Süzülen Kâhin) havadayken kanat/vızıltı; spawn anı ve 1.1–1.4 sn arayla | `EnemyFly` (yeni) | `Phase1Bootstrap.SpawnEnemy` (uçan arketip doğunca) + `EnemyAI` uçan dalında tekrar zamanlayıcı | 0.9 sn; rastgele 0.92–1.08 pitch tekrarı monotonluğu kırar |
+| enemy_fly_dive_1 | Uçan düşmanın dalış saldırısı başlangıcı (Windup'a giriş) | `EnemyFlyDive` (yeni) | `EnemyAI.cs` uçan dalış Windup girişi (~249/269) | 0.8 sn; telegraf süresine eşit |
+| enemy_fuse_1 | Bombacı fünyesini yakar (Windup girişi), 1.0 sn yükselen cızırtı | `EnemyFuse` (yeni) — `FuseTick`'i değiştirme | `EnemyAI.cs:226` `State = AiState.Windup` (Bomber) | `FuseTick` 0.15 sn'de bir çalınan kısa tik; 1 sn'lik dosyayı oraya koymak üst üste biner. FuseTick sentezde kalsın ya da `FuseTick` çağrısını kaldırıp bu dosya bir kez çalınsın |
+| enemy_explode_1 | Bombacı patlaması; ayrıca domino zinciri 3+ olduğunda düşük ses (0.35) | `BomberExplode` (mevcut) | `EnemyAI.cs:524` `BomberExplode()` içindeki `Sfx.PlayAt(SfxId.BomberExplode, …)` | 1.5 sn sub-bass patlama; kayıtlı dosya `Recorded`'a eklenince sentez devre dışı kalır. Domino için ayrı `Sfx.Play(SfxId.BomberExplode, 0.35f, 0.85f)` |
+| enemy_shield_block_1 | Kalkanlı düşmanın kalkanı önden gelen hasarı emdiğinde | `ShieldClank` (mevcut) | `EnemyRagdoll.cs:725` `Sfx.PlayAt(SfxId.ShieldClank, …)` | 0.55 sn boğuk metal. Kalkan kırıldıktan sonra gövdeye gelen vuruşlar `Impact`'e (hit_melee_1) gider |
+| enemy_shield_break_1 | Kalkan kırılması + 1.4 sn sersemleme başlangıcı | `ShieldBreak` (mevcut) | `EnemyRagdoll.cs:721` | 0.95 sn; kırılma anı zaten StunTimer kuruyor |
+| enemy_summon_1 | Çağıran düşman (Kemik Çağırıcı, Küf Anası) veya Asit Kolosu 2 koşucu çağırırken; boss 2. faza geçişte de kullanılabilir | `EnemySummon` (yeni) | `EnemyAI.cs:301` (Colossus summon, banner'dan hemen önce) + yeni çağıran arketipin çağırma Windup'ı | 1.6 sn uğultu; `BossRoar`'ı burada değiştirmek yerine ikisi üst üste ya da sadece bu |
+| enemy_swarm_1 | Kemik Sürüsü: sürü doğduğunda ve saldırı Windup'ında; 0.7–1.1 sn arayla | `EnemySwarm` (yeni) | Sürü arketipi spawn + Windup | 1.1 sn tırmık/patırtı; kalabalıkta pitch 1.1–1.25 ile incelt |
+| enemy_spit_1 | Menzilci düşmanın mermi atışı ve boss mermi barajı (şu an `CastOrb` 0.7/1.2 pitch) | `EnemySpit` (yeni) | `EnemyAI.cs:470` (Caster atışı) ve `EnemyAI.cs:413` (boss barajı) | 0.65 sn asit tükürme; `CastOrb` sentezi oyuncunun kendi büyüsü için kalır |
+| elite_roar_1 | Elit düşman (Zincir Yüzbaşısı, Sessiz Suikastçı, Küf Anası) doğduğunda/öfkelendiğinde; boss olmayan güçlü düşman hücumunda | `EliteRoar` (yeni) | Elit spawn (`SpawnEnemy` elit işaretiyle) + `EnemyAI.cs:385` boss hücum `BossRoar` çağrısının elit karşılığı | 1.45 sn; aynı anda en fazla 1 elit çalsın |
+| boss_phase2_1 | Boss canı %50'nin altına düştüğü an (öfke geçişi), bir kez | `BossPhase2` (yeni) | `EnemyAI.Update`: `ragdoll.IsBoss && ragdoll.Enraged && !phase2Played` → çal + banner + kısa sarsıntı + `RingVfx` | `Enraged` hesaplanan özellik (EnemyRagdoll.cs:85); şu an geçişi yakalayan kod yok. `phase2Played` bayrağı `EnemyAI`'da tutulmalı. 1.8 sn |
+| rune_pickup_1 | Eser/ödül kaidesinden seçim yapıldığında (Relic çalınan yerler) | `Relic` (mevcut) ya da yeni `RunePickup` | `RunManager.cs:960` (gizli oda eser seçimi), `RunManager.cs:970` (boss ödülünde eser seçimi) | Oda açılışındaki `Relic` çağrıları (942, 970 başı) sentezde kalsın; WAV seçim anına gitsin. Alternatif: `EssenceHit` (818, öz açılışı) da bu dosyaya bağlanabilir |
+
+Kısa özet: 5 dosya hazır bir `SfxId`'ye bağlanır (`BomberExplode`, `ShieldClank`, `ShieldBreak`, `Relic`, gerekirse `EssenceHit`), 7 dosya için yeni `SfxId` gerekir (`EnemyFly`, `EnemyFlyDive`, `EnemyFuse`, `EnemySummon`, `EnemySwarm`, `EnemySpit`, `EliteRoar`, `BossPhase2`). Yeni adlar `SfxId.Count`'ten önce eklenmeli; `PortDataTests.SfxSynth_EverySoundIdProducesAudibleSamples` her yeni id için sentez dalı olmasa da `BuildSamples` çağırır — `Recorded`'a girseler bile testte `Resources` boş olduğundan `Build`'in `default` dalına düşerler. Bu yüzden yeni id'ler için `Build`'e en azından kısa bir `case` (ya da mevcut bir dalın kopyası) eklemek testi güvenceye alır; yoksa `Build` boş tampon döndürür ve test "sessiz" diye kırılır.
+
+## 3. Eksik ses listesi (henüz WAV'ı olmayan anlar)
+
+Mevcut 24 WAV'a bakınca kapsanmayan anlar. Öncelik: ★★★ = oynanışta her dakika duyulur, ★ = cila.
+
+| Öncelik | Önerilen dosya | Çalınacağı an | Neden / not |
+|---|---|---|---|
+| ★★★ | weapon_swing_1 | Sağ eldeki silahla (Kör Pala) savurma başlangıcı | Silah kuşanma geliyor; savurma sesi yok, vuruş `hit_melee_1`'e gidiyor. Kısa, boğuk, düşük frekanslı hava kesme (0.25–0.35 sn) |
+| ★★★ | weapon_hit_heavy_1 | Silahın ağır vuruşu / parry sonrası ceza vuruşu | `hit_melee_1`'den daha kalın ve uzun; zırh içinde metal tokluğu |
+| ★★★ | essence_charge_1 | Öz Yükü noktalarından biri dolduğunda (1., 2. nokta) | Artan perde: 1. nokta alçak, 2. nokta orta. Oyuncuya "silaha devam et" ritmini duyurur |
+| ★★★ | essence_full_1 | Öz Yükü 3/3 doldu, sol el mühür diskinde altın halka belirdi | Kısa altın çan + taş tokması; `rune_pickup_1`'den daha kısa (0.5–0.6 sn) ve daha "hazır" hissi |
+| ★★★ | charged_cast_1 | Yüklü büyü çıkışı (Öz Yükü harcandığında) | Mevcut `ApocalypseCast`/`SilentSpearCast` imza büyülerine özel; genel yüklü çıkış için ortak bir "deşarj" sesi yok |
+| ★★★ | pedestal_accept_1 | Kaideden seçenek seçildiğinde (`RunManager.Choose`, başarılı `onPick`) | Şu an kabul sesi yok; seçim sessiz geçiyor. Taş + bronz halka açılması + kısa rün parlaması (0.7–0.9 sn) |
+| ★★★ | pedestal_reject_1 | Kaidede yetersiz kor (`RunManager.cs:1042`, şu an `ShieldClank` 0.7 pitch) | "YETERLİ KOR YOK" için kalkan tokması yanlış çağrışım; kısa boğuk ret vızıltısı (0.3 sn) |
+| ★★★ | room_enter_1 | Yeni odaya ilk adım / kapıdan geçiş | Kapı açılışı var (`DoorOpen`), ama odanın "içine girdim" anı yok; derin nefes + uzak çan (0.9–1.2 sn) |
+| ★★ | corruption_rise_1 | Çarpıklaşma arttığında (kat seviyesi yükselince) | Boğuk ters çevrilmiş uğultu; oyuncuya "bu oda daha çarpık" bilgisini sesten verir |
+| ★★ | carve_1 | Çember oyma / "Daireyi Sen Çiz" kazıma | Taşa kalem/kama sürtünmesi + kısa rün yanıtı; kalıcı ilerleme anına ağırlık katar |
+| ★★ | enemy_death_alt_1, enemy_death_alt_2 | Düşman ölümünde varyasyon | Şu an tüm ölümler `death_1`; art arda ölümlerde tekrar duyulmasın diye 2 varyasyon |
+| ★★ | player_hurt_1, player_death_1 | Oyuncu hasar aldığında / öldüğünde | Şu an sentez; kayıtlı koyu versiyon daha tok olur (`death_1` oyuncu için fazla "düşman") |
+| ★★ | kor_ember_pickup_1 | Kor toplandığında | Şu an `Ember` sentezi; kayıtlı kısa metalik tıngırtı daha tatmin edici |
+| ★ | parry_perfect_1 | Parry tam zamanlamada (zayıflık penceresi açıldı) | `parry_1` üzerine kısa altın "kırık halka" çınlaması; başarıyı ayırt eder |
+| ★ | boss_phase2_roar_1 | Boss 2. fazda ilk kükreme | `boss_phase2_1` geçiş için; sonrasında döngüsel öfke nefesi |
+| ★ | amb_loop_corrupt_1 | Çarpık odalarda ambiyansın üstüne ince katman | 8 sn döngü; mevcut 6 temanın üstüne binebilir |
+
+Not: `enemy_fly_1` … `rune_pickup_1` dışında kalan seslerin çoğu şu an `SfxSynth` içinde sentezlenerek çalınıyor; yani "ses yok" değil, "kayıtlı ve tema uyumlu değil". Öncelikli 7 dosya üretilirse oynanışın en sık duyulan anları kayıtlı sete geçer.
+
+## 4. Gece fikirleri (ses öncelikli + oynanış)
+
+Format: **Ad** — ne; neden iyi; iş.
+
+1. **Öz Yükü merdiveni** — Silah vuruşları Öz Yükü'nü doldururken üç ayrı, giderek yükselen tok ses çalsın, dolunca kısa altın halka sesi gelsin; neden: oyuncu ekrana bakmadan "büyü hazır" ritmini duyar, silah-büyü döngüsü bedava öğrenilir; iş: düşük (3 dosya + 3 çağrı).
+2. **Parry'nin sessiz saniyesi** — Başarılı parry'de 0.45 sn time-slow sırasında tüm sesler boğulur, sadece parry'nin altın çınlaması ve tek bir kalp atışı kalır; neden: zaman yavaşlaması duyulur hâle gelir, parry ödülü kulakta da hissedilir; iş: düşük (`Sfx.Duck` zaten var, `parry_1` üstüne kısa yankı).
+3. **Düşman telegrafında nefes** — Her düşman Windup'a girerken kendi türüne özgü kısa bir nefes/hırıltı çalsın (iskelet: kuru kemik takırtısı, bombacı: fünye cızırtısı, kalkanlı: kalkanı kaldırma tokması); neden: görsel telegraf zayıf kaldığında ses oyuncuyu uyarır, mobilde ekran küçük; iş: orta (4–5 dosya + Windup giriş çağrıları).
+4. **Domino yankısı** — Domino zinciri 3+ olduğunda her yeni çarpmada bir öncekinin sesi kısa gecikmeyle tekrar eder, zincir uzadıkça perde yükselir; neden: "bowling" hissi duyulur, ragdoll zincirini ödüllendirir; iş: düşük (mevcut `hit_melee_1`/`enemy_explode_1` düşük sesle + pitch).
+5. **Odanın nefesi** — Her oda temizlendiğinde 1 sn tüm ambiyans kısılıp sonra geri açılır, üstüne `RoomClear` çanı biner; neden: "tehlike geçti" rahatlaması duyulur, oda döngüsü ritim kazanır; iş: düşük (ambiyans AudioSource volume eğrisi + mevcut `RoomClear`).
+6. **Çan kulesi ritmi** — Donmuş Çan Kulesi biyomunda ambiyansa uzaktan, düzensiz aralıklarla tek bir boğuk çan vuruşu eklensin (her 12–25 sn); neden: biyomu müzik olmadan da akılda kalıcı yapar, boss öncesi gerilim kurar; iş: düşük (1 dosya + rastgele zamanlayıcı).
+7. **Kor Kırığı ninnisi** — Ölüm ekranında Kor Kırığı kazanılırken kısa, yavaş, tek notalı bir çan motifi çalsın (zafer değil, "bir şey kaldı" hissi); neden: roguelite döngüsü kapanırken kayıp telafi edilir; iş: düşük (1 dosya + RunManager `RunEnd`).
+8. **Çağırıcının ters çanı** — Kemik Çağırıcı ve Küf Anası çağırma yaparken kısa süreliğine tüm diğer sesler `Duck(0.3)` ile kısılsın, sadece `enemy_summon_1` kalsın; neden: "şimdi öncelik çağıranı kesmek" kararını ses verir; iş: düşük (mevcut `Sfx.Duck` + `enemy_summon_1`).
+9. **Çarpıklaşma tonu** — Çarpıklaşma arttıkça ambiyansın perdesi 1.0'dan 0.94'e düşsün ve araya ters çan katmanı girsin; neden: zorluk artışı sayıyla değil atmosferle duyulur; iş: orta (ambiyans pitch + 1 katman dosya).
+10. **Sessiz Mızrak'ın gerçek sessizliği** — `SilentSpearCast` çalınca 0.26 sn tüm sesler kısılıyor; bunu 0.4 sn'ye çıkarıp sonunda tek bir cam çınlaması bırak; neden: imza büyünün adı zaten "sessiz", oyuncu farkı kulakta da yaşar; iş: düşük (tek parametre + dosya).
+11. **Pedestal ret tonu** — Yetersiz korla kaideye dokununca kalkan tokması yerine kısa, boğuk bir "hayır" vızıltısı + kor sayacı titremesi; neden: UI geri bildirimi oyunun içinden gelir; iş: düşük (1 dosya + 1 çağrı değişimi).
+12. **Boss 2. fazında kalp atışı** — Boss öfkelenince ambiyansın altına yavaş, yükselen bir kalp atışı katmanı girsin ve boss ölene kadar devam etsin; neden: 2. fazın baskısı sürekli duyulur, oyuncu "yarısı geçti ama tehlikeli" bilgisini korur; iş: düşük (`boss_phase2_1` içindeki kalp atışı döngüye alınabilir).
+13. **Ölüm sessizliği** — Oyuncu ölürken tüm sesler 0.3 sn'de kesilsin, sadece ambiyans kısık devam etsin; neden: ölüm anı gürültüyle değil sessizlikle vurur; iş: düşük (`Sfx.Duck(0.05, 0.3)` + ambiyans).
+14. **Silah fırlatma ıslığı** — Fırlatılan taş/parça havadayken hafif dönen bir ıslık çalsın, çarptığında `hit_melee_1`; neden: fırlatma nişanı kulakla takip edilir; iş: düşük (1 dosya + `Throw` çağrısı).
+15. **Oda türüne göre kapı sesi** — Savaş kapısı tok taş, sunak kapısı yumuşak çan, bedel kapısı paslı gıcırtı, boss kapısı derin gong; neden: kapı ikonlarıyla birlikte oda türü hem görülür hem duyulur; iş: orta (4 dosya + `GateController.Open` çağrısı).
