@@ -458,7 +458,7 @@ Görsel: 3 pedestal, üstünde `icons/pedestal/gift.png` (`gold`); seçim halesi
 | Döngü 3 | Boss 3. fazı + yeni biyom | 1 faz, 1 biyom |
 
 - Döngü 2, 12 dilimin hepsi oyulunca açılır (§7c). Yeni içerik önceki döngülerin havuzuna eklenir, onların yerine geçmez.
-- Yeni düşman türleri, elit sıfatları ve boss 3. fazının sayıları bu spec'te yok; Arda/Ordis onaylayınca ayrı madde olarak buraya eklenir (ör. düşman başına can/hız/hasar/özel yetenek, sıfat başına çarpan, faz 3 tetiği ve deseni). Biyom: mevcut 6 temaya (`rooms.ts` `FLOOR_THEMES`) 7. tema eklenir.
+- Sayılar onaylı (Ordis, 23:03): Döngü 2'de 3 yeni düşman türü + 2 yeni elit sıfatı, Döngü 3'te boss 3. fazı + 1 yeni biyom (mevcut 6 temaya, `rooms.ts` `FLOOR_THEMES`, 7. tema). Düşman başına can/hız/hasar/özel yetenek, sıfat çarpanları ve faz 3 deseni henüz yazılmadı; tasarım notu gelince ayrı madde olarak buraya eklenir.
 
 ### 8e. Kanlı dal (C-6)
 
@@ -478,7 +478,7 @@ Gösterge: oda temizlenince kapı yanında kırmızı `blood` #d92638 bir "kanl�
 | Tohum | Günün tarihinden türeyen sabit bir tohum (ör. YYYYMMDD); aynı tohumla herkes aynı haritayı, aynı başlangıç çekilişini ve aynı ödülleri oynar | Günde 1 tohum |
 | Sunucu | Yok; tohum cihazda gösterilir ve elle de girilebilir (özel tohumla serbest oyun) | — |
 | Hedef | Kendi en iyi katını kırmak; cihazda "en iyi: K4" gibi küçük bir satır | 1 rekor |
-| Kayıt | Günlük tohumda Kor Kırığı kazanımı normal kuralla aynı mı, yoksa kapalı mı: Arda/Ordis karar vermeli (öneri: normal, kırıklar hesaba yazılır; rekor ayrı tutulur) | — |
+| Kayıt — **karara bağlandı (Ordis, 23:03):** Kor Kırığı normal kuralla kazanılır; rekor ayrı tutulur ve yalnız o günün tohumu için geçerlidir | 1 rekor / gün |
 
 Görsel: Ana Menü / run başlangıcında küçük tohum satırı (`muted` #a79a9d, `bronzeLight` kopyala düğmesi); tarih gün değişince tohum otomatik yenilenir. Ses yok.
 
