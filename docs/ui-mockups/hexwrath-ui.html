@@ -193,6 +193,75 @@ h2,h3,p{margin:0}
 .re-toggle{position:absolute;top:clamp(8px,.9vw,14px);right:clamp(10px,1.1vw,18px);display:flex;gap:4px;padding:3px;border-radius:99px;border:1px solid rgba(164,124,83,.35);background:rgba(11,9,14,.72);z-index:3}
 .re-toggle button{border:0;background:transparent;color:#a79a9d;border-radius:99px;padding:.35em .85em;font-size:clamp(7px,.66vw,11px);letter-spacing:.14em;font-weight:700}
 .re-toggle button.on{background:rgba(58,42,20,.85);color:#ffd97d;box-shadow:inset 0 0 0 1px rgba(255,217,125,.3)}
+/* Başlangıç */
+.start{position:relative;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(6px,.9vw,14px);overflow:hidden;border-radius:14px;background:radial-gradient(ellipse at 50% 118%,rgba(255,127,63,.30),transparent 56%),radial-gradient(ellipse at 50% 46%,#2c2024 0%,#171117 48%,#0a080c 88%);border:1px solid rgba(164,124,83,.35);box-shadow:inset 0 0 90px #050406}
+.st-bands:before,.st-bands:after{content:"";position:absolute;left:0;right:0;height:clamp(4px,.5vw,8px);background:linear-gradient(90deg,transparent,#a47c53 18%,#d8b184 50%,#a47c53 82%,transparent);opacity:.55}
+.st-bands:before{top:0}.st-bands:after{bottom:0}
+.st-wheel{position:absolute;top:50%;left:50%;width:clamp(300px,42vw,680px);aspect-ratio:1;transform:translate(-50%,-56%);opacity:.22;pointer-events:none}
+.st-wheel svg{width:100%;height:100%}
+.st-ember{position:absolute;left:50%;bottom:-6%;width:clamp(260px,36vw,580px);height:clamp(110px,15vw,240px);transform:translateX(-50%);background:radial-gradient(ellipse at 50% 100%,rgba(255,127,63,.42),rgba(255,179,110,.12) 46%,transparent 72%);pointer-events:none}
+.st-top{position:absolute;top:clamp(8px,.9vw,16px);left:0;right:0;text-align:center;font-size:clamp(7px,.66vw,11px);letter-spacing:.34em;color:#d8b184;font-weight:700;text-transform:uppercase}
+.st-orn{display:flex;align-items:center;gap:12px;color:#d8b184;font-size:clamp(9px,.85vw,14px);letter-spacing:.4em}
+.st-orn:before,.st-orn:after{content:"";width:clamp(46px,7vw,120px);height:1px;background:linear-gradient(90deg,transparent,#d8b184)}
+.st-orn:after{transform:scaleX(-1)}
+.st-title{position:relative;font-size:clamp(40px,6.8vw,112px);letter-spacing:.2em;padding-left:.2em;font-weight:700;line-height:1;color:#ffd97d;text-shadow:0 0 44px rgba(255,217,125,.42),0 0 90px rgba(255,127,63,.25),0 6px 0 rgba(5,4,6,.7)}
+.st-rule{display:flex;align-items:center;gap:12px;width:min(52%,560px);color:#d8b184;font-size:clamp(8px,.8vw,13px)}
+.st-rule:before,.st-rule:after{content:"";flex:1;height:1px;background:linear-gradient(90deg,transparent,rgba(216,177,132,.8))}
+.st-rule:after{transform:scaleX(-1)}
+.st-sub{font-size:clamp(9px,1vw,16px);letter-spacing:.32em;color:#f0e9dd;text-transform:uppercase;text-align:center}
+.st-actions{position:relative;display:flex;flex-direction:column;align-items:center;gap:clamp(6px,.8vw,12px);margin-top:clamp(6px,1.2vw,20px)}
+.st-btn{min-width:clamp(170px,18vw,300px);padding:clamp(9px,1.05vw,17px) clamp(18px,2.4vw,40px);border-radius:12px;font-size:clamp(10px,1.05vw,17px);letter-spacing:.24em;font-weight:700;text-transform:uppercase;border:1px solid rgba(164,124,83,.6);background:rgba(20,16,24,.86);color:#f0e9dd;transition:transform .15s,border-color .15s,box-shadow .15s}
+.st-btn:hover{transform:translateY(-2px);border-color:rgba(216,177,132,.85)}
+.st-btn.primary{border-color:rgba(255,217,125,.88);background:linear-gradient(180deg,#3a2a14,#141018);color:#ffd97d;box-shadow:0 0 26px rgba(255,217,125,.2),inset 0 1px 0 rgba(255,217,125,.25)}
+.st-save{display:flex;align-items:center;gap:8px;font-size:clamp(7px,.7vw,11px);letter-spacing:.16em;color:#a79a9d;text-transform:uppercase}
+.st-save i{width:.6em;height:.6em;border-radius:50%;background:#ffd97d;box-shadow:0 0 8px #ffd97d;font-style:normal}
+.st-save b{color:#d8b184;font-weight:700}
+.st-corner{position:absolute;right:clamp(10px,1.2vw,20px);bottom:clamp(9px,1vw,18px);display:flex;align-items:center;gap:clamp(6px,.8vw,12px);font-size:clamp(7px,.68vw,11px);letter-spacing:.14em;color:#a79a9d}
+.st-corner .ver{padding:.3em .7em;border-radius:99px;border:1px solid rgba(164,124,83,.35);background:rgba(11,9,14,.7)}
+.st-toggle{display:inline-flex;align-items:center;gap:6px;padding:.35em .8em;border-radius:99px;border:1px solid rgba(164,124,83,.45);background:rgba(11,9,14,.72);color:#f0e9dd;font-size:inherit;letter-spacing:inherit}
+.st-toggle i{width:1.7em;height:.9em;border-radius:99px;background:#3a2a14;border:1px solid rgba(216,177,132,.5);position:relative;font-style:normal;display:inline-block}
+.st-toggle i:after{content:"";position:absolute;top:50%;left:1.5px;width:.7em;height:.7em;border-radius:50%;transform:translateY(-50%);background:#ffd97d;box-shadow:0 0 8px #ffd97d}
+.st-toggle.off{color:#a79a9d}
+.st-toggle.off i{background:#141018}
+.st-toggle.off i:after{left:auto;right:1.5px;background:#a79a9d;box-shadow:none}
+/* Duraklat */
+.pause{position:relative;height:100%;overflow:hidden;border-radius:14px;display:flex;align-items:center;justify-content:center}
+.pause-arena{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 62%,rgba(70,45,35,.34),transparent 60%),radial-gradient(ellipse at 50% 44%,#2c2024 0%,#171117 46%,#0a080c 86%)}
+.pause-arena:before,.pause-arena:after{content:"";position:absolute;bottom:14%;width:5%;height:44%;background:linear-gradient(90deg,#0b090e,#1b1520 45%,#141018);border:1px solid rgba(164,124,83,.18);border-radius:4px 4px 0 0;box-shadow:0 0 24px #000}
+.pause-arena:before{left:14%}.pause-arena:after{right:14%}
+.pause-dim{position:absolute;inset:0;background:rgba(5,4,6,.74)}
+.pause-dim:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(164,124,83,.035) 0 1px,transparent 1px 46px)}
+.pause-panel{position:relative;width:min(66%,760px);max-height:94%;overflow:hidden;border-radius:16px;border:1px solid rgba(164,124,83,.55);background:linear-gradient(180deg,rgba(27,21,32,.97),rgba(20,16,24,.98));box-shadow:0 26px 60px rgba(5,4,6,.75),inset 0 0 0 1px rgba(11,9,14,.9),inset 0 1px 0 rgba(216,177,132,.12);padding:clamp(12px,1.5vw,26px) clamp(14px,1.8vw,30px);display:flex;flex-direction:column;align-items:center;gap:clamp(7px,.9vw,15px)}
+.pause-panel:before,.pause-panel:after{content:"";position:absolute;left:10%;right:10%;height:2px;background:linear-gradient(90deg,transparent,#a47c53 20%,#d8b184 50%,#a47c53 80%,transparent);opacity:.7}
+.pause-panel:before{top:0}.pause-panel:after{bottom:0}
+.pz-title{font-size:clamp(20px,2.5vw,40px);letter-spacing:.22em;padding-left:.22em;font-weight:700;color:#ffd97d;text-shadow:0 0 26px rgba(255,217,125,.32);line-height:1.05;text-align:center}
+.pz-rule{display:flex;align-items:center;gap:12px;width:min(60%,440px);color:#d8b184;font-size:clamp(8px,.78vw,12px)}
+.pz-rule:before,.pz-rule:after{content:"";flex:1;height:1px;background:linear-gradient(90deg,transparent,rgba(216,177,132,.8))}
+.pz-rule:after{transform:scaleX(-1)}
+.pz-btns{display:flex;flex-direction:column;align-items:stretch;gap:clamp(5px,.65vw,10px);width:100%;max-width:clamp(240px,36vw,520px)}
+.pz-btn{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:clamp(8px,.95vw,15px) clamp(12px,1.5vw,22px);border-radius:11px;font-size:clamp(9px,.92vw,15px);letter-spacing:.18em;font-weight:700;text-transform:uppercase;border:1px solid rgba(164,124,83,.55);background:rgba(20,16,24,.86);color:#f0e9dd;transition:transform .15s,border-color .15s,box-shadow .15s}
+.pz-btn:hover{transform:translateY(-2px);border-color:rgba(216,177,132,.85)}
+.pz-btn.primary{border-color:rgba(255,217,125,.88);background:linear-gradient(180deg,#3a2a14,#141018);color:#ffd97d;box-shadow:0 0 22px rgba(255,217,125,.18),inset 0 1px 0 rgba(255,217,125,.25);justify-content:center}
+.pz-btn kbd{font:inherit;font-size:.72em;letter-spacing:.12em;padding:.2em .55em;border-radius:6px;border:1px solid rgba(216,177,132,.45);color:#d8b184;background:rgba(11,9,14,.6)}
+.pz-btn.danger{color:#ffad6a;border-color:rgba(255,127,63,.45)}
+.pz-btn.danger:hover{border-color:#ff7f3f}
+.pz-note{font-size:clamp(7px,.66vw,11px);letter-spacing:.08em;color:#a79a9d;text-align:center;margin-top:-2px}
+.pz-note b{color:#d8b184;font-weight:400}
+.pz-sound{width:100%;max-width:clamp(240px,36vw,520px);border-top:1px solid rgba(164,124,83,.25);padding-top:clamp(6px,.8vw,13px);display:flex;flex-direction:column;gap:clamp(5px,.6vw,10px)}
+.pz-srow{display:grid;grid-template-columns:5.6em 1fr 2.6em;align-items:center;gap:clamp(6px,.8vw,12px);font-size:clamp(7px,.7vw,11px);letter-spacing:.16em;color:#d8b184;font-weight:700}
+.pz-srow output{color:#f0e9dd;text-align:right;font-weight:700;letter-spacing:.04em}
+.pz-slider{position:relative;height:clamp(10px,1vw,16px);border-radius:99px;background:#141018;border:1px solid rgba(164,124,83,.4);box-shadow:inset 0 1px 4px #050406;cursor:pointer;touch-action:none}
+.pz-slider i{position:absolute;left:0;top:0;bottom:0;border-radius:99px;background:linear-gradient(90deg,#a47c53,#ffd97d);box-shadow:0 0 12px rgba(255,217,125,.35)}
+.pz-slider b{position:absolute;top:50%;width:clamp(14px,1.3vw,20px);aspect-ratio:1;border-radius:50%;transform:translate(-50%,-50%);background:radial-gradient(circle at 36% 30%,#ffd97d,#a47c53);border:1px solid #ffd97d;box-shadow:0 2px 6px #050406,0 0 10px rgba(255,217,125,.4)}
+.pz-sfoot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:2px}
+.pz-mute{display:inline-flex;align-items:center;gap:6px;padding:.35em .8em;border-radius:99px;border:1px solid rgba(164,124,83,.45);background:rgba(11,9,14,.72);color:#f0e9dd;font-size:clamp(7px,.68vw,11px);letter-spacing:.14em;font-weight:700}
+.pz-mute i{width:1.7em;height:.9em;border-radius:99px;background:#3a2a14;border:1px solid rgba(216,177,132,.5);position:relative;font-style:normal;display:inline-block}
+.pz-mute i:after{content:"";position:absolute;top:50%;left:1.5px;width:.7em;height:.7em;border-radius:50%;transform:translateY(-50%);background:#ffd97d;box-shadow:0 0 8px #ffd97d}
+.pz-mute.off{color:#a79a9d}
+.pz-mute.off i{background:#141018}
+.pz-mute.off i:after{left:auto;right:1.5px;background:#a79a9d;box-shadow:none}
+.pz-hint{font-size:clamp(7px,.66vw,11px);letter-spacing:.14em;color:rgba(167,154,157,.9)}
+.pause.silent .pz-slider i{background:linear-gradient(90deg,#1b1520,#4f485c);box-shadow:none}
 @media (max-height:520px) and (min-aspect-ratio:4/3){
   .brand{font-size:13px}
   .tabs button{font-size:8px;padding:.35em .7em}
@@ -252,6 +321,31 @@ h2,h3,p{margin:0}
   .re-toggle button{font-size:6px;padding:.25em .55em}
   .re-sigil{width:220px}
 }
+@media (max-height:520px) and (min-aspect-ratio:4/3){
+  .start{gap:4px;border-radius:9px}
+  .st-title{font-size:40px}
+  .st-orn{font-size:7px}.st-orn:before,.st-orn:after{width:36px}
+  .st-rule{font-size:7px;width:min(50%,360px)}
+  .st-sub{font-size:8px}
+  .st-actions{gap:4px;margin-top:4px}
+  .st-btn{min-width:130px;padding:6px 16px;font-size:8.5px;border-radius:7px}
+  .st-save{font-size:6px}
+  .st-corner{right:8px;bottom:6px;gap:5px;font-size:6px}
+  .st-top{font-size:6px;top:5px}
+  .st-wheel{width:250px}
+  .pause-panel{width:min(74%,420px);padding:7px 10px;gap:4px;border-radius:10px}
+  .pz-title{font-size:17px}
+  .pz-rule{font-size:6.5px;width:min(60%,260px)}
+  .pz-btns{gap:3px;max-width:clamp(170px,30vw,300px)}
+  .pz-btn{padding:5px 9px;font-size:7px;border-radius:6px}
+  .pz-btn kbd{font-size:.7em;padding:.1em .4em}
+  .pz-note{font-size:5.8px}
+  .pz-sound{max-width:clamp(170px,30vw,300px);padding-top:4px;gap:3px}
+  .pz-srow{grid-template-columns:4.2em 1fr 2.2em;font-size:5.8px;gap:5px}
+  .pz-slider{height:7px}.pz-slider b{width:10px}
+  .pz-mute{font-size:5.8px;padding:.2em .5em}
+  .pz-hint{font-size:5.8px}
+}
 @media (max-aspect-ratio:4/3){
   html,body{overflow:auto;align-items:flex-start}
   .stage{width:100vw;aspect-ratio:auto;height:auto;min-height:100vh}
@@ -277,6 +371,8 @@ h2,h3,p{margin:0}
         <button class="tab" data-view="craftView">Büyü Çemberi</button>
         <button class="tab" data-view="altarView">Sunak</button>
         <button class="tab" data-view="runendView">Run Sonu</button>
+        <button class="tab" data-view="startView">Başlangıç</button>
+        <button class="tab" data-view="pauseView">Duraklat</button>
       </nav>
     </header>
 
@@ -411,6 +507,48 @@ h2,h3,p{margin:0}
           <button class="re-btn" id="reSecondary">DİRİL</button>
         </div>
         <div class="re-hint" id="reHint"></div>
+      </div>
+    </section>
+
+    <!-- 05 · BAŞLANGIÇ -->
+    <section class="view" id="startView">
+      <div class="start" id="start">
+        <div class="st-bands"></div>
+        <div class="st-wheel" aria-hidden="true"><svg viewBox="0 0 320 320"><g fill="none" stroke="#d8b184" stroke-width="1.6"><circle cx="160" cy="160" r="142"/><circle cx="160" cy="160" r="96" stroke-opacity=".55"/><circle cx="160" cy="160" r="44" stroke-opacity=".7"/><path d="M160 128 L192 160 L160 192 L128 160 Z"/><path d="M160 18 V58 M160 262 V302 M18 160 H58 M262 160 H302 M60 60 L86 86 M234 234 L260 260 M260 60 L234 86 M86 234 L60 260"/><g fill="#0b090e"><circle cx="160.0" cy="41.0" r="11" stroke="#d8b184"/><circle cx="219.5" cy="56.9" r="11" stroke="#d8b184"/><circle cx="263.1" cy="100.5" r="11" stroke="#d8b184"/><circle cx="279.0" cy="160.0" r="11" stroke="#d8b184"/><circle cx="263.1" cy="219.5" r="11" stroke="#d8b184"/><circle cx="219.5" cy="263.1" r="11" stroke="#d8b184"/><circle cx="160.0" cy="279.0" r="11" stroke="#d8b184"/><circle cx="100.5" cy="263.1" r="11" stroke="#d8b184"/><circle cx="56.9" cy="219.5" r="11" stroke="#d8b184"/><circle cx="41.0" cy="160.0" r="11" stroke="#d8b184"/><circle cx="56.9" cy="100.5" r="11" stroke="#d8b184"/><circle cx="100.5" cy="56.9" r="11" stroke="#d8b184"/></g></g></svg></div>
+        <div class="st-ember"></div>
+        <div class="st-orn">◆</div>
+        <div class="st-title">HEXWRATH</div>
+        <div class="st-rule">◆</div>
+        <div class="st-sub">Öz · Form · Mühür</div>
+        <div class="st-actions">
+          <button class="st-btn primary" id="stPlay">OYNA</button>
+          <button class="st-btn" id="stContinue">DEVAM ET</button>
+          <div class="st-save" id="stSave"><i></i>KAYIT · <b>KAT 3 · ODA 2 · DÖNGÜ 1</b></div>
+        </div>
+        <div class="st-corner"><span class="ver">v0.1</span><button class="st-toggle" id="stSound" aria-pressed="true">SES: AÇIK<i></i></button></div>
+      </div>
+    </section>
+
+    <!-- 06 · DURAKLAT -->
+    <section class="view" id="pauseView">
+      <div class="pause" id="pause">
+        <div class="pause-arena"><div class="arena-lines"></div></div>
+        <div class="pause-dim"></div>
+        <div class="pause-panel" role="dialog" aria-label="Duraklatıldı">
+          <div class="pz-title">DURAKLATILDI</div>
+          <div class="pz-rule">◆</div>
+          <div class="pz-btns">
+            <button class="pz-btn primary" id="pzResume">DEVAM ET</button>
+            <button class="pz-btn" id="pzCraft"><span>BÜYÜ ÇEMBERİ</span><kbd>C</kbd></button>
+            <button class="pz-btn danger" id="pzMenu"><span>ANA MENÜYE DÖN</span></button>
+            <div class="pz-note">Kayıt otomatik · <b>mevcut run korunur</b></div>
+          </div>
+          <div class="pz-sound">
+            <div class="pz-srow"><span>EFEKT</span><div class="pz-slider" data-key="fx" role="slider" aria-label="Efekt sesi" aria-valuemin="0" aria-valuemax="100" aria-valuenow="80"><i></i><b></b></div><output>%80</output></div>
+            <div class="pz-srow"><span>AMBİYANS</span><div class="pz-slider" data-key="amb" role="slider" aria-label="Ambiyans sesi" aria-valuemin="0" aria-valuemax="100" aria-valuenow="60"><i></i><b></b></div><output>%60</output></div>
+            <div class="pz-sfoot"><button class="pz-mute" id="pzMute" aria-pressed="false">SESSİZ<i></i></button><span class="pz-hint">ESC: devam et</span></div>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -551,6 +689,18 @@ function renderRunEnd(){
 $$('.re-toggle button').forEach(b=>b.onclick=()=>{endKind=b.dataset.end;renderRunEnd()});
 $('#rePrimary').onclick=()=>toast('Yeni run başlar · Mockup');
 $('#reSecondary').onclick=()=>toast(endKind==='victory'?'Döngüye devam · Mockup':'Diril · Mockup');
+// Başlangıç & Duraklat
+let soundOn=true;
+$('#stSound').onclick=()=>{soundOn=!soundOn;$('#stSound').classList.toggle('off',!soundOn);$('#stSound').setAttribute('aria-pressed',soundOn);$('#stSound').innerHTML=(soundOn?'SES: AÇIK':'SES: KAPALI')+'<i></i>'};
+$('#stPlay').onclick=()=>toast('Yeni run başlar · Mockup');
+$('#stContinue').onclick=()=>toast('Kayıttan devam: Kat 3 · Oda 2 · Döngü 1');
+function setSlider(el,v){v=Math.max(0,Math.min(100,Math.round(v)));el.dataset.value=v;el.setAttribute('aria-valuenow',v);el.querySelector('i').style.width=v+'%';el.querySelector('b').style.left=v+'%';el.parentElement.querySelector('output').textContent='%'+v}
+$$('.pz-slider').forEach(el=>{setSlider(el,el.dataset.key==='fx'?80:60);const from=e=>{const r=el.getBoundingClientRect();setSlider(el,(e.clientX-r.left)/r.width*100)};el.addEventListener('pointerdown',e=>{el.setPointerCapture(e.pointerId);from(e);el._drag=true});el.addEventListener('pointermove',e=>{if(el._drag)from(e)});el.addEventListener('pointerup',()=>el._drag=false);el.addEventListener('pointercancel',()=>el._drag=false);el.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();setSlider(el,(+el.dataset.value)+(e.key==='ArrowRight'?5:-5))}})});
+let silent=false;
+$('#pzMute').onclick=()=>{silent=!silent;$('#pzMute').classList.toggle('off',silent);$('#pzMute').setAttribute('aria-pressed',silent);$('#pause').classList.toggle('silent',silent);$('#pzMute').innerHTML=(silent?'SESSİZ: AÇIK':'SESSİZ')+'<i></i>'};
+$('#pzResume').onclick=()=>toast('Savaşa dönülür · Mockup');
+$('#pzCraft').onclick=()=>toast('Büyü Çemberi açılır · Mockup');
+$('#pzMenu').onclick=()=>toast('Ana menüye dönülür · run korunur');
 $$('.tab').forEach(t=>t.onclick=()=>{
   $$('.tab').forEach(x=>x.classList.toggle('on',x===t));
   $$('.view,#hudView').forEach(v=>v.classList.toggle('on',v.id===t.dataset.view));
