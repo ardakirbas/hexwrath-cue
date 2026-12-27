@@ -359,6 +359,110 @@ h2,h3,p{margin:0}
   .tabs{margin-left:0;overflow-x:auto}
   .card{min-height:240px}
 }
+/* Çember (hub) */
+.hub{display:grid;grid-template-columns:38% 1fr;gap:14px;height:100%;min-width:0}
+.hub-left{padding:12px 14px;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;overflow:hidden;min-width:0}
+.hub-left .eyebrow{position:absolute;top:11px;left:14px}
+.hubwheel{position:relative;flex:0 0 auto;width:min(100%,clamp(200px,31vw,470px));aspect-ratio:1}
+.hubwheel svg{width:100%;height:100%;overflow:visible}
+.hw-slice{cursor:pointer}
+.hw-lbl{font-family:"Trebuchet MS",sans-serif;font-size:9.4px;font-weight:700;text-anchor:middle;dominant-baseline:middle;pointer-events:none}
+.hw-pip{font-family:"Trebuchet MS",sans-serif;font-size:7.4px;font-weight:700;text-anchor:middle;dominant-baseline:middle;pointer-events:none}
+.hw-center{font-family:"Trebuchet MS",sans-serif;text-anchor:middle;fill:var(--gold);font-weight:700}
+.hub-legend{display:flex;flex-wrap:wrap;justify-content:center;gap:5px 12px;margin-top:8px;font-size:clamp(7px,.62vw,10px);color:var(--muted);letter-spacing:.05em}
+.hub-legend i{display:inline-block;width:.65em;height:.65em;border-radius:2px;margin-right:4px;vertical-align:middle}
+.hub-note{margin-top:6px;text-align:center;font-size:clamp(8px,.74vw,12px);color:#f0e9dd;min-height:2.4em;letter-spacing:.03em;max-width:92%}
+.hub-note b{color:var(--gold)}
+.hub-right{display:flex;flex-direction:column;gap:10px;min-height:0;min-width:0;overflow-y:auto;scrollbar-width:none}
+.hub-right::-webkit-scrollbar{display:none}
+.hp-panel{padding:11px 14px 12px;display:flex;flex-direction:column;gap:7px;min-width:0}
+.hp-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;min-width:0}
+.hp-title{display:flex;flex-direction:column;gap:2px;min-width:0}
+.hp-title h3{font-size:clamp(13px,1.35vw,20px);letter-spacing:.14em;color:#fff;font-weight:700;line-height:1.1;white-space:nowrap}
+.hp-title h3 b{color:var(--ec,#ffd97d)}
+.hp-sub{font-size:clamp(7px,.68vw,11px);color:#a79a9d;letter-spacing:.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.krik{flex:0 0 auto;display:flex;align-items:center;gap:9px;padding:6px 12px;border-radius:11px;border:1px solid rgba(255,217,125,.42);background:linear-gradient(180deg,rgba(58,42,20,.6),rgba(20,16,24,.85));box-shadow:0 0 18px rgba(255,217,125,.1)}
+.krik span{font-size:clamp(7px,.64vw,10px);letter-spacing:.18em;color:#d8b184;font-weight:700}
+.krik strong{font-size:clamp(14px,1.5vw,22px);color:#ffd97d;letter-spacing:.04em;font-weight:700;line-height:1}
+.krik strong i{font-style:normal;font-size:.62em;margin-right:.25em;vertical-align:.1em}
+.carve{display:flex;flex-direction:column;gap:6px}
+.crow{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:10px;padding:7px 10px;border-radius:10px;border:1px solid rgba(196,154,104,.28);background:rgba(11,9,14,.55);min-width:0}
+.crow.done{border-color:rgba(255,217,125,.38);background:linear-gradient(180deg,rgba(58,42,20,.42),rgba(11,9,14,.6))}
+.crow.locked{opacity:.7}
+.cnum{width:clamp(22px,2vw,30px);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;font-size:clamp(8px,.8vw,13px);font-weight:700;color:#d8b184;border:1px solid rgba(216,177,132,.5);background:rgba(20,16,24,.8);flex:0 0 auto}
+.crow.done .cnum{color:#0b090e;background:var(--ec,#ffd97d);border-color:var(--ec,#ffd97d)}
+.cinfo{min-width:0;display:flex;flex-direction:column;gap:1px}
+.cinfo strong{font-size:clamp(8px,.8vw,13px);color:#fff;letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cinfo small{font-size:clamp(7px,.68vw,11px);color:#a79a9d;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cost{font-size:clamp(8px,.76vw,12px);color:#d8b184;font-weight:700;letter-spacing:.06em;white-space:nowrap}
+.cost i{font-style:normal;color:#ffd97d;margin-right:.25em}
+.cost.no{color:#a79a9d}
+.obtn{flex:0 0 auto;white-space:nowrap;border-radius:9px;border:1px solid rgba(255,217,125,.8);background:linear-gradient(180deg,#3a2a14,#141018);color:#ffd97d;font-weight:700;font-size:clamp(8px,.76vw,12px);letter-spacing:.14em;padding:.5em .95em;white-space:nowrap;box-shadow:0 0 14px rgba(255,217,125,.14);text-transform:uppercase}
+.obtn.done{border-color:rgba(216,177,132,.45);background:rgba(20,16,24,.6);color:#d8b184;box-shadow:none}
+.obtn.no{border-color:rgba(79,72,92,.9);background:rgba(20,16,24,.6);color:#a79a9d;box-shadow:none}
+.raf{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
+.rtile{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 4px 7px;border-radius:11px;border:1px solid rgba(196,154,104,.28);background:rgba(11,9,14,.55);min-width:0;text-align:center}
+.rtile.open{border-color:rgba(255,217,125,.6);background:linear-gradient(180deg,rgba(58,42,20,.55),rgba(11,9,14,.6));box-shadow:0 0 16px rgba(255,217,125,.1)}
+.rtile.avail{cursor:pointer;border-color:rgba(216,177,132,.6)}
+.rtile .wi{display:block;width:clamp(38px,4vw,62px);aspect-ratio:1;background:var(--wc,#4f485c) !important;-webkit-mask-image:var(--wm);mask-image:var(--wm);-webkit-mask-position:center;mask-position:center;-webkit-mask-size:contain;mask-size:contain;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat}
+.rtile span{font-size:clamp(7px,.66vw,10.5px);color:#f0e9dd;letter-spacing:.03em;white-space:nowrap}
+.rtile.lock span{color:#a79a9d}
+.rprice{display:inline-flex;align-items:center;gap:3px;font-size:clamp(7px,.68vw,11px);font-weight:700;letter-spacing:.08em;color:#ffd97d}
+.rprice.no{color:#a79a9d}
+.rprice.open{color:#d8b184}
+/* Craft · sağ el silah kuşanmış */
+.pv-toggle{position:static;flex:0 0 auto;display:flex;align-items:center;gap:3px;padding:2px;border-radius:99px;border:1px solid rgba(164,124,83,.4);background:rgba(11,9,14,.75)}
+.pv-toggle span{font-size:clamp(6px,.58vw,9px);letter-spacing:.16em;color:#d8b184;font-weight:700;padding:0 .35em 0 .6em}
+.pv-toggle button{border:0;background:transparent;color:#a79a9d;border-radius:99px;padding:.22em .7em;font-size:clamp(7px,.64vw,10px);letter-spacing:.12em;font-weight:700;white-space:nowrap}
+.pv-toggle button.on{background:rgba(58,42,20,.9);color:#ffd97d;box-shadow:inset 0 0 0 1px rgba(255,217,125,.35)}
+.handbar{position:relative;padding-top:8px}
+.handbar .pv-toggle{align-self:flex-start}
+.handbar.armed{align-items:stretch}
+.hand[hidden]{display:none}
+.wcard{flex:1.55;min-width:0;border:1px solid rgba(255,217,125,.55);border-radius:10px;background:linear-gradient(180deg,rgba(58,42,20,.42),rgba(16,12,18,.75));padding:6px 9px;display:flex;flex-direction:column;gap:5px;text-align:left;box-shadow:0 0 16px rgba(255,180,90,.1)}
+.wcard[hidden]{display:none}
+.whead{display:flex;align-items:center;gap:9px;min-width:0}
+.wcard{align-self:flex-start}
+.wicon{display:block;flex:0 0 auto;width:clamp(34px,3.4vw,54px);aspect-ratio:1;background:#d8b184 !important;-webkit-mask:center/contain no-repeat url("icons/weapons/weapon_korPala.png");mask:center/contain no-repeat url("icons/weapons/weapon_korPala.png")}
+.wname{flex:1;min-width:0}
+.wname span{display:block;font-size:clamp(7px,.62vw,10px);letter-spacing:.16em;color:var(--bronze2)}
+.wname strong{display:block;margin-top:1px;font-size:clamp(9px,.9vw,14px);color:#ffd97d;letter-spacing:.04em;white-space:nowrap}
+.wname small{display:block;font-size:clamp(7px,.66vw,10.5px);color:#f0e9dd;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.drop{flex:0 0 auto;border:1px solid rgba(255,127,63,.5);background:rgba(12,9,14,.8);border-radius:8px;padding:.45em .85em;font-size:clamp(7px,.68vw,10.5px);letter-spacing:.14em;font-weight:700;color:#ffad6a;white-space:nowrap}
+.wlayers{display:flex;flex-direction:column;gap:3px;border-top:1px solid rgba(196,154,104,.28);padding-top:5px;min-width:0}
+.wlayer{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;font-size:clamp(7px,.66vw,10.5px);letter-spacing:.02em}
+.wlayer span{color:#f0e9dd;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.wlayer span i{font-style:normal;color:#d8b184;letter-spacing:.06em}
+.wlayer em{flex:0 0 auto;font-style:normal;font-size:.94em;letter-spacing:.06em;color:#a79a9d;border:1px solid rgba(79,72,92,.9);background:rgba(20,16,24,.7);border-radius:99px;padding:.14em .6em;white-space:nowrap}
+@media (max-height:520px) and (min-aspect-ratio:4/3){
+  .hub{gap:7px;grid-template-columns:36% 1fr}
+  .hub-left{padding:6px 7px}.hub-left .eyebrow{font-size:6.5px;top:6px;left:8px}
+  .hubwheel{width:min(100%,158px)}
+  .hub-legend{font-size:6px;gap:2px 6px;margin-top:3px}
+  .hub-note{font-size:7px;margin-top:2px;min-height:2.6em}
+  .hub-right{gap:5px}
+  .hp-panel{padding:5px 7px;gap:4px;border-radius:9px}
+  .hp-title h3{font-size:11px;letter-spacing:.08em}.hp-sub{font-size:6px}
+  .krik{padding:3px 7px;border-radius:7px;gap:5px}.krik span{font-size:5.8px;letter-spacing:.1em}.krik strong{font-size:11px}
+  .carve{gap:3px}
+  .crow{gap:5px;padding:2px 5px;border-radius:6px}
+  .cinfo small{display:none}
+  .rtile{padding:3px 2px 2px}.rtile .wi{width:26px}
+  .hp-panel>.hp-head .hp-sub{display:none}
+  .hp-panel{padding:4px 7px;gap:3px}
+  .crow .cinfo strong{line-height:1.15}
+  .cnum{width:15px;font-size:6.5px}.cinfo strong{font-size:6.8px}.cinfo small{font-size:5.8px}
+  .cost{font-size:6.5px}.obtn{font-size:6.2px;padding:.3em .55em;border-radius:5px}
+  .raf{gap:4px}.rtile{padding:4px 2px 3px;border-radius:7px;gap:1px}
+  .rtile .wi{width:30px}.rtile span{font-size:5.6px}.rprice{font-size:5.8px}
+  .handbar{padding:4px 5px;padding-top:4px}
+  .pv-toggle{padding:1px}.pv-toggle span{display:none}
+  .pv-toggle button{font-size:6px;padding:.22em .5em}
+  .wcard{padding:3px 6px;border-radius:7px;gap:3px}
+  .wicon{width:24px}.wname span{font-size:6px}.wname strong{font-size:8px}.wname small{font-size:6px}
+  .drop{font-size:6px;padding:.3em .55em;border-radius:5px}
+  .wlayers{gap:1px;padding-top:3px}.wlayer{font-size:5.8px;gap:5px}.wlayer em{padding:.08em .45em}
+}
 </style>
 </head>
 <body>
@@ -373,6 +477,7 @@ h2,h3,p{margin:0}
         <button class="tab" data-view="runendView">Run Sonu</button>
         <button class="tab" data-view="startView">Başlangıç</button>
         <button class="tab" data-view="pauseView">Duraklat</button>
+        <button class="tab" data-view="hubView">Çember</button>
       </nav>
     </header>
 
@@ -428,9 +533,18 @@ h2,h3,p{margin:0}
           </div>
         </div>
         <div class="craft-right">
-          <div class="panel handbar">
+          <div class="panel handbar" id="handbar">
+            <div class="pv-toggle armtoggle" role="group" aria-label="Sağ el ne taşır"><span>SAĞ EL</span><button class="on" data-arm="spell">BÜYÜ</button><button data-arm="weapon">SİLAH</button></div>
             <button class="hand on" id="handLeft" data-hand="left"><span>SOL EL</span><strong id="leftName"></strong><small id="leftMeta"></small></button>
             <button class="hand" id="handRight" data-hand="right"><span>SAĞ EL</span><strong id="rightName"></strong><small id="rightMeta"></small></button>
+            <div class="wcard" id="weaponCard" hidden>
+              <div class="whead">
+                <span class="wicon" id="wIcon" aria-hidden="true"></span>
+                <div class="wname"><span id="wSub">SAĞ EL · KUŞANILMIŞ</span><strong id="wName">Kör Pala</strong><small id="wMeta"></small></div>
+                <button class="drop" id="dropWeapon">BIRAK</button>
+              </div>
+              <div class="wlayers" id="wLayers"></div>
+            </div>
           </div>
           <div class="panel craft-controls">
             <div class="picker">
@@ -552,6 +666,44 @@ h2,h3,p{margin:0}
       </div>
     </section>
 
+    <!-- 07 · ÇEMBER (HUB) -->
+    <section class="view" id="hubView">
+      <div class="hub">
+        <div class="panel hub-left">
+          <div class="eyebrow">DAİREYİ SEN ÇİZ · 12 DİLİM</div>
+          <div class="hubwheel"><svg id="hubWheel" viewBox="0 0 320 320" role="img" aria-label="12 dilimli taş çember"></svg></div>
+          <div class="hub-legend">
+            <span><i style="background:var(--gold)"></i>Seçili dilim</span>
+            <span><i style="background:#a65eff"></i>Oyulmuş · öz rengi</span>
+            <span><i style="background:#4f485c"></i>Kilitli taş</span>
+          </div>
+          <div class="hub-note" id="hubNote"></div>
+        </div>
+        <div class="hub-right">
+          <div class="panel hp-panel" id="slicePanel">
+            <div class="hp-head">
+              <div class="hp-title"><h3 id="sliceTitle"></h3><div class="hp-sub" id="sliceSub"></div></div>
+              <div class="krik"><span>KOR KIRIĞI</span><strong><i>◆</i><b id="krikN">9</b></strong></div>
+            </div>
+            <div class="carve" id="carveRows"></div>
+          </div>
+          <div class="panel hp-panel">
+            <div class="hp-head">
+              <div class="hp-title"><h3>ELDİVEN OCAĞI</h3><div class="hp-sub">Silahın büyüyle bağı · 4 katman sırayla açılır · toplam 28 kırık</div></div>
+              <span class="tag" id="ocakTag"></span>
+            </div>
+            <div class="carve" id="ocakRows"></div>
+          </div>
+          <div class="panel hp-panel">
+            <div class="hp-head">
+              <div class="hp-title"><h3>SİLAH RAFI</h3><div class="hp-sub">7 silah · Kör Pala baştan açık; diğerleri kırıkla ya da run içinde bulunur</div></div>
+              <span class="tag" id="rackTag"></span>
+            </div>
+            <div class="raf" id="rack"></div>
+          </div>
+        </div>
+      </div>
+    </section>
     <div class="toast" id="toast"></div>
   </div>
 </main>
@@ -583,7 +735,7 @@ const EXCEPTIONS=[
  ['stone','water','Deprem Akıntısı'],['lightning','bone','Ruh Şoku'],['wind','acid','Zehir Fırtınası']
 ];
 const unlocked=new Set(['fire','frost','void']);
-const state={hand:'right',left:{essence:'frost',form:'thinSpear',seal:'gravityPull'},right:{essence:'fire',form:'heavyOrb',seal:'heavyMass'}};
+const state={hand:'right',armed:false,left:{essence:'frost',form:'thinSpear',seal:'gravityPull'},right:{essence:'fire',form:'heavyOrb',seal:'heavyMass'}};
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const essence=id=>ESSENCES.find(e=>e.id===id), form=id=>FORMS.find(f=>f.id===id), seal=id=>SEALS.find(s=>s.id===id);
 const index=id=>ESSENCES.findIndex(e=>e.id===id);
@@ -630,7 +782,12 @@ function drawWheel(){
 function describe(h){return `${essence(h.essence).name} · ${form(h.form).short} · ${seal(h.seal).name}`}
 function renderCraft(){
   drawWheel();
+  const armed=!!state.armed;
+  if(armed)state.hand='left';
   const active=state[state.hand], other=state[state.hand==='left'?'right':'left'];
+  $('#weaponCard').hidden=!armed;$('#handRight').hidden=armed;$('#handbar').classList.toggle('armed',armed);
+  $$('.armtoggle button').forEach(b=>b.classList.toggle('on',(b.dataset.arm==='weapon')===armed));
+  if(armed)renderWeaponCard();
   const exc=exception(active.essence,other.essence), adj=neighbor(active.essence,other.essence), same=active.essence===other.essence;
   const status=$('#statusLine');
   status.className='status-line '+(exc?'exc':adj||same?'good':'bad');
@@ -666,7 +823,7 @@ function selectEssence(id){
   if(id===other.essence||neighbor(id,other.essence)||exception(id,other.essence)){active.essence=id;renderCraft()}
   else{renderCraft();const status=$('#statusLine');status.className='status-line bad';status.textContent=`✕ ${essence(id).name}, ${essence(other.essence).name} ile yalnızca istisna çiftiyse eşleşir.`}
 }
-$$('.hand').forEach(b=>b.onclick=()=>{state.hand=b.dataset.hand;renderCraft()});
+$$('.hand').forEach(b=>b.onclick=()=>{if(state.armed&&b.dataset.hand==='right'){toast('Sağ elde Kör Pala kuşanmış · bırakmak için BIRAK');return}state.hand=b.dataset.hand;renderCraft()});
 $('#closeCraft').onclick=()=>toast('Mockup: büyü çemberi kapanır, savaşa dönülür');
 const RUNEND={
   defeat:{title:'ÖLDÜN',eyebrow:'RUN SONU · KÜLLÜ KATEDRAL',sub:'Kat 3 · Oda 2 — Savaş odasında düştün',
@@ -706,11 +863,143 @@ $$('.tab').forEach(t=>t.onclick=()=>{
   $$('.view,#hudView').forEach(v=>v.classList.toggle('on',v.id===t.dataset.view));
   if(t.dataset.view==='craftView')renderCraft();
   if(t.dataset.view==='runendView')renderRunEnd();
+  if(t.dataset.view==='hubView')renderHub();
   history.replaceState(null,'','#'+t.dataset.view.replace('View',''));
 });
 $$('.card').forEach(c=>c.onclick=()=>{$$('.card').forEach(x=>x.classList.remove('sel'));c.classList.add('sel');toast('Seçim: '+c.querySelector('h3').textContent+' · Onayla')});
 $('#rejectBtn').onclick=()=>toast('Ödül reddedildi · Sunak kapanır');
 document.addEventListener('keydown',e=>{if(e.key==='Escape')toast('Mockup: panel kapanır')});
+// Çember (hub) — Daireyi Sen Çiz + Eldiven Ocağı + Silah Rafı
+const HUB_RULES={
+ light:'Kör edilen düşman 1,5 sn sana saldırmaz',fire:'Seni de yakar; hasarı ×2',stone:'Sarsılan düşmanın zırhı da kırılır',
+ lightning:'Atladığı her düşman için +%10 hasar',wind:'İttiğin düşman duvara çarpınca hasar alır',water:'Islak zemin kalıcı olur, buzla donar',
+ blood:'Kanatılan düşmandan can çalarsın',acid:'Zırh eritmesi kalıcı olur, düşmana yayılır',bone:'Kanayan düşman ölünce kemik saçar',
+ void:'Zırhı tamamen yok sayar',frost:'Donan düşman kırılınca çevresine buz saçar',time:'Hazırlığı uzayan düşmanın vuruşu %25 zayıflar'
+};
+const HUB=ESSENCES.map(e=>({id:e.id,name:e.name,color:e.color,carved:0}));
+HUB.find(s=>s.id==='fire').carved=2;HUB.find(s=>s.id==='frost').carved=1;
+let krik=9, hubSel='fire';
+const OCAK=[
+ {n:'Aşılama',c:3,d:'Sol el özü silahın vuruşuna işler (12 öz)'},
+ {n:'Mühür Taşıma',c:5,d:'Sol el mührü ağır vuruşa biner (6 mühür)'},
+ {n:'Öz Yükü',c:8,d:'Vuruşlar sol el büyüsünü şarj eder (3 yük)'},
+ {n:'Fırlatma',c:12,d:'Silah çark olup uçar, ele döner (1,5 sn)'}
+];
+const ocakOpen=[true,true,false,false];
+const RACK=[
+ {id:'korPala',name:'Kör Pala',cost:0},{id:'pala',name:'Paslı Pala',cost:4},{id:'spear',name:'Kırık Mızrak',cost:5},
+ {id:'battleaxe',name:'Savaş Baltası',cost:6},{id:'flail',name:'Zincirli Topuz',cost:7},{id:'sickle',name:'Kemik Orak',cost:8},{id:'hammer',name:'Taş Çekiç',cost:10}
+];
+const rackOpen=new Set(['korPala']);
+function hubLock(x,y,col,sc){sc=sc||.25;const g=svg('g',{transform:`translate(${x-64*sc},${y-64*sc}) scale(${sc})`});
+  g.appendChild(svg('path',{d:'M38 60 V42 C38 26 50 14 64 14 C78 14 90 26 90 42 V60',fill:'none',stroke:col,'stroke-width':8}));
+  g.appendChild(svg('rect',{x:22,y:58,width:84,height:58,rx:10,fill:col}));
+  g.appendChild(svg('circle',{cx:64,cy:82,r:9,fill:'#0b090e'}));g.appendChild(svg('path',{d:'M64 88 V100',stroke:'#0b090e','stroke-width':7}));return g}
+function drawHubWheel(){
+  const svgEl=$('#hubWheel');svgEl.innerHTML='';const c=160,r0=70,r1=128,rm=99;
+  svgEl.appendChild(svg('circle',{cx:c,cy:c,r:140,fill:'none',stroke:'rgba(216,177,132,.17)','stroke-width':1}));
+  svgEl.appendChild(svg('circle',{cx:c,cy:c,r:r0-3,fill:'rgba(8,6,11,.55)',stroke:'rgba(216,177,132,.22)','stroke-width':1.2}));
+  const P=(r,a)=>[c+Math.cos(a)*r,c+Math.sin(a)*r];
+  HUB.forEach((s,i)=>{
+    const a0=i/12*Math.PI*2-Math.PI/2+.03,a1=(i+1)/12*Math.PI*2-Math.PI/2-.03,am=(a0+a1)/2;
+    const [x0,y0]=P(r1,a0),[x1,y1]=P(r1,a1),[x2,y2]=P(r0,a1),[x3,y3]=P(r0,a0);
+    const open=s.carved>0,sel=s.id===hubSel;
+    const g=svg('g',{class:'hw-slice',role:'button',tabindex:'0','aria-label':s.name+(open?' dilimi, '+s.carved+'/3 oyma':' dilimi, kilitli taş')});
+    const d=`M${x0.toFixed(1)} ${y0.toFixed(1)} A${r1} ${r1} 0 0 1 ${x1.toFixed(1)} ${y1.toFixed(1)} L${x2.toFixed(1)} ${y2.toFixed(1)} A${r0} ${r0} 0 0 0 ${x3.toFixed(1)} ${y3.toFixed(1)} Z`;
+    const path=svg('path',{d,fill:open?s.color:'#0b090e','fill-opacity':open?(sel?.92:.3):1,stroke:open?s.color:(sel?'rgba(216,177,132,.7)':'rgba(216,177,132,.2)'),'stroke-width':sel?2.2:1.1});
+    if(open)path.style.filter=`drop-shadow(0 0 ${sel?7:3}px ${s.color})`;
+    g.appendChild(path);
+    const [lx,ly]=P(rm,am);
+    if(open){
+      const t=svg('text',{class:'hw-lbl',x:lx,y:ly-(s.carved?1.5:0),fill:sel?'#0b090e':'#f0e9dd'});t.textContent=s.name.length>7?s.name.slice(0,6)+'.':s.name;g.appendChild(t);
+      for(let k=0;k<3;k++){
+        const [px,py]=P(r0+10,am);
+        const off=(k-1)*7,dx=-Math.sin(am)*off,dy=Math.cos(am)*off;
+        const filled=k<s.carved;
+        g.appendChild(svg('circle',{cx:px+dx,cy:py+dy,r:2.3,fill:filled?(sel?'#0b090e':'#ffd97d'):'none',stroke:sel?'#0b090e':'#4f485c','stroke-width':filled?0:1}));
+      }
+    } else {
+      g.appendChild(hubLock(lx,ly,sel?'#d8b184':'#4f485c',.25));
+    }
+    g.addEventListener('click',()=>{hubSel=s.id;renderHub()});
+    g.addEventListener('keydown',ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();hubSel=s.id;renderHub()}});
+    svgEl.appendChild(g);
+  });
+  const tot=HUB.reduce((a,s)=>a+s.carved,0);
+  const cen=svg('g',{class:'hw-center'});
+  const t1=svg('text',{x:c,y:c-6,'font-size':8.6,'letter-spacing':'1.6'});t1.textContent='DAİREYİ SEN ÇİZ';
+  const t2=svg('text',{x:c,y:c+9,'font-size':7,fill:'#a79a9d','letter-spacing':'1',class:''});t2.textContent=`${tot} / 36 OYMA`;
+  const t3=svg('text',{x:c,y:c+21,'font-size':6.2,fill:'#d8b184','letter-spacing':'.8'});t3.textContent='12 DİLİM · DÖNGÜ 1';
+  cen.append(t1,t2,t3);svgEl.appendChild(cen);
+}
+function renderHub(){
+  drawHubWheel();
+  const s=HUB.find(x=>x.id===hubSel),e=essence(s.id);
+  $('#krikN').textContent=krik;
+  const sp=$('#slicePanel');sp.style.setProperty('--ec',s.color);
+  $('#sliceTitle').innerHTML=`${s.name.toUpperCase()} DİLİMİ`;
+  $('#sliceTitle').style.color=s.color;
+  const subs=['Kilitli taş · oyma 1 ile açılır','Havuzda yeni seçenek açık','Başlangıç havuzuna sabit — run\'a bu özle açabilirsin','Kural değişti: '+HUB_RULES[s.id]];
+  $('#sliceSub').textContent=`Oyma ${s.carved}/3 · ${subs[s.carved]}`;
+  const DEFS=[
+    {t:'Havuza yeni seçenek',d:`${s.name} özüne ait bir form ya da eser havuza girer.`,c:2},
+    {t:'Başlangıç havuzuna sabit',d:`${s.name} başlangıç havuzuna sabitlenir; run\'a bu özle açmayı seçersin.`,c:4},
+    {t:'Kuralı değiştir',d:`${s.name}: ${HUB_RULES[s.id]}.`,c:7}
+  ];
+  const rows=$('#carveRows');rows.innerHTML='';
+  DEFS.forEach((o,i)=>{
+    const k=i+1,done=s.carved>=k,can=!done&&s.carved===i&&krik>=o.c;
+    const r=document.createElement('div');r.className='crow'+(done?' done':'');
+    r.innerHTML=`<span class="cnum">${done?'✦':k}</span><div class="cinfo"><strong>${o.t}</strong><small>${o.d} · Uyandırır: ${s.name} düşmanı ya da elit sıfatı havuza girer.</small></div><span class="cost${done||can?'':' no'}"><i>◆</i>${o.c} kırık</span>`;
+    const b=document.createElement('button');b.className='obtn'+(done?' done':can?'':' no');
+    b.textContent=done?'OYULDU':s.carved===i?'OY':'KİLİTLİ';
+    if(can)b.onclick=()=>{krik-=o.c;s.carved=k;renderHub();toast(`${s.name} dilimi · oyma ${k} açıldı`)};else b.disabled=true;
+    r.appendChild(b);rows.appendChild(r);
+  });
+  // Eldiven Ocağı
+  const oc=$('#ocakRows');oc.innerHTML='';
+  const nextIdx=ocakOpen.indexOf(false);
+  OCAK.forEach((o,i)=>{
+    const open=ocakOpen[i],can=!open&&i===nextIdx&&krik>=o.c;
+    const r=document.createElement('div');r.className='crow'+(open?' done':'');
+    r.innerHTML=`<span class="cnum">${open?'✦':i+1}</span><div class="cinfo"><strong>${o.n}</strong><small>${o.d}</small></div><span class="cost${open||can?'':' no'}"><i>◆</i>${o.c} kırık</span>`;
+    const b=document.createElement('button');b.className='obtn'+(open?' done':can?'':' no');
+    b.textContent=open?'AÇIK':i===nextIdx?'OY':'KİLİTLİ';
+    if(can)b.onclick=()=>{krik-=o.c;ocakOpen[i]=true;renderHub();toast(`${o.n} açıldı · Eldiven Ocağı`)};else b.disabled=true;
+    r.appendChild(b);oc.appendChild(r);
+  });
+  $('#ocakTag').innerHTML=`<i class="dot" style="color:${ocakOpen.filter(Boolean).length===4?'#ffd97d':'#d8b184'}"></i>${ocakOpen.filter(Boolean).length} / 4 AÇIK`;
+  // Silah Rafı
+  const rk=$('#rack');rk.innerHTML='';
+  RACK.forEach(w=>{
+    const open=rackOpen.has(w.id),can=!open&&krik>=w.cost;
+    const t=document.createElement(open||!can?'div':'button');t.className='rtile '+(open?'open':can?'avail lock':'lock');
+    t.style.setProperty('--wm',`url("icons/weapons/weapon_${w.id}.png")`);
+    t.innerHTML=`<span class="wi" style="--wc:${open?'#ffd97d':can?'#d8b184':'#4f485c'}"></span><span>${w.name}</span><span class="rprice ${open?'open':can?'':'no'}">${open?'AÇIK':'◆ '+w.cost}</span>`;
+    if(can)t.onclick=()=>{krik-=w.cost;rackOpen.add(w.id);renderHub();toast(`${w.name} açıldı · Silah Rafı`)};
+    rk.appendChild(t);
+  });
+  $('#rackTag').innerHTML=`<i class="dot" style="color:#ffd97d"></i>${rackOpen.size} / 7 AÇIK`;
+  $('#hubNote').innerHTML=s.carved===0?`<b>${s.name}</b> dilimi kilitli taş; ilk oyma <b>2 kırık</b>.`:(s.carved===3?`<b>${s.name}</b> dilimi tam oyuldu; kuralı değişti.`:`<b>${s.name}</b> dilimi öz rengiyle yanıyor · ${s.carved}/3 oyma.`);
+}
+// Craft · silah kuşanmış hâl
+const ASILAMA={light:'Kör eder · isabet −%40, 1,5 sn',fire:'Yakar · 6 hasar/sn, 3 sn',stone:'Sarsar · 0,5 sn',lightning:'Şimşek · hasarın %40\'ı atlar',wind:'Geri iter · domino başlatır',water:'Islatır · 1 sn',blood:'Can çalar · %15',acid:'Zırhı eritir · −%25',bone:'Kanatır · 4 hasar/sn',void:'Zırhı deler · %50',frost:'Yavaşlatır · %30',time:'Hazırlık uzar · %25'};
+function renderWeaponCard(){
+  const L=state.left,en=essence(L.essence).name;
+  const rows=[
+    {n:'Öz Aşılama',open:true,t:`${en} · ${ASILAMA[L.essence]}`},
+    {n:'Mühür Taşıma',open:false,t:''},
+    {n:'Öz Yükü',open:false,t:''},
+    {n:'Fırlatma',open:false,t:''}
+  ];
+  $('#wLayers').innerHTML=rows.map(r=>r.open?`<div class="wlayer"><span><i>${r.n.toUpperCase()}</i> ${r.t}</span></div>`:`<div class="wlayer lk"><span><i>${r.n.toUpperCase()}</i> kilitli — Eldiven Ocağı</span></div>`).join('');
+  $('#wIcon').style.background='#d8b184';
+  $('#wName').textContent='Kör Pala';
+  $('#wMeta').textContent='Ham pala · 3\'lü seri · taban hasar 10';
+  $('#wSub').textContent='SAĞ EL · KUŞANILMIŞ';
+}
+$('#dropWeapon').onclick=()=>{state.armed=false;renderCraft();toast('Kör Pala bırakıldı · sağ el büyüsüne dönüldü')};
+$$('.armtoggle button').forEach(b=>b.onclick=()=>{state.armed=b.dataset.arm==='weapon';if(state.armed)state.hand='left';renderCraft();});
 $('#hudView').classList.add('on');
 const initial=(location.hash||'').replace('#','');
 if(initial){const tab=$$('.tab').find(t=>t.dataset.view===initial+'View');if(tab)tab.click()}
