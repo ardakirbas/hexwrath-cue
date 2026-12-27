@@ -16,6 +16,7 @@ Sekme: üst çubukta en sağda "ÇEMBER" (`data-view="hubView"`, hash `#hub`). �
 - **Oyulmuş dilim (1+ oyma):** öz rengi `palette.essences[id]` dolgu (opaklık %30, seçiliyken %92) + aynı renk kenar + glow; öz adı `#f0e9dd`, seçiliyken `#0b090e`. Dilim içi kenarda 3 küçük oyma noktası (r 2.3): oyulmuş olan `#ffd97d` dolu, boş olan `#4f485c` halka.
 - **Seçili dilim:** kenar 2.2 px + dış glow; merkez taşta "DAİREYİ SEN ÇİZ", "N / 36 OYMA" (`#a79a9d`), "12 DİLİM · DÖNGÜ 1" (`#d8b184`).
 - Altında lejant (seçili `#ffd97d` · oyulmuş öz rengi · kilitli `#4f485c`) ve tek satır durum notu (ör. "**Ateş** dilimi öz rengiyle yanıyor · 2/3 oyma.").
+- **Canlı dilim (spec §9d):** 3/3 oyması tamamlanan dilim merkez taşta küçük bir alev yakar — `#ffb36e` gövde, öz renginde çekirdek ve hale (SVG birim 18 px yükseklik; 1600×900'da ~27 px, 844×390'da ~9 px). Birden çok tam dilimde en fazla 3 alev yan yana (16 birim aralık); merkez taşın iç halkası `#ffb36e` (tam dilim varken) ya da `#ffd97d` + glow (12/12) olur. Merkez yazıları: "DAİREYİ SEN ÇİZ" → 12/12'de "DÖNGÜ 2 AÇILDI", alt satır "N / 36 OYMA · K ALEV", en alt "12 DİLİM · DÖNGÜ 1" → "ALTIN ÇEMBER". Lejantta dördüncü madde: "Canlı dilim (3/3)" `#ffb36e`.
 - Dokunma: her dilim ayrı buton (30°'lik yay); 844×390'da dilim genişliği ~40 px, parmak için yeterli.
 ## 3. Sağ sütun — 1. panel: seçili dilim ve 3 oyma
 | Öğe | 1600×900 | 1280×800 | 844×390 |
@@ -76,4 +77,4 @@ Kart içeriği (Kör Pala örneği): ikon · "SAĞ EL · KUŞANILMIŞ" · **Kör
 - Sağ sütun 844×390'da tek ekrana sığıyor (scroll yok); yazı büyütülürse `.hub-right` dikey kaydırma ile aynı düzeni korur.
 - 1600×900 ve 1280×800'de taşma yok.
 ## 8. Referans dosyalar
-`preview-cember.png` (Çember, 1600×900) ve `preview-craft-silah.png` (craft · Kör Pala kuşanmış, 1600×900). Renkler `palette.json`; ikonlar `icons/weapons/weapon_*.png` (7) ve `icons/map/mark_lock.png`. Mockup'taki örnek durum: Kor Kırığı 9, Ateş dilimi 2/3, Buz dilimi 1/3, Eldiven Ocağı 2/4 açık (Aşılama, Mühür Taşıma), Silah Rafı 1/7 açık.
+`preview-cember.png` (Çember, 1600×900; Ateş 2/3, Buz 1/3), `preview-cember-canli.png` (Ateş 3/3 — merkezde alev), `preview-cember-dongu2.png` (12/12 — altın çember, Döngü 2) ve `preview-craft-silah.png` (craft · Kör Pala kuşanmış, 1600×900). Renkler `palette.json`; ikonlar `icons/weapons/weapon_*.png` (7) ve `icons/map/mark_lock.png`. Mockup'taki örnek durum: Kor Kırığı 9, Ateş dilimi 2/3, Buz dilimi 1/3, Eldiven Ocağı 2/4 açık (Aşılama, Mühür Taşıma), Silah Rafı 1/7 açık.

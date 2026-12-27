@@ -675,6 +675,7 @@ h2,h3,p{margin:0}
           <div class="hub-legend">
             <span><i style="background:var(--gold)"></i>Seçili dilim</span>
             <span><i style="background:#a65eff"></i>Oyulmuş · öz rengi</span>
+            <span><i style="background:#ffb36e"></i>Canlı dilim (3/3)</span>
             <span><i style="background:#4f485c"></i>Kilitli taş</span>
           </div>
           <div class="hub-note" id="hubNote"></div>
@@ -926,10 +927,25 @@ function drawHubWheel(){
     svgEl.appendChild(g);
   });
   const tot=HUB.reduce((a,s)=>a+s.carved,0);
+  const full=HUB.filter(s=>s.carved>=3), allDone=full.length===12;
+  // canlı dilim: 3/3 oyması biten her öz için merkezde küçük alev (en fazla 3 alev yan yana)
+  if(full.length){
+    const ring=svg('circle',{cx:c,cy:c,r:r0-3,fill:'none',stroke:allDone?'#ffd97d':'#ffb36e','stroke-width':allDone?2:1.2,opacity:allDone?.95:.6});
+    if(allDone)ring.style.filter='drop-shadow(0 0 8px #ffd97d)';svgEl.appendChild(ring);
+    const shown=full.slice(0,3),n=shown.length;
+    shown.forEach((f,i)=>{
+      const fx=c+(i-(n-1)/2)*16,fy=c-25;
+      const fl=svg('g',{});
+      const halo=svg('circle',{cx:fx,cy:fy,r:9,fill:f.color,opacity:.28});halo.style.filter=`drop-shadow(0 0 6px ${f.color})`;
+      const body=svg('path',{d:`M${fx} ${fy-9} C${fx+6} ${fy-3} ${fx+6} ${fy+5} ${fx} ${fy+7} C${fx-6} ${fy+5} ${fx-6} ${fy-3} ${fx} ${fy-9} Z`,fill:'#ffb36e'});
+      const core=svg('path',{d:`M${fx} ${fy-2} C${fx+3} ${fy+1} ${fx+3} ${fy+5} ${fx} ${fy+6} C${fx-3} ${fy+5} ${fx-3} ${fy+1} ${fx} ${fy-2} Z`,fill:f.color});
+      fl.append(halo,body,core);svgEl.appendChild(fl);
+    });
+  }
   const cen=svg('g',{class:'hw-center'});
-  const t1=svg('text',{x:c,y:c-6,'font-size':8.6,'letter-spacing':'1.6'});t1.textContent='DAİREYİ SEN ÇİZ';
-  const t2=svg('text',{x:c,y:c+9,'font-size':7,fill:'#a79a9d','letter-spacing':'1',class:''});t2.textContent=`${tot} / 36 OYMA`;
-  const t3=svg('text',{x:c,y:c+21,'font-size':6.2,fill:'#d8b184','letter-spacing':'.8'});t3.textContent='12 DİLİM · DÖNGÜ 1';
+  const t1=svg('text',{x:c,y:c-3,'font-size':8.6,'letter-spacing':'1.6',fill:allDone?'#ffd97d':'#ffd97d'});t1.textContent=allDone?'DÖNGÜ 2 AÇILDI':'DAİREYİ SEN ÇİZ';
+  const t2=svg('text',{x:c,y:c+11,'font-size':7,fill:'#a79a9d','letter-spacing':'1'});t2.textContent=`${tot} / 36 OYMA · ${full.length} ALEV`;
+  const t3=svg('text',{x:c,y:c+23,'font-size':6.2,fill:'#d8b184','letter-spacing':'.8'});t3.textContent=allDone?'ALTIN ÇEMBER':'12 DİLİM · DÖNGÜ 1';
   cen.append(t1,t2,t3);svgEl.appendChild(cen);
 }
 function renderHub(){
@@ -980,7 +996,8 @@ function renderHub(){
     rk.appendChild(t);
   });
   $('#rackTag').innerHTML=`<i class="dot" style="color:#ffd97d"></i>${rackOpen.size} / 7 AÇIK`;
-  $('#hubNote').innerHTML=s.carved===0?`<b>${s.name}</b> dilimi kilitli taş; ilk oyma <b>2 kırık</b>.`:(s.carved===3?`<b>${s.name}</b> dilimi tam oyuldu; kuralı değişti.`:`<b>${s.name}</b> dilimi öz rengiyle yanıyor · ${s.carved}/3 oyma.`);
+  const fullN=HUB.filter(x=>x.carved>=3).length;
+  $('#hubNote').innerHTML=s.carved===0?`<b>${s.name}</b> dilimi kilitli taş; ilk oyma <b>2 kırık</b>.`:(s.carved===3?`<b>${s.name}</b> dilimi tam oyuldu · çemberin ortasında alevi yanıyor. ${fullN===12?'<b>Döngü 2 açıldı.</b>':''}`:`<b>${s.name}</b> dilimi öz rengiyle yanıyor · ${s.carved}/3 oyma.`);
 }
 // Craft · silah kuşanmış hâl
 const ASILAMA={light:'Kör eder · isabet −%40, 1,5 sn',fire:'Yakar · 6 hasar/sn, 3 sn',stone:'Sarsar · 0,5 sn',lightning:'Şimşek · hasarın %40\'ı atlar',wind:'Geri iter · domino başlatır',water:'Islatır · 1 sn',blood:'Can çalar · %15',acid:'Zırhı eritir · −%25',bone:'Kanatır · 4 hasar/sn',void:'Zırhı deler · %50',frost:'Yavaşlatır · %30',time:'Hazırlık uzar · %25'};

@@ -484,3 +484,58 @@ Görsel: Ana Menü / run başlangıcında küçük tohum satırı (`muted` #a79a
 ### 8g. Görsel ihtiyaçlar (§8 için)
 
 Hepsi mevcut ikonlarla prosedürel: pedestal (`gift.png`, `pact.png`, `refuse.png`), altın rün/kor kırığı sayaçları, "HASARSIZ +1" ve "DOMİNO ×N" aynı alt kenar etiket dili. Yeni ikon dosyası gerekmez. Döngü 2'nin yeni düşman/elitleri ve Döngü 3 biyomu onaylanınca ikonları ayrı iş.
+
+## 9. Gece fikirleri — seçilenler (Byte, 23:20 → Ordis seçimi, `brainstorm-overnight.md`)
+Kaynak: `docs/gameplay/brainstorm-overnight.md` (Byte seçimleri). Çifte Öz Patlaması (4) alınmadı: çift el füzyonu rafa kalktı, aynı hareketle geri gelmez. Aşağıdaki beş fikir mevcut sistemlerin üstüne oturur, yeni ekran gerektirmez.
+### 9a. Kırık İzi (risk–ödül)
+| Öğe | Kural | Sayı |
+|---|---|---|
+| Nereden | Run içinde elit düşman ölünce olduğu yerde parlayan bir Kor Kırığı bırakır | Elit başına 1 kırık |
+| Nasıl alınır | Mıknatıs yok: oyuncu yanına yürür; küçük bir yakınlık yarıçapına girince kendiliğinden toplanır | ~1,5 m yarıçap |
+| Görsel | Yerde avuç içi büyüklüğünde kor kırığı parçası, `gold` #ffd97d çekirdek + `ember` #ffb36e hale, 1 sn'lik yavaş nabız; 6 m içinde küçük `bronzeLight` ok ucu (yön) | — |
+| Ses | Toplanınca kısa cam-metal çınlaması (mevcut kor toplama sesi +1 perde); yaklaşınca hafif uğultu | — |
+| Sınır | Oda bitince toplanmamış kırık yok olur (kapıya kadar beklemez); boss odasında elit yoksa çıkmaz | — |
+| Run sonu | Toplanan kırıklar Kor Kırığı hesabına eklenir (§7b), ölümde yarısı kuralı aynı | +1 / elit |
+Neden: riski ödülle bağlar; "şimdi alayım mı, kaçayım mı" kararı doğurur, oyuncu sonraki oymaya somut hedef görür. İş: düşük-orta (tek pickup + sayaç).
+### 9b. Yeminli Oda (anlaşma izi kapılarda)
+| Öğe | Kural | Sayı |
+|---|---|---|
+| Tetik | Bedel odasında bir anlaşma kabul edilince (reddedince değil) | Anlaşma başına 1 kez |
+| Etki | O kattan çıkana kadar aynı katın tüm kapılarında ince bir anlaşma işareti yanar; kapı çerçevesi `pact.png` silueti + anlaşmaya özgü ton | Kat boyunca |
+| Ton | Taş Yemin `stone` #c48f5a · İki Yüzlü Mühür `void` #a65eff · Açgözlü Kor `exception` #ff7f3f; birden çoksa en son kabul edilen önde, diğerleri küçük nokta | — |
+| Sınır | Kat değişince (merdiven/boss sonrası) sıfırlanır; bedel odasının kendi kapısında yanmaz | — |
+Neden: seçiminin bedelini her kapıda hatırlarsın, anlaşmalar "dokunup unutulan" olmaktan çıkar. İş: düşük (kapı ikonuna tek tint).
+### 9c. Sıra Bozan Sunak (oda atlama bahsi)
+| Öğe | Kural | Sayı |
+|---|---|---|
+| Teklif | Sunak odasının 3 pedestalından biri "bu odayı savaşmadan geç: bir sonraki savaş odası elitli açılır" teklifidir | 3 pedestalda en çok 1 |
+| Seçilirse | Sunak odası savaşsız kapanır; sıradaki savaş odasındaki düşmanlardan biri elit doğar (§2 kuralları), ödülü de elit ödülü olur | 1 elit |
+| Reddedilirse | Diğer iki pedestal söner, oda normal Sunak gibi biter (mevcut "Reddet" kuralı) | — |
+| Sınır | Boss öncesi odada ve zaten elit içeren odada çıkmaz; her run'da en çok 1 kez teklif edilir | 1 / run |
+| Görsel | Pedestal üstünde mevcut `icons/map/mark_elite.png` (altın taç) `gold` #ffd97d; seçim halesi `gold`, metin "SIRA BOZAN SUNAK · savaşmadan geç, sonraki oda elitli" | — |
+Neden: oda akışında nefes ve bahis yaratır, haritayı okumayı ödüllendirir. İş: düşük-orta (mevcut elit bayrağını sonraki odaya taşı).
+### 9d. Çemberde Canlı Dilim (hub geri bildirimi)
+| Öğe | Kural | Sayı |
+|---|---|---|
+| 3/3 oyma | Bir dilimin üç oyması da tamamlanınca hub çemberinin ortasında o özün küçük alevi/parıltısı sürekli yanar; dilim tam öz rengiyle dolar | 1 alev / tam dilim |
+| Ara durum | 1–2 oymalı dilim öz rengiyle %30 yanar (§7c mockup'ı gibi); 3/3'te %92 + orta alev | — |
+| 12/12 | Tüm dilimler tamamlanınca çember tamamen altına döner (`gold` #ffd97d halka + merkezde "DÖNGÜ 2"), Döngü 2 kapısı açılır (§8d) | 12 dilim |
+| Görsel | Orta alev: `ember` #ffb36e çekirdek, öz rengi hale, 2 sn nabız; 844×390'da alev 18 px, 1600×900'da 40 px | — |
+Neden: ilerlemeyi tek bakışta görürsün, oyma harcamanın karşılığı görsel. İş: düşük (prosedürel halka parlaklığı). Mockup'ta gösterildi: `preview-cember.png` (Ateş 2/3, Buz 1/3) ve canlı dilim hâli `preview-cember-canli.png` (Ateş 3/3, merkezde alev).
+### 9e. Tek Vuruşluk Ölüm Anı (yakın dövüş hissi)
+| Öğe | Kural | Sayı |
+|---|---|---|
+| Tetik | Silahla yapılan son vuruş düşmanı öldürdüğünde | Her silah ölümünde |
+| Etki | 0,4 sn zaman yavaşlaması (0,25× hız), düşman geriye savrulur (ragdoll), toz yerine kor kıvılcımı saçar | 0,4 sn |
+| Sınır | Boss ölümünde normal ölüm anı geçerli; arka arkaya iki ölümde ikincide yavaşlama yok (en az 0,8 sn ara); parry yavaşlamasıyla üst üste binmez, uzun olan kalır | 0,8 sn ara |
+| Ses | Mevcut ağır vuruş sesi + düşük gövdeli kısa "tok" (perde düşman boyuna göre) | — |
+Neden: yakın dövüşün "hissini" en çok son vuruş belirler; mobilde çok ucuz. İş: düşük (parry'nin yavaşlamasını 0,4 sn'lik kısa bir ölüm anına kopyala).
+### 9f. Görsel ihtiyaçlar (§9 için)
+| Öğe | Nerede | Tür | Renk |
+|---|---|---|---|
+| Kırık İzi parçası + yön oku | Run içi, elit ölümü sonrası | Prosedürel (küçük kor kırığı; mevcut kor pickup'ı ölçeğiyle) | `gold` #ffd97d / `ember` #ffb36e |
+| Anlaşma işareti | Kat kapıları | Mevcut `icons/pedestal/pact.png` silueti, anlaşma tonu | `stone` / `void` / `exception` |
+| Sıra Bozan Sunak işareti | Sunak pedestalı | Mevcut `icons/map/mark_elite.png` | `gold` #ffd97d |
+| Canlı dilim alevi | Hub çemberi merkezi | Prosedürel alev + halka parlaklığı | öz rengi / `gold` #ffd97d |
+| Tek vuruş kıvılcımı | Düşman ölümü | Parse VFX (kor kıvılcımı sayfası) | `ember` / `gold` |
+Yeni ikon dosyası gerekmez.
