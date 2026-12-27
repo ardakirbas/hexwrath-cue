@@ -82,8 +82,16 @@ namespace Hexwrath.UI
         Text runEndPrimaryLabel;
         Text runEndSecondaryLabel;
         GameObject runEndSecondaryObj;
+        Text runEndTertiaryLabel;
+        GameObject runEndTertiaryObj;
+        Text runEndShards;
         Text runEndHint;
         int shownRunEndVersion = -1;
+        // Bağlamsal ipucu kutusu (§16): taş panel %92, altın kenar, mürekkep yazı
+        GameObject tipRoot;
+        Text tipText;
+        float tipTimer;
+        float tipLife;
 
         public static HudController Build(TouchControls controls, PlayerController player, PlayerCombat combat)
         {
@@ -166,6 +174,7 @@ namespace Hexwrath.UI
 
             BuildMinimap(root);
             BuildRunEnd(root);
+            BuildTip(root);
         }
 
         // ── Mini harita ─────────────────────────────────────────────────────────────
@@ -385,13 +394,16 @@ namespace Hexwrath.UI
             brokenText = UiFactory.MakeText("Text", brokenStone.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(150f, 30f), "DAİRE KIRIK", 15, UiTheme.OrangeSoft, TextAnchor.MiddleCenter, true);
             brokenPill = brokenPillBg.gameObject;
 
-            // Butonlar: ortada yan yana (mockup 230x48 @1600 → 300x64 @1920)
-            var primary = UiTheme.TopFrameAt(end, "PrimaryButton", -160f, 830f, 300f, 64f, UiTheme.ChipSelBg, UiTheme.A(UiTheme.Gold, 0.85f), true);
+            // §14b M1–M4: kırık satırı — istatistik paneli ile butonlar arasında, ortada (sayılar altın)
+            runEndShards = UiTheme.TopCenterText(end, "RunEndShards", 806f, 1500f, 30f, "", 20, UiTheme.Ink);
+
+            // Butonlar: ortada yan yana (mockup 230x48 @1600 → 270x64 @1920): YENİ RUN · DİRİL/DÖNGÜYE DEVAM · ÇEMBER
+            var primary = UiTheme.TopFrameAt(end, "PrimaryButton", -322f, 848f, 304f, 64f, UiTheme.ChipSelBg, UiTheme.A(UiTheme.Gold, 0.85f), true);
             var pTap = primary.parent.gameObject.AddComponent<TapButtonWidget>();
             pTap.onClick = () => { if (rooms != null) rooms.StartNewRun(); };
-            runEndPrimaryLabel = UiFactory.MakeText("Label", primary, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(290f, 56f), "YENİ RUN", 23, UiTheme.Gold, TextAnchor.MiddleCenter, true);
+            runEndPrimaryLabel = UiFactory.MakeText("Label", primary, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(292f, 56f), "YENİ RUN", 22, UiTheme.Gold, TextAnchor.MiddleCenter, true);
 
-            var secondary = UiTheme.TopFrameAt(end, "SecondaryButton", 160f, 830f, 300f, 64f, UiTheme.A(UiTheme.Panel, 0.9f), UiTheme.A(UiTheme.Bronze, 0.6f), true);
+            var secondary = UiTheme.TopFrameAt(end, "SecondaryButton", 0f, 848f, 304f, 64f, UiTheme.A(UiTheme.Panel, 0.9f), UiTheme.A(UiTheme.Bronze, 0.6f), true);
             var sTap = secondary.parent.gameObject.AddComponent<TapButtonWidget>();
             sTap.onClick = () =>
             {
@@ -399,10 +411,17 @@ namespace Hexwrath.UI
                 if (rooms.Victory) rooms.ContinueAfterVictory();
                 else rooms.ReviveRun();
             };
-            runEndSecondaryLabel = UiFactory.MakeText("Label", secondary, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(290f, 56f), "DİRİL", 21, UiTheme.Ink, TextAnchor.MiddleCenter, true);
+            runEndSecondaryLabel = UiFactory.MakeText("Label", secondary, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(292f, 56f), "DİRİL", 20, UiTheme.Ink, TextAnchor.MiddleCenter, true);
             runEndSecondaryObj = secondary.parent.gameObject;
 
-            runEndHint = UiTheme.TopCenterText(end, "RunEndHint", 912f, 1500f, 30f, "", 16, UiTheme.A(UiTheme.Muted, 0.85f));
+            // Üçüncül: ÇEMBER — bronz çerçeve, bronz açık yazı → ölümden hub'a (§11, §14)
+            var tertiary = UiTheme.TopFrameAt(end, "TertiaryButton", 322f, 848f, 304f, 64f, UiTheme.A(UiTheme.Panel, 0.9f), UiTheme.A(UiTheme.Bronze, 0.62f), true);
+            var tTap = tertiary.parent.gameObject.AddComponent<TapButtonWidget>();
+            tTap.onClick = () => { if (HubScreen.Instance != null) HubScreen.Instance.OpenHub(true); };
+            runEndTertiaryLabel = UiFactory.MakeText("Label", tertiary, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(292f, 56f), "ÇEMBER", 20, UiTheme.BronzeLight, TextAnchor.MiddleCenter, true);
+            runEndTertiaryObj = tertiary.parent.gameObject;
+
+            runEndHint = UiTheme.TopCenterText(end, "RunEndHint", 930f, 1500f, 30f, "", 16, UiTheme.A(UiTheme.Muted, 0.85f));
 
             RunEndRoot.SetActive(false);
         }
@@ -473,7 +492,49 @@ namespace Hexwrath.UI
             if (runEndPrimaryLabel != null) runEndPrimaryLabel.text = UiTheme.SpacedWide(s.Primary);
             if (runEndSecondaryLabel != null) runEndSecondaryLabel.text = UiTheme.SpacedWide(s.Secondary);
             if (runEndSecondaryObj != null) runEndSecondaryObj.SetActive(true);
+            if (runEndTertiaryLabel != null) runEndTertiaryLabel.text = UiTheme.SpacedWide("ÇEMBER");
+            if (runEndTertiaryObj != null) runEndTertiaryObj.SetActive(true);
+            if (runEndShards != null) runEndShards.text = s.ShardLine;
             if (runEndHint != null) runEndHint.text = s.Hint;
+            // T5: ilk ölüm ekranı → "Kırıklar seni güçlendirir" (2,5 sn)
+            if (!victory && Hexwrath.Core.Tips.First("ilkOlum")) ShowTip("Kırıklar seni güçlendirir", 2.5f, 960f, 972f);
+        }
+
+        // ── Bağlamsal ipucu kutusu (§16) ──────────────────────────────────────────
+        void BuildTip(Transform root)
+        {
+            var frame = UiTheme.TopCenterFrame(root, "TipBox", 0f, 620f, 42f, UiTheme.A(UiTheme.Panel, 0.92f), UiTheme.A(UiTheme.Gold, 0.85f), false);
+            tipText = UiFactory.MakeText("Text", frame, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(600f, 32f), "", 14, UiTheme.Ink, TextAnchor.MiddleCenter, true);
+            tipRoot = frame.parent.gameObject;
+            tipRoot.SetActive(false);
+        }
+
+        /// <summary>İpucu kutusu: ekranı kilitlemez, dokunmayı yutmaz; süre sonunda kendiliğinden söner.</summary>
+        public void ShowTip(string text, float duration, float cx = 960f, float topY = 40f)
+        {
+            if (tipRoot == null) return;
+            tipText.text = "<color=#ffd97d>◆</color>  " + text;
+            tipText.rectTransform.sizeDelta = new Vector2(1000f, 30f);
+            float w = Mathf.Clamp(tipText.preferredWidth + 60f, 260f, 1100f);
+            tipText.rectTransform.sizeDelta = new Vector2(w - 30f, 30f);
+            var outer = (RectTransform)tipRoot.transform;
+            outer.sizeDelta = new Vector2(w, 42f);
+            outer.anchoredPosition = new Vector2(cx - 960f, -topY);
+            tipLife = Mathf.Max(0.2f, duration);
+            tipTimer = tipLife;
+            tipRoot.SetActive(true);
+        }
+
+        public bool TipVisible => tipRoot != null && tipRoot.activeSelf && tipTimer > 0f;
+
+        void UpdateTip(float udt)
+        {
+            if (tipRoot == null || !tipRoot.activeSelf) return;
+            tipTimer -= udt;
+            if (tipTimer <= 0f) { tipRoot.SetActive(false); return; }
+            float elapsed = tipLife - tipTimer;
+            float a = Mathf.Clamp01(elapsed / 0.15f) * Mathf.Clamp01(tipTimer / 0.3f);
+            tipText.color = new Color(UiTheme.Ink.r, UiTheme.Ink.g, UiTheme.Ink.b, a);
         }
 
         public void SetStage(int floor, int room, int roomCount, string kindLabel)
@@ -541,6 +602,7 @@ namespace Hexwrath.UI
             float udt = Time.unscaledDeltaTime;
             UpdateBanner(udt);
             UpdateFloating(udt);
+            UpdateTip(udt);
             if (combat == null || controls == null) return;
 
             // HP

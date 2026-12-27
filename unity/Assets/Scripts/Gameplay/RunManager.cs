@@ -68,6 +68,13 @@ namespace Hexwrath.Gameplay
         public int FloorSeed { get; private set; }
         public int Kills { get; private set; }
         public int Embers { get; private set; }
+        /// <summary>Bu run'da öldürülen boss / elit sayısı (Kor Kırığı hesabı §7b).</summary>
+        public int BossKills { get; private set; }
+        public int ElitesKilled { get; private set; }
+        /// <summary>Bu run sonunda kazanılan / toplam Kor Kırığı (M1–M4 satırı).</summary>
+        public int RunShardsGained { get; private set; }
+        public int RunShardsTotal { get; private set; }
+        bool runAwarded;
         /// <summary>Katın dallanan oda haritası (başlangıç → savaş katmanları → boss).</summary>
         public FloorMap Map { get; private set; }
         public bool RoomCleared { get; private set; }
@@ -154,23 +161,49 @@ namespace Hexwrath.Gameplay
         {
             if (AutoAdvance) RunSaveSystem.Clear();
             RunMods.Reset();
+            var meta = MetaProgress.Data;
+            RunMods.WeaponLayers = meta.forgeLayers;   // Eldiven Ocağı: kalıcı açık katmanlar (Aşılama / Mühür Taşıma / Öz Yükü / Fırlatma)
             Boot?.Combat?.ResetRun();
             Floor = 1;
             Loop = 0;
             FloorSeed = UnityEngine.Random.Range(1, 999999);
             // Run başı çekilişi (§A): 2 farklı öz + 1 form + 0 mühür; tohumdan deterministik.
             var draw = RunDrawRoller.Roll(FloorSeed);
+            // Oyma 2: başlangıç havuzuna sabitlenen özler ilk öz olarak öne alınır (tohumla seçilir).
+            var fixedEss = MetaProgress.FixedStartEssences();
+            if (fixedEss.Count > 0)
+            {
+                var pick = fixedEss[(FloorSeed & 0x7fffffff) % fixedEss.Count];
+                if (draw.essenceA != pick)
+                {
+                    if (draw.essenceB == pick) { var t = draw.essenceA; draw.essenceA = draw.essenceB; draw.essenceB = t; }
+                    else
+                    {
+                        draw.essenceA = pick;
+                        draw.essenceB = (EssenceType)(((int)pick + 1 + (FloorSeed % (SpellData.EssenceCount - 1))) % SpellData.EssenceCount);
+                    }
+                }
+            }
             RunMods.ApplyDraw(draw);
             var combat = Boot != null ? Boot.Combat : null;
             if (combat != null)
             {
+                // Silah Rafı: açılan silahlar çantada; kuşanılan silah sağ elde (varsayılan ham Kör Pala).
                 combat.EquipStarterWeapon();
+                combat.SetRack(meta.unlockedWeapons);
+                var equipped = MetaProgress.EquippedWeapon;
+                if (equipped != WeaponId.KorPala && meta.unlockedWeapons.Contains((int)equipped)) combat.EquipWeapon(equipped, true);
                 combat.SetSpell(HandSide.Left, new CraftedSpell(draw.essenceA, draw.form, SpellSealType.None));
                 // Sağ el: ham Kör Pala. Yedek büyü = ikinci çekilen öz (silah bırakılırsa sağ ele döner).
                 combat.SetSpell(HandSide.Right, new CraftedSpell(draw.essenceB, draw.form, SpellSealType.None));
             }
             Kills = 0;
             Embers = 0;
+            BossKills = 0;
+            ElitesKilled = 0;
+            RunShardsGained = 0;
+            RunShardsTotal = 0;
+            runAwarded = false;
             RunMods.Embers = 0;
             RoomCleared = false;
             RunOver = false;
@@ -397,6 +430,8 @@ namespace Hexwrath.Gameplay
         {
             Kills++;
             if (enemy == null) return;
+            if (enemy.IsBoss) BossKills++;
+            else if (enemy.IsElite) ElitesKilled++;
             var combat = Boot != null ? Boot.Combat : null;
             if (!enemy.IsBoss)
             {
@@ -546,6 +581,15 @@ namespace Hexwrath.Gameplay
                 : "Kat " + Floor + " · Oda " + (Map != null ? Map.ClearedCount : 0) + "/" + Mathf.Max(1, RoomCount) + " — " + KindLabel(CurrentKind) + " odasında düştün";
             RunEndVersion++;
             waitingClear = false;
+            if (!runAwarded)
+            {
+                // §7b: Kor Kırığı kalıcı ilerlemeye yazılır (ölümde yarısı, zaferde tam); hub'da O1 yağmuru için bekler.
+                runAwarded = true;
+                var cmb = Boot != null ? Boot.Combat : null;
+                if (cmb != null) MetaProgress.Data.lastEssence = (int)cmb.LeftSpell.essence;
+                RunShardsGained = MetaProgress.AwardRun(victory, Floor, ElitesKilled, BossKills, Loop);
+                RunShardsTotal = MetaProgress.Data.shards;
+            }
             if (!victory && AutoAdvance) RunSaveSystem.Clear();
             Sfx.Play(victory ? SfxId.RoomClear : SfxId.PlayerDeath, 0.9f);
             if (Boot != null)
@@ -594,6 +638,43 @@ namespace Hexwrath.Gameplay
             public string Primary;
             public string Secondary;
             public string Hint;
+            /// <summary>§14b M1–M4: kırık satırı (zengin metin: sayılar altın, "ölümde yarısı" soluk).</summary>
+            public string ShardLine;
+        }
+
+        /// <summary>§14b M1–M4 kırık satırı: "K3 · +4 kırık (2 elit) · ölümde yarısı · toplam 9".</summary>
+        public string BuildShardLine(bool victory)
+        {
+            const string gold = "#ffd97d", muted = "#a79a9d";
+            int total = RunShardsTotal;
+            int gained = RunShardsGained;
+            if (gained <= 0) return "K" + Floor + " · kırık yok · toplam <color=" + gold + ">" + total + "</color>";
+            string reason;
+            if (victory) reason = "(tam)";
+            else
+            {
+                var parts = new List<string>();
+                if (BossKills > 0) parts.Add(BossKills + " boss");
+                if (ElitesKilled > 0) parts.Add(ElitesKilled + " elit");
+                reason = parts.Count == 0 ? "(kat ödülü)" : "(" + string.Join(" · ", parts) + ")";
+            }
+            string line = "K" + Floor + " · <color=" + gold + "><b>+" + gained + " kırık</b></color> " + reason;
+            if (!victory) line += " · <color=" + muted + ">ölümde yarısı</color>";
+            line += " · toplam <color=" + gold + ">" + total + "</color>";
+            return line;
+        }
+
+        /// <summary>Hub'dan menüye dönüş: eski run sonu ekranı arka planda kalmasın diye kapatılır.</summary>
+        public void ReturnToMenuClean()
+        {
+            RunOver = false;
+            Victory = false;
+            RunEndTitle = "";
+            RunEndSubtitle = "";
+            RunEndVersion++;
+            waitingClear = false;
+            clearTimer = 0f;
+            pedestalTimer = 0f;
         }
 
         public RunEndSummary GetRunEndSummary()
@@ -628,6 +709,7 @@ namespace Hexwrath.Gameplay
                 Primary = "YENİ RUN",
                 Secondary = v ? "DÖNGÜYE DEVAM" : "DİRİL",
                 Hint = v ? "R: yeni run · Boşluk: döngüye devam" : "R: yeni run · Boşluk: diril",
+                ShardLine = BuildShardLine(v),
             };
         }
 
@@ -644,6 +726,7 @@ namespace Hexwrath.Gameplay
         {
             if (!RunOver || Victory) return;
             RunOver = false;
+            runAwarded = false;
             RunEndTitle = "";
             RunEndSubtitle = "";
             RunEndVersion++;
@@ -686,6 +769,7 @@ namespace Hexwrath.Gameplay
         {
             if (!RunOver || !Victory) return;
             RunOver = false;
+            runAwarded = false;
             Victory = false;
             RunEndTitle = "";
             RunEndSubtitle = "";

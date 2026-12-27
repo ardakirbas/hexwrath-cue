@@ -94,6 +94,9 @@ namespace Hexwrath.Gameplay
                 case "weapon":
                     yield return WeaponShots();
                     break;
+                case "hub":
+                    yield return HubShots();
+                    break;
                 default:
                     yield return BasicShots();
                     break;
@@ -402,6 +405,89 @@ namespace Hexwrath.Gameplay
             Shot("weapon_6_infused_heavy.png");
             yield return new WaitForSecondsRealtime(0.5f);
             Debug.Log("[Hexwrath] AutoShot weapon done. equipped=" + boot.Combat.WeaponEquipped + " inf=" + boot.Combat.WeaponInfusion + " layers=" + RunMods.WeaponLayers);
+        }
+
+        /// <summary>Çember (hub) + Kor Kırığı akışı: ölüm → kırık satırı → ÇEMBER → O1 yağmur → O6/O5 → oyamalı örnek → satın alma damgası.</summary>
+        IEnumerator HubShots()
+        {
+            var hub = HubScreen.Instance;
+            if (hub == null) { Debug.Log("[Hexwrath] AutoShot hub: HubScreen yok"); yield break; }
+            // Temiz meta: ilk ölüm (K3'te ölüm → kat ödülü 6 → ölümde 3 kırık)
+            MetaProgress.ResetAll(true);
+            Tips.ResetAll();
+            PlayerPrefs.DeleteKey("hub_rack_first_open");
+            PlayerPrefs.Save();
+            boot.Rooms.ApplySave(new RunSaveData { floorIndex = 3, floorSeed = 12345, playerHealth = 100f, playerMaxHealth = 100f });
+            yield return null;
+            PrepareShowcase();
+            if (boot.Arena != null) boot.Arena.ApplyTheme(1);
+            boot.Rooms.GainEmbers(40f);
+            yield return new WaitForSecondsRealtime(0.4f);
+            if (boot.Combat != null) boot.Combat.TakeDamage(999f, boot.Player.transform.position + boot.Player.Forward);
+            yield return new WaitForSecondsRealtime(1.0f);
+            Shot("hub_1_death_shards.png");
+            yield return new WaitForSecondsRealtime(0.35f);
+            Debug.Log("[Hexwrath] AutoShot hub death: gained=" + boot.Rooms.RunShardsGained + " total=" + boot.Rooms.RunShardsTotal + " floor=" + boot.Rooms.Floor + " line=" + boot.Rooms.BuildShardLine(false));
+            // Ölümden hub'a: O1 kırık yağmuru
+            hub.OpenHub(true);
+            yield return new WaitForSecondsRealtime(0.24f);
+            Shot("hub_2_varis_rain.png");
+            yield return new WaitForSecondsRealtime(1.7f);
+            Shot("hub_3_varis_after.png");
+            yield return new WaitForSecondsRealtime(0.3f);
+            Debug.Log("[Hexwrath] AutoShot hub open: " + hub.DebugState);
+            // GERİ → başlangıç ekranı (ÇEMBER · ◆ 3)
+            hub.CloseHub();
+            yield return new WaitForSecondsRealtime(0.5f);
+            Shot("hub_4_start_cember.png");
+            yield return new WaitForSecondsRealtime(0.25f);
+            // O6: Silah Rafı ilk açılış (4 kırık, Paslı Pala yok) + O5 basılı tut önizleme
+            var m = MetaProgress.Data;
+            m.shards = 4; m.pendingShards = 0;
+            MetaProgress.Save();
+            hub.OpenHub(false);
+            yield return new WaitForSecondsRealtime(0.35f);
+            Shot("hub_5_rack_first_open.png");
+            yield return new WaitForSecondsRealtime(1.6f);
+            hub.BeginHold(0);
+            yield return new WaitForSecondsRealtime(0.9f);
+            Debug.Log("[Hexwrath] AutoShot hub hold: " + hub.DebugHold);
+            Shot("hub_6_hold_preview.png");
+            yield return new WaitForSecondsRealtime(0.1f);
+            hub.EndHold(0);
+            yield return new WaitForSecondsRealtime(0.2f);
+            // Oyamalı örnek: Ateş 2/3, Buz 1/3, 9 kırık, Aşılama + Mühür Taşıma, Paslı Pala kuşanılmış
+            hub.CloseHub();
+            yield return new WaitForSecondsRealtime(0.3f);
+            m = MetaProgress.Data;
+            m.shards = 9; m.pendingShards = 0;
+            m.carvings[(int)EssenceType.Fire] = 2; m.carvings[(int)EssenceType.Frost] = 1;
+            m.forgeLayers = WeaponData.LayerInfusion | WeaponData.LayerSealCarry;
+            if (!m.unlockedWeapons.Contains((int)WeaponId.PasliPala)) m.unlockedWeapons.Add((int)WeaponId.PasliPala);
+            m.equippedWeapon = (int)WeaponId.PasliPala;
+            m.lastEssence = (int)EssenceType.Fire;
+            MetaProgress.Save();
+            hub.OpenHub(false);
+            yield return new WaitForSecondsRealtime(0.55f);
+            Shot("hub_7_carved.png");
+            yield return new WaitForSecondsRealtime(0.25f);
+            // §14c: Kırık Mızrak al → anında kuşanılır + damga (1,2 sn)
+            hub.DebugTapRack(WeaponId.KirikMizrak);
+            yield return new WaitForSecondsRealtime(0.32f);
+            Shot("hub_8_buy_stamp.png");
+            yield return new WaitForSecondsRealtime(1.45f);
+            // Dilim değiştir: Buz (1/3) → oyma 2 (4 kırık) → M7 bildirimi
+            hub.DebugSelect((int)EssenceType.Frost);
+            yield return new WaitForSecondsRealtime(0.4f);
+            Shot("hub_9_frost.png");
+            yield return new WaitForSecondsRealtime(0.2f);
+            hub.DebugTapRow(0, 1);
+            yield return new WaitForSecondsRealtime(0.5f);
+            Shot("hub_10_carved_notify.png");
+            yield return new WaitForSecondsRealtime(0.3f);
+            Debug.Log("[Hexwrath] AutoShot hub done: " + hub.DebugState);
+            hub.CloseHub();
+            yield return new WaitForSecondsRealtime(0.4f);
         }
 
         IEnumerator EndShots()

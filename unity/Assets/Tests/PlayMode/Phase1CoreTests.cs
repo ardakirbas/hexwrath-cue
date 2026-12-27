@@ -45,6 +45,7 @@ namespace Hexwrath.Tests
             Time.timeScale = 1f;
             GameFeel.Paused = false;
             RunSaveSystem.Clear();
+            MetaProgress.ResetAll(false);   // Kalıcı Çember ilerlemesi (ocak katmanları, silahlar) testlere sızmasın
             SceneManager.LoadScene("Phase1Arena", LoadSceneMode.Single);
             yield return null;
             yield return null;

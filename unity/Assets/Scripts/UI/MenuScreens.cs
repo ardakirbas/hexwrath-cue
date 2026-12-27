@@ -31,6 +31,7 @@ namespace Hexwrath.UI
         Text saveText;
         Image saveDot;
         Text cornerSoundText;
+        Text hubLabel;
         Image cornerTrack, cornerKnob;
         bool forceNoContinue;
 
@@ -64,6 +65,8 @@ namespace Hexwrath.UI
             ms.controls = controls;
             ms.BuildStart(go.transform);
             ms.BuildPause(go.transform);
+            // ÇEMBER (Kor Kırığı hub'ı): ayrı tuval (sortingOrder 90), menünün üzerinde açılır
+            if (HubScreen.Instance == null) HubScreen.Build(controls);
             ms.startRoot.SetActive(false);
             ms.pauseRoot.SetActive(false);
             Instance = ms;
@@ -138,6 +141,12 @@ namespace Hexwrath.UI
             contTap.onClick = OnContinuePressed;
             continueObj = cont.parent.gameObject;
 
+            // Üçüncül: ÇEMBER (Kor Kırığı hub'ı — Daireyi Sen Çiz), DEVAM ET'in altında
+            var hubBtn = UiTheme.TopFrameAt(start, "HubButton", 0f, 842f, 346f, 58f, UiTheme.A(UiTheme.Panel, 0.92f), UiTheme.A(UiTheme.Bronze, 0.62f), true);
+            hubLabel = UiFactory.MakeText("Label", hubBtn, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 1f), new Vector2(320f, 50f), UiTheme.SpacedWide("ÇEMBER"), 19, UiTheme.BronzeLight, TextAnchor.MiddleCenter, true);
+            var hubTap = hubBtn.parent.gameObject.AddComponent<TapButtonWidget>();
+            hubTap.onClick = OnHubPressed;
+
             // Kayıt satırı (merkez y 809): ● KAYIT · KAT 3 · ODA 2 · DÖNGÜ 1
             var saveLine = UiFactory.Rect("SaveLine", start, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -796f), new Vector2(700f, 26f));
             saveLineObj = saveLine.gameObject;
@@ -169,6 +178,14 @@ namespace Hexwrath.UI
                 if (controls != null) controls.RefreshAllLabels();
             }
             CloseStart();
+        }
+
+        /// <summary>ÇEMBER: Kor Kırığı hub'ı (Daireyi Sen Çiz) başlangıç ekranının üzerinde açılır.</summary>
+        public void OnHubPressed()
+        {
+            if (HubScreen.Instance == null) return;
+            Sfx.PlayNamed("ui_tab_1", 0.6f);
+            HubScreen.Instance.OpenHub(false);
         }
 
         /// <summary>DEVAM ET: kayıtlı run zaten yüklü (StartOrResume), ekran kapanır.</summary>
@@ -396,6 +413,13 @@ namespace Hexwrath.UI
             bool hasSave = data != null;
             if (continueObj != null) continueObj.SetActive(hasSave);
             if (saveLineObj != null) saveLineObj.SetActive(hasSave);
+            if (hubLabel != null)
+            {
+                int shards = MetaProgress.Data.shards;
+                hubLabel.text = shards > 0
+                    ? UiTheme.SpacedWide("ÇEMBER") + "  ·  <color=#ffd97d>◆ " + shards + "</color>"
+                    : UiTheme.SpacedWide("ÇEMBER");
+            }
             if (!hasSave || saveText == null) return;
             int floor = Mathf.Max(1, data.floorIndex);
             int room = Mathf.Max(1, data.roomIndex + 1);

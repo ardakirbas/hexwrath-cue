@@ -86,6 +86,8 @@ namespace Hexwrath.Enemies
         public float SlamCooldown;
         public float SlamDamageMult = 1f;
         public bool IsBoss { get; private set; }
+        /// <summary>Elit düşman (expansion-spec §2): öldürülünce +1 Kor Kırığı.</summary>
+        public bool IsElite;
         public BossKind Boss { get; private set; }
         public bool Enraged => IsBoss && Hp < MaxHp * 0.5f;
 

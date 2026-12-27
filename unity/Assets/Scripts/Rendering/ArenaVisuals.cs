@@ -717,7 +717,8 @@ namespace Hexwrath.Rendering
                     if (e != null && !e.Dead && e.IsBoss) { bossAlive = true; bossEnraged = e.Enraged; break; }
                 }
             }
-            Hexwrath.Audio.Sfx.SyncBossMusic(bossAlive, bossEnraged);
+            // Çember (hub) açıkken amb_hub_loop çalar; boss müziği senkronu onu susturmasın
+            if (!Hexwrath.UI.HubScreen.IsOpen) Hexwrath.Audio.Sfx.SyncBossMusic(bossAlive, bossEnraged);
             float t = Time.unscaledTime;
             if (runeAdditiveMat != null)
             {
