@@ -222,7 +222,8 @@ namespace Hexwrath.Gameplay
                 // Ocakta çıkış taşı: yanda, kapıya yakın
                 var go = new GameObject("Pedestal_Exit");
                 go.transform.SetParent(rootGo.transform, false);
-                go.transform.localPosition = new Vector3(4.6f, 0f, -4.2f);
+                // 6 kaide (ocak) varken çıkış taşı sağdaki kaideyle çakışmasın diye biraz geri/yan alınır
+                go.transform.localPosition = n >= 5 ? new Vector3(5.5f, 0f, -3.0f) : new Vector3(4.6f, 0f, -4.2f);
                 var ped = go.AddComponent<Pedestal>();
                 ped.Init(n, "ÇIK", "Ocaktan ayrıl · kapı açılır", 0, "essence_time", UiTheme.BronzeLight, true, palette);
                 field.exitPedestal = ped;

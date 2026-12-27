@@ -158,6 +158,17 @@ namespace Hexwrath.Gameplay
             Floor = 1;
             Loop = 0;
             FloorSeed = UnityEngine.Random.Range(1, 999999);
+            // Run başı çekilişi (§A): 2 farklı öz + 1 form + 0 mühür; tohumdan deterministik.
+            var draw = RunDrawRoller.Roll(FloorSeed);
+            RunMods.ApplyDraw(draw);
+            var combat = Boot != null ? Boot.Combat : null;
+            if (combat != null)
+            {
+                combat.EquipStarterWeapon();
+                combat.SetSpell(HandSide.Left, new CraftedSpell(draw.essenceA, draw.form, SpellSealType.None));
+                // Sağ el: ham Kör Pala. Yedek büyü = ikinci çekilen öz (silah bırakılırsa sağ ele döner).
+                combat.SetSpell(HandSide.Right, new CraftedSpell(draw.essenceB, draw.form, SpellSealType.None));
+            }
             Kills = 0;
             Embers = 0;
             RunMods.Embers = 0;
@@ -802,15 +813,16 @@ namespace Hexwrath.Gameplay
             Options.Clear();
             var combat = Boot.Combat;
             var rng = RoomRng(11);
-
+            // Sunak: 3 kaide — biri öz, biri form, biri mühür. Run başında hepsi kilitli olduğu için
+            // oyuncu üçünden birini seçer (kilitli öz / form / mühür açılır).
             var next = NextLockedEssence();
             if (next.HasValue)
             {
                 var e = next.Value;
                 Options.Add(new RunOption
                 {
-                    title = "ÖZ AÇILIŞI · " + SpellData.GetEssence(e).nameTr.ToUpper(new CultureInfo("tr-TR")),
-                    desc = "Kilitli özü aç · yeni özler dairede eşleşme yolları açar",
+                    title = "ÖZ · " + SpellData.GetEssence(e).nameTr.ToUpper(new CultureInfo("tr-TR")),
+                    desc = "Kilitli özü aç · çemberde 3. öz olarak seçilebilir",
                     icon = Hexwrath.Rendering.GameArt.EssenceIconId(e),
                     onPick = () =>
                     {
@@ -829,31 +841,81 @@ namespace Hexwrath.Gameplay
                     onPick = () => RunMods.DamageMult = RelicData.R2(RunMods.DamageMult + 0.15f)
                 });
             }
-
-            var form = SpellData.Phase1Forms[rng.Next(SpellData.Phase1Forms.Length)];
-            int formLevel = combat.GetFormBoon(form);
-            Options.Add(new RunOption
+            var nextForm = NextLockedForm();
+            if (nextForm.HasValue)
             {
-                title = "FORM USTALIĞI · " + SpellData.GetForm(form).nameTr.ToUpper(new CultureInfo("tr-TR")),
-                desc = "Hasar +%18 · bekleme −%10 (şu an seviye " + formLevel + ")",
-                icon = Hexwrath.Rendering.GameArt.FormIconId(form),
-                onPick = () => combat.AddFormBoon(form)
-            });
-
-            var seal = (SpellSealType)rng.Next(SpellData.SealCount);
-            int sealLevel = combat.GetSealBoon(seal);
-            Options.Add(new RunOption
+                var f = nextForm.Value;
+                Options.Add(new RunOption
+                {
+                    title = "FORM · " + SpellData.GetForm(f).nameTr.ToUpper(new CultureInfo("tr-TR")),
+                    desc = "Kilitli formu aç · çemberde seçilebilir",
+                    icon = Hexwrath.Rendering.GameArt.FormIconId(f),
+                    onPick = () =>
+                    {
+                        RunMods.UnlockForm(f);
+                        Sfx.Play(SfxId.EssenceHit, 0.8f);
+                    }
+                });
+            }
+            else
             {
-                title = "MÜHÜR USTALIĞI · " + SpellData.GetSeal(seal).nameTr.ToUpper(new CultureInfo("tr-TR")),
-                desc = "Mühür gücü +%12 (şu an seviye " + sealLevel + ")",
-                icon = Hexwrath.Rendering.GameArt.SealIconId(seal),
-                onPick = () => combat.AddSealBoon(seal)
-            });
-
+                var form = SpellData.Phase1Forms[rng.Next(SpellData.Phase1Forms.Length)];
+                int formLevel = combat.GetFormBoon(form);
+                Options.Add(new RunOption
+                {
+                    title = "FORM USTALIĞI · " + SpellData.GetForm(form).nameTr.ToUpper(new CultureInfo("tr-TR")),
+                    desc = "Hasar +%18 · bekleme −%10 (şu an seviye " + formLevel + ")",
+                    icon = Hexwrath.Rendering.GameArt.FormIconId(form),
+                    onPick = () => combat.AddFormBoon(form)
+                });
+            }
+            var nextSeal = NextLockedSeal();
+            if (nextSeal.HasValue)
+            {
+                var sl = nextSeal.Value;
+                Options.Add(new RunOption
+                {
+                    title = "MÜHÜR · " + SpellData.GetSeal(sl).nameTr.ToUpper(new CultureInfo("tr-TR")),
+                    desc = "Kilitli mührü aç · çemberde seçilebilir",
+                    icon = Hexwrath.Rendering.GameArt.SealIconId(sl),
+                    onPick = () =>
+                    {
+                        RunMods.UnlockSeal(sl);
+                        Sfx.Play(SfxId.EssenceHit, 0.8f);
+                    }
+                });
+            }
+            else
+            {
+                var seal = (SpellSealType)rng.Next(SpellData.SealCount);
+                int sealLevel = combat.GetSealBoon(seal);
+                Options.Add(new RunOption
+                {
+                    title = "MÜHÜR USTALIĞI · " + SpellData.GetSeal(seal).nameTr.ToUpper(new CultureInfo("tr-TR")),
+                    desc = "Mühür gücü +%12 (şu an seviye " + sealLevel + ")",
+                    icon = Hexwrath.Rendering.GameArt.SealIconId(seal),
+                    onPick = () => combat.AddSealBoon(seal)
+                });
+            }
             onPanelPicked = FinishSpecialRoom;
             ShowPedestals(RoomKind.Altar, false);
         }
-
+        SpellFormType? NextLockedForm()
+        {
+            for (int i = 0; i < SpellData.Forms.Length; i++)
+            {
+                if (!RunMods.IsFormUnlocked(SpellData.Forms[i].type)) return SpellData.Forms[i].type;
+            }
+            return null;
+        }
+        SpellSealType? NextLockedSeal()
+        {
+            for (int i = 0; i < SpellData.Seals.Length; i++)
+            {
+                if (!RunMods.IsSealUnlocked(SpellData.Seals[i].type)) return SpellData.Seals[i].type;
+            }
+            return null;
+        }
         void OpenDeal()
         {
             Sfx.Play(SfxId.Deal, 0.8f);
@@ -901,6 +963,36 @@ namespace Hexwrath.Gameplay
             var rng = RoomRng(19);
             var form = SpellData.Phase1Forms[rng.Next(SpellData.Phase1Forms.Length)];
             var seal = (SpellSealType)rng.Next(SpellData.SealCount);
+            // Ocak: silah aşılaması ve Eldiven Ocağı katmanı (mechanics-addendum §8)
+            if (combat.WeaponEquipped && combat.WeaponInfusion < (int)PlayerCombat.WeaponMaxInfusion)
+            {
+                var wd = WeaponData.Get(combat.Weapon);
+                Options.Add(new RunOption
+                {
+                    title = "SİLAH AŞILAMA · " + wd.nameTr.ToUpper(new CultureInfo("tr-TR")),
+                    desc = "Aşılama +1 · vuruşlar sol eldeki özü taşır (şu an " + combat.WeaponInfusion + "/3)",
+                    icon = WeaponData.IconId(wd.id),
+                    cost = ForgePrice(10),
+                    onPick = () => combat.UpgradeWeaponInfusion()
+                });
+            }
+            int nextLayer = WeaponData.NextLockedLayer(RunMods.WeaponLayers);
+            if (nextLayer != 0)
+            {
+                int layerBit = nextLayer;
+                Options.Add(new RunOption
+                {
+                    title = "ELDİVEN KATMANI · " + WeaponData.LayerName(layerBit).ToUpper(new CultureInfo("tr-TR")),
+                    desc = "Silaha yeni katman: " + WeaponData.LayerSummary(layerBit),
+                    icon = "pedestal_gift",
+                    cost = ForgePrice(14),
+                    onPick = () =>
+                    {
+                        RunMods.UnlockLayer(layerBit);
+                        Sfx.Play(SfxId.EssenceHit, 0.9f);
+                    }
+                });
+            }
 
             Options.Add(new RunOption
             {
@@ -1112,7 +1204,17 @@ namespace Hexwrath.Gameplay
                 d.rightHandSpell = combat.RightSpell;
                 d.formBoons = (int[])combat.FormBoons.Clone();
                 d.sealBoons = (int[])combat.SealBoons.Clone();
+                d.weaponEquipped = combat.WeaponEquipped;
+                d.weaponId = (int)combat.Weapon;
+                d.weaponInfusion = combat.WeaponInfusion;
+                d.rackWeaponIds = new List<int>();
+                for (int i = 0; i < combat.Rack.Count; i++) d.rackWeaponIds.Add((int)combat.Rack[i]);
             }
+            d.weaponLayers = RunMods.WeaponLayers;
+            d.unlockedFormIds = new List<int>();
+            for (int i = 0; i < RunMods.UnlockedForms.Count; i++) d.unlockedFormIds.Add((int)RunMods.UnlockedForms[i]);
+            d.unlockedSealIds = new List<int>();
+            for (int i = 0; i < RunMods.UnlockedSeals.Count; i++) d.unlockedSealIds.Add((int)RunMods.UnlockedSeals[i]);
             d.relicIds = new List<string>(RunMods.Relics);
             d.activeCurseIds = new List<string>(RunMods.Deals);
             d.unlockedEssenceIds = new List<int>();
@@ -1180,6 +1282,25 @@ namespace Hexwrath.Gameplay
                     RunMods.UnlockedEssences.Add(EssenceType.Void);
                 }
             }
+            // Form / mühür kilitleri: liste boşsa eski kayıt → hepsi açık kalır (Reset varsayılanı).
+            if (d.unlockedFormIds != null && d.unlockedFormIds.Count > 0)
+            {
+                RunMods.UnlockedForms.Clear();
+                for (int i = 0; i < d.unlockedFormIds.Count; i++)
+                {
+                    int id = d.unlockedFormIds[i];
+                    if (id >= 0 && id < SpellData.FormCount) RunMods.UnlockForm((SpellFormType)id);
+                }
+            }
+            if (d.unlockedSealIds != null && d.unlockedSealIds.Count > 0)
+            {
+                RunMods.UnlockedSeals.Clear();
+                for (int i = 0; i < d.unlockedSealIds.Count; i++)
+                {
+                    int id = d.unlockedSealIds[i];
+                    if (id >= 0 && id < SpellData.SealCount) RunMods.UnlockSeal((SpellSealType)id);
+                }
+            }
 
             if (combat != null)
             {
@@ -1196,6 +1317,14 @@ namespace Hexwrath.Gameplay
                 }
                 combat.SetSpell(HandSide.Left, d.leftHandSpell);
                 combat.SetSpell(HandSide.Right, d.rightHandSpell);
+                // Silah durumu (eski kayıtta weaponEquipped=false → sağ el büyüsü olarak kalır)
+                RunMods.WeaponLayers = d.weaponLayers;
+                combat.SetWeaponInfusion(d.weaponInfusion);
+                combat.SetRack(d.rackWeaponIds);
+                if (d.weaponEquipped)
+                {
+                    combat.EquipWeapon((WeaponId)Mathf.Clamp(d.weaponId, 0, WeaponData.All.Length - 1));
+                }
             }
             if (oldSave && d.roomIndex > 0)
             {

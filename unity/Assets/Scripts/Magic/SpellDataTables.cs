@@ -163,12 +163,19 @@ namespace Hexwrath.Magic
 
         public static SpellSealDef GetSeal(SpellSealType type)
         {
+            if (type == SpellSealType.None) return NoSeal;
             for (int i = 0; i < Seals.Length; i++)
             {
                 if (Seals[i].type == type) return Seals[i];
             }
             return Seals[0];
         }
+
+        /// <summary>Mühür yuvası boşken kullanılan tanım ("Mühürsüz"). Seals tablosunda yoktur, açılamaz.</summary>
+        public static readonly SpellSealDef NoSeal = new SpellSealDef { type = SpellSealType.None, id = "none", nameTr = "Mühürsüz", shortTr = "—" };
+
+        /// <summary>Gerçek bir mühür mü? (None = boş yuva)</summary>
+        public static bool IsRealSeal(SpellSealType seal) => seal != SpellSealType.None && (int)seal >= 0 && (int)seal < SealCount;
 
         public static ExceptionPairDef GetExceptionPair(EssenceType a, EssenceType b)
         {
@@ -209,12 +216,16 @@ namespace Hexwrath.Magic
         /// <summary>"Buz · Mızrak · Çekim" biçiminde el etiketi.</summary>
         public static string FormatSpellShort(CraftedSpell spell)
         {
-            return GetEssence(spell.essence).nameTr + " · " + GetForm(spell.form).shortTr + " · " + GetSeal(spell.seal).shortTr;
+            string s = GetEssence(spell.essence).nameTr + " · " + GetForm(spell.form).shortTr;
+            if (IsRealSeal(spell.seal)) s += " · " + GetSeal(spell.seal).shortTr;
+            return s;
         }
 
         public static string FormatSpellFull(CraftedSpell spell)
         {
-            return GetEssence(spell.essence).nameTr + " · " + GetForm(spell.form).nameTr + " · " + GetSeal(spell.seal).nameTr;
+            string s = GetEssence(spell.essence).nameTr + " · " + GetForm(spell.form).nameTr;
+            if (IsRealSeal(spell.seal)) s += " · " + GetSeal(spell.seal).nameTr;
+            return s;
         }
     }
 }

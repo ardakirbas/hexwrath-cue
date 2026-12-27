@@ -92,3 +92,14 @@ Amaç: web prototipinin çok ötesine geçmek — görsel dil, his, ses imzalar�
 - **`Gameplay/AutoShot.cs`**: `map` modu `PanelShots` — Sunak kaideleri + seçim, Giriş odası mini harita, K4 Bedel odası (4 kaide), boss ödül kaideleri.
 - **Testler**: `EditMode/FloorMapTests.cs` (yeni; oda sayıları, deterministik + ulaşılabilirlik, 10 kat × 2 döngü × 12 tohum kural kontrolü, kayıt turu), `PlayMode/Phase1CoreTests.cs` yeniden yazıldı (harita kapıları, oda temizleme, Sunak/Bedel/Ocak/Gizli akışı, boş kaide, boss ödülü + merdiven, döngü büyümesi, kayıt/devam). EditMode 25/25, PlayMode 35/35.
 - **Görüntüler**: `Docs/overnight/17_sunak_pedestals.png`, `18_sunak_picked.png`, `19_minimap_start.png`, `20_bedel_pedestals.png`, `21_boss_reward_pedestals.png`.
+## 23:55 — Başlangıç çekilişi + sağ el silahı (Kör Pala) çekirdeği
+- **`Magic/WeaponData.cs`** (yeni): 7 silah (Kör Pala, Paslı Pala, Savaş Baltası, Kırık Mızrak, Zincirli Topuz, Kemik Orak, Taş Çekiç) — hasar, savurma, menzil, yay, savurma kuvveti, ağır çarpan, özel (kalkan kırma, delme, kanatma, yer sarsıntısı, Öz Yükü) ve Eldiven Ocağı katmanları: Aşılama(1) · Mühür Taşıma(2) · Öz Yükü(4) · Fırlatma(8); maliyet 3/5/8/12 kor.
+- **`Magic/RunDraw.cs`** (yeni): tohumdan deterministik çekiliş — 2 farklı öz + 1 form; `SpellSealType.None = 6` ("Mühürsüz", "—").
+- **`Core/RunMods.cs`**: `WeaponLayers`, `UnlockedForms`, `UnlockedSeals`, `ApplyDraw`, `Is/Unlock…`, `HasLayer/UnlockLayer`. `Reset()` eski kayıt/test uyumu için her şey açık.
+- **`Core/RunSaveData.cs`**: açık form/mühür listeleri, `weaponEquipped/weaponId/weaponInfusion/weaponLayers/rackWeaponIds`.
+- **`Gameplay/PlayerCombat.cs` + `PlayerCombat.Weapon.cs`** (yeni partial): 3 vuruşluk kombo (3. ağır), basılı tut ağır vuruş, Öz Yükü (parry +1; her yük sol bekleme −%15; 3'te sıradaki sol büyü ×1.5), Aşılama (vuruş sol eldeki özün işaretini bırakır; ağır vuruşta mühür taşınır), Fırlatma (1.5 sn dönen silah, her düşmana bir kez), `SpellCombat.ApplyHit` ile reaksiyonlar. Sağ ele büyü kuşanma silah eldeyken engelli ("önce BIRAK").
+- **`Gameplay/RunManager.cs`**: `StartNewRun` çekilişi uygular, sol = öz A + form + mühürsüz, sağ = ham Kör Pala (yedek büyü: öz B + form); Sunak 3 kaide (ÖZ · X / FORM · X / MÜHÜR · X, kilitli olanlar öncelikli); Ocak'a "SİLAH AŞILAMA" ve "ELDİVEN KATMANI" kaideleri.
+- **`Gameplay/ViewmodelRig.cs`**: sağ elde silah görseli (kabza/balçak/ağız) + savurma animasyonu.
+- **`Audio/SfxSynth.cs`**: WeaponSwing, WeaponHeavy, WeaponThrow, EssenceCharge, EssenceFull, ChargedCast (sentez + kayıtlı WAV eşlemesi).
+- **Testler**: `EditMode/DrawWeaponTests.cs` (5 yeni → 30/30), `PlayMode/Phase1CoreTests.cs` (SetUp eski yükleme için `ApplyLegacyLoadout`, Sunak/Ocak beklentileri güncel, 6 yeni silah/çekiliş testi → 41/41).
+- **Hata düzeltmeleri**: `TryThrowWeapon` içinde `BuildFlyObject → CancelWeaponFlight` bayrağı sıfırlıyordu; bayrak artık kurulumdan sonra açılıyor.

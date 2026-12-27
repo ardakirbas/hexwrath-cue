@@ -47,7 +47,8 @@ namespace Hexwrath.Magic
         Ricochet,       // Sekme
         EchoDelay,      // Gecikme / Yankı (patlama)
         Split,          // Bölünme (3 parçaya ayrılır)
-        LinkChain       // Zincirleme (yakındaki düşmanlara bağlanır)
+        LinkChain,      // Zincirleme (yakındaki düşmanlara bağlanır)
+        None = 6        // Mühür yuvası boş: run başında 0 mühür açıktır (saf öz kuralı)
     }
 
     public enum ExceptionReactionType

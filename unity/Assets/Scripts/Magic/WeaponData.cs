@@ -1,0 +1,124 @@
+using UnityEngine;
+
+namespace Hexwrath.Magic
+{
+    /// <summary>7 silah: Kör Pala (başlangıç, ham) + Silah Rafı'ndan açılan 6 silah (docs/gameplay/mechanics-addendum.md §8).</summary>
+    public enum WeaponId
+    {
+        KorPala = 0,       // Kör Pala — başlangıç silahı, ham (3 vuruşluk kombo, taban hasar 10)
+        PasliPala = 1,     // Paslı Pala — hızlı, 3 geniş kesik, düşük hasar, en hızlı şarj
+        SavasBaltasi = 2,  // Savaş Baltası — yavaş ağır, kalkanı tek vuruşta kırar, sarsar, çift Öz Yükü
+        KirikMizrak = 3,   // Kırık Mızrak — orta itiş, hatta %60 geçiş, uzun menzil
+        ZincirliTopuz = 4, // Zincirli Topuz — dönen saldırı, çevresindeki herkesi vurur, domino
+        KemikOrak = 5,     // Kemik Orak — orta hilal, kanatma, geniş yay
+        TasCekic = 6       // Taş Çekiç — en ağır, ağır vuruş yere çakar, çevreyi savurur
+    }
+
+    public sealed class WeaponDef
+    {
+        public WeaponId id;
+        public string key;          // kayıt / ikon anahtarı: "korPala" → ikon "weapon_korPala"
+        public string nameTr;
+        public string descTr;
+        public float damage;        // taban vuruş hasarı (hafif vuruş)
+        public float swingTime;     // hafif savurma süresi (sn)
+        public float comboGap;      // sonraki vuruşa kadar bekleme (sn)
+        public float range;         // menzil (m, gövde yarıçapı hariç)
+        public float arcDeg;        // yarım yay açısı (derece); 180 = tam tur
+        public float force;         // hafif vuruş savurma hızı (m/s)
+        public float heavyMult;     // ağır vuruş hasar çarpanı
+        public float heavyForce;    // ağır vuruş savurma hızı
+        public float heavySwing;    // ağır savurma süresi
+        public int chargePerHit;    // vuruş başına Öz Yükü (baltada 2)
+        public bool shieldBreak;    // kalkanı tek vuruşta kırar
+        public bool groundSlam;     // ağır vuruş çevreyi savurur (Taş Çekiç)
+        public bool bleed;          // her vuruş kanatma (Kemik Orak)
+        public float passThrough;   // hattaki ek düşmanlara geçen hasar oranı (Kırık Mızrak)
+        public int priceKor;        // Silah Rafı fiyatı (Kor Kırığı); 0 = açık
+        public Color tint;          // ikon/silah rengi
+    }
+
+    public static class WeaponData
+    {
+        // Eldiven Ocağı katmanları (RunMods.WeaponLayers bitmask)
+        public const int LayerInfusion = 1;       // Aşılama — sol eldeki öz silahın hasar türünü belirler
+        public const int LayerSealCarry = 2;      // Mühür Taşıma — sol eldeki mühür ağır vuruşta taşınır
+        public const int LayerEssenceCharge = 4;  // Öz Yükü — vuruşla biriken 3 yük
+        public const int LayerThrow = 8;          // Fırlatma — silahı döndürerek fırlatma
+        public const int LayerAll = 15;
+
+        public static readonly string[] LayerNames = { "Aşılama", "Mühür Taşıma", "Öz Yükü", "Fırlatma" };
+        public static readonly int[] LayerCosts = { 3, 5, 8, 12 };
+
+        static Color Hex(string s) => ColorUtility.TryParseHtmlString(s, out var c) ? c : Color.white;
+
+        public static readonly WeaponDef[] All =
+        {
+            new WeaponDef { id = WeaponId.KorPala, key = "korPala", nameTr = "Kör Pala", descTr = "Ham kesici · 3 vuruşluk kombo · taban hasar 10",
+                damage = 10f, swingTime = 0.20f, comboGap = 0.26f, range = 2.5f, arcDeg = 56f, force = 9f,
+                heavyMult = 1.9f, heavyForce = 15f, heavySwing = 0.42f, chargePerHit = 1, priceKor = 0, tint = Hex("#c9a36a") },
+            new WeaponDef { id = WeaponId.PasliPala, key = "pala", nameTr = "Paslı Pala", descTr = "Hızlı · 3 geniş kesik · düşük hasar · en hızlı şarj",
+                damage = 11f, swingTime = 0.17f, comboGap = 0.21f, range = 2.7f, arcDeg = 70f, force = 9f,
+                heavyMult = 1.8f, heavyForce = 14f, heavySwing = 0.36f, chargePerHit = 1, priceKor = 4, tint = Hex("#c08a5a") },
+            new WeaponDef { id = WeaponId.SavasBaltasi, key = "battleaxe", nameTr = "Savaş Baltası", descTr = "Yavaş ağır · kalkanı tek vuruşta kırar · sarsar · çift Öz Yükü",
+                damage = 21f, swingTime = 0.40f, comboGap = 0.52f, range = 2.8f, arcDeg = 62f, force = 17f,
+                heavyMult = 2.2f, heavyForce = 26f, heavySwing = 0.62f, chargePerHit = 2, shieldBreak = true, priceKor = 8, tint = Hex("#b9a48c") },
+            new WeaponDef { id = WeaponId.KirikMizrak, key = "spear", nameTr = "Kırık Mızrak", descTr = "Orta itiş · hatta %60 geçiş · uzun menzil",
+                damage = 14f, swingTime = 0.24f, comboGap = 0.30f, range = 4.3f, arcDeg = 22f, force = 11f,
+                heavyMult = 2.0f, heavyForce = 17f, heavySwing = 0.46f, chargePerHit = 1, passThrough = 0.6f, priceKor = 5, tint = Hex("#a89a7e") },
+            new WeaponDef { id = WeaponId.ZincirliTopuz, key = "flail", nameTr = "Zincirli Topuz", descTr = "Dönen saldırı · çevresindeki herkesi vurur · domino",
+                damage = 12f, swingTime = 0.30f, comboGap = 0.40f, range = 3.0f, arcDeg = 180f, force = 20f,
+                heavyMult = 2.0f, heavyForce = 22f, heavySwing = 0.52f, chargePerHit = 1, priceKor = 6, tint = Hex("#9c8f80") },
+            new WeaponDef { id = WeaponId.KemikOrak, key = "sickle", nameTr = "Kemik Orak", descTr = "Orta hilal · kanatma · geniş yay",
+                damage = 13f, swingTime = 0.24f, comboGap = 0.32f, range = 3.0f, arcDeg = 86f, force = 10f,
+                heavyMult = 1.9f, heavyForce = 15f, heavySwing = 0.46f, chargePerHit = 1, bleed = true, priceKor = 6, tint = Hex("#d8cfba") },
+            new WeaponDef { id = WeaponId.TasCekic, key = "hammer", nameTr = "Taş Çekiç", descTr = "En ağır · ağır vuruş yere çakar · çevreyi savurur",
+                damage = 24f, swingTime = 0.48f, comboGap = 0.62f, range = 2.6f, arcDeg = 60f, force = 22f,
+                heavyMult = 2.2f, heavyForce = 30f, heavySwing = 0.70f, chargePerHit = 2, shieldBreak = true, groundSlam = true, priceKor = 10, tint = Hex("#8f8a86") },
+        };
+
+        public static WeaponDef Get(WeaponId id)
+        {
+            for (int i = 0; i < All.Length; i++) if (All[i].id == id) return All[i];
+            return All[0];
+        }
+
+        public static string IconId(WeaponId id) => "weapon_" + Get(id).key;
+
+        public static bool IsLayerUnlocked(int layers, int bit) => (layers & bit) != 0;
+
+        /// <summary>Verilen katman maskesinde sıradaki kilitli katman biti (yoksa 0).</summary>
+        public static int NextLockedLayer(int layers)
+        {
+            int[] bits = { LayerInfusion, LayerSealCarry, LayerEssenceCharge, LayerThrow };
+            for (int i = 0; i < bits.Length; i++) if ((layers & bits[i]) == 0) return bits[i];
+            return 0;
+        }
+
+        public static string LayerName(int bit)
+        {
+            switch (bit)
+            {
+                case LayerInfusion: return LayerNames[0];
+                case LayerSealCarry: return LayerNames[1];
+                case LayerEssenceCharge: return LayerNames[2];
+                case LayerThrow: return LayerNames[3];
+            }
+            return "";
+        }
+
+        public static string LayerSummary(int layers)
+        {
+            if (layers == 0) return "ham · Eldiven Ocağı'nda aç";
+            string s = "";
+            for (int i = 0; i < 4; i++)
+            {
+                int bit = 1 << i;
+                if ((layers & bit) == 0) continue;
+                if (s.Length > 0) s += " · ";
+                s += LayerNames[i];
+            }
+            return s;
+        }
+    }
+}

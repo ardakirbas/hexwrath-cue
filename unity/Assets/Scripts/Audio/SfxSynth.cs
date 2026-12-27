@@ -75,6 +75,12 @@ namespace Hexwrath.Audio
         ApocalypseHit,      // Kıyamet Gülle çarpması — sub thump + patlama
         SilentSpearCast,    // Zaman + İnce Mızrak ("SESSİZ MIYZRAK") — boğuk duck + ince ıslık
         SilentSpearHit,     // Sessiz Mızrak isabeti — cam kırıkları
+        WeaponSwing,        // Silah hafif savurma
+        WeaponHeavy,        // Silah ağır vuruş
+        WeaponThrow,        // Silah fırlatma
+        EssenceCharge,      // Öz Yükü kazancı (+1)
+        EssenceFull,        // Öz Yükü 3/3 — altın halka
+        ChargedCast,        // Yüklü sol büyü (hasar/alan ×1.5)
         Count
     }
 
@@ -505,6 +511,33 @@ namespace Hexwrath.Audio
                     b.Noise(6200f, 0f, 0.16f, 0.2f, 13);
                     b.Sine(160f, 48f, 0f, 0.2f, 0.26f);
                     break;
+                case SfxId.WeaponSwing:     // ince metal ıslığı: gürültü 1900 + sine 460→210
+                    b.Noise(1900f, 0f, 0.14f, 0.16f);
+                    b.Sine(460f, 210f, 0f, 0.12f, 0.08f, 0.4f);
+                    break;
+                case SfxId.WeaponHeavy:     // ağır vuruş: sub 96→34 + gürültü 880 + metal tık
+                    b.Sine(96f, 34f, 0f, 0.28f, 0.34f);
+                    b.Noise(880f, 0f, 0.18f, 0.24f);
+                    b.Triangle(880f, 620f, 0f, 0.16f, 0.06f);
+                    break;
+                case SfxId.WeaponThrow:     // fırlatma: yükselen ıslık + gürültü
+                    b.Sine(280f, 940f, 0f, 0.22f, 0.14f, 0.5f);
+                    b.Noise(1300f, 0f, 0.16f, 0.14f);
+                    break;
+                case SfxId.EssenceCharge:   // Öz Yükü +1: kısa yükselen çıt
+                    b.Sine(520f, 760f, 0f, 0.1f, 0.14f, 0.5f);
+                    break;
+                case SfxId.EssenceFull:     // 3/3: altın çan
+                    b.Triangle(660f, 660f, 0f, 0.26f, 0.14f);
+                    b.Triangle(990f, 990f, 0.03f, 0.3f, 0.1f);
+                    b.Sine(1320f, 1320f, 0.05f, 0.26f, 0.06f);
+                    break;
+                case SfxId.ChargedCast:     // yüklü büyü: sub patlama + parlak arpej
+                    b.Sine(150f, 52f, 0f, 0.34f, 0.34f);
+                    b.Triangle(880f, 880f, 0.02f, 0.24f, 0.1f);
+                    b.Triangle(1320f, 1320f, 0.06f, 0.26f, 0.08f);
+                    b.Noise(1700f, 0f, 0.2f, 0.16f);
+                    break;
             }
             return b;
         }
@@ -524,6 +557,12 @@ namespace Hexwrath.Audio
                 { SfxId.SilentSpearHit, "spear_silent_hit" },
                 { SfxId.Kill, "death_1" },
                 { SfxId.PlayerDeath, "death_1" },
+                { SfxId.WeaponSwing, "weapon_swing_1" },
+                { SfxId.WeaponHeavy, "weapon_hit_heavy_1" },
+                { SfxId.WeaponThrow, "weapon_throw_1" },
+                { SfxId.EssenceCharge, "essence_charge_1" },
+                { SfxId.EssenceFull, "essence_full_1" },
+                { SfxId.ChargedCast, "charged_cast_1" },
             };
 
         /// <summary>Önbellekten ses klibi döndürür: önce kayıtlı klip, yoksa ilk çağrıda sentezler.</summary>

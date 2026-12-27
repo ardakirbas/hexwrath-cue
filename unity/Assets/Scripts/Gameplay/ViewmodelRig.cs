@@ -34,6 +34,11 @@ namespace Hexwrath.Gameplay
             public float spread;               // parmak açıklığı 0..1
             public float glow;                 // küre parlaklığı 0..~1.7
             public float orbPulse;             // küre ölçek nabzı
+            public Transform weaponRoot;       // sağ elde silah görseli (yalnız sağ el)
+            public float swingT = -1f;         // 0..swingDur savurma zamanı (-1 = yok)
+            public float swingDur = 0.24f;
+            public bool swingHeavy;
+            public float swingSign = 1f;       // vuruş yönü (sağ/sol kesik dönüşümlü)
         }
 
         /// <summary>El modeli katmanı: avuç küresi ışığı bu katmanı aydınlatmaz (eller patlamaz), ortamı aydınlatır.</summary>
@@ -169,6 +174,22 @@ namespace Hexwrath.Gameplay
             // için (Deferred/Forward+ ek ışık yolu) eldiveni patlatıyordu. Bunun yerine yalnızca emissive küre + rünler
             // kullanılıyor; ellerin aydınlatması sahne ışıklarına kalıyor.
             foreach (var tr in h.root.GetComponentsInChildren<Transform>(true)) tr.gameObject.layer = ViewLayer;
+            if (!isLeft)
+            {
+                // Sağ el silahı: kabza + balçak + ağız (bronz plaka; kullanıcı silahı kuşanınca görünür).
+                var w = new GameObject("WeaponView").transform;
+                w.SetParent(h.root, false);
+                w.localPosition = new Vector3(0f, 0.055f, 0.075f);
+                w.localRotation = Quaternion.Euler(-74f, 0f, 0f);
+                AddBox(w, "Grip", new Vector3(0f, 0f, -0.02f), new Vector3(0.042f, 0.042f, 0.20f), glove);
+                AddBox(w, "Guard", new Vector3(0f, 0f, 0.10f), new Vector3(0.18f, 0.036f, 0.036f), plate);
+                AddBox(w, "Blade", new Vector3(0f, 0f, 0.42f), new Vector3(0.058f, 0.022f, 0.60f), plate);
+                var tip = AddBox(w, "Tip", new Vector3(0f, 0f, 0.75f), new Vector3(0.058f, 0.022f, 0.058f), plate);
+                if (tip != null) tip.localRotation = Quaternion.Euler(0f, 45f, 0f);
+                h.weaponRoot = w;
+                w.gameObject.SetActive(false);
+                foreach (var tr in w.GetComponentsInChildren<Transform>(true)) tr.gameObject.layer = ViewLayer;
+            }
             return h;
         }
 
@@ -208,6 +229,17 @@ namespace Hexwrath.Gameplay
             right.bashT = 0.05f;
         }
 
+        /// <summary>Sağ el silah savurması: hafif/hızlı kesik ya da ağır çökertme.</summary>
+        public void WeaponSwing(bool heavy, int step)
+        {
+            if (!built || right == null) return;
+            right.swingT = 0f;
+            right.swingDur = heavy ? 0.42f : 0.24f;
+            right.swingHeavy = heavy;
+            right.swingSign = (step >= 0 && step % 2 == 1) ? -1f : 1f;
+            right.recoil = 0f;
+        }
+
         public void Jolt()
         {
             if (!built) return;
@@ -222,6 +254,7 @@ namespace Hexwrath.Gameplay
             {
                 var h = i == 0 ? left : right;
                 h.castT = -1f; h.bashT = -1f; h.recoil = 0f; h.jolt = 0f; h.block = 0f; h.spread = 0f;
+                h.swingT = -1f;
             }
         }
 
@@ -263,6 +296,9 @@ namespace Hexwrath.Gameplay
         void AnimateHand(Hand h, PlayerCombat combat, float dt, float udt, float speed01, bool blocking, float phase)
         {
             float s = h.side;
+            bool weapon = !h.left && combat != null && combat.WeaponEquipped && !combat.WeaponFlying;
+            if (h.weaponRoot != null && h.weaponRoot.gameObject.activeSelf != weapon) h.weaponRoot.gameObject.SetActive(weapon);
+            if (h.orb != null) h.orb.gameObject.SetActive(!weapon);
 
             // Zamanlayıcılar
             if (h.castT >= 0f)
@@ -275,6 +311,11 @@ namespace Hexwrath.Gameplay
                 h.bashT += dt / 0.28f;
                 if (h.bashT >= 1f) h.bashT = -1f;
             }
+            if (h.swingT >= 0f)
+            {
+                h.swingT += dt;
+                if (h.swingT >= h.swingDur) h.swingT = -1f;
+            }
             h.recoil = Mathf.Max(0f, h.recoil - udt * 5.2f);
             h.jolt = Mathf.Max(0f, h.jolt - udt * 3.0f);
             h.block = Mathf.MoveTowards(h.block, blocking ? 1f : 0f, udt * 7.5f);
@@ -285,6 +326,12 @@ namespace Hexwrath.Gameplay
             // Taban poz: nefes + yürüme + bakış gecikmesi
             Vector3 pos = h.restPos;
             Vector3 euler = h.restEuler;
+            if (weapon)
+            {
+                // Silah tutuş pozu: kabza önde, ağız yukarı-eğik
+                pos = new Vector3(0.30f, -0.34f, 0.50f);
+                euler = new Vector3(-10f, 24f, -14f);
+            }
             float bobAmt = speed01 * (1f - h.block * 0.65f);
             pos.x += -Mathf.Sin(bobPhase) * 0.013f * bobAmt * s;
             pos.y += -Mathf.Abs(Mathf.Cos(bobPhase)) * 0.015f * bobAmt + breath + Mathf.Sin(Time.unscaledTime * 1.3f + phase) * 0.004f;
@@ -314,6 +361,21 @@ namespace Hexwrath.Gameplay
             pos += new Vector3(0.012f * s, 0.022f, -0.075f) * h.recoil;
             euler += new Vector3(15f * h.recoil, 4f * s * h.recoil, -9f * s * h.recoil);
 
+            // Silah savurma: 0–0.30 geri kurulma, 0.30–0.75 kesik, kalan toparlanma
+            if (h.swingT >= 0f)
+            {
+                float t = Mathf.Clamp01(h.swingT / Mathf.Max(0.05f, h.swingDur));
+                float wind = t < 0.30f ? Mathf.SmoothStep(0f, 1f, t / 0.30f) : Mathf.Max(0f, 1f - (t - 0.30f) / 0.16f);
+                float strike = t < 0.30f ? 0f : Mathf.Sin(Mathf.Clamp01((t - 0.30f) / 0.5f) * Mathf.PI);
+                float dir = h.swingSign;
+                float pw = h.swingHeavy ? 1.25f : 1f;
+                pos += new Vector3(-0.07f * dir, 0.06f, -0.08f) * wind;
+                euler += new Vector3(16f * wind, 44f * dir * wind, 6f * dir * wind);
+                pos += new Vector3(0.10f * dir, -0.04f, 0.26f) * (strike * pw);
+                euler += new Vector3(h.swingHeavy ? -48f : -18f, -92f * dir, 18f * dir) * strike;
+                h.spread = Mathf.Max(h.spread, strike * 0.25f);
+            }
+
             // Ağır atılma: iki el birden öne
             if (h.bashT >= 0f)
             {
@@ -342,8 +404,9 @@ namespace Hexwrath.Gameplay
             h.root.localPosition = pos;
             h.root.localRotation = Quaternion.Euler(euler);
 
-            // Parmaklar: dinlenmede hafif kıvrık, atışta açık, blokta yumruk
-            float curlBase = Mathf.Lerp(-32f, -82f, h.block) + h.spread * 44f;
+            // Parmaklar: dinlenmede hafif kıvrık, atışta açık, blokta yumruk; silahta sıkı kavrayış
+            float grip = weapon ? 0.82f : 0f;
+            float curlBase = Mathf.Lerp(-32f, -82f, Mathf.Max(h.block, grip)) + h.spread * 44f * (1f - grip);
             for (int i = 0; i < 4; i++)
             {
                 float off = i - 1.5f;

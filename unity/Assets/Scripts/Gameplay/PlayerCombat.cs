@@ -19,7 +19,7 @@ namespace Hexwrath.Gameplay
     /// Oyuncu savaş mantığı: çift el büyü atışı (dokun/sürükle), tek tuş hibrit savunma (Blok/Parry ↔ Ağır Atılma),
     /// bağlamsal obje kap/fırlat, sunak etkileşimi, ustalık bonusları, hasar ve ölüm.
     /// </summary>
-    public class PlayerCombat : MonoBehaviour
+    public partial class PlayerCombat : MonoBehaviour
     {
         public PlayerController Player;
         public Phase1Bootstrap Bootstrap;
@@ -38,7 +38,7 @@ namespace Hexwrath.Gameplay
         /// <summary>Form ustalıkları (SpellFormType değerine göre 0..9).</summary>
         public readonly int[] FormBoons = new int[SpellData.FormCount];
         /// <summary>Mühür ustalıkları (SpellSealType değerine göre 0..5).</summary>
-        public readonly int[] SealBoons = new int[SpellData.SealCount];
+        public readonly int[] SealBoons = new int[SpellData.SealCount + 1]; // +1: None (boş yuva) güvenli indeks
 
         public const float BashDuration = 0.22f;
         public const float BashCooldown = 1.15f;
@@ -87,7 +87,7 @@ namespace Hexwrath.Gameplay
         // ── Ustalıklar ─────────────────────────────────────────────────────────────
 
         public int GetFormBoon(SpellFormType form) => FormBoons[(int)form];
-        public int GetSealBoon(SpellSealType seal) => SealBoons[(int)seal];
+        public int GetSealBoon(SpellSealType seal) => SpellData.IsRealSeal(seal) ? SealBoons[(int)seal] : 0;
 
         public void AddFormBoon(SpellFormType form, int amount = 1)
         {
@@ -97,6 +97,7 @@ namespace Hexwrath.Gameplay
 
         public void AddSealBoon(SpellSealType seal, int amount = 1)
         {
+            if (!SpellData.IsRealSeal(seal)) return;
             int i = (int)seal;
             SealBoons[i] = Mathf.Clamp(SealBoons[i] + amount, 0, 9);
         }
@@ -110,7 +111,7 @@ namespace Hexwrath.Gameplay
         /// <summary>Mühür ustalığı gücü (1 + 0.12 × seviye).</summary>
         public float SealPower(CraftedSpell spell)
         {
-            return SpellData.SealBoonPower(SealBoons[(int)spell.seal]);
+            return SpellData.IsRealSeal(spell.seal) ? SpellData.SealBoonPower(SealBoons[(int)spell.seal]) : 1f;
         }
 
         public float CooldownFor(CraftedSpell spell)
@@ -152,6 +153,7 @@ namespace Hexwrath.Gameplay
             bashCd = 0f;
             damageFlash = 0f;
             ReleaseHeldStone();
+            ResetWeaponState();
         }
 
         public void AddMaxHp(float amount, bool healSameAmount = true)
@@ -202,16 +204,35 @@ namespace Hexwrath.Gameplay
         public bool TryEquipSpell(HandSide hand, CraftedSpell next, out string reason)
         {
             reason = null;
+            if (hand == HandSide.Right && WeaponEquipped)
+            {
+                reason = "Sağ elde silah var — önce BIRAK ile bırak!";
+                return false;
+            }
             if (!RunMods.IsUnlocked(next.essence))
             {
                 reason = SpellData.GetEssence(next.essence).nameTr + " özü henüz kilitli — Sunakta aç!";
                 return false;
             }
-            CraftedSpell other = GetSpell(hand == HandSide.Left ? HandSide.Right : HandSide.Left);
-            if (!EssenceWheel.CanPair(next.essence, other.essence, RunMods.WheelBroken))
+            if (!RunMods.IsFormUnlocked(next.form))
             {
-                reason = SpellData.GetEssence(next.essence).nameTr + " ile " + SpellData.GetEssence(other.essence).nameTr + " dairede uyumsuz!";
+                reason = SpellData.GetForm(next.form).nameTr + " formu henüz kilitli — Sunakta aç!";
                 return false;
+            }
+            if (SpellData.IsRealSeal(next.seal) && !RunMods.IsSealUnlocked(next.seal))
+            {
+                reason = SpellData.GetSeal(next.seal).nameTr + " mührü henüz kilitli — Sunakta aç!";
+                return false;
+            }
+            // Silah kuşanmışken sol el, ikinci el büyüsüyle uyum aramaz: çekilişteki 2 ham özden biri seçilir.
+            if (!WeaponEquipped)
+            {
+                CraftedSpell other = GetSpell(hand == HandSide.Left ? HandSide.Right : HandSide.Left);
+                if (!EssenceWheel.CanPair(next.essence, other.essence, RunMods.WheelBroken))
+                {
+                    reason = SpellData.GetEssence(next.essence).nameTr + " ile " + SpellData.GetEssence(other.essence).nameTr + " dairede uyumsuz!";
+                    return false;
+                }
             }
             SetSpell(hand, next);
             return true;
@@ -220,14 +241,13 @@ namespace Hexwrath.Gameplay
         /// <summary>10 form arasında sırayla geçer (data.ts Forms sırası).</summary>
         public void CycleForm(HandSide hand)
         {
+            if (hand == HandSide.Right && WeaponEquipped) return;
             var s = GetSpell(hand);
-            var forms = SpellData.Phase1Forms;
-            int idx = 0;
-            for (int i = 0; i < forms.Length; i++)
-            {
-                if (forms[i] == s.form) { idx = i; break; }
-            }
-            s.form = forms[(idx + 1) % forms.Length];
+            // Yalnız bu run'da açık formlar arasında döner (kilitliler atlanır).
+            var unlocked = RunMods.UnlockedForms;
+            if (unlocked.Count == 0) return;
+            int idx = unlocked.IndexOf(s.form);
+            s.form = unlocked[(idx + 1) % unlocked.Count];
             SetSpell(hand, s);
             Bootstrap?.Hud?.ShowBanner(SpellData.GetForm(s.form).nameTr.ToUpper(new CultureInfo("tr-TR")), 0.8f);
         }
@@ -235,16 +255,29 @@ namespace Hexwrath.Gameplay
         /// <summary>Mühürler arasında sırayla geçer (HeavyMass → GravityPull → Ricochet → EchoDelay → Split → LinkChain).</summary>
         public void CycleSeal(HandSide hand)
         {
+            if (hand == HandSide.Right && WeaponEquipped) return;
             var s = GetSpell(hand);
-            int next = ((int)s.seal + 1) % SpellData.SealCount;
-            s.seal = (SpellSealType)next;
+            // Açık mühür yoksa (run başı) yuva boş kalır: "MÜHÜR YOK".
+            var unlocked = RunMods.UnlockedSeals;
+            if (unlocked.Count == 0)
+            {
+                s.seal = SpellSealType.None;
+            }
+            else
+            {
+                int idx = SpellData.IsRealSeal(s.seal) ? unlocked.IndexOf(s.seal) : -1;
+                if (idx == unlocked.Count - 1) s.seal = SpellSealType.None;       // ... son mühürden sonra boş yuva
+                else if (idx < 0) s.seal = unlocked[0];                            // boş yuvadan sonra ilk açık mühür
+                else s.seal = unlocked[idx + 1];
+            }
             SetSpell(hand, s);
-            Bootstrap?.Hud?.ShowBanner(SpellData.GetSeal(s.seal).nameTr.ToUpper(new CultureInfo("tr-TR")), 0.8f);
+            Bootstrap?.Hud?.ShowBanner(SpellData.IsRealSeal(s.seal) ? SpellData.GetSeal(s.seal).nameTr.ToUpper(new CultureInfo("tr-TR")) : "MÜHÜR YOK", 0.8f);
         }
 
         /// <summary>Açılmış özler arasında sırayla geçer (varsayılan: Ateş, Buz, Boşluk + açılanlar).</summary>
         public void CycleEssence(HandSide hand)
         {
+            if (hand == HandSide.Right && WeaponEquipped) return;
             var s = GetSpell(hand);
             var unlocked = RunMods.UnlockedEssences;
             int idx = 0;
@@ -269,17 +302,37 @@ namespace Hexwrath.Gameplay
         public bool CastHand(HandSide hand)
         {
             int i = (int)hand;
+            // Sağ elde silah varsa büyü yerine silah vurur (yedek büyü beklemede kalır).
+            if (hand == HandSide.Right && WeaponEquipped) return WeaponTap();
             if (cooldowns[i] > 0f) return false;
             CraftedSpell spell = GetSpell(hand);
             SpellFormDef form = SpellData.GetForm(spell.form);
 
             ActiveHand = hand;
             float cd = CooldownFor(spell);
+            // Öz Yükü: her yük sol el beklemesini %15 hızlandırır; 3 yükte sıradaki büyü "Yüklü" (×1.5 hasar/alan).
+            if (hand == HandSide.Left && EssenceCharges > 0)
+            {
+                cd *= Mathf.Max(0.4f, 1f - 0.15f * EssenceCharges);
+                if (EssenceCharges >= 3)
+                {
+                    cd = Mathf.Max(0.4f, cd * 0.75f);
+                    SpellData.GetForm(spell.form); // (okuma; aşağıda çarpanlar geçici uygulanır)
+                }
+            }
             cooldowns[i] = cd;
             cooldownMax[i] = cd;
             CastCount++;
             Player.Recoil(hand == HandSide.Left);
 
+            // Yüklü büyü: 3 Öz Yükü → bu atış hasar ve alan ×1.5, sonra yükler sıfırlanır.
+            bool charged = hand == HandSide.Left && EssenceCharges >= 3;
+            float oldDmg = RunMods.DamageMult, oldSize = RunMods.SpellSizeMult;
+            if (charged)
+            {
+                RunMods.DamageMult = oldDmg * 1.5f;
+                RunMods.SpellSizeMult = oldSize * 1.5f;
+            }
             Vector3 dir = AimAssist.GetAimDirection(Player, spell.form, out EnemyRagdoll _);
             switch (spell.form)
             {
@@ -320,6 +373,16 @@ namespace Hexwrath.Gameplay
                 case SpellFormType.ChainFlail:
                     SpellEffects.ChainFlail(this, spell, dir);
                     break;
+            }
+            if (charged)
+            {
+                RunMods.DamageMult = oldDmg;
+                RunMods.SpellSizeMult = oldSize;
+                EssenceCharges = 0;
+                chargeFlash = 1f;
+                Sfx.Play(SfxId.ChargedCast, 0.95f);
+                Bootstrap?.Hud?.ShowBanner("YÜKLÜ ATIŞ!", 0.9f);
+                Bootstrap?.DoShake(0.3f);
             }
             return true;
         }
@@ -391,6 +454,9 @@ namespace Hexwrath.Gameplay
         {
             if (Bootstrap != null && Bootstrap.Rooms != null && Bootstrap.Rooms.TryInteractPedestal()) return;
 
+            // Fırlatma katmanı açıksa: elde taş yokken fırlat düğmesi silahı döndürerek fırlatır.
+            if (WeaponEquipped && HeldStone == null && RunMods.HasLayer(WeaponData.LayerThrow) && TryThrowWeapon()) return;
+
             if (HeldStone != null)
             {
                 var s = HeldStone;
@@ -425,6 +491,7 @@ namespace Hexwrath.Gameplay
                 // PARRY: hasar yok, saldırgan 2.4 sn ragdoll + 24 hasar + geri savrulur
                 parryWindow = 0f;
                 ParryCount++;
+                OnWeaponParry();
                 if (attacker != null && !attacker.Dead)
                 {
                     attacker.TakeHit(ParryDamage, -dirToAttacker, ParryForce, attacker.AimPoint);
@@ -485,6 +552,7 @@ namespace Hexwrath.Gameplay
             if (Hp <= 0f || !blocking || parryWindow <= 0f) return false;
             parryWindow = 0f;
             ParryCount++;
+            OnWeaponParry();
             Vector3 parryPos = Player.EyePosition + Player.Forward * 1.2f;
             if (Palette != null)
             {
@@ -543,6 +611,7 @@ namespace Hexwrath.Gameplay
                 bashTimer -= dt;
                 ResolveBash();
             }
+            UpdateWeapon(dt);
 
             // Elde tutulan taş kameranın önünde yüzer
             if (HeldStone != null)

@@ -49,6 +49,23 @@ namespace Hexwrath.Core
         /// <summary>Açılmış özler ((int)EssenceType). Boşsa varsayılan Ateş/Buz/Boşluk kabul edilir.</summary>
         public List<int> unlockedEssenceIds = new List<int>();
 
+        // ── Run başı çekilişi (2 öz + 1 form + 0 mühür) ───────────────────────────
+        /// <summary>Açılmış formlar ((int)SpellFormType). Boşsa eski kayıt: tüm formlar açık kabul edilir.</summary>
+        public List<int> unlockedFormIds = new List<int>();
+        /// <summary>Açılmış mühürler ((int)SpellSealType). Boşsa eski kayıt: tüm mühürler açık kabul edilir.</summary>
+        public List<int> unlockedSealIds = new List<int>();
+
+        // ── Sağ el silahı (mechanics-addendum §8) ─────────────────────────────────
+        /// <summary>Sağ elde büyü yerine silah var mı? (eski kayıt: false → sağ el büyüsü)</summary>
+        public bool weaponEquipped = false;
+        public int weaponId = 0;
+        /// <summary>Aşılama seviyesi 0..3 (Ocak'ta yükseltilir).</summary>
+        public int weaponInfusion = 0;
+        /// <summary>Bu run'da açık Eldiven Ocağı katmanları (WeaponData.Layer* bitmask).</summary>
+        public int weaponLayers = 0;
+        /// <summary>Silah rafı: kuşanılabilir silahlar ((int)WeaponId).</summary>
+        public List<int> rackWeaponIds = new List<int>();
+
         // ── Ustalıklar ────────────────────────────────────────────────────────────
         /// <summary>Form ustalıkları: (int)SpellFormType sırasıyla 10 formun seviyesi (0 = ustalık yok).</summary>
         public int[] formBoons = new int[SpellData.FormCount];

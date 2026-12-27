@@ -6,6 +6,7 @@ namespace Hexwrath.Core
     /// <summary>
     /// Run boyunca eserler / anlaşmalar / döngüyle değişen çarpanlar. PlayerCombat, SpellEffects ve
     /// RunManager bu değerleri okur; RunManager.StartNewRun içinde Reset() çağrılır.
+    /// Ayrıca run içi açılan öz / form / mühür listeleri ile Eldiven Ocağı silah katmanları burada tutulur.
     /// </summary>
     public static class RunMods
     {
@@ -21,10 +22,16 @@ namespace Hexwrath.Core
 
         public static int Embers;
 
+        /// <summary>Bu run'da açık silah katmanları (WeaponData.Layer* bitmask). 0 = ham silah.</summary>
+        public static int WeaponLayers;
+
         public static readonly List<EssenceType> UnlockedEssences = new List<EssenceType>();
+        public static readonly List<SpellFormType> UnlockedForms = new List<SpellFormType>();
+        public static readonly List<SpellSealType> UnlockedSeals = new List<SpellSealType>();
         public static readonly List<string> Relics = new List<string>();
         public static readonly List<string> Deals = new List<string>();
 
+        /// <summary>Eski kayıt / test uyumu: her şey açık başlar (çekiliş uygulanmadan önceki durum).</summary>
         public static void Reset()
         {
             DamageMult = 1f;
@@ -37,12 +44,28 @@ namespace Hexwrath.Core
             FogMult = 1f;
             WheelBroken = false;
             Embers = 0;
+            WeaponLayers = 0;
             UnlockedEssences.Clear();
             UnlockedEssences.Add(EssenceType.Fire);
             UnlockedEssences.Add(EssenceType.Frost);
             UnlockedEssences.Add(EssenceType.Void);
+            UnlockedForms.Clear();
+            for (int i = 0; i < SpellData.Forms.Length; i++) UnlockedForms.Add(SpellData.Forms[i].type);
+            UnlockedSeals.Clear();
+            for (int i = 0; i < SpellData.Seals.Length; i++) UnlockedSeals.Add(SpellData.Seals[i].type);
             Relics.Clear();
             Deals.Clear();
+        }
+
+        /// <summary>Run başı çekilişi uygular: yalnız 2 öz + 1 form açık, 0 mühür (diğerleri KİLİTLİ).</summary>
+        public static void ApplyDraw(RunDraw draw)
+        {
+            UnlockedEssences.Clear();
+            UnlockedEssences.Add(draw.essenceA);
+            UnlockedEssences.Add(draw.essenceB);
+            UnlockedForms.Clear();
+            UnlockedForms.Add(draw.form);
+            UnlockedSeals.Clear();
         }
 
         public static bool IsUnlocked(EssenceType e)
@@ -56,6 +79,28 @@ namespace Hexwrath.Core
             UnlockedEssences.Add(e);
             return true;
         }
+
+        public static bool IsFormUnlocked(SpellFormType f) => UnlockedForms.Contains(f);
+
+        public static bool UnlockForm(SpellFormType f)
+        {
+            if (UnlockedForms.Contains(f)) return false;
+            UnlockedForms.Add(f);
+            return true;
+        }
+
+        public static bool IsSealUnlocked(SpellSealType s) => UnlockedSeals.Contains(s);
+
+        public static bool UnlockSeal(SpellSealType s)
+        {
+            if (UnlockedSeals.Contains(s)) return false;
+            UnlockedSeals.Add(s);
+            return true;
+        }
+
+        public static bool HasLayer(int bit) => (WeaponLayers & bit) != 0;
+
+        public static void UnlockLayer(int bit) => WeaponLayers |= bit;
 
         public static bool HasRelic(string id)
         {

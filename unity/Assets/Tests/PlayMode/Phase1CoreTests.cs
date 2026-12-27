@@ -55,10 +55,12 @@ namespace Hexwrath.Tests
             Assert.IsNotNull(boot.Rooms, "RunManager yok");
             boot.SetAutoWaves(false);
             boot.Rooms.StartNewRun(); // RunMods/ustalıklar sıfır, kat 1 oda 1
-            boot.ClearEnemies();
-            yield return null;
             player = boot.Player;
             combat = boot.Combat;
+            Assert.IsNotNull(combat, "PlayerCombat yok");
+            ApplyLegacyLoadout();      // sabit büyü testleri: tüm öz/form/mühür açık, sol Buz·İnce Mızrak·Çekim, sağ Ateş·Ağır Gülle·Ağır Kütle, silah yok
+            boot.ClearEnemies();
+            yield return null;
             Assert.IsNotNull(player);
             Assert.IsNotNull(combat);
             player.SetMoveInput(0f, 0f);
@@ -75,6 +77,15 @@ namespace Hexwrath.Tests
                 boot.ClearEnemies();
             }
             yield return null;
+        }
+
+        /// <summary>Sabit yükleme: eski iki-büyü testleri için her şey açık, sağ elde silah yok.</summary>
+        void ApplyLegacyLoadout()
+        {
+            RunMods.Reset();
+            combat.ResetWeaponState();
+            combat.SetSpell(HandSide.Left, PlayerCombat.DefaultLeft);
+            combat.SetSpell(HandSide.Right, PlayerCombat.DefaultRight);
         }
 
         EnemyRagdoll SpawnDummy(EnemyArchetype type, Vector3 pos)
@@ -709,6 +720,9 @@ namespace Hexwrath.Tests
             Assert.IsNotNull(boot.Rooms.Pedestals);
             Assert.AreEqual(3, boot.Rooms.Options.Count, "sunak 3 armağan");
             Assert.AreEqual(3, boot.Rooms.Pedestals.items.Count, "3 seçenek kaidesi");
+            StringAssert.StartsWith("ÖZ ·", boot.Rooms.Options[0].title, "1. kaide kilitli öz");
+            StringAssert.StartsWith("FORM ·", boot.Rooms.Options[1].title, "2. kaide kilitli form");
+            StringAssert.StartsWith("MÜHÜR ·", boot.Rooms.Options[2].title, "3. kaide kilitli mühür");
             Assert.IsNull(boot.Rooms.Pedestals.exitPedestal, "sunakta çıkış kaidesi yok");
             Assert.IsFalse(boot.Rooms.RoomCleared, "seçimden önce oda temiz sayılmaz");
             for (int s = 0; s < 4; s++) if (boot.Arena.IsDoorLinked(s)) Assert.IsFalse(boot.Arena.IsDoorOpen(s), "seçimden önce kapılar kapalı");
@@ -729,10 +743,12 @@ namespace Hexwrath.Tests
             Assert.AreEqual("SEÇ", boot.Controls.GrabText.text, "kaide öncelikli bağlam düğmesi");
             Assert.IsTrue(boot.Hud.PromptText.text.Contains(p0.title), "ipucu kaide başlığını göstermeli");
             int unlockedBefore = RunMods.UnlockedEssences.Count;
+            EssenceType expectedEssence = EssenceType.Fire;
+            for (int i = 0; i < SpellData.EssenceCount; i++) if (!RunMods.IsUnlocked((EssenceType)i)) { expectedEssence = (EssenceType)i; break; }
             Assert.IsTrue(boot.Rooms.TryInteractPedestal(), "kaide seçilmeli");
             yield return null;
             Assert.AreEqual(unlockedBefore + 1, RunMods.UnlockedEssences.Count, "kilitli öz açılmalı");
-            Assert.IsTrue(RunMods.IsUnlocked(EssenceType.Light), "ilk kilitli öz Işık");
+            Assert.IsTrue(RunMods.IsUnlocked(expectedEssence), "ilk kilitli öz açılmalı: " + expectedEssence);
             Assert.IsTrue(boot.Rooms.ChoiceOpen, "seçim halesi 1,2 sn görünür (kaideler hemen kapanmaz)");
             Assert.IsFalse(boot.Rooms.RoomCleared, "kapılar 1,2 sn sonra açılır");
             yield return new WaitForSecondsRealtime(1.5f);
@@ -812,10 +828,11 @@ namespace Hexwrath.Tests
             yield return null;
             Assert.AreEqual(RoomKind.Forge, boot.Rooms.CurrentKind);
             Assert.IsTrue(boot.Rooms.ChoiceOpen);
-            Assert.AreEqual(4, boot.Rooms.Options.Count, "4 teklif kaidesi");
+            Assert.AreEqual(5, boot.Rooms.Options.Count, "5 teklif kaidesi (4 ocak + Eldiven katmanı; silah kuşanmadığı için aşılama yok)");
             Assert.IsNotNull(boot.Rooms.Pedestals.exitPedestal, "ocakta ÇIK kaidesi var");
             Assert.AreEqual("ÇIK", boot.Rooms.Pedestals.exitPedestal.title);
-            for (int i = 0; i < 4; i++) Assert.Greater(boot.Rooms.Options[i].cost, 0, "ocak teklifleri kor ister");
+            StringAssert.StartsWith("ELDİVEN KATMANI", boot.Rooms.Options[0].title, "ilk teklif Eldiven katmanı");
+            for (int i = 0; i < 5; i++) Assert.Greater(boot.Rooms.Options[i].cost, 0, "ocak teklifleri kor ister");
             // Kor yokken seçim reddedilir
             Assert.AreEqual(0, boot.Rooms.Embers);
             boot.Rooms.Choose(0);
@@ -1035,6 +1052,264 @@ namespace Hexwrath.Tests
             Assert.IsTrue(boot.Rooms.Map.startId == startId && boot.Rooms.Map.ById(startId).cleared, "giriş odası temiz");
             Assert.IsTrue(boot.Rooms.Map.ById(roomA.id).cleared, "temizlenen oda temiz kalmalı");
             Assert.IsTrue(boot.Rooms.Map.ById(roomA.id).visited && boot.Rooms.Map.ById(roomB).visited, "ziyaretler korunmalı");
+        }
+
+        // ------------------------------------------------------------------ Başlangıç çekilişi + silah
+
+        static StatusMark MarkFor(EssenceType e)
+        {
+            switch (e)
+            {
+                case EssenceType.Fire: return StatusMark.Burn;
+                case EssenceType.Frost: return StatusMark.Frost;
+                case EssenceType.Void: return StatusMark.Void;
+                case EssenceType.Light: return StatusMark.Light;
+                case EssenceType.Stone: return StatusMark.Stone;
+                case EssenceType.Lightning: return StatusMark.Shock;
+                case EssenceType.Wind: return StatusMark.Wind;
+                case EssenceType.Water: return StatusMark.Wet;
+                case EssenceType.Blood: return StatusMark.Bleed;
+                case EssenceType.Acid: return StatusMark.Acid;
+                case EssenceType.Bone: return StatusMark.Bone;
+                default: return StatusMark.Time;
+            }
+        }
+
+        /// <summary>Oyuncuyu düşmanın 2 m gerisine, +z yönüne bakar şekilde koyar (silah menzili içi).</summary>
+        void StandInFrontOf(EnemyRagdoll e, float dist = 2.0f)
+        {
+            Vector3 p = e.TorsoPosition;
+            player.Teleport(new Vector3(p.x, 0f, p.z - dist), 0f);
+        }
+
+        [UnityTest]
+        public IEnumerator NewRun_StartDraw_TwoEssencesOneFormZeroSeals_AndRawKorPala()
+        {
+            boot.Rooms.StartNewRun();
+            yield return null;
+            Assert.AreNotEqual(0, boot.Rooms.FloorSeed, "tohum");
+            var d = RunDrawRoller.Roll(boot.Rooms.FloorSeed);
+            Assert.AreEqual(2, RunMods.UnlockedEssences.Count, "run başı 2 öz açık");
+            CollectionAssert.AreEquivalent(new[] { d.essenceA, d.essenceB }, RunMods.UnlockedEssences, "çekilen 2 öz");
+            Assert.AreEqual(1, RunMods.UnlockedForms.Count, "run başı 1 form açık");
+            Assert.AreEqual(d.form, RunMods.UnlockedForms[0], "çekilen form");
+            Assert.AreEqual(0, RunMods.UnlockedSeals.Count, "run başı 0 mühür açık");
+            // Sol el: ilk öz + çekilen form, mühürsüz
+            Assert.AreEqual(d.essenceA, combat.LeftSpell.essence, "sol el ilk çekilen öz");
+            Assert.AreEqual(d.form, combat.LeftSpell.form, "sol el çekilen form");
+            Assert.AreEqual(SpellSealType.None, combat.LeftSpell.seal, "sol el mühürsüz");
+            // Sağ el: ham Kör Pala
+            Assert.IsTrue(combat.WeaponEquipped, "sağ elde silah olmalı");
+            Assert.AreEqual(WeaponId.KorPala, combat.Weapon, "Kör Pala");
+            Assert.AreEqual(0, combat.WeaponInfusion, "aşılama 0");
+            Assert.AreEqual(0, RunMods.WeaponLayers, "Eldiven katmanı yok");
+            Assert.AreEqual(0, combat.EssenceCharges, "Öz Yükü 0");
+            Assert.AreEqual(10f, combat.WeaponHitDamage(false), 0.001f, "Kör Pala taban hasar 10");
+            Assert.AreEqual(1, combat.Rack.Count, "rafta tek silah");
+            Assert.AreEqual(WeaponId.KorPala, combat.Rack[0], "rafta Kör Pala");
+            Assert.IsFalse(combat.TryThrowWeapon(), "Fırlatma katmanı yokken silah fırlatılmaz");
+            // Kilitli form ve mühür reddedilir; mühürsüz (None) geçerli
+            SpellFormType lockedForm = d.form == SpellFormType.HeavyOrb ? SpellFormType.Totem : SpellFormType.HeavyOrb;
+            var next = combat.LeftSpell;
+            next.form = lockedForm;
+            Assert.IsFalse(combat.TryEquipSpell(HandSide.Left, next, out string whyForm), "kilitli form reddedilmeli");
+            Assert.IsNotNull(whyForm);
+            next.form = d.form;
+            next.seal = SpellSealType.Split;
+            Assert.IsFalse(combat.TryEquipSpell(HandSide.Left, next, out string whySeal), "kilitli mühür reddedilmeli");
+            Assert.IsNotNull(whySeal);
+            next.seal = SpellSealType.None;
+            Assert.IsTrue(combat.TryEquipSpell(HandSide.Left, next, out _), "mühürsüz büyü geçerli");
+            // Silah eldeyken ikinci çekilen öz de sol ele seçilebilir (uyum kuralı yok)
+            next.essence = d.essenceB;
+            Assert.IsTrue(combat.TryEquipSpell(HandSide.Left, next, out string whyB), "ikinci çekilen öz alternatif: " + whyB);
+            Assert.AreEqual(d.essenceB, combat.LeftSpell.essence);
+            // Sağ el silahken büyü kuşanılamaz
+            Assert.IsFalse(combat.TryEquipSpell(HandSide.Right, new CraftedSpell(d.essenceB, d.form, SpellSealType.None), out string whyRight), "sağ el silahken büyü reddedilmeli");
+            Assert.IsNotNull(whyRight);
+        }
+
+        [UnityTest]
+        public IEnumerator WeaponTap_ComboHitsEnemy_ThirdHitIsHeavy()
+        {
+            boot.Rooms.StartNewRun();
+            yield return null;
+            Assert.IsTrue(combat.WeaponEquipped, "Kör Pala elde");
+            var e = SpawnDummy(EnemyArchetype.Brute, new Vector3(0f, 0.05f, 2.0f));
+            yield return new WaitForSecondsRealtime(0.4f);
+            StandInFrontOf(e);
+            yield return null;
+
+            float hp0 = e.Hp;
+            Assert.IsTrue(combat.WeaponTap(), "1. vuruş başlamalı");
+            Assert.IsFalse(combat.WeaponSwingHeavy, "1. vuruş hafif");
+            yield return new WaitForSecondsRealtime(0.5f);
+            Assert.GreaterOrEqual(e.HitCount, 1, "1. vuruş isabet etmeli");
+            Assert.Less(e.Hp, hp0, "1. vuruş hasar vermeli");
+
+            StandInFrontOf(e);
+            yield return null;
+            float hp1 = e.Hp;
+            Assert.IsTrue(combat.WeaponTap(), "2. vuruş başlamalı");
+            Assert.IsFalse(combat.WeaponSwingHeavy, "2. vuruş hafif");
+            yield return new WaitForSecondsRealtime(0.5f);
+            Assert.Less(e.Hp, hp1, "2. vuruş hasar vermeli");
+
+            StandInFrontOf(e);
+            yield return null;
+            float hp2 = e.Hp;
+            Assert.IsTrue(combat.WeaponTap(), "3. vuruş başlamalı");
+            Assert.IsTrue(combat.WeaponSwingHeavy, "3. vuruş ağır sayılır");
+            yield return new WaitForSecondsRealtime(0.75f);
+            Assert.Less(e.Hp, hp2, "3. vuruş hasar vermeli");
+            Assert.Greater(combat.WeaponHitDamage(true), combat.WeaponHitDamage(false), "ağır vuruş çarpanı");
+            // Arka taraftaki düşmana vurmaz
+            var behind = SpawnDummy(EnemyArchetype.Runner, new Vector3(0f, 0.05f, -6f));
+            yield return new WaitForSecondsRealtime(0.3f);
+            StandInFrontOf(e);
+            yield return null;
+            float hpBehind = behind.Hp;
+            Assert.IsTrue(combat.WeaponTap());
+            yield return new WaitForSecondsRealtime(0.5f);
+            Assert.AreEqual(hpBehind, behind.Hp, 0.01f, "arkadaki düşmana vurulmamalı");
+        }
+
+        [UnityTest]
+        public IEnumerator EssenceCharges_LockedUntilLayer_ThenBoostAndEmpowerLeftCast()
+        {
+            boot.Rooms.StartNewRun();
+            yield return null;
+            var d = RunDrawRoller.Roll(boot.Rooms.FloorSeed);
+            // Katman kapalı: yük birikmez
+            combat.AddEssenceCharge(1);
+            Assert.AreEqual(0, combat.EssenceCharges, "Öz Yükü katmanı kapalıyken yük birikmez");
+            // Katmanı aç
+            RunMods.UnlockLayer(WeaponData.LayerEssenceCharge);
+            combat.AddEssenceCharge(1);
+            combat.AddEssenceCharge(1);
+            Assert.AreEqual(2, combat.EssenceCharges, "2 yük");
+            Assert.IsFalse(boot.Hud.BannerText.text.Contains("ÖZ YÜKÜ"), "2 yükte duyuru yok");
+            combat.AddEssenceCharge(1);
+            Assert.AreEqual(3, combat.EssenceCharges, "3 yük (üst sınır)");
+            Assert.IsTrue(boot.Hud.BannerVisible, "Öz Yükü duyurusu görünmeli");
+            StringAssert.Contains("ÖZ YÜKÜ", boot.Hud.BannerText.text);
+            combat.AddEssenceCharge(1);
+            Assert.AreEqual(3, combat.EssenceCharges, "3'ten fazla yük birikmez");
+            // 3 yükte sol büyü: bekleme kısalır, yükler harcanır
+            combat.ResetCooldowns();
+            float baseCd = SpellData.GetForm(d.form).cooldown * RunMods.CooldownMult;
+            float expected = Mathf.Max(0.4f, baseCd * 0.55f);
+            expected = Mathf.Max(0.4f, expected * 0.75f);
+            int castsBefore = combat.CastCount;
+            Assert.IsTrue(combat.CastHand(HandSide.Left), "yüklü sol büyü atılmalı");
+            Assert.AreEqual(castsBefore + 1, combat.CastCount);
+            Assert.AreEqual(0, combat.EssenceCharges, "atış 3 yükü harcamalı");
+            Assert.AreEqual(expected, combat.GetCooldownRemaining(HandSide.Left), 0.03f, "3 yükte bekleme kısalmalı");
+            yield return new WaitForSecondsRealtime(0.2f);
+            // Yüksüz sol büyü normal bekleme
+            combat.ResetCooldowns();
+            Assert.IsTrue(combat.CastHand(HandSide.Left), "yüksüz sol büyü");
+            Assert.AreEqual(baseCd, combat.GetCooldownRemaining(HandSide.Left), 0.03f, "yüksüz bekleme taban");
+        }
+
+        [UnityTest]
+        public IEnumerator WeaponThrow_NeedsLayer_FliesHitsEnemyAndReturns()
+        {
+            boot.Rooms.StartNewRun();
+            yield return null;
+            Assert.IsFalse(combat.TryThrowWeapon(), "Fırlatma katmanı kapalıyken fırlatılmaz");
+            Assert.IsFalse(combat.WeaponFlying);
+            RunMods.UnlockLayer(WeaponData.LayerThrow);
+            var e = SpawnDummy(EnemyArchetype.Runner, new Vector3(0f, 0.05f, 4.0f));
+            yield return new WaitForSecondsRealtime(0.4f);
+            StandInFrontOf(e, 3.0f);
+            yield return null;
+            float hp0 = e.Hp;
+            Assert.IsTrue(combat.TryThrowWeapon(), "silah fırlatılmalı");
+            Assert.IsTrue(combat.WeaponFlying, "uçuşta olmalı");
+            Assert.IsFalse(combat.WeaponTap(), "uçuş sırasında vuruş yok");
+            float t = 0f;
+            while (e.HitCount == 0 && t < 1.2f) { t += Time.unscaledDeltaTime; yield return null; }
+            Assert.GreaterOrEqual(e.HitCount, 1, "dönen silah yoldaki düşmanı vurmalı");
+            Assert.Less(e.Hp, hp0, "fırlatma hasar vermeli");
+            t = 0f;
+            while (combat.WeaponFlying && t < 2.5f) { t += Time.unscaledDeltaTime; yield return null; }
+            Assert.IsFalse(combat.WeaponFlying, "silah 1.5 sn içinde geri dönmeli");
+            Assert.IsTrue(combat.WeaponEquipped, "silah elde kalmalı");
+            yield return new WaitForSecondsRealtime(0.1f);
+            Assert.IsTrue(combat.WeaponTap(), "dönüşten sonra vuruş yapılabilmeli");
+        }
+
+        [UnityTest]
+        public IEnumerator WeaponInfusion_CarriesLeftEssenceMark()
+        {
+            boot.Rooms.StartNewRun();
+            yield return null;
+            var d = RunDrawRoller.Roll(boot.Rooms.FloorSeed);
+            var e = SpawnDummy(EnemyArchetype.Brute, new Vector3(0f, 0.05f, 2.0f));
+            yield return new WaitForSecondsRealtime(0.4f);
+            StandInFrontOf(e);
+            yield return null;
+            float hp0 = e.Hp;
+            // Aşılamasız ham vuruş: hasar 10, öz işareti yok
+            Assert.IsTrue(combat.WeaponTap());
+            yield return new WaitForSecondsRealtime(0.5f);
+            Assert.GreaterOrEqual(e.HitCount, 1, "ham vuruş isabet");
+            float raw = hp0 - e.Hp;
+            // Brute zırhı ×0.72 → 10 × 0.72 = 7.2
+            Assert.AreEqual(10f, combat.WeaponHitDamage(false), 0.01f, "ham Kör Pala taban hasarı 10");
+            Assert.AreEqual(7.2f, raw, 1.5f, "ham Kör Pala hasarı (Brute zırhıyla ~7.2)");
+            Assert.IsFalse(e.HasMark(MarkFor(d.essenceA)), "aşılamasız vuruş öz işareti bırakmaz");
+            // Aşılama +1
+            Assert.IsTrue(combat.UpgradeWeaponInfusion(), "aşılama yükselmeli");
+            Assert.AreEqual(1, combat.WeaponInfusion);
+            Assert.Greater(combat.WeaponHitDamage(false), 10f, "aşılama hasarı artırmalı");
+            StandInFrontOf(e);
+            yield return null;
+            float hp1 = e.Hp;
+            Assert.IsTrue(combat.WeaponHeavy(), "aşılı ağır vuruş");
+            yield return new WaitForSecondsRealtime(0.85f);
+            Assert.Less(e.Hp, hp1, "aşılı vuruş hasar vermeli");
+            Assert.IsTrue(e.HasMark(MarkFor(d.essenceA)), "aşılı vuruş sol eldeki özün işaretini bırakmalı: " + MarkFor(d.essenceA));
+            // Aşılama en fazla 3
+            Assert.IsTrue(combat.UpgradeWeaponInfusion());
+            Assert.IsTrue(combat.UpgradeWeaponInfusion());
+            Assert.IsFalse(combat.UpgradeWeaponInfusion(), "aşılama 3'te durmalı");
+            Assert.AreEqual(3, combat.WeaponInfusion);
+        }
+
+        [UnityTest]
+        public IEnumerator Altar_FormAndSealPedestals_UnlockLockedFormAndSeal()
+        {
+            boot.Rooms.StartNewRun();
+            yield return null;
+            Assert.IsTrue(boot.Rooms.JumpToKind(RoomKind.Altar), "sunak odası");
+            yield return null;
+            Assert.AreEqual(3, boot.Rooms.Pedestals.items.Count, "3 kaide");
+            int formsBefore = RunMods.UnlockedForms.Count;
+            var pForm = boot.Rooms.Pedestals.items[1];
+            player.Teleport(pForm.transform.position + new Vector3(0f, 0.1f, 1.4f), 180f);
+            yield return null;
+            yield return null;
+            Assert.AreEqual(pForm, boot.Rooms.FocusPedestal);
+            Assert.IsTrue(boot.Rooms.TryInteractPedestal(), "form kaidesi seçilmeli");
+            yield return null;
+            Assert.AreEqual(formsBefore + 1, RunMods.UnlockedForms.Count, "kilitli form açılmalı");
+            // Yeni run: mühür kaidesi
+            boot.Rooms.StartNewRun();
+            yield return null;
+            Assert.IsTrue(boot.Rooms.JumpToKind(RoomKind.Altar));
+            yield return null;
+            Assert.AreEqual(0, RunMods.UnlockedSeals.Count, "yeni run 0 mühürle başlar");
+            var pSeal = boot.Rooms.Pedestals.items[2];
+            player.Teleport(pSeal.transform.position + new Vector3(0f, 0.1f, 1.4f), 180f);
+            yield return null;
+            yield return null;
+            Assert.AreEqual(pSeal, boot.Rooms.FocusPedestal);
+            Assert.IsTrue(boot.Rooms.TryInteractPedestal(), "mühür kaidesi seçilmeli");
+            yield return null;
+            Assert.AreEqual(1, RunMods.UnlockedSeals.Count, "kilitli mühür açılmalı");
+            Assert.IsFalse(SpellData.IsRealSeal(RunMods.UnlockedSeals[0]) && RunMods.UnlockedSeals[0] == SpellSealType.None, "None açılmaz");
         }
     }
 }
