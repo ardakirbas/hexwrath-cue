@@ -83,3 +83,19 @@ Format: **Ad** — ne; neden iyi; iş.
 13. **Ölüm sessizliği** — Oyuncu ölürken tüm sesler 0.3 sn'de kesilsin, sadece ambiyans kısık devam etsin; neden: ölüm anı gürültüyle değil sessizlikle vurur; iş: düşük (`Sfx.Duck(0.05, 0.3)` + ambiyans).
 14. **Silah fırlatma ıslığı** — Fırlatılan taş/parça havadayken hafif dönen bir ıslık çalsın, çarptığında `hit_melee_1`; neden: fırlatma nişanı kulakla takip edilir; iş: düşük (1 dosya + `Throw` çağrısı).
 15. **Oda türüne göre kapı sesi** — Savaş kapısı tok taş, sunak kapısı yumuşak çan, bedel kapısı paslı gıcırtı, boss kapısı derin gong; neden: kapı ikonlarıyla birlikte oda türü hem görülür hem duyulur; iş: orta (4 dosya + `GateController.Open` çağrısı).
+
+## 5. Ordis seçimi — uygulanacak fikirler (28 Aralık gece)
+
+Ordis'in onayladığı 7 fikir. Sentez gerektirenlerde C# tarafını Unity yapar; burada yalnız parametreler var.
+
+| # | Fikir | Durum | Parametreler / notlar |
+|---|---|---|---|
+| 1 | Öz Yükü merdiveni | Ses dosyaları üretiliyor | `essence_charge_1` 1. noktada `Sfx.Play(..., 0.75f, 0.90f)`, 2. noktada `Sfx.Play(..., 0.9f, 1.12f)`; 3/3 dolunca `essence_full_1` `Sfx.Play(..., 0.95f, 1.0f)`. Aynı anda ikisi çalmasın: nokta başına tek çağrı |
+| 2 | Parry'nin sessiz saniyesi | Parametre | Başarılı parry anında (`PlayerCombat.cs:451` ve 497 çevresi) `Sfx.Duck(0.25f, 0.45f)`; ardından `parry_perfect_1` `Sfx.Play(..., 0.9f, 1.0f)`; mevcut time-slow 0.45 sn ile aynı süre |
+| 3 | Domino yankısı | Parametre | Domino zinciri 3+ iken her yeni çarpmada: `hit_melee_1` 0.55 ses, zincir sayısı n için pitch `1.0 + 0.06 * min(n - 3, 5)` (1.0 → 1.30); 0.12 sn arayla bir önceki sesin tekrarı. Zincir 3'te `enemy_explode_1` 0.35 ses, 0.85 pitch |
+| 4 | Oda türüne göre kapı sesi | Ses dosyaları üretiliyor | `door_open_1` genel taş kapı (savaş odası, `GateController.Open` mevcut `DoorOpen` yerine); boss kapısı için aynı dosya `Sfx.Play(..., 0.95f, 0.78f)` derin gong etkisi. Sunak/bedel için ayrı dosya ikinci turda yok; gerekirse `door_open_1` pitch 1.1 (sunak) ve 0.9 (bedel) ile ayrıştır |
+| 5 | Pedestal ret tonu | Ses dosyaları üretiliyor | `RunManager.cs:1042` yetersiz kor dalında `ShieldClank` yerine `pedestal_reject_1` 0.75 ses, 1.0 pitch; başarılı seçimde (`onPick` sonrası) `pedestal_accept_1` 0.85 ses, 1.0 pitch |
+| 6 | Fırlatma ıslığı | Ses dosyaları üretiliyor | `PlayerCombat.cs:402` `Throw` anında `weapon_throw_1` 0.7 ses, 1.0 pitch; çarpma zaten `hit_melee_1`/`Impact`'e gider |
+| 7 | Sessiz Mızrak'ın gerçek sessizliği | Parametre | `PlayerCombat.cs:293` `Sfx.Duck(0.12f, 0.26f)` → `Sfx.Duck(0.10f, 0.40f)`; `spear_silent_cast` 0.85 ses, 1.0 pitch; kuyrukta tek cam çınlaması zaten `spear_silent_hit` içinde var |
+
+Ayrıca ikinci turda üretilen dosyalar: `parry_perfect_1`, `carve_1`, `corruption_rise_1`, `player_hurt_1`, `kor_ember_pickup_1`, `enemy_death_alt_1`, `enemy_death_alt_2`, `weapon_throw_1`, `door_open_1`.
