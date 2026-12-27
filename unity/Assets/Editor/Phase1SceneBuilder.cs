@@ -254,6 +254,21 @@ namespace Hexwrath.EditorTools
         [MenuItem("Hexwrath/Phase 1/Build Android Dev APK")]
         public static void BuildAndroidDev()
         {
+            BuildAndroid(BuildOptions.Development, "ANDROID_BUILD_RESULT");
+        }
+
+        /// <summary>
+        /// Yayın (Development kapalı) APK: hata ayıklama sembolleri olmadığı için hem çok daha küçük hem de
+        /// derleme sırasında diskte çok daha az yer kaplar (telefona kurup denemek için asıl paket bu).
+        /// </summary>
+        [MenuItem("Hexwrath/Phase 1/Build Android Release APK")]
+        public static void BuildAndroidRelease()
+        {
+            BuildAndroid(BuildOptions.None, "ANDROID_RELEASE_RESULT");
+        }
+
+        static void BuildAndroid(BuildOptions options, string resultTag)
+        {
             BuildAll();
             if (!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Android, BuildTarget.Android))
             {
@@ -267,11 +282,11 @@ namespace Hexwrath.EditorTools
                 scenes = new[] { ScenePath },
                 locationPathName = ApkPath,
                 target = BuildTarget.Android,
-                options = BuildOptions.Development,
+                options = options,
             };
             var report = BuildPipeline.BuildPlayer(opts);
             var s = report.summary;
-            Debug.Log("[Hexwrath] ANDROID_BUILD_RESULT " + s.result + " size=" + s.totalSize + " bytes errors=" + s.totalErrors + " warnings=" + s.totalWarnings + " time=" + s.totalTime);
+            Debug.Log("[Hexwrath] " + resultTag + " " + s.result + " size=" + s.totalSize + " bytes errors=" + s.totalErrors + " warnings=" + s.totalWarnings + " time=" + s.totalTime);
             if (s.result != BuildResult.Succeeded)
             {
                 Debug.LogError("[Hexwrath] Android build failed: " + s.result);

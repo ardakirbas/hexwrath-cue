@@ -1,6 +1,7 @@
 using Hexwrath.Audio;
 using Hexwrath.Core;
 using Hexwrath.Gameplay;
+using Hexwrath.Rendering;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
@@ -228,6 +229,10 @@ namespace Hexwrath.UI
     {
         public TouchControls owner;
         public HandSide hand;
+        /// <summary>Dokunmada büyütülecek taş kökü.</summary>
+        public RectTransform root;
+        /// <summary>Parmak taşın üstünde mi? (basınca büyüme animasyonu için)</summary>
+        public bool Pressed => pointerId != -1;
         int pointerId = -1;
         bool aiming;
         public const float AimSensitivity = 0.17f;
@@ -303,12 +308,22 @@ namespace Hexwrath.UI
         public const float HandGlowAlpha = 0.62f;
         /// <summary>Mühür taşının dış halesi (öz rengi) taban opaklığı.</summary>
         public const float HandAuraAlpha = 0.34f;
-        public Text LeftFormText;
-        public Text RightFormText;
-        public Text LeftEssenceText;
-        public Text RightEssenceText;
-        public Text LeftSealText;
-        public Text RightSealText;
+        /// <summary>El taşının kendisi: öz mühür diski (sigils/&lt;id&gt;.png; yoksa eski taş + boyalı öz ikonu).</summary>
+        public Image LeftSigilDisc;
+        public Image RightSigilDisc;
+        /// <summary>Öz diskinin üzerine binen mühür halkası (sigils/seal_&lt;sealId&gt;.png); mühür yoksa kapalı.</summary>
+        public Image LeftSealRing;
+        public Image RightSealRing;
+        /// <summary>Sağ alttaki form rozeti (madalyon kökü) ve içindeki form ikonu.</summary>
+        public GameObject LeftFormBadge;
+        public GameObject RightFormBadge;
+        public Image LeftFormIcon;
+        public Image RightFormIcon;
+        /// <summary>Dokunma büyümesi için el taşı kökleri ve düğme bileşenleri.</summary>
+        RectTransform leftHandRoot;
+        RectTransform rightHandRoot;
+        SpellButtonWidget leftButton;
+        SpellButtonWidget rightButton;
         public Text SoundText;
         public GameObject GrabRoot;
         public Text GrabText;
@@ -400,30 +415,11 @@ namespace Hexwrath.UI
             ShadowedText(defHit.transform, "DefenseLabelTop", new Vector2(0f, 24f), new Vector2(210f, 34f), UiTheme.SpacedWide("BLOK"), 21, UiTheme.Ink);
             ShadowedText(defHit.transform, "DefenseLabelBottom", new Vector2(0f, -20f), new Vector2(210f, 30f), UiTheme.SpacedWide("ATILMA"), 17, UiTheme.BronzeLight);
 
-            // 4) Sağ alt: iki bağımsız el büyüsü düğmesi
-            var leftSpell = combat != null ? combat.LeftSpell : new Hexwrath.Magic.CraftedSpell();
-            var rightSpell = combat != null ? combat.RightSpell : new Hexwrath.Magic.CraftedSpell();
-            Color leftColor = Hexwrath.Magic.SpellData.GetEssence(leftSpell.essence).color;
-            Color rightColor = Hexwrath.Magic.SpellData.GetEssence(rightSpell.essence).color;
-
-            LeftHandImage = BuildSpellButton("LeftHandButton", root, new Vector2(-455f, 215f), leftColor, "SOL EL", HandSide.Left, out LeftCooldownOverlay, out LeftAimRing, out LeftAura);
-            RightHandImage = BuildSpellButton("RightHandButton", root, new Vector2(-215f, 215f), rightColor, "SAĞ EL", HandSide.Right, out RightCooldownOverlay, out RightAimRing, out RightAura);
-
-            // Form döngüsü düğmeleri (Faz 1: 5 form)
-            var leftForm = BuildSmallButton("LeftFormButton", root, new Vector2(-455f, 352f), new Vector2(214f, 58f), "FORM: " + FormShort(combat, HandSide.Left), out LeftFormText);
-            leftForm.onClick = () => { if (combat != null) combat.CycleForm(HandSide.Left); RefreshFormLabels(); };
-            var rightForm = BuildSmallButton("RightFormButton", root, new Vector2(-215f, 352f), new Vector2(214f, 58f), "FORM: " + FormShort(combat, HandSide.Right), out RightFormText);
-            rightForm.onClick = () => { if (combat != null) combat.CycleForm(HandSide.Right); RefreshFormLabels(); };
-
-            // Öz ve mühür döngüsü düğmeleri (sol/sağ el)
-            var leftEss = BuildSmallButton("LeftEssenceButton", root, new Vector2(-455f, 414f), new Vector2(214f, 50f), "ÖZ: " + EssenceShort(combat, HandSide.Left), out LeftEssenceText);
-            leftEss.onClick = () => { if (combat != null) combat.CycleEssence(HandSide.Left); RefreshEssenceLabels(); };
-            var rightEss = BuildSmallButton("RightEssenceButton", root, new Vector2(-215f, 414f), new Vector2(214f, 50f), "ÖZ: " + EssenceShort(combat, HandSide.Right), out RightEssenceText);
-            rightEss.onClick = () => { if (combat != null) combat.CycleEssence(HandSide.Right); RefreshEssenceLabels(); };
-            var leftSeal = BuildSmallButton("LeftSealButton", root, new Vector2(-455f, 470f), new Vector2(214f, 50f), "MÜHÜR: " + SealShort(combat, HandSide.Left), out LeftSealText);
-            leftSeal.onClick = () => { if (combat != null) combat.CycleSeal(HandSide.Left); RefreshEssenceLabels(); };
-            var rightSeal = BuildSmallButton("RightSealButton", root, new Vector2(-215f, 470f), new Vector2(214f, 50f), "MÜHÜR: " + SealShort(combat, HandSide.Right), out RightSealText);
-            rightSeal.onClick = () => { if (combat != null) combat.CycleSeal(HandSide.Right); RefreshEssenceLabels(); };
+            // 4) Sağ alt: iki bağımsız el büyüsü taşı. Savaş sırasında taşların üstünde yazı ya da çip yoktur;
+            //    yalnız büyünün kendi mührü görünür (büyük öz ikonu, form rozeti, mühür rozeti).
+            //    Öz/form/mühür değişimi Büyü Çemberi'nde ve klavye kısayollarında yapılır.
+            BuildHandButton(root, HandSide.Left, "LeftHandButton", new Vector2(-455f, 215f));
+            BuildHandButton(root, HandSide.Right, "RightHandButton", new Vector2(-215f, 215f));
 
             // Üst sağ: YENİ RUN, SES ve BÜYÜ ÇEMBERİ düğmeleri (biyom başlığının altında, çakışmasın diye 2. sıra)
             var newRun = BuildCornerButton("NewRunButton", root, new Vector2(1f, 1f), new Vector2(-120f, -140f), new Vector2(196f, 52f), "YENİ RUN", out _);
@@ -460,6 +456,8 @@ namespace Hexwrath.UI
 
             // 6) Tam daire büyü ustası arayüzü (kendi tuvalinde, en üstte)
             Craft = CraftWheelUi.Build(this, combat);
+            // İlk açılışta el taşlarının mühürleri (öz ikonu, form ve mühür rozetleri) büyüye göre kurulur.
+            RefreshEssenceLabels();
         }
 
         /// <summary>Öz renginin taş üstündeki iç parıltısı (GlowSprite): hafifçe beyaza çekilmiş öz rengi.</summary>
@@ -504,37 +502,105 @@ namespace Hexwrath.UI
             return rt;
         }
 
-        Image BuildSpellButton(string name, Transform root, Vector2 pos, Color essence, string tagText, HandSide hand, out Image cooldownOverlay, out Image aimRing, out Image aura)
+        /// <summary>
+        /// El büyüsü taşı: savaş HUD'unda yazı ya da çip yoktur; taşın kendisi büyünün mührüdür.
+        /// Katmanlar (alttan üste): dış hale (öz rengi) → öz mühür diski (Byte'ın sigils/&lt;id&gt;.png görseli: koyu bazalt disk +
+        /// bronz çerçeve + öz renginde ikon; sigil yoksa eski bronz halka + taş + boyalı öz ikonu) → mühür halkası
+        /// (sigils/seal_&lt;sealId&gt;.png, aynı çerçevede; mühür yoksa gizli) → bekleme dilimi → nişan halkası →
+        /// sağ altta form rozeti (bronz-altın madalyon içinde form ikonu) → saydam dokunma alanı.
+        /// </summary>
+        void BuildHandButton(Transform root, HandSide hand, string name, Vector2 pos)
         {
             const float D = 228f;
             var c = new Vector2(0.5f, 0.5f);
-            BuildSealStone(root, name, new Vector2(1f, 0f), pos, D, HandAura(essence), HandGlow(essence), out aura, out var glow, out var hit, out _);
+            var spell = combat != null ? combat.GetSpell(hand) : new Hexwrath.Magic.CraftedSpell();
+            Color essence = Hexwrath.Magic.SpellData.GetEssence(spell.essence).color;
+            var rt = UiFactory.Rect(name, root, new Vector2(1f, 0f), new Vector2(1f, 0f), c, pos, new Vector2(D, D));
+            // Dış hale (öz rengi): taşın çevresinde yumuşak parıltı; bekleme süresinde söner
+            var aura = UiFactory.MakeImage("Aura", rt, c, c, c, Vector2.zero, Vector2.one * (D * 1.5f), HandAura(essence), UiTheme.GlowSprite, false);
 
-            // Bekleme süresi: karanlık dilim taşın üzerinde döner
-            var cd = UiFactory.MakeImage("Cooldown", hit.transform, c, c, c, Vector2.zero, Vector2.one * (D * 0.9f), new Color(0f, 0f, 0f, 0.62f), UiFactory.Circle, false);
+            Image glow, disc;
+            if (GameArt.HasCustomSigil(spell.essence))
+            {
+                // Taşın arkasındaki öz rengi parıltı (bronz çerçevenin dışına taşar) + Byte'ın öz mühür diski.
+                glow = UiFactory.MakeImage("Glow", rt, c, c, c, Vector2.zero, Vector2.one * (D * 1.06f), HandGlow(essence), UiTheme.GlowSprite, false);
+                disc = UiFactory.MakeImage("SigilDisc", rt, c, c, c, Vector2.zero, Vector2.one * D, Color.white, GameArt.Sigil(spell.essence), false);
+                disc.preserveAspect = true;
+            }
+            else
+            {
+                // Yedek görünüm: bronz halka + taş disk + oyulmuş çizgi + öz renginde iç parıltı + boyalı öz ikonu
+                UiFactory.MakeImage("Ring", rt, c, c, c, Vector2.zero, Vector2.one * D, UiTheme.A(UiTheme.Bronze, 0.96f), UiFactory.Circle, false);
+                UiFactory.MakeImage("Stone", rt, c, c, c, Vector2.zero, Vector2.one * (D - 12f), UiTheme.Panel2, UiFactory.Circle, false);
+                UiFactory.MakeImage("Engrave", rt, c, c, c, Vector2.zero, Vector2.one * (D - 32f), UiTheme.A(UiTheme.Bronze, 0.36f), UiTheme.RingSprite, false);
+                glow = UiFactory.MakeImage("Glow", rt, c, c, c, Vector2.zero, Vector2.one * (D * 0.84f), HandGlow(essence), UiTheme.GlowSprite, false);
+                disc = UiFactory.MakeImage("SigilIcon", rt, c, c, c, new Vector2(0f, 2f), Vector2.one * (D * 0.5f), SigilColor(essence), GameArt.Icon(GameArt.EssenceIconId(spell.essence)), false);
+                disc.preserveAspect = true;
+            }
+
+            // Mühür halkası: öz diskiyle aynı tuvali paylaşır, çerçevenin tam üstüne oturur (içini kapatmaz)
+            var sealRing = UiFactory.MakeImage("SealRing", rt, c, c, c, Vector2.zero, Vector2.one * D, Color.white, GameArt.SealRing(spell.seal), false);
+            sealRing.preserveAspect = true;
+            sealRing.enabled = sealRing.sprite != null;
+
+            // Saydam (alfa 0.001) dokunma alanı: renkli katmanların hepsi raycast'siz, olayları bu alan alır
+            var hit = UiFactory.MakeImage("Hit", rt, c, c, c, Vector2.zero, Vector2.one * (D * 0.92f), new Color(1f, 1f, 1f, 0.001f), UiFactory.Circle, true);
+
+            // Bekleme süresi: karanlık dilim diskin üstünde döner
+            var cd = UiFactory.MakeImage("Cooldown", hit.transform, c, c, c, Vector2.zero, Vector2.one * (D * 0.84f), new Color(0f, 0f, 0f, 0.62f), UiFactory.Circle, false);
             cd.type = Image.Type.Filled;
             cd.fillMethod = Image.FillMethod.Radial360;
             cd.fillOrigin = (int)Image.Origin360.Top;
             cd.fillClockwise = false;
             cd.fillAmount = 0f;
-            cooldownOverlay = cd;
 
-            // Nişan halkası: bronz halkanın dışında altın halka yayı
+            // Nişan halkası: diskin dışında altın halka yayı
             var ring = UiFactory.MakeImage("AimRing", hit.transform, c, c, c, Vector2.zero, Vector2.one * (D * 1.2f), new Color(1f, 0.9f, 0.55f, 0.95f), UiTheme.RingSprite, false);
             ring.type = Image.Type.Filled;
             ring.fillMethod = Image.FillMethod.Radial360;
             ring.fillOrigin = (int)Image.Origin360.Top;
             ring.fillClockwise = true;
             ring.fillAmount = 0f;
-            aimRing = ring;
 
-            ShadowedText(hit.transform, "Tag", new Vector2(0f, 2f), new Vector2(D - 20f, 50f), tagText, 25, UiTheme.Ink);
+            // Form rozeti: sağ altta, çerçeveye iliştirilmiş bronz-altın madalyon (içinde form ikonu)
+            var formBadge = BuildSigilBadge(hit.transform, "FormBadge", new Vector2(D * 0.275f, -D * 0.275f), D * 0.34f, out var formIcon);
 
             var widget = hit.gameObject.AddComponent<SpellButtonWidget>();
             widget.owner = this;
             widget.hand = hand;
-            return glow;
+            widget.root = rt;
+
+            if (hand == HandSide.Left)
+            {
+                LeftHandImage = glow; LeftAura = aura; LeftCooldownOverlay = cd; LeftAimRing = ring;
+                LeftSigilDisc = disc; LeftSealRing = sealRing; LeftFormBadge = formBadge; LeftFormIcon = formIcon;
+                leftHandRoot = rt; leftButton = widget;
+            }
+            else
+            {
+                RightHandImage = glow; RightAura = aura; RightCooldownOverlay = cd; RightAimRing = ring;
+                RightSigilDisc = disc; RightSealRing = sealRing; RightFormBadge = formBadge; RightFormIcon = formIcon;
+                rightHandRoot = rt; rightButton = widget;
+            }
         }
+
+        /// <summary>El taşındaki form rozeti: koyu gölge + bronz-altın çerçeve + koyu taş disk + altın form ikonu.</summary>
+        static GameObject BuildSigilBadge(Transform parent, string name, Vector2 pos, float diameter, out Image icon)
+        {
+            var c = new Vector2(0.5f, 0.5f);
+            var rt = UiFactory.Rect(name, parent, c, c, c, pos, new Vector2(diameter, diameter));
+            UiFactory.MakeImage("Shadow", rt, c, c, c, new Vector2(0f, -2f), Vector2.one * (diameter * 1.12f), new Color(0.02f, 0.015f, 0.025f, 0.62f), UiFactory.Circle, false);
+            UiFactory.MakeImage("Frame", rt, c, c, c, Vector2.zero, Vector2.one * diameter, UiTheme.A(UiTheme.BronzeLight, 0.98f), UiFactory.Circle, false);
+            UiFactory.MakeImage("Disc", rt, c, c, c, Vector2.zero, Vector2.one * (diameter - 7f), UiTheme.Panel, UiFactory.Circle, false);
+            UiFactory.MakeImage("Inner", rt, c, c, c, Vector2.zero, Vector2.one * (diameter - 15f), UiTheme.A(UiTheme.Gold, 0.14f), UiFactory.Circle, false);
+            icon = UiFactory.MakeImage("Icon", rt, c, c, c, Vector2.zero, Vector2.one * (diameter * 0.58f), UiTheme.A(UiTheme.Gold, 0.98f), null, false);
+            icon.preserveAspect = true;
+            icon.enabled = false; // ikon RefreshHandSigil'de atanır
+            return rt.gameObject;
+        }
+
+        /// <summary>Yedek görünümde öz ikonunun taş üstündeki rengi: öz rengi biraz beyaza çekilir ki koyu taşta parlasın.</summary>
+        public static Color SigilColor(Color essence) => new Color(Mathf.Lerp(essence.r, 1f, 0.28f), Mathf.Lerp(essence.g, 1f, 0.28f), Mathf.Lerp(essence.b, 1f, 0.28f), 1f);
 
         /// <summary>Taş plaka düğme: bronz çerçeve, koyu taş yüzey, alt kenarda sönen rün kuşağı.</summary>
         TapButtonWidget BuildPlaque(string name, Transform root, Vector2 anchor, Vector2 pos, Vector2 size, string text, int fontSize, out Text label, out RectTransform inner)
@@ -546,29 +612,6 @@ namespace Hexwrath.UI
             label = UiFactory.MakeText("Label", inner, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 1f), new Vector2(size.x - 12f, size.y - 6f),
                 text, fontSize, UiTheme.Ink, TextAnchor.MiddleCenter, true);
             return img.gameObject.AddComponent<TapButtonWidget>();
-        }
-
-        TapButtonWidget BuildSmallButton(string name, Transform root, Vector2 pos, Vector2 size, string text, out Text label)
-        {
-            return BuildPlaque(name, root, new Vector2(1f, 0f), pos, size, text, 18, out label, out _);
-        }
-
-        static string FormShort(PlayerCombat c, HandSide hand)
-        {
-            if (c == null) return "-";
-            return Hexwrath.Magic.SpellData.GetForm(c.GetSpell(hand).form).shortTr;
-        }
-
-        static string EssenceShort(PlayerCombat c, HandSide hand)
-        {
-            if (c == null) return "-";
-            return Hexwrath.Magic.SpellData.GetEssence(c.GetSpell(hand).essence).nameTr.ToUpper(new System.Globalization.CultureInfo("tr-TR"));
-        }
-
-        static string SealShort(PlayerCombat c, HandSide hand)
-        {
-            if (c == null) return "-";
-            return Hexwrath.Magic.SpellData.GetSeal(c.GetSpell(hand).seal).shortTr;
         }
 
         TapButtonWidget BuildCornerButton(string name, Transform root, Vector2 anchor, Vector2 pos, Vector2 size, string text, out Text label)
@@ -586,16 +629,57 @@ namespace Hexwrath.UI
         public void RefreshEssenceLabels()
         {
             if (combat == null) return;
-            if (LeftEssenceText != null) LeftEssenceText.text = "ÖZ: " + EssenceShort(combat, HandSide.Left);
-            if (RightEssenceText != null) RightEssenceText.text = "ÖZ: " + EssenceShort(combat, HandSide.Right);
-            if (LeftSealText != null) LeftSealText.text = "MÜHÜR: " + SealShort(combat, HandSide.Left);
-            if (RightSealText != null) RightSealText.text = "MÜHÜR: " + SealShort(combat, HandSide.Right);
-            var lc = Hexwrath.Magic.SpellData.GetEssence(combat.LeftSpell.essence).color;
-            var rc = Hexwrath.Magic.SpellData.GetEssence(combat.RightSpell.essence).color;
-            if (LeftHandImage != null) LeftHandImage.color = HandGlow(lc);
-            if (RightHandImage != null) RightHandImage.color = HandGlow(rc);
-            if (LeftAura != null) LeftAura.color = HandAura(lc);
-            if (RightAura != null) RightAura.color = HandAura(rc);
+            RefreshHandSigil(HandSide.Left, LeftSigilDisc, LeftSealRing, LeftHandImage, LeftAura, LeftFormIcon);
+            RefreshHandSigil(HandSide.Right, RightSigilDisc, RightSealRing, RightHandImage, RightAura, RightFormIcon);
+            lastSpellSignature = SpellSignature();
+        }
+
+        int lastSpellSignature = -1;
+
+        /// <summary>İki elin büyüsünü (öz, form, mühür) tek bir sayıya sıkıştırır; değişim algısı için.</summary>
+        int SpellSignature()
+        {
+            if (combat == null) return 0;
+            var l = combat.LeftSpell;
+            var r = combat.RightSpell;
+            int left = ((int)l.essence * 100 + (int)l.form) * 10 + (int)l.seal;
+            int right = ((int)r.essence * 100 + (int)r.form) * 10 + (int)r.seal;
+            return left * 100000 + right;
+        }
+
+        /// <summary>
+        /// Bir elin mührünü büyüye göre yeniler: öz mühür diski (sigil; yoksa eski taşta boyalı öz ikonu),
+        /// mühür halkası (mühür yoksa gizli), sağ alttaki form rozeti ikonu, dış hale ve parıltı rengi.
+        /// </summary>
+        void RefreshHandSigil(HandSide hand, Image disc, Image sealRing, Image glow, Image aura, Image formIcon)
+        {
+            var spell = combat.GetSpell(hand);
+            Color col = Hexwrath.Magic.SpellData.GetEssence(spell.essence).color;
+            if (disc != null)
+            {
+                bool custom = GameArt.HasCustomSigil(spell.essence);
+                var sp = custom ? GameArt.Sigil(spell.essence) : GameArt.Icon(GameArt.EssenceIconId(spell.essence));
+                disc.sprite = sp;
+                disc.enabled = sp != null;
+                // Öz mührü (Byte'ın diski) kendi renkleriyle gelir: tint değiştirilmez. Yedek ikon öz rengine boyanır.
+                disc.color = custom ? Color.white : SigilColor(col);
+            }
+            if (sealRing != null)
+            {
+                // Mühür halkası öz diskinin üzerine biner; mühür ikonu bulunamazsa halka gizlenir.
+                var sr = GameArt.SealRing(spell.seal);
+                sealRing.sprite = sr;
+                sealRing.enabled = sr != null;
+                sealRing.color = Color.white;
+            }
+            if (glow != null) glow.color = HandGlow(col);
+            if (aura != null) aura.color = HandAura(col);
+            if (formIcon != null)
+            {
+                var fs = GameArt.Icon(GameArt.FormIconId(spell.form));
+                formIcon.sprite = fs;
+                formIcon.enabled = fs != null;
+            }
         }
 
         public void RefreshAllLabels()
@@ -606,9 +690,18 @@ namespace Hexwrath.UI
 
         public void RefreshFormLabels()
         {
-            if (combat == null) return;
-            if (LeftFormText != null) LeftFormText.text = "FORM: " + FormShort(combat, HandSide.Left);
-            if (RightFormText != null) RightFormText.text = "FORM: " + FormShort(combat, HandSide.Right);
+            // Form artık yazıyla değil, taştaki form rozetinin ikonuyla gösterilir.
+            RefreshEssenceLabels();
+        }
+
+        /// <summary>Dokunma geri bildirimi: basılan el taşı yumuşakça büyür, bırakınca yerine oturur.</summary>
+        static void AnimateHand(RectTransform rt, SpellButtonWidget w)
+        {
+            if (rt == null) return;
+            float target = (w != null && w.Pressed) ? 1.085f : 1f;
+            float k = 1f - Mathf.Exp(-18f * Time.unscaledDeltaTime);
+            float s = Mathf.Lerp(rt.localScale.x, target, k);
+            rt.localScale = new Vector3(s, s, 1f);
         }
 
         public void SetMove(float x, float y)
@@ -640,6 +733,11 @@ namespace Hexwrath.UI
         void Update()
         {
             if (player == null || combat == null) return;
+            AnimateHand(leftHandRoot, leftButton);
+            AnimateHand(rightHandRoot, rightButton);
+            // Büyü herhangi bir yoldan değiştiyse (çark, klavye, kod) el mühürleri kendiliğinden yenilenir.
+            int sig = SpellSignature();
+            if (sig != lastSpellSignature) { lastSpellSignature = sig; RefreshEssenceLabels(); }
             // Başlangıç ekranı / duraklatma menüsü açıkken dünya girdisi tamamen kapalı (ESC ve C'yi MenuScreens yönetir)
             var menu = MenuScreens.Instance;
             if (MenuScreens.BlocksGameplay)

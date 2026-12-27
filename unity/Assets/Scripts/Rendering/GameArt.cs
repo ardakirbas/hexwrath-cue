@@ -84,6 +84,47 @@ namespace Hexwrath.Rendering
             return c;
         }
 
+        /// <summary>
+        /// Öz mühür diski (el taşının kendisi): Byte'ın 256px sigil diski (docs/ui-mockups/icons/sigils/&lt;id&gt;.png →
+        /// Resources/Icons/sigils/&lt;id&gt;.png). Koyu bazalt disk + paslı bronz çerçeve + öz renginde ikon hepsi içinde hazır,
+        /// bu yüzden Image.color beyaz kalmalıdır. Sigil yoksa null döner (eski taş + öz ikonu yedeği kurulur).
+        /// </summary>
+        public static Sprite Sigil(Hexwrath.Magic.EssenceType essence)
+        {
+            return Icon(SigilIconId(essence));
+        }
+
+        /// <summary>Özel sigil diski var mı? Yoksa el taşı eski katmanlarla (bronz halka + taş + boyalı öz ikonu) kurulur.</summary>
+        public static bool HasCustomSigil(Hexwrath.Magic.EssenceType essence)
+        {
+            return SigilIconId(essence) != null && Icon(SigilIconId(essence)) != null;
+        }
+
+        /// <summary>Sigil diski kaynak adı (Icons/ altına göre): sigils/frost, sigils/fire ...</summary>
+        public static string SigilIconId(Hexwrath.Magic.EssenceType essence)
+        {
+            string id = EssenceIconId(essence);
+            if (id == null) return null;
+            return "sigils/" + id.Substring("essence_".Length);
+        }
+
+        /// <summary>
+        /// Mühür halkası (öz diskinin üzerine aynı çerçevede binen altın-bronz halka + mühüre özgü işaret):
+        /// Resources/Icons/sigils/seal_&lt;sealId&gt;.png. Yoksa null.
+        /// </summary>
+        public static Sprite SealRing(Hexwrath.Magic.SpellSealType seal)
+        {
+            return Icon(SealRingIconId(seal));
+        }
+
+        /// <summary>Mühür halkası kaynak adı: sigils/seal_gravityPull ...</summary>
+        public static string SealRingIconId(Hexwrath.Magic.SpellSealType seal)
+        {
+            string id = SealIconId(seal);
+            if (id == null) return null;
+            return "sigils/seal_" + id.Substring("form_".Length); // SealIconId "form_<sealId>" döner; halka dosyası "seal_<sealId>.png"
+        }
+
         /// <summary>Biçim adı → ikon adı (docs/ui-mockups/icons/form_*.png).</summary>
         public static string FormIconId(Hexwrath.Magic.SpellFormType form)
         {

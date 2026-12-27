@@ -10,6 +10,7 @@ using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using UnityEngine.UI;
 
 namespace Hexwrath.Tests
 {
@@ -110,8 +111,32 @@ namespace Hexwrath.Tests
 
             yield return null;
             Assert.IsTrue(boot.Hud.FloorLabel.text.StartsWith("KAT 1"), "kat etiketi: " + boot.Hud.FloorLabel.text);
-            Assert.AreEqual("Buz · Mızrak · Çekim", boot.Hud.LeftHandLabel.text);
-            Assert.AreEqual("Ateş · Gülle · Kütle", boot.Hud.RightHandLabel.text);
+            // Savaş HUD'unda yazılı çip/etiket yok: eller büyünün kendi mührüyle okunur (öz ikonu + form rozeti + mühür rozeti).
+            var ctl = boot.Controls;
+            foreach (var chip in new[] { "LeftFormButton", "LeftEssenceButton", "LeftSealButton", "RightFormButton", "RightEssenceButton", "RightSealButton" })
+                Assert.IsNull(GameObject.Find(chip), chip + " çipi savaş HUD'unda olmamalı");
+            foreach (var handName in new[] { "LeftHandButton", "RightHandButton" })
+            {
+                var btn = GameObject.Find(handName);
+                Assert.IsNotNull(btn, handName + " yok");
+                Assert.AreEqual(0, btn.GetComponentsInChildren<Text>(true).Length, handName + " üstünde yazı olmamalı (SOL EL / SAĞ EL / büyü satırı)");
+            }
+            // Sol el: Buz · İnce Mızrak · Çekim → Byte'ın buz öz mührü diski (sigils/frost), mızrak form rozeti, çekim mühür halkası
+            Assert.IsTrue(ctl.LeftSigilDisc.enabled && ctl.LeftSigilDisc.sprite != null, "sol el öz mührü görünmeli");
+            StringAssert.Contains("sigils/frost", ctl.LeftSigilDisc.sprite.name);
+            Assert.AreEqual(Color.white, ctl.LeftSigilDisc.color, "öz mührü kendi renkleriyle gelir, tint değişmemeli");
+            Assert.IsNotNull(ctl.LeftFormIcon.sprite, "sol el form rozeti ikonu yok");
+            StringAssert.Contains("thinSpear", ctl.LeftFormIcon.sprite.name);
+            Assert.IsTrue(ctl.LeftFormBadge.activeInHierarchy, "sol el form rozeti görünmeli");
+            Assert.IsTrue(ctl.LeftSealRing.enabled && ctl.LeftSealRing.sprite != null, "sol el mühür halkası görünmeli");
+            StringAssert.Contains("sigils/seal_gravityPull", ctl.LeftSealRing.sprite.name);
+            // Sağ el: Ateş · Ağır Gülle · Ağır Kütle
+            Assert.IsTrue(ctl.RightSigilDisc.enabled && ctl.RightSigilDisc.sprite != null, "sağ el öz mührü görünmeli");
+            StringAssert.Contains("sigils/fire", ctl.RightSigilDisc.sprite.name);
+            Assert.IsNotNull(ctl.RightFormIcon.sprite, "sağ el form rozeti ikonu yok");
+            StringAssert.Contains("heavyOrb", ctl.RightFormIcon.sprite.name);
+            Assert.IsTrue(ctl.RightSealRing.enabled && ctl.RightSealRing.sprite != null, "sağ el mühür halkası görünmeli");
+            StringAssert.Contains("sigils/seal_heavyMass", ctl.RightSealRing.sprite.name);
             Assert.IsNotNull(GameObject.Find("LeftHandButton"));
             Assert.IsNotNull(GameObject.Find("RightHandButton"));
             Assert.IsNotNull(GameObject.Find("DefenseButton"));
@@ -565,6 +590,11 @@ namespace Hexwrath.Tests
             // Mühür seçimi
             craft.SelectSeal(SpellSealType.Ricochet);
             Assert.AreEqual(SpellSealType.Ricochet, combat.LeftSpell.seal);
+            // Mühür seçimi taştaki mühür halkasına da yansır (öz diski aynı kalır)
+            Assert.IsTrue(boot.Controls.LeftSealRing.enabled, "mühür halkası görünmeli");
+            Assert.IsNotNull(boot.Controls.LeftSealRing.sprite, "sol el mühür halkası ikonu yok");
+            StringAssert.Contains("sigils/seal_ricochet", boot.Controls.LeftSealRing.sprite.name);
+            StringAssert.Contains("sigils/frost", boot.Controls.LeftSigilDisc.sprite.name);
             craft.Close();
             Assert.IsFalse(craft.IsOpen, "KAPAT ile kapanmalı");
             yield return null;
@@ -582,11 +612,15 @@ namespace Hexwrath.Tests
             Assert.IsTrue(boot.Hud.BannerVisible, "form değişim duyurusu");
             Assert.AreEqual("ŞOK DALGASI", boot.Hud.BannerText.text);
             yield return null;
-            Assert.AreEqual("Buz · Dalga · Çekim", boot.Hud.LeftHandLabel.text);
-
+            // Form değişince taştaki form rozeti ikonu yenilenir (yazı yok): Buz · Şok Dalgası · Çekim
+            StringAssert.Contains("shockwave", boot.Controls.LeftFormIcon.sprite.name);
+            StringAssert.Contains("sigils/frost", boot.Controls.LeftSigilDisc.sprite.name);
+            StringAssert.Contains("sigils/seal_gravityPull", boot.Controls.LeftSealRing.sprite.name);
             combat.CycleForm(HandSide.Right); // Ağır Gülle -> İnce Mızrak
             yield return null;
-            Assert.AreEqual("Ateş · Mızrak · Kütle", boot.Hud.RightHandLabel.text);
+            StringAssert.Contains("thinSpear", boot.Controls.RightFormIcon.sprite.name);
+            StringAssert.Contains("sigils/fire", boot.Controls.RightSigilDisc.sprite.name);
+            StringAssert.Contains("sigils/seal_heavyMass", boot.Controls.RightSealRing.sprite.name);
         }
 
         // ------------------------------------------------------------------ Toplu port: 10 form, odalar, kayıt

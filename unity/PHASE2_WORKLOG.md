@@ -73,3 +73,11 @@ Amaç: web prototipinin çok ötesine geçmek — görsel dil, his, ses imzalar�
 ## Sonraki adımlar (gece devam)
 - Arayüz geçişleri (ekran açılış/kapanış animasyonları), çarpma VFX'leri, kamera hissi, ses imzaları.
 - Her kilometre taşında Linux derle + görüntü + `Docs/overnight/` + commit/push; en sonda yeni Android APK.
+
+## 22:45 — Savaş HUD'unda el mühürleri (Arda'nın 22:14 geri bildirimi + Byte'ın sigilleri)
+- **`UI/TouchControls.cs`**: FORM/ÖZ/MÜHÜR çipleri ve SOL EL/SAĞ EL yazıları savaş HUD'undan kaldırıldı (hepsi Büyü Çemberi'nde). Her el taşı artık: dış hale + Byte'ın öz mühür diski (`Resources/Icons/sigils/<öz>.png`, 256 px, kendi renkleriyle; `Image.color` beyaz) + aynı dikdörtgende mühür halkası (`sigils/seal_<mühür>.png`, üstte; yoksa gizli) + sağ altta bronz-altın form rozeti (`icons/form_*.png`, taşın %34'ü). Basınca taş yumuşakça %8.5 büyür (`AnimateHand`), nişan halkası ve bekleme kaplaması yeni boyuta göre. Büyü çark/klavye/kod ile değişince mühürler kendiliğinden yenilenir (`SpellSignature`).
+- **`Rendering/GameArt.cs`**: `Sigil`, `HasCustomSigil`, `SigilIconId`, `SealRing`, `SealRingIconId`; özel sigil yoksa eski boyalı öz ikonuna düşer.
+- **`UI/HudController.cs`**: el yazı etiketleri silindi.
+- **Testler**: PlayMode 30/30, EditMode 20/20 (yeni doğrulamalar: çip yok, el düğmesinde yazı yok, `sigils/frost`, `sigils/seal_gravityPull`, `thinSpear`/`heavyOrb` rozetleri).
+- **Görüntü**: `Docs/overnight/16_hud_sigils.png` (ve `13_hud.png` yenilendi).
+- **`Editor/Phase1SceneBuilder.cs`**: `BuildAndroidRelease` (Release APK, `ANDROID_RELEASE_RESULT`) eklendi.

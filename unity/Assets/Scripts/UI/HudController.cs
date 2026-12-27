@@ -7,7 +7,7 @@ using UnityEngine.UI;
 namespace Hexwrath.UI
 {
     /// <summary>
-    /// Temel HUD: HP çubuğu, kat/oda/dalga etiketi, el büyüsü etiketleri, merkez nişangâh,
+    /// Temel HUD: HP çubuğu, kat/oda/dalga etiketi, merkez nişangâh,
     /// hasar vinyeti, büyük duyuru yazısı (banner) ve dünya üzerinde yüzen hasar sayıları.
     /// Kontrolleri (düğmeler, bekleme süresi kaplamaları) TouchControls üretir; HUD onları günceller.
     /// </summary>
@@ -27,8 +27,6 @@ namespace Hexwrath.UI
         public Text HpText;
         public Text FloorLabel;
         public Text BiomeText;
-        public Text LeftHandLabel;
-        public Text RightHandLabel;
         public Text BannerText;
         public Text PromptText;
         public Text EmberText;
@@ -140,11 +138,8 @@ namespace Hexwrath.UI
             hitmarker = UiFactory.MakeImage("Hitmarker", root, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(34f, 34f),
                 new Color(1f, 0.95f, 0.6f, 0f), UiFactory.Circle, false);
 
-            // El büyüsü etiketleri: her biri kendi mühür taşının (228 px) altına sığar; iki etiket çakışmaz.
-            LeftHandLabel = UiFactory.MakeText("LeftHandLabel", root, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0.5f), new Vector2(-455f, 86f), new Vector2(226f, 36f),
-                "", 16, new Color(0.95f, 0.92f, 0.86f, 0.95f), TextAnchor.MiddleCenter, true);
-            RightHandLabel = UiFactory.MakeText("RightHandLabel", root, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0.5f), new Vector2(-215f, 86f), new Vector2(226f, 36f),
-                "", 16, new Color(0.95f, 0.92f, 0.86f, 0.95f), TextAnchor.MiddleCenter, true);
+            // El büyüsü etiketleri kaldırıldı: eller artık yazıyla değil, taşın üstündeki büyü mührüyle (öz ikonu,
+            // form rozeti, mühür rozeti) okunuyor; ayrıntılar Büyü Çemberi'nde.
 
             // Bağlamsal ipucu: taş + bronz çerçeveli ince pil (yazı boşken gizlenir)
             var promptPill = UiTheme.BottomCenterFrame(root, "PromptPill", 46f, 700f, 46f, UiTheme.Panel, UiTheme.A(UiTheme.Bronze, 0.8f));
@@ -509,9 +504,6 @@ namespace Hexwrath.UI
                 controls.RightAura.color = c;
             }
 
-            // El etiketleri: [ÖZ] · [FORM] · [MÜHÜR]
-            if (LeftHandLabel != null) LeftHandLabel.text = SpellData.FormatSpellShort(combat.LeftSpell);
-            if (RightHandLabel != null) RightHandLabel.text = SpellData.FormatSpellShort(combat.RightSpell);
 
             // Kor / eser sayacı + seçenek paneli
             if (rooms == null) rooms = Phase1Bootstrap.Instance != null ? Phase1Bootstrap.Instance.Rooms : null;
