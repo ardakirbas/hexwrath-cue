@@ -98,7 +98,7 @@ Rarity: Sıradan (gizli odada sık), Nadir (gizli odada 2/3), Efsanevi (yalnız 
 | **Çift Yön** (`twinPath`) | Büyü iki yana çatallanır: ikinci kopya nişan yönünün ±18° yanına gider, yarı güçle vurur. Bölünme (çarpınca 3 parça) ile birlikte kullanılabilir | İkinci kopya %50 hasar, %50 savurma |
 
 Yeni mühürlerin ustalık etkisi (mevcut desenle): Şok Halkası +0,5 m yarıçap / seviye; Çift Yön +%8 ikinci kopya hasarı / seviye.
-Mühür halkası ikonu: Şok Halkası → `icons/sigils/seal_shockRing.png` (halkanın alt yarısında 3 eş merkezli yay + tepede çarpma elması); Çift Yön → `icons/sigils/seal_twinWay.png` (tepede iki yana çatallanan iki ok, altta iki nokta).
+Mühür halkası ikonu: Şok Halkası → `icons/sigils/seal_shockRing.png` (halkanın alt yarısında 3 eş merkezli yay + tepede çarpma elması); Çift Yön → `icons/sigils/seal_twinPath.png` (`seal_twinWay.png` aynı çizimle yedek duruyor) (tepede iki yana çatallanan iki ok, altta iki nokta).
 
 ### 4d. Yeni imza kombinasyonları (3; öz + form)
 
@@ -203,15 +203,15 @@ Bedel (Deal) odası güvenli dükkân değil, açık kumar masası. Odada 2–3 
 | Ödül | Kesin değil; pedestalda üç sonuç dilimi ve oranları görünür ("mühür zarı" atılır) | Örnek: zayıf %15 / orta %50 / büyük %35 |
 | Kabul | Zar atılır, sonuç kısa bir yazıyla açıklanır; **bedel anında alınır** | — |
 | Ret | Hiçbir şey kaybedilmez ama o odadaki diğer pedestallar söner (tek seçim hakkı) | — |
-| Süregelen anlaşmalar | Anlaşmalar run boyunca bedelini her oda tahsil eder (ör. Taş Yemin: her oda girişi %5 can, karşılığında zırh +3) | Her oda |
+| Anlaşma bedeli | §4b'deki bedel anlaşmanın **duran fiyatıdır**: kabul anında bir kez, kalıcı. "Her oda" bedeli yalnız aşağıdaki iki anlaşmada var | Kabul anında 1 kez |
 | Görsel | Pedestal tepesinde `icons/pedestal/pact.png` (anlaşma) ve `refuse.png` (ret), tür rengiyle; kabul sonrası pedestal söner | `blood` #d92638 / `muted` #a79a9d |
 
-§4b'deki üç yeni anlaşmanın süregelen bedeli (ekte yalnız Taş Yemin örnek verildi, diğer ikisi bu spec için öneri):
-| Anlaşma | Her oda girişi bedel | Güç (her oda) |
+Anlaşmaların duran fiyatı ve her oda bedeli (Ordis kararı, 27 Aralık):
+| Anlaşma | Duran fiyat (§4b, kabulde 1 kez) | Her oda girişi |
 |---|---|---|
-| TAŞ YEMİN | −%5 can (ekteki örnek) | Zırh +3; ayrıca §4b: savurma +%40, duvar hasarı +%30 |
-| İKİ YÜZLÜ MÜHÜR | −2 kor | Tüm mühür etkileri +%30; bekleme ×1,15 (§4b) |
-| AÇGÖZLÜ KOR | Düşman canı +%15 (süregelen) | Kor +%40, ocak −%15 (§4b) |
+| TAŞ YEMİN | −20 maks can, −%10 hız | −%5 mevcut can; karşılığında o odada zırh +3 |
+| İKİ YÜZLÜ MÜHÜR | Bekleme ×1,15 | −2 kor |
+| AÇGÖZLÜ KOR | +%15 düşman canı (süregelen) | Yok |
 
 ### 6e. Daireyi Kır → çarpıklaşma (ek §6)
 
@@ -317,8 +317,8 @@ Denge: silahın ham DPS'i tek el büyüsüne yakın ama menzilsiz ve riskli. Öz
 
 ### 6i. Açık notlar (çakışma / kod adı)
 
-1. **Füzyon:** ekte "rafa kalktı"; `icons/bond.png` kullanılmıyor, dosya repoda duruyor (silinebilir).
+1. **Füzyon:** ekte "rafa kalktı"; `icons/bond.png` kullanılmıyor, dosya repoda duruyor (Ordis: silinmesin).
 2. **Çarpıklaşma 3:** "boss'un 2. fazı K1'de bile açılır" ifadesi §3'teki "faz 2 K4'ten itibaren" kuralının istisnası; çarpıklaşma 3'te K1–K3'te de faz 2 açık.
-3. **Anlaşmaların süregelen bedeli:** ek §5'te Taş Yemin için "her oda %5 can, zırh +3" örnek verilmiş; §4b'de Taş Yemin'in güç/bedeli farklı yazılı (+%40 savurma, +%30 duvar, −20 maks can, −%10 hız). §6d'deki tablo ikisini birlikte kullanır; hangisinin geçerli olacağına Arda/Ordis karar vermeli.
-4. **Mühür adı:** §4c'de kod `twinPath`, ikon dosyası `seal_twinWay.png`. Kod `twinPath` kalırsa dosya `seal_twinPath.png` diye kopyalanır; çizim aynı.
+3. **Anlaşma bedelleri — karara bağlandı (Ordis):** §4b duran fiyat (kabulde 1 kez), her oda bedeli yalnız Taş Yemin (−%5 mevcut can → o odada zırh +3) ve İki Yüzlü Mühür (−2 kor); Açgözlü Kor'da ekstra her oda bedeli yok. §6d tablosu buna göre.
+4. **Mühür adı — kapandı:** kod `twinPath`; ikon `seal_twinPath.png` (Ordis'in ilk istediği `seal_twinWay.png` aynı çizimle yedek duruyor).
 5. **Silah adı:** ek "silah = weapon, gun değil" diyor; dosya/ kod adları `weapon_<id>` ve `pala, battleaxe, spear, flail, sickle, hammer` (Türkçe karakter yok).

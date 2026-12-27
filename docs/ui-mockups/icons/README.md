@@ -47,14 +47,14 @@ Durum renkleri: mevcut `gold` #ffd97d · açık komşu `bronzeLight` #d8b184 · 
 | `map/mark_lock.png` | Kilitli / bilinmeyen düğüm | Asma kilit | `locked` #4f485c |
 | `map/mark_elite.png` | Elit düşman tacı (harita ve dünya üstü işaret) | Üç sivri taç | `gold` #ffd97d |
 
-## 5. Mühür halkaları (2) — `sigils/`, 256×256
+## 5. Mühür halkaları (2 yeni + 1 yedek) — `sigils/`, 256×256
 `seal_shockRing.png` (Şok Halkası): halkanın alt yarısında iç içe üç eş merkezli yay, tepede çarpma elması.
-`seal_twinWay.png` (Çift Yön): tepede iki yana çatallanan iki ok, altta iki yan yana nokta.
+`seal_twinPath.png` (Çift Yön, kod `twinPath`): tepede iki yana çatallanan iki ok, altta iki yan yana nokta. İlk istenen ad `seal_twinWay.png` aynı çizimle yedek duruyor.
 İkisi de mevcut halkalarla aynı şablon; `sigils/README.md`'deki kullanım kuralı geçerli (öz mührünün üzerine ikinci `Image`, `Color.white`).
-Not: `expansion-spec.md`'de kod `twinPath` yazılı; dosya adı Ordis'in istediği `twinWay`. Kod adı `twinPath` kalırsa dosyayı `seal_twinPath.png` diye kopyalamak yeterli, çizim değişmez.
 
 ## 6. Mekanik ikonu — `bond.png`, 128×128
 Çift El Füzyonu'nun HUD'daki "bağ" düğümü: iki kenetlenmiş zincir halkası. İki el düğmesinin arasında 28–40 px.
+**Füzyon rafa kalktı (27 Aralık 22:50):** dosya kullanılmıyor, Ordis'in isteğiyle repoda duruyor.
 Hazır (iki el dolu ve bekleme dolmuş): `Image.color = gold` #ffd97d + hafif nabız; değilse `locked` #4f485c. Füzyon çıkışında 0,25 sn `gold` → `ember` parlaması.
 Zayıflık halkası ve domino noktaları ikon değil, oyun içi prosedürel çizim (`expansion-spec.md` §6).
 

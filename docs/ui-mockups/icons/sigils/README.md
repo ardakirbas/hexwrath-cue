@@ -24,7 +24,7 @@ Mühür halkaları ve işaretleri:
 | `seal_split.png` | Üstte çatala ayrılan iki çatal diş (V), altta küçük çatal çentik |
 | `seal_linkChain.png` | Halkada 3 zincir halkası düğümü, aralarında noktalı zincir gövdesi |
 | `seal_shockRing.png` | Halkanın alt yarısında iç içe 3 eş merkezli yay (dışa yayılan şok), tepede çarpma elması |
-| `seal_twinWay.png` | Tepede iki yana çatallanan iki ok (Y çatalı), altta iki yan yana nokta (iki kopya) |
+| `seal_twinPath.png` | Tepede iki yana çatallanan iki ok (Y çatalı), altta iki yan yana nokta (iki kopya). Kod adı `twinPath`; `seal_twinWay.png` aynı çizimin yedeği |
 
 ## Unity'de kullanım
 
