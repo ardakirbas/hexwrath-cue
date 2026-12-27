@@ -227,13 +227,13 @@ Görsel: çarpıklaşma arttıkça craft çemberinde ve HUD'daki daire amblemind
 
 ### 6f. Daireyi Sen Çiz — kalıcı açılım (ek §7)
 
-Koşu sonunda (ölünce bile) derine indikçe artan Kor Kırığı düşer. Hub'daki taş çemberin 12 dilimi var, her dilim bir özün kalıcı izi; bir dilim 3 kez oyulabilir.
+**Oyma bedelleri ve kazanım formülü için §7 geçerli** (2 / 4 / 7 kırık; kat×2, elit +1, boss +3, ölümde yarısı). Aşağıdaki tablo etkileri verir. Koşu sonunda (ölünce bile) derine indikçe artan Kor Kırığı düşer. Hub'daki taş çemberin 12 dilimi var, her dilim bir özün kalıcı izi; bir dilim 3 kez oyulabilir.
 
-| Oyma | Etki |
+| Oyma | Bedel (§7) | Etki |
 |---|---|
-| 1 | Havuza yeni seçenek katar (o öze ait bir form, mühür ya da eser) |
-| 2 | Koşu başına o özle başlama seçimi verir |
-| 3 | Kuralı değiştirir (ör. "Ateş artık seni de yakar ama hasarı iki katına çıkar") |
+| 1 | 2 kırık | Havuza yeni seçenek katar (o öze ait bir form, mühür ya da eser) |
+| 2 | 4 kırık | Koşu başına o özle başlama seçimi verir |
+| 3 | 7 kırık | Kuralı değiştirir (ör. "Ateş artık seni de yakar ama hasarı iki katına çıkar") |
 
 Her oyma kendi bedelini uyandırır: o özün düşmanı ya da elit sıfatı havuza girer. Çember tamamlanınca (12 dilim × 3 oyma) Döngü 2 açılır.
 Görsel: hub'daki 12 dilimli çemberde oyulmuş dilimler öz rengiyle yanar, oyulmamışlar koyu taş kalır; oyma sırasında bronz çekiç sesi + kıvılcım. Prosedürel, yeni ikon yok.
@@ -241,6 +241,8 @@ Görsel: hub'daki 12 dilimli çemberde oyulmuş dilimler öz rengiyle yanar, oyu
 ### 6g. Silah Kuşanma (ek §8)
 
 Sağ el ya büyü ya silah taşır. Silah kuşanınca sağ eldeki büyü "yedek"e düşer; craft panelinden (oda dışında, ücretsiz) silah bırakılıp büyüye dönülür. Sol el büyüsü aynen kalır ve silahı besler. Silah yakın dövüş silahıdır, mermi atmaz.
+
+**Katmanların açılışı için §7 geçerli:** aşağıdaki dört katman (Öz aşılama, Mühür taşıma, Öz Yükü, Fırlatma) baştan açık değil; Eldiven Ocağı'nda sırayla kırıkla açılır (3 / 5 / 8 / 12 kırık). Başlangıç silahı Kör Pala ham gelir (3'lü seri, taban hasar 10); dört katman da kapalıyken silah yalnız düz vurur. Katman açılmadan etkisi çalışmaz, craft panelinde "kilitli — Eldiven Ocağı" görünür.
 
 | Öğe | Kural | Sayı |
 |---|---|---|
@@ -299,7 +301,7 @@ HUD ve craft paneli:
 - Craft panelinde sağ el kartı silah kartına döner: ad, hasar, öz aşılama, mühür etkisi, "Bırak" düğmesi (ikon 64 px, 844×390'da 44 px).
 - Silah ikonları bronz/altın boyanır (`bronzeLight` #d8b184 / `gold` #ffd97d); ayrıntı `docs/ui-mockups/icons/weapons/README.md`.
 
-Denge: silahın ham DPS'i tek el büyüsüne yakın ama menzilsiz ve riskli. Öz Yükü sayesinde silah + sol el büyüsü karışık oynayan en yüksek çıkışı alır; sadece silah güvenli ama yavaş, sadece büyü güvenli ama kırılgan.
+Denge (§7'deki açılışla): silahın ham DPS'i tek el büyüsüne yakın ama menzilsiz ve riskli; açık katman sayısı arttıkça gücü artar. Öz Yükü açıkken silah + sol el büyüsü karışık oynayan en yüksek çıkışı alır; sadece silah güvenli ama yavaş, sadece büyü güvenli ama kırılgan.
 
 ### 6h. Görsel ihtiyaçlar (özet)
 
@@ -322,3 +324,83 @@ Denge: silahın ham DPS'i tek el büyüsüne yakın ama menzilsiz ve riskli. Öz
 3. **Anlaşma bedelleri — karara bağlandı (Ordis):** §4b duran fiyat (kabulde 1 kez), her oda bedeli yalnız Taş Yemin (−%5 mevcut can → o odada zırh +3) ve İki Yüzlü Mühür (−2 kor); Açgözlü Kor'da ekstra her oda bedeli yok. §6d tablosu buna göre.
 4. **Mühür adı — kapandı:** kod `twinPath`; ikon `seal_twinPath.png` (Ordis'in ilk istediği `seal_twinWay.png` aynı çizimle yedek duruyor).
 5. **Silah adı:** ek "silah = weapon, gun değil" diyor; dosya/ kod adları `weapon_<id>` ve `pala, battleaxe, spear, flail, sickle, hammer` (Türkçe karakter yok).
+6. **Roguelite ilerleme (§7):** `roguelite-progression.md` (`05b7db3`) §6f ve §6g'nin oyma bedelleri ve katman açılışı bakımından üstündür; çelişen satırlar §7'ye göre okunur. §7-C'deki 7 fikir onaylı değil, bu spec'te yok.
+
+## 7. Roguelite ilerleme (Arda, 27 Aralık 22:56)
+
+Kaynak: `docs/gameplay/roguelite-progression.md` (`05b7db3`), A ve B maddeleri. Amaç: roguelite'ın "zayıf başla, ilerleyerek güçlen" tarafı baskın; güçlenme ölümle değil ilerlemeyle (kat, oyma, bulunan şeyler) gelir. Bu bölüm §6f (Daireyi Sen Çiz) ve §6g (Silah Kuşanma) ile çeliştiği yerde geçerlidir. Notun C maddesi (7 öneri) onaylı değil, bu spec'e girmedi.
+
+### 7a. Başlangıç yüklemesi (hiç oyulmamış çember, Run 1)
+
+| El | Başlangıçta | Ne yok |
+|---|---|---|
+| Sol el | **Kıvılcım**: Ateş + Ağır Gülle (tek, sade büyü) | Mühür yok |
+| Sağ el | **Kör Pala**: ham yakın dövüş silahı (3'lü seri vuruş, taban hasar 10) | Öz aşılama, mühür taşıma, Öz Yükü, fırlatma — dört katman da kapalı |
+
+| İçerik | Başlangıçta açık | Nasıl açılır |
+|---|---:|---|
+| Öz | 1 (Ateş) | Diğer 11: run içinde sunak/pedestal ya da hub'da oyma |
+| Form | 2 (Ağır Gülle, İnce Mızrak) | Diğer 8: run içinde pedestal, forge, sunak |
+| Mühür | 0 | 6 mühür run içinde bulunur |
+| Eser / anlaşma | 0 | Run içinde (zaten böyle) |
+| Silah | Yalnız Kör Pala | Diğer 5 silah (Paslı Pala, Savaş Baltası, Kırık Mızrak, Zincirli Topuz, Kemik Orak, Taş Çekiç): kırıkla Silah Rafı'ndan ya da run içi pedestaldan |
+
+- İlk run'ın ilk odaları bilerek sadedir: tek büyü, ham pala, tek öz.
+- Craft çemberi ilk açıldığında 12 özün 11'i, formların 8'i, mühürlerin 6'sı "KİLİTLİ" görünür; oyuncu neyi bulacağını görür.
+- Mevcut başlangıç yüklemesi (Buz İnce Mızrak + Çekim, Ateş Ağır Gülle + Ağır Kütle, 3 öz, 6 form, 6 mühür) geçersizdir.
+
+### 7b. Kor Kırığı kazanımı (run sonu)
+
+| Kaynak | Kırık |
+|---|---:|
+| Ulaşılan en derin kat | kat × 2 |
+| Elit öldürme | +1 / elit |
+| Boss | +3 / boss (her boss) |
+| Ölüm | Kazanılanın yarısı (yuvarlanır, en az 1) |
+| Zafer | Tam |
+
+Örnek: K3'te ölen ilk run ≈ 3+1 = 4 kırık; ilk boss'u deviren ≈ 8–10 kırık.
+
+### 7c. Hub — taş çemberin önü (Ana Menü → "Çember" sekmesi)
+
+**12 dilim (Daireyi Sen Çiz):** her dilim bir özün kalıcı izi, 3 oyma; bedeller §6f'deki tabloda.
+
+| Oyma | Bedel (kırık) | Etki | Uyandırdığı bedel |
+|---|---:|---|---|
+| 1 | 2 | O özün havuzuna yeni seçenek katar (o öze ait bir form ya da eser) | O özün düşmanı ya da elit sıfatı havuza girer |
+| 2 | 4 | O özle run'a başlama hakkı (başlangıç özü seçimi) | Aynı |
+| 3 | 7 | O özün kuralını değiştirir (ör. "Ateş artık seni de yakar ama hasarı iki katına çıkar") | Aynı |
+
+12 dilimin hepsi oyulunca Döngü 2 açılır.
+
+**Eldiven Ocağı:** silahın büyüyle entegrasyonu baştan yok; dört katman sırayla kırıkla açılır (§6g'deki kural ve sayılar açıldıktan sonra geçerli).
+
+| Katman | Bedel (kırık) | Açılınca ne verir |
+|---|---:|---|
+| Aşılama | 3 | Sol el özü silahın vuruşuna işler (12 öz tablosu, §6g) |
+| Mühür Taşıma | 5 | Sol el mührü ağır vuruşa biner (6 mühür, §6g) |
+| Öz Yükü | 8 | Vuruşlar sol el büyüsünü şarj eder (3 yük, §6g) |
+| Fırlatma | 12 | Silah çark olup uçar ve ele döner (§6g) |
+| Toplam | 28 | Dört katman |
+
+Açılmamış katmanlar craft panelinde silah kartında "kilitli — Eldiven Ocağı" diye görünür.
+
+**Silah Rafı:** diğer silahlar kırıkla (4–10 arası) ya da run içinde bulunarak açılır. Kör Pala baştan açık.
+
+### 7d. Run içi açılımlar (kalıcı değil, o run'a özel)
+
+- Öz, form, mühür, eser, anlaşma, silah: pedestal, sunak, forge ya da boss ödülünden bulunur; bulunan şey o run boyunca kalır.
+- Sunak (Altar) odası 3 pedestal verir: "öz / form / mühür" kategorilerinden birer rastgele seçenek.
+
+### 7e. Görsel ihtiyaçlar (§7 için)
+
+| Öğe | Nerede | Tür | Renk |
+|---|---|---|---|
+| Kilitli öz/form/mühür dilimi | Craft çemberi | Prosedürel: mevcut ikon `locked` #4f485c + üstünde asma kilit `icons/map/mark_lock.png` (24 px) | `locked` #4f485c |
+| "KİLİTLİ" etiketi | Craft çemberi dilim altı | Prosedürel metin | `muted` #a79a9d |
+| Oyma bedeli (2 / 4 / 7 kırık) | Hub 12 dilimli çember | Prosedürel: dilim altında kırık ikonu + sayı | `bronzeLight` #d8b184 |
+| Eldiven Ocağı katman satırı | Silah kartı | Prosedürel: 4 satır, açık olan `gold`, kapalı olan `locked` + "kilitli — Eldiven Ocağı" | `gold` / `locked` |
+| Silah Rafı yuvası | Hub | Prosedürel: 6 yuva, açık silahlar `icons/weapons/weapon_*.png`, kilitliler `locked` | `bronzeLight` / `locked` |
+| Kör Pala ikonu | Sağ el düğmesi, craft kartı | Mevcut silah ikonu setine eklenmeli: `icons/weapons/weapon_corneredBlade.png` (öneri ad) — §7a'daki başlangıç silahı | `bronzeLight` #d8b184 |
+
+Not: Kör Pala için ikon henüz çizilmedi (ayrı iş).
