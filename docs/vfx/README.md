@@ -70,3 +70,34 @@ Tasarım: dövme paslı bronz çerçeve (iki dikme + kemerli lento + iç kemer p
 | `acidpit_gate.png` | Asit Kuyusu | Damla + iki kabarcık | `#8ef02c` acid |
 | `timefracture_gate.png` | Zaman Çöküğü | Elmas kristal + damarlar | `#e6b8ff` time |
 Unity notu: `ArenaBuilder` içindeki `GateFrame_*` (Trim) kutularının önüne tek quad olarak (ya da onların yerine): kapı düzlemine, kanadın ön yüzünden ~2–3 cm dışarı; **4.54 m × 4.54 m kare quad**, alt kenarı zemin kotunda, yatayda kapı boşluğuyla aynı merkezde. Quad'ın pencere içi şeffaf olduğundan `Gate` kanadı / `PortalGlow` arkasından görünür. Materyal: `Alpha Blend`, `_BaseColor = white` (renk dosyada), smoothness ~0.25, emission yok; istenirse `_EmissionColor` aksan ×0.25 (rünler zaten parlak çizilmiştir). `Gate`/`Gate_*` materyali (`Kind.Gate`, bronz doku + trim tint) değişmeden kalır; çerçeve onun önünde durur.
+
+## Cila — Zemin deseni çeşitleri
+`unity/Assets/Resources/Art/Env/FloorVariants/<id>_floor_<desen>.png` · 18 dosya · **1024×1024 RGB, döşenebilir (tileable)**, mevcut `Themes/<id>_floor.png` ile aynı boyut/format → `ArenaVisuals` içinde yalnız `_BaseMap` değişir (`SetTex(s.m, tex, s.tiling)`; tiling `sc/5` aynı kalır). `Resources.Load<Texture2D>("Art/Env/FloorVariants/<id>_floor_<desen>")`.
+Renkler her biyomun mevcut tema zemininden parlaklık sıralı nicemleme (LUT) ile alındı; tema aralığı birebir korunur, yeni renk yok. Kenar dikişi ölçüldü: seam ≈ tipik komşu farkı (dikiş görünmez).
+| Desen | Görünüm | Öneri |
+|---|---|---|
+| `flag` | 3×3 büyük kare döşeme levhaları, yuvarlatılmış aşınmış köşe, derz, seyrek ince çatlak | Ana arena tabanı (en sakin, rün çemberini bastırmaz). |
+| `hex` | 5 sütunlu hekzagonal bazalt sütun başlıkları (kubbe yüzey, derz, hücre başına ton/eğim farkı) | Boss arenası, sunak odası, geçit odaları; RitualRing kaidesi (`tiling 2.4`) için de iyi. |
+| `slab` | 13 iri kırık levha, kalın çatlaklar + ince ikincil yarıklar, az çakıl | Mahzen / çökük / deal odaları gibi yıpranmış zeminler. |
+Biyom×desen: `cathedral|crypt|belltower|bonebridges|acidpit|timefracture` × `flag|hex|slab`. Önizleme: `_contact-sheet-env-variants.png` (sütun 0 mevcut tema zemini).
+
+## Cila — Zemin rün çemberi çeşitleri
+`unity/Assets/Resources/Art/Env/RuneCircles/rune_circle_<ad>.png` · 3 dosya · **512×512 RGBA, beyaz + alfa** (additive; `RuneCircleMat._BaseColor = theme.rune * pulse` zaten uygulanıyor). `Resources.Load<Texture2D>("Art/Env/RuneCircles/rune_circle_<ad>")`.
+Çerçeve mevcut `ProceduralTextures.RuneCircle` ile aynı: merkez doku ortasında, yarıçap 1.0 = doku kenarı; `RuneCircle_Floor` (15 m), `RuneCircle_Altar` (5.2 m), `RuneCircle_Portal` (4.4 m) quad'larına doğrudan takılır. RitualRing disk boyutu (10.6 m çap) referans alındı: çizim dış yarıçapı 0.955 → 15 m quad'da ≈ 14.3 m çap; kaidenin (10.6 m) dışına taşan ince dış halka + rün kuşağı zemine, iç kısım kaideye oturur. 512 px kullanıldığı için prosedürel 256 px sürümünden net.
+| Dosya | Ad | İçerik | Öneri |
+|---|---|---|---|
+| `rune_circle_wheel.png` | çark | 12 rün (saat kadranı), 24 çentik, 3 ışınlı üçgen, elmas düğümler | Varsayılan arena çemberi (`RuneCircle_Floor`). |
+| `rune_circle_binding.png` | bağ | 8 rün, iç içe kare + 45° kare, 8 ışın, merkez göz | Sunak / Deal odası / Portal eşiği (`RuneCircle_Altar`, `RuneCircle_Portal`). |
+| `rune_circle_fracture.png` | çatlak | 16 küçük rün, kesintili halkalar, 7 ışınlı yıldız, kırık iç halka | Boss arenası, Zaman Çöküğü, çarpıklaşmış odalar. |
+Not: Unity `TextureImporter`'da `Alpha Is Transparency` gerekmez; doku düz alfa beyazdır. Additive materyalin `Blend SrcAlpha One` (veya eşdeğeri) kullandığı varsayıldı; `ProceduralTextures.RuneCircle` de aynı biçimde alfa taşıdığı için uyumludur.
+
+## Cila — Biyom siluet billboard'ları
+`unity/Assets/Resources/Art/Env/Silhouettes/sil_<id>_<form>.png` · 12 dosya · **256×512 RGBA**, düz alfa. `Resources.Load<Texture2D>("Art/Env/Silhouettes/sil_<id>_<form>")`.
+Koyu gövde (`bgDeep`→`panel2` dikey geçişi, hafif taş gürültüsü) + sol-üstten biyom aksanlı ince kenar ışığı + çok zayıf dış hale. Duvara paralel, zemine oturan dikey quad: ≈ **1.3 m × 2.6 m** (alt kenar zemin kotunda, duvardan 0.25–0.5 m önde, kapı/sunak önüne koyma), `Alpha Blend`, gölge kapalı, smoothness düşük. Siluetler kasıtlı olarak çok koyudur (GDD: güçlü siluet, derin gölge); aydınlık dokuda kontrastı kenar ışığı taşır.
+| Form | Görünüm | Biyom eşleşmesi |
+|---|---|---|
+| `column` | Kırık sütun: basamaklı kaide, yivli gövde, testere dişli kırık tepe, çatlaklar, yerde moloz | cathedral, crypt, bonebridges, acidpit |
+| `cage` | Asılı kafes: zincir + halka, kubbe kapak, çubuklu gövde, içinde asılı kafatası/kaburga, sivri dip | crypt, belltower, timefracture |
+| `statue` | Kefenli/kapüşonlu heykel (yüz oyuğu şeffaf), kaidede; elde fener (cathedral) veya aşağı dönük kılıç (belltower, timefracture) | cathedral, belltower, timefracture |
+| `bones` | Kemik yığını: omurgadan açılan 6 çift kaburga, 7 kafatası (göz/burun/çene aralıkları şeffaf), çapraz uzun kemikler | bonebridges, acidpit |
+Dosya listesi: `sil_cathedral_statue`, `sil_cathedral_column`, `sil_crypt_cage`, `sil_crypt_column`, `sil_belltower_cage`, `sil_belltower_statue`, `sil_bonebridges_bones`, `sil_bonebridges_column`, `sil_acidpit_column`, `sil_acidpit_bones`, `sil_timefracture_statue`, `sil_timefracture_cage`.
