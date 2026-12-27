@@ -461,18 +461,24 @@ h2,h3,p{margin:0}
 }
 @media (max-height:520px) and (min-aspect-ratio:4/3){
   .hub{gap:7px;grid-template-columns:36% 1fr}
-  .hub-left{padding:6px 7px}.hub-left .eyebrow{font-size:6.5px;top:6px;left:8px}
+  .hub-left{padding:6px 7px}.hub-left .eyebrow{display:none}
   .hubwheel{width:min(100%,158px)}
   .hub-legend{font-size:6px;gap:2px 6px;margin-top:3px}
   .hub-left .hub-toggle{top:5px;right:6px}
   .hub-goal{padding:3px 7px;border-radius:7px;gap:5px}
   .hub-goal .hg-k{font-size:5.8px;letter-spacing:.1em}.hub-goal strong,.hub-goal .hg-r{font-size:7.2px}
   .hub-goal .hg-rec{font-size:6px}.hub-goal .hg-best{display:none}
-  .hub-note{font-size:7px;margin-top:2px;min-height:2.6em}
+  .hub-goal{padding:2px 6px}
+  .hub-note{font-size:7px;margin-top:2px;min-height:0}
   .hub-right{gap:4px}
   .hp-panel{padding:5px 7px;gap:4px;border-radius:9px}
   .hp-title h3{font-size:11px;letter-spacing:.08em}.hp-sub{font-size:6px}
   .krik{padding:3px 7px;border-radius:7px;gap:5px}.krik span{font-size:5.8px;letter-spacing:.1em}.krik strong{font-size:11px}
+  .kslots{gap:2px;margin-left:3px;padding-left:4px}.ksl{width:11px}.krik strong i{display:none}
+  .d2 .ring{width:28px}.d2 b{display:none}.d2{right:4px;bottom:3px}
+  .holdhint{display:none}.cnext{font-size:5.6px;padding-top:2px}.awaken{font-size:6px;padding:0}
+  .hub-right{gap:3px}.hp-panel{padding:3px 6px;gap:2px}.crow{padding:1px 5px}.hp-panel>.hp-head .hp-sub{display:none}
+  .re-krik{font-size:7.5px}.re-btn.tert{min-width:44px;padding:8px 6px;letter-spacing:.08em}.re-btn{min-width:92px;padding:8px 10px;letter-spacing:.1em}
   .carve{gap:3px}
   .crow{gap:5px;padding:2px 5px;border-radius:6px}
   .cinfo small{display:none}
@@ -482,8 +488,8 @@ h2,h3,p{margin:0}
   .crow .cinfo strong{line-height:1.15}
   .cnum{width:15px;font-size:6.5px}.cinfo strong{font-size:6.8px}.cinfo small{font-size:5.8px}
   .cost{font-size:6.5px}.obtn{font-size:6.2px;padding:.3em .55em;border-radius:5px}
-  .raf{gap:4px}.rtile{padding:4px 2px 3px;border-radius:7px;gap:1px}
-  .rtile .wi{width:30px}.rtile span{font-size:5.6px}.rprice{font-size:5.8px}
+  .raf{gap:4px}.rtile{padding:2px 2px 2px;border-radius:7px;gap:0}
+  .rtile .wi{width:25px}.rtile span{font-size:5.6px}.rprice{font-size:5.8px}.rtile .rst{font-size:5.2px}
   .handbar{padding:4px 5px;padding-top:4px}
   .pv-toggle{padding:1px}.pv-toggle span{display:none}
   .pv-toggle button{font-size:6px;padding:.22em .5em}
@@ -492,6 +498,37 @@ h2,h3,p{margin:0}
   .drop{font-size:6px;padding:.3em .55em;border-radius:5px}
   .wlayers{gap:1px;padding-top:3px}.wlayer{font-size:5.8px;gap:5px}.wlayer em{padding:.08em .45em}
 }
+/* 14 · Ölüm → hub akışı: O1 kırık yağmuru, O2 nabız, O4 yuvalar, O5 önizleme, O7 Döngü 2 */
+.re-krik{display:flex;align-items:center;justify-content:center;gap:.35em;flex-wrap:wrap;font-size:clamp(10px,1.05vw,17px);letter-spacing:.06em;color:#a79a9d;font-weight:700;margin-top:-2px}
+.re-krik b{color:#ffd97d;font-size:1.12em;letter-spacing:.04em}
+.re-krik i{font-style:normal;color:#a79a9d;font-weight:400;font-size:.86em}
+.re-btn.tert{min-width:clamp(96px,10vw,160px);border-color:rgba(164,124,83,.7);background:rgba(11,9,14,.6);color:#d8b184;box-shadow:none}
+.re-btn.tert:hover{border-color:#d8b184}
+.krik{position:relative}
+.kslots{display:inline-flex;align-items:center;gap:4px;margin-left:6px;padding-left:8px;border-left:1px solid rgba(196,154,104,.3)}
+.ksl{display:block;width:clamp(13px,1.56vw,25px);aspect-ratio:1;background:var(--kc,#ffd97d);-webkit-mask:var(--km) center/contain no-repeat;mask:var(--km) center/contain no-repeat}
+.ksl.off{background:#4f485c;opacity:.4}
+.kdot{position:absolute;left:50%;top:0;font-style:normal;font-size:clamp(10px,1vw,15px);color:#ffd97d;pointer-events:none;text-shadow:0 0 8px rgba(255,217,125,.7);animation:kdotFall .26s ease-in forwards}
+@keyframes kdotFall{0%{transform:translate(-50%,-22px) scale(1.15);opacity:0}25%{opacity:1}100%{transform:translate(-50%,-2px) scale(.6);opacity:0}}
+.krik.bump{animation:krikBump .3s ease}
+@keyframes krikBump{0%{transform:scale(1.08)}100%{transform:scale(1)}}
+.obtn.pulse{animation:oyPulse 1.2s ease-in-out infinite;border-color:#ffd97d;box-shadow:0 0 0 1px rgba(255,217,125,.45),0 0 16px rgba(255,217,125,.4)}
+@keyframes oyPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+.d2{position:absolute;right:clamp(8px,1vw,14px);bottom:clamp(6px,.8vw,12px);display:flex;flex-direction:column;align-items:center;gap:3px;background:none;border:0;padding:0;cursor:pointer;z-index:3}
+.d2 .ring{position:relative;width:clamp(46px,4.5vw,72px);aspect-ratio:1}
+.d2 svg{width:100%;height:100%;display:block}
+.d2 .lk{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:36%;aspect-ratio:1;background:#4f485c;-webkit-mask:url("icons/map/mark_lock.png") center/contain no-repeat;mask:url("icons/map/mark_lock.png") center/contain no-repeat}
+.d2 b{font-size:clamp(6px,.62vw,10px);color:#a79a9d;letter-spacing:.04em;font-weight:700;white-space:nowrap}
+.d2:hover .lk{background:#a79a9d}
+.crow.holding{border-color:rgba(255,217,125,.45)}
+.crow.preview{border-color:rgba(255,217,125,.6);background:linear-gradient(180deg,rgba(58,42,20,.35),rgba(11,9,14,.6))}
+.cnext{grid-column:1/-1;display:none;align-items:center;gap:6px;margin-top:1px;padding-top:4px;border-top:1px dashed rgba(255,217,125,.32);font-size:clamp(7px,.68vw,11px);color:#ffd97d;letter-spacing:.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.crow.preview .cnext{display:flex}
+.cnext i{font-style:normal;color:#a79a9d;letter-spacing:.12em;font-weight:700}
+.holdhint{font-size:clamp(6px,.56vw,9px);color:#a79a9d;letter-spacing:.06em;white-space:nowrap}
+.awaken{padding:1px 2px 0;font-size:clamp(7px,.66vw,10.5px);color:#a79a9d;letter-spacing:.04em;transition:opacity .15s;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.awaken b{color:#d8b184;font-weight:700}
+.awaken.off{opacity:0}
 </style>
 </head>
 <body>
@@ -645,9 +682,11 @@ h2,h3,p{margin:0}
           <div class="re-grid" id="reGrid"></div>
           <div class="re-foot" id="reFoot"></div>
         </div>
+        <div class="re-krik" id="reKrik"></div>
         <div class="re-actions">
           <button class="re-btn primary" id="rePrimary">YENİ RUN</button>
           <button class="re-btn" id="reSecondary">DİRİL</button>
+          <button class="re-btn tert" id="reTertiary">ÇEMBER</button>
         </div>
         <div class="re-hint" id="reHint"></div>
       </div>
@@ -700,7 +739,7 @@ h2,h3,p{margin:0}
       <div class="hub">
         <div class="panel hub-left">
           <div class="eyebrow">DAİREYİ SEN ÇİZ · 12 DİLİM</div>
-          <div class="pv-toggle hub-toggle" id="hubToggle" role="tablist" aria-label="Çember önizleme durumu"><button data-first="0" class="on">OYAMALI</button><button data-first="1">İLK AÇILIŞ</button></div>
+          <div class="pv-toggle hub-toggle" id="hubToggle" role="tablist" aria-label="Çember önizleme durumu"><button data-mode="oyamali" class="on">OYAMALI</button><button data-mode="ilk">İLK AÇILIŞ</button><button data-mode="varis">VARİŞ</button></div>
           <div class="hubwheel"><svg id="hubWheel" viewBox="0 0 320 320" role="img" aria-label="12 dilimli taş çember"></svg></div>
           <div class="hub-legend">
             <span><i style="background:var(--gold)"></i>Seçili dilim</span>
@@ -710,15 +749,17 @@ h2,h3,p{margin:0}
             <span id="lgMark" style="display:none"><i style="background:#ffd97d;transform:rotate(45deg)"></i>Başlangıç işareti</span>
           </div>
           <div class="hub-note" id="hubNote"></div>
+          <button class="d2" id="dongu2" aria-label="Döngü 2 kilitli, 12 dilim tamamlanınca açılır"><span class="ring"><svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="35" fill="none" stroke="#4f485c" stroke-width="4"/><circle id="d2arc" cx="40" cy="40" r="35" fill="none" stroke="#a79a9d" stroke-opacity=".55" stroke-width="4" stroke-linecap="round" transform="rotate(-90 40 40)"/></svg><span class="lk"></span></span><b>12/12 oyma · ◆84</b></button>
         </div>
         <div class="hub-right">
           <div class="hub-goal" id="hubGoal"></div>
           <div class="panel hp-panel" id="slicePanel">
             <div class="hp-head">
               <div class="hp-title"><h3 id="sliceTitle"></h3><div class="hp-sub" id="sliceSub"></div></div>
-              <div class="krik"><span>KOR KIRIĞI</span><strong><i>◆</i><b id="krikN">9</b></strong></div>
+              <div class="krik" id="krikBox"><span>KOR KIRIĞI</span><strong><i>◆</i><b id="krikN">9</b></strong><span class="kslots" id="krikSlots" aria-hidden="true"></span></div>
             </div>
             <div class="carve" id="carveRows"></div>
+            <div class="awaken" id="awakenLine"></div>
           </div>
           <div class="panel hp-panel">
             <div class="hp-head">
@@ -862,10 +903,12 @@ $('#closeCraft').onclick=()=>toast('Mockup: büyü çemberi kapanır, savaşa d�
 const RUNEND={
   defeat:{title:'ÖLDÜN',eyebrow:'RUN SONU · KÜLLÜ KATEDRAL',sub:'Kat 3 · Oda 2 — Savaş odasında düştün',
     tiles:[['KAT','3',1],['DÖNGÜ','1',0],['ÖLDÜRME','47',0],['KOR','48',0],['ESER','2',0],['ANLAŞMA','1',0]],
-    spells:'132',parry:'9',bash:'4',sig:'KIYAMET GÜLLESİ',broken:false,primary:'YENİ RUN',secondary:'DİRİL',hint:'R: yeni run · Boşluk: diril'},
+    spells:'132',parry:'9',bash:'4',sig:'KIYAMET GÜLLESİ',broken:false,primary:'YENİ RUN',secondary:'DİRİL',hint:'R: yeni run · Boşluk: diril',
+    krik:'K3 · +4 kırık (2 elit) <i>· ölümde yarısı</i> · toplam 9',krikFrom:5,krikTo:9},
   victory:{title:'ZAFER',eyebrow:'DÖNGÜ TAMAMLANDI · KÜLLÜ KATEDRAL',sub:'Döngü 1 tamamlandı — 6. katın muhafızı düştü',
     tiles:[['KAT','6',1],['DÖNGÜ','1',0],['ÖLDÜRME','118',0],['KOR','164',0],['ESER','5',0],['ANLAŞMA','2',0]],
-    spells:'246',parry:'31',bash:'12',sig:'SESSİZ MIYZRAK',broken:true,primary:'YENİ RUN',secondary:'DÖNGÜYE DEVAM',hint:'R: yeni run · Boşluk: döngüye devam'}
+    spells:'246',parry:'31',bash:'12',sig:'SESSİZ MIYZRAK',broken:true,primary:'YENİ RUN',secondary:'DÖNGÜYE DEVAM',hint:'R: yeni run · Boşluk: döngüye devam',
+    krik:'K6 · +18 kırık (tam) · toplam 61',krikFrom:43,krikTo:61}
 };
 let endKind='defeat';
 function renderRunEnd(){
@@ -875,11 +918,13 @@ function renderRunEnd(){
   $('#reGrid').innerHTML=d.tiles.map(([k,v,g])=>`<div class="re-tile${g?' gold':''}"><span>${k}</span><b>${v}</b></div>`).join('');
   $('#reFoot').innerHTML=`<span><i>BÜYÜ</i>${d.spells}</span><span><i>PARRY</i>${d.parry}</span><span><i>ATILMA</i>${d.bash}</span><span class="re-sig">✦ İMZA: ${d.sig}</span>`+(d.broken?'<span class="re-sig warn">DAİRE KIRIK</span>':'');
   $('#rePrimary').textContent=d.primary;$('#reSecondary').textContent=d.secondary;$('#reHint').textContent=d.hint;
+  $('#reKrik').innerHTML='<span>◆</span><b>'+d.krik+'</b>';
   $$('.re-toggle button').forEach(b=>b.classList.toggle('on',b.dataset.end===endKind));
 }
 $$('.re-toggle button').forEach(b=>b.onclick=()=>{endKind=b.dataset.end;renderRunEnd()});
 $('#rePrimary').onclick=()=>toast('Yeni run başlar · Mockup');
 $('#reSecondary').onclick=()=>toast(endKind==='victory'?'Döngüye devam · Mockup':'Diril · Mockup');
+$('#reTertiary').onclick=()=>{const t=$$('.tab').find(x=>x.dataset.view==='hubView');t.click();applyHubState('varis')};
 // Başlangıç & Duraklat
 let soundOn=true;
 $('#stSound').onclick=()=>{soundOn=!soundOn;$('#stSound').classList.toggle('off',!soundOn);$('#stSound').setAttribute('aria-pressed',soundOn);$('#stSound').innerHTML=(soundOn?'SES: AÇIK':'SES: KAPALI')+'<i></i>'};
@@ -944,6 +989,36 @@ const AWAKEN={
  frost:['Donan Koşucu','Kırağı Kristali','Kırağı Arısı · Donan'],
  time:['Geciken Brute','Rün Fıçısı','Zaman Çığlığı · Geciken']
 };
+let hubMode='oyamali', rainTimer=null, rainLeft=0, previewOn=false;
+const VARIS={from:5,to:9,drops:4};
+function stopRain(){if(rainTimer){clearInterval(rainTimer);rainTimer=null}}
+function rainStep(){
+  if(rainLeft<=0){stopRain();renderSlots();return}
+  rainLeft--;krik+=1;$('#krikN').textContent=krik;
+  const box=$('#krikBox'),d=document.createElement('i');d.className='kdot';d.textContent='◆';box.appendChild(d);setTimeout(()=>d.remove(),300);
+  box.classList.remove('bump');void box.offsetWidth;box.classList.add('bump');
+  renderSlots();
+}
+function startRain(){
+  stopRain();krik=VARIS.from;$('#krikN').textContent=krik;rainLeft=VARIS.drops;renderSlots();
+  rainTimer=setInterval(rainStep,120);
+}
+function holdRow(r,b,nextTxt){
+  const nx=document.createElement('div');nx.className='cnext';nx.innerHTML=nextTxt;
+  r.appendChild(nx);let ht=null;
+  const start=()=>{r.classList.add('holding');ht=setTimeout(()=>r.classList.add('preview'),350)};
+  const end=()=>{clearTimeout(ht);r.classList.remove('holding','preview')};
+  b.addEventListener('pointerdown',start);b.addEventListener('pointerup',end);b.addEventListener('pointerleave',end);b.addEventListener('pointercancel',end);
+}
+function renderSlots(){
+  const s=HUB.find(x=>x.id===hubSel),box=$('#krikSlots');if(!box)return;
+  const oc=ocakOpen.indexOf(false),w=RACK.find(x=>!rackOpen.has(x.id));
+  const list=[];
+  if(s.carved<3)list.push({ic:`icons/essence_${s.id}.png`,ok:krik>=[2,4,7][s.carved],t:'sıradaki oyma: '+s.name});
+  if(oc>=0)list.push({ic:'icons/pedestal/forge.png',ok:krik>=OCAK[oc].c,t:'Eldiven Ocağı: '+OCAK[oc].n});
+  if(w)list.push({ic:`icons/weapons/weapon_${w.id}.png`,ok:krik>=w.cost,t:'Silah Rafı: '+w.name});
+  box.innerHTML=list.slice(0,3).map(x=>`<span class="ksl${x.ok?'':' off'}" title="${x.t}" style="--km:url('${x.ic}')"></span>`).join('');
+}
 function applyHubState(first){
   hubFirst=!!first;
   HUB.forEach(s=>s.carved=first?0:(HUB_DEFAULT.carved[s.id]||0));
@@ -1047,6 +1122,7 @@ function renderHub(){
   const gf=HUB_BEST.floor+1;
   $('#hubGoal').innerHTML=`<span class="hg-k">BU KOŞU HEDEFİ</span><strong>K${gf}${kSuffix(gf)} gör</strong><span class="hg-r"><i>◆</i>${gf*2} kırık</span><span class="hg-rec">◆ önerilen: ${hubRecText(rec,s)}</span><span class="hg-best">en iyi: K${HUB_BEST.floor} · Döngü ${HUB_BEST.loop}</span>`;
   const rows=$('#carveRows');rows.innerHTML='';
+  const totCarved=HUB.reduce((a,x)=>a+x.carved,0), firstEver=totCarved===0;
   DEFS.forEach((o,i)=>{
     const k=i+1,done=s.carved>=k,can=!done&&s.carved===i&&krik>=o.c,rc=!!rec&&rec.t==='carve'&&rec.i===i;
     const r=document.createElement('div');r.className='crow'+(done?' done':'')+(rc?' rec':'');
@@ -1054,8 +1130,34 @@ function renderHub(){
     const b=document.createElement('button');b.className='obtn'+(done?' done':can?'':' no');
     b.textContent=done?'OYULDU':s.carved===i?'OY':'KİLİTLİ';
     if(can)b.onclick=()=>{krik-=o.c;s.carved=k;renderHub();toast(`${s.name} dilimi · oyma ${k} açıldı`)};else b.disabled=true;
-    r.appendChild(b);rows.appendChild(r);
+    // O2 ilk oyma vurgusu: hiç oyma yokken önerilen dilimin OY düğmesi nabız atar
+    if(can&&rc&&firstEver)b.classList.add('pulse');
+    r.appendChild(b);
+    // O5 basılı tut önizleme: yalnız ilk oyma yapılmadan önce, önerilen satırda
+    if(can&&rc&&firstEver){
+      const nx=document.createElement('div');nx.className='cnext';
+      const nt=i+1<3?`${DEFS[i+1].t} · Uyandırır: ${AWAKEN[s.id][i+1]}`:'';
+      nx.innerHTML=`<i>SONRAKİ OYMA ${i+2} · ◆${DEFS[i+1].c}</i><span>${nt}</span><span class="holdhint">bırakınca geri çekilir · kırık harcanmaz</span>`;
+      r.appendChild(nx);
+      let ht=null;
+      const start=()=>{r.classList.add('holding');ht=setTimeout(()=>{r.classList.add('preview');previewOn=true},350)};
+      const end=()=>{clearTimeout(ht);r.classList.remove('holding','preview');previewOn=false};
+      b.addEventListener('pointerdown',start);b.addEventListener('pointerup',end);b.addEventListener('pointerleave',end);b.addEventListener('pointercancel',end);
+      b.title='Basılı tut: sonraki oymayı gör (0,35 sn)';
+    }
+    rows.appendChild(r);
   });
+  // O3 uyandırma satırı: seçili dilimin sıradaki oyması
+  const aw=$('#awakenLine');
+  if(s.carved>=3)aw.innerHTML=`<b>${s.name}</b> dilimi tam oyuldu · ${fullN0()} / 12 dilim tamam`;
+  else{const i=s.carved,txt=i===1?'başlangıç havuzuna sabit (oyma 2)':`Uyandırır: ${AWAKEN[s.id][i]}`;
+    aw.innerHTML=`Sıradaki oyma ${i+1} · <b>${txt}</b>`;}
+  // O4 "bu koşuda seni bekleyen" üç yuva + O7 Döngü 2 halkası
+  renderSlots();
+  const d2=$('#dongu2'),arc=$('#d2arc'),C=2*Math.PI*35;
+  const full=HUB.filter(x=>x.carved>=3).length, done36=Math.min(36,Math.round(totCarved));
+  if(totCarved===36){arc.setAttribute('stroke','#ffd97d');arc.setAttribute('stroke-opacity','1');d2.querySelector('.lk').style.display='none';d2.querySelector('b').textContent='Döngü 2 açıldı';}
+  else{arc.setAttribute('stroke','#a79a9d');arc.setAttribute('stroke-opacity','.55');d2.querySelector('.lk').style.display='';arc.setAttribute('stroke-dasharray',`${(C*done36/36).toFixed(1)} ${C.toFixed(1)}`);d2.querySelector('b').textContent=`12/12 oyma · ◆84`;}
   // Eldiven Ocağı
   const oc=$('#ocakRows');oc.innerHTML='';
   const nextIdx=ocakOpen.indexOf(false);
@@ -1066,6 +1168,7 @@ function renderHub(){
     const b=document.createElement('button');b.className='obtn'+(open?' done':can?'':' no');
     b.textContent=open?'AÇIK':i===nextIdx?'OY':'KİLİTLİ';
     if(can)b.onclick=()=>{krik-=o.c;ocakOpen[i]=true;renderHub();toast(`${o.n} açıldı · Eldiven Ocağı`)};else b.disabled=true;
+    if(can&&rc&&firstEver){b.classList.add('pulse');const nx=OCAK[i+1];holdRow(r,b,nx?`<i>SONRAKİ KATMAN · ◆${nx.c}</i><span>${nx.n} · ${nx.d}</span><span class="holdhint">bırakınca geri çekilir · kırık harcanmaz</span>`:'<i>SON KATMAN</i><span>Fırlatma açılınca Eldiven Ocağı tamam</span>');}
     r.appendChild(b);oc.appendChild(r);
   });
   $('#ocakTag').innerHTML=`<i class="dot" style="color:${ocakOpen.filter(Boolean).length===4?'#ffd97d':'#d8b184'}"></i>${ocakOpen.filter(Boolean).length} / 4 AÇIK`;
@@ -1087,8 +1190,12 @@ function renderHub(){
   $('#lgMark').style.display=marked?'':'none';
   $('#hubNote').innerHTML=s.carved===0?(marked&&s.id===FIRST_ESSENCE?`<b>${s.name}</b> dilimi ◆ ile işaretli: son run'da sol elindeydi · ilk oyma <b>2 kırık</b>.`:`<b>${s.name}</b> dilimi kilitli taş; ilk oyma <b>2 kırık</b>.`):(s.carved===3?`<b>${s.name}</b> dilimi tam oyuldu · çemberin ortasında alevi yanıyor. ${fullN===12?'<b>Döngü 2 açıldı.</b>':''}`:`<b>${s.name}</b> dilimi öz rengiyle yanıyor · ${s.carved}/3 oyma.`);
 }
+function fullN0(){return HUB.filter(x=>x.carved>=3).length}
+$('#dongu2').onclick=()=>toast('12 dilimi tamamla, döngü başlar');
 function stamp(t){const e=$('#rackStamp');e.textContent=t;e.classList.remove('on');void e.offsetWidth;e.classList.add('on')}
-$$('#hubToggle button').forEach(b=>b.onclick=()=>applyHubState(b.dataset.first==='1'));
+$$('#hubToggle button').forEach(b=>b.onclick=()=>applyHubState(b.dataset.mode));
+const _applyHubState=applyHubState;applyHubState=function(mode){const m=(mode===true||mode==='ilk')?'ilk':mode===false?'oyamali':mode;stopRain();previewOn=false;_applyHubState(m!=='oyamali');hubMode=m;if(m==='varis'){HUB.forEach(x=>x.carved=0);ocakOpen.splice(0,4,true,false,false,false);rackOpen.clear();rackOpen.add('korPala');rackEquip='korPala';hubSel=FIRST_ESSENCE;krik=VARIS.to;renderHub();startRain();}else renderHub();};
+$('#hubView').addEventListener('pointerdown',()=>{if(rainTimer){stopRain();rainTimer=setInterval(rainStep,40)}},true);
 // Craft · silah kuşanmış hâl
 const ASILAMA={light:'Kör eder · isabet −%40, 1,5 sn',fire:'Yakar · 6 hasar/sn, 3 sn',stone:'Sarsar · 0,5 sn',lightning:'Şimşek · hasarın %40\'ı atlar',wind:'Geri iter · domino başlatır',water:'Islatır · 1 sn',blood:'Can çalar · %15',acid:'Zırhı eritir · −%25',bone:'Kanatır · 4 hasar/sn',void:'Zırhı deler · %50',frost:'Yavaşlatır · %30',time:'Hazırlık uzar · %25'};
 function renderWeaponCard(){

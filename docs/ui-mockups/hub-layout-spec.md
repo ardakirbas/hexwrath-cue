@@ -109,3 +109,19 @@ Kart içeriği (Kör Pala örneği): ikon · "SAĞ EL · KUŞANILMIŞ" · **Kör
 | Sağ sütun toplam / görünen | 795 / 795 | 630 / 630 | 332 / 332 |
 - Önizlemeler: `preview-cember.png` (Paslı Pala kuşanılmış, Kör Pala rafta "SEÇ"), `preview-cember-kusan.png` (Kırık Mızrak alınırken damga), `preview-cember-ilk.png` (ilk açılış: yalnız Kör Pala, kırık 4, 0/4 ocak).
 - `AWAKEN` tablosu (12 öz × 3 oyma) mockup JS'inde; ad havuzu öneridir, Unity `docs/models/enemy-roster.md` adlarını kullanır (Kül Yarasası, Süzülen Kâhin, Kemik Arbaletçisi, Kemik Çağırıcı, Kemik Sürüsü, Küf Anası, Sessiz Suikastçı, Mezar Muhafızı, Kırağı Kristali, Rün Fıçısı + sıfatlar Hızlı Koşucu, Kırık İzi, Kalkanlı, Kan Emen, Zehirli, Donan, Solan, Geciken, Kör Eden, Sıçrayan, Savrulan, Boğulan).
+
+## 11. Ölüm → hub akışı ve O1–O7 öğeleri (spec §14; mockup `VARİŞ` modu, 00:26)
+Ölçüler 1600×900 / 1280×800 / 844×390 (px). Renkler `palette.json`: `gold` #ffd97d, `locked` #4f485c, `muted` #a79a9d, `panel` #141018, `ink` #f0e9dd, `bronze` #a47c53.
+| Öğe | Seçici | 1600×900 | 1280×800 | 844×390 | Not |
+|---|---|---|---|---|---|
+| Ölüm ekranı kırık satırı | `.re-krik` | 452 × 26; 17 px metin | 361 × 20 | 269 × 15; 7,5 px | `re-foot` ile butonlar arasında, ortada; sayı `gold`, "· ölümde yarısı" `muted` |
+| ÇEMBER butonu (üçüncül) | `#reTertiary` | 160 × 52 | 128 × 42 | 96 × 28 | `re-actions` içinde en sağda; bronz çerçeve, `bronzeLight` metin; ana butonla aynı yükseklik |
+| Kor Kırığı sayacı + 3 yuva | `#krikBox` | 264 × 42 (yuvalar 99 × 27, ikon 27) | 229 × 37 (22) | 144 × 23 (14) | Yuvalar sayacın sağında, 4 px aralık, 8 px ayırıcı çizgi; alınabilir `gold`, olmayan `locked` %40 |
+| O2 nabız | `.obtn.pulse` | 1,2 sn döngü, %100→%106 | aynı | aynı | Yalnız hiç oyma yokken, önerilen satırda (seçili dilim ya da Eldiven Ocağı) |
+| O5 basılı tut önizleme | `.crow.rec .cnext` | satır 50 → 68 px; 11 px metin | 39 → 54 px | 21 → 30 px; 5,6 px | 0,35 sn eşik; "SONRAKİ OYMA 2 · ◆4 …" satırı açılır; bırakınca kapanır, kırık harcanmaz |
+| O3 uyandırma satırı | `#awakenLine` | 931 × 15; 10,5 px | 736 × 12 | 409 × 10; 6 px | Oyma satırlarının altında; "Sıradaki oyma 1 · Uyandırır: Hızlı Koşucu" |
+| O7 Döngü 2 vitrini | `#dongu2` | halka 72 px, etiket 10 px | 58 px | 46 px (etiket gizli) | Sol panelin sağ altı; `locked` halka + `mark_lock`, ilerleme yayı `muted` %55; 36/36'da `gold` |
+| O1 kırık yağmuru | `#krikBox .kdot` | ◆ 15 px, 0,12 sn aralık, 0,26 sn düşüş | 13 px | 10 px | Yağmur sırasında yuvalar her düşüşte yenilenir; dokununca 3× hız |
+Taşma: 1600×900 795/795, 1280×800 630/630, 844×390 332/332 (üç modda da: OYAMALI, İLK AÇILIŞ, VARİŞ). 844×390'da sol panelin eyebrow satırı gizlenir (anahtar çakışmasın diye).
+Yeni önizlemeler: `preview-runend.png` (ölüm ekranı + kırık satırı + ÇEMBER), `preview-varis.png` (ÇEMBER'e basıldıktan 150 ms sonra: sayaç 5'ten düşüyor, ◆ yağıyor), `preview-cember-varis.png` (yağmur sonrası: 9 kırık, O2 nabız, O4 yuvalar, O3 satırı, O7 halka), `preview-cember-tut.png` (O5 basılı tut). Mockup'taki örnek: ilk ölümden dönüş → 0/36 oyma, Aşılama açık, sadece Kör Pala, 9 kırık.
+

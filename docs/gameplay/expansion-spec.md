@@ -731,7 +731,7 @@ Kaynak: `docs/ui-mockups/icons` ve `unity/Docs/overnight/17–21` denetimi (23:5
 | 14 | 17–21 | El mühürleri mockup'la birebir (doğru); sağ el silah kartı yok | Değişiklik yok (silah kartı ayrı iş) |
 | 15 | 19_minimap_start | Sol joystick tabanı gri-kahve, düz | `panel` dolgu + `bronze` %28 halka |
 | 16 | 19/13/16 | "Development Build" yazısı; `13_hud.png` ile `16_hud_sigils.png` birebir aynı | Yayın derlemesinde kapat; 16'yı mühür değişikliğinden sonra yeniden çek |
-### 13c. UI düzeltme listesi — `unity/Docs/overnight/22–27` denetimi (Byte 00:02, 14 madde, kısa)
+### 13c. UI düzeltme listesi — `unity/Docs/overnight/22–27` denetimi (Byte 00:02, 16 madde, kısa)
 | # | Dosya | Sorun | Tek satır düzeltme |
 |---|---|---|---|
 | 1 | 22/24 | FORM · 10 ve MÜHÜR · 6 etiketleri çiplerin altında kalıyor (sayı kesik) | Etiket sütununa sabit 96 px (1280×720) ayır, çipler kalan genişliğe; `gap` 8 px (mockup `.pickrow>b` 5.6em) |
@@ -748,7 +748,9 @@ Kaynak: `docs/ui-mockups/icons` ve `unity/Docs/overnight/17–21` denetimi (23:5
 | 12 | 27 | Aşılanmış ağır vuruşun turuncu yayı çok kalın, ekranın altını kesiyor | Yay genişliği 0,08 → 0,04 m, alfa %60, ömür 0,12 sn |
 | 13 | 22–27 | 13b'den kalanlar: YENİ RUN savaşta, mini harita yarı saydam (yazı sızıyor), başlangıç düğümü altın + kesikli, kilitli ikon koyu, "Development Build" | 13b #1, #2, #3, #13, #16 aynen geçerli |
 | 14 | 23/27 | H1 kıvılcımı ve H5 düşman flaşı karede yok; hasar sayısı 23'te #ffdb94 (`gold`), 27'de #ff632b (≈`fire` #ff6429) | H3'e tek satır ekle: aşılanmış vuruşun hasar sayısı öz rengi (`fire`); kıvılcım/flaş 13a H1/H5 ile gelir, ayrı iş yok |
-Doğru bulunanlar: 25'te 3 nokta ikonun üstünde ve `gold`, "ÖZ YÜKÜ DOLU!" başlığı net (1,0 sn sönüm); FİRLAT butonu ve alt ipucu ("Silahı fırlat (V) · 1.5 sn uçar, geri döner") net; BIRAK `exception` çerçeve + `exceptionSoft` yazı mockup'la uyumlu; kartta "Kör Pala / HASAR 10 · AŞILAMA 0/3 · ham · Eldiven Ocağı'nda aç" doğru; "SAĞ EL · SİLAH" başlığı mockup'taki "SAĞ EL · KUŞANILMIŞ"tan kısa, kalabilir.
+| 15 | 22–27 | Sol joystick dolgusu #4b382e (bronz-kahve), halka #9f7851 — 13b #15 hâlâ açık | `panel` #141018 dolgu + `bronze` %28 halka (mockup sol joystick) |
+| 16 | 24 | Sayı biçimi noktalı: "BEKLEME 0.82 sn", "SAVURMA 15.5" | Türkçe virgül: "0,82 sn", "15,5"; "HASAR 22" tam sayı kalır |
+Ek (00:26 gözden geçirme): 22–27'de kalanlar tek tek tarandı; 13c #13'teki 13b kalemleri (YENİ RUN savaşta, mini harita yarı saydam + dünya yazısı sızması, başlangıç düğümü altın + kesikli halka, kilitli savaş ikonu koyu, "Development Build") yerinde. Yeni çıkan iki kalem #15–#16. Doğru bulunanlar: 25'te 3 nokta ikonun üstünde ve `gold`, "ÖZ YÜKÜ DOLU!" başlığı net (1,0 sn sönüm); FİRLAT butonu ve alt ipucu ("Silahı fırlat (V) · 1.5 sn uçar, geri döner") net; BIRAK `exception` çerçeve + `exceptionSoft` yazı mockup'la uyumlu; kartta "Kör Pala / HASAR 10 · AŞILAMA 0/3 · ham · Eldiven Ocağı'nda aç" doğru; "SAĞ EL · SİLAH" başlığı mockup'taki "SAĞ EL · KUŞANILMIŞ"tan kısa, kalabilir.
 
 ## 14. Ölüm sonrası Çember — ilk 30 saniye (Byte 23:54, Ordis onayı: 7/7 seçildi)
 Oyuncu ölüp hub'a döndüğünde ilk yarım dakikada göreceği şeyler; hepsi düşük iş, yeni dosya yok. Renkler `palette.json`: vurgu `gold` #ffd97d, alınabilir `gold`, alınamaz `locked` #4f485c, bilgi `muted` #a79a9d, metin `ink` #f0e9dd.
@@ -822,3 +824,17 @@ Her satır tek bir tetik + tek bir sayı; "sistem" sütunu kuralın hangi mevcut
 | Taş Çekiç | Ağır vuruş merkezine 1,2 m içindeki düşman | 1,2 sn sarsma (hareket %0) | sarsıntı (sarsma) | — |
 | Taş Çekiç | Vuruş beklemesi | ×1,6 | zamanlama | — |
 Uygulama notu: taban hasar tek yerde (silah tablosu) tutulur; Paslı Pala ×0,80 ve Kör Pala 3. vuruş ×1,20 çarpan olarak oraya yazılır, ayrı hasar tablosu açılmaz. Sarsma, Taş Çekiç ağır vuruşunda 2,5 m içindeki düşmanların hareketini 1,2 sn durdurur; kanatma, Kemik Orak isabetinde 3 sn boyunca saniyede 4 hasar verir (Aşılama Kemik ile 6 sn'ye uzar); Zincirli Topuz'un ragdoll'a ittiği düşman mevcut domino sayacına aynı çarpma olayıyla girer (§6c).
+
+## 16. İpuçları — ilk 10 dakika bağlamsal ipuçları (Byte 00:26, öneri)
+Her ipucu tek satır, en çok 6 kelime, **her biri yalnız bir kez** gösterilir (kalıcı bayrak `tip_<id>`, PlayerPrefs 0/1; yeni run'da sıfırlanmaz). Aynı anda en fazla 1 ipucu görünür; yenisi gelince önceki 0,15 sn'de solar. Kutu: `panel` #141018 %92, 1 px `gold` #ffd97d çerçeve, köşe 10 px, metin `ink` #f0e9dd 12 px (1280×720) / 9 px (844×390), 12 px iç dolgu, yön oku `gold` 10 px. Dokununca anında kapanır; savaşta 4 sn içinde yeni ipucu gelmez, ölüm anında gösterilmez.
+| # | Metin | Tetik (bir kez) | Süre | Ekranda yeri | Bayrak |
+|---|---|---|---|---|---|
+| T1 | "Sağ el: Kör Pala" | İlk run, 1. oda açılırken | 2,5 sn | Sağ el düğmesinin 28 px üstü, ok aşağı | `tip_korPala` |
+| T2 | "Sol el: büyün" | T1 kapandıktan 0,5 sn sonra | 2,5 sn | Sol el düğmesinin 28 px üstü, ok aşağı | `tip_solEl` |
+| T3 | "Sol büyün güçlendi" | İlk kez Öz Yükü 3/3 olduğunda (§10a B1) | 1,8 sn | Sol el düğmesinin 34 px üstü, `gold` çerçeve | `tip_ozYuku` |
+| T4 | "İsabet anında savun" | İlk kez bir düşmanın saldırı penceresi açıldığında (parry zamanlaması) | 2,0 sn | Ekran ortasının 48 px üstü | `tip_parry` |
+| T5 | "Kırıklar seni güçlendirir" | İlk ölüm ekranı açıldığında | 2,5 sn | `re-krik` satırının 12 px altı, ortada | `tip_ilkOlum` |
+| T6 | "Kor Kırığı harca" | İlk kez hub'a dönüldüğünde, O1 yağmuru bitince | 2,5 sn | Nabız atan "OY" düğmesinin 12 px solu, ok sağa | `tip_hubHarca` |
+| T7 | "Silah artık sağ elde" | İlk kez silah alındığında (Paslı Pala), §14c damgası söndükten sonra | 2,0 sn | Alınan raf yuvasının 10 px üstü, ok aşağı | `tip_ilkSilah` |
+| T8 | "Basılı tut: ağır vuruş" | İlk kez silah kuşanmış hâlde odaya girildiğinde (3 sn sonra) | 2,2 sn | Sağ el düğmesinin 28 px üstü | `tip_agirVurus` |
+Kural: ipucu bir eğitim değil, bir hatırlatma; ekranı kilitlemez, dokunmayı yutmaz. HUD'da yazı kutusu kalıcı yer kaplamaz, sadece süre boyunca görünür. T5 ve T6 ölüm → hub akışının (§14) parçasıdır; T1–T4, T8 yalnız savaşta.
