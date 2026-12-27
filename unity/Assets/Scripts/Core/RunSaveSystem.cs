@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using Hexwrath.Gameplay;
 using Hexwrath.Magic;
 using UnityEngine;
 
@@ -101,11 +102,9 @@ namespace Hexwrath.Core
             }
         }
 
-        /// <summary>Bir kattaki oda sayısı: ilk döngüde 4 [Savaş, Sunak/Olay, Olay/Sunak, Boss], sonraki döngülerde fazladan bir savaş odası (5).</summary>
-        public static int RoomCountForLoop(int loopCount)
-        {
-            return loopCount > 0 ? 5 : 4;
-        }
+        /// <summary>Bir kattaki toplam oda sayısı (başlangıç + savaş + özel + boss): K1 7 → K9 15, döngüde katmanlar genişler.</summary>
+        public static int RoomCountForFloor(int floor, int loop) => FloorMap.RoomTarget(floor, loop);
+        public static int RoomCountForLoop(int loopCount) => FloorMap.RoomTarget(1, loopCount);
 
         /// <summary>Bozuk / eski kayıtları güvenli aralığa çeker.</summary>
         public static void Sanitize(RunSaveData d)
@@ -114,7 +113,11 @@ namespace Hexwrath.Core
             d.loopCount = Mathf.Max(0, d.loopCount);
             d.floorIndex = Mathf.Max(1, d.floorIndex);
             d.loopCount = (d.floorIndex - 1) / SpellData.FloorsPerLoop;
-            d.roomIndex = Mathf.Clamp(d.roomIndex, 0, RoomCountForLoop(d.loopCount) - 1);
+            int roomCap = d.mapRooms != null && d.mapRooms.Count > 0 ? d.mapRooms.Count : RoomCountForFloor(d.floorIndex, d.loopCount);
+            d.roomIndex = Mathf.Clamp(d.roomIndex, 0, roomCap - 1);
+            d.mapCurrentId = Mathf.Clamp(d.mapCurrentId, 0, roomCap - 1);
+            d.mapStartId = Mathf.Clamp(d.mapStartId, 0, roomCap - 1);
+            d.mapBossId = Mathf.Clamp(d.mapBossId, 0, roomCap - 1);
             d.playerMaxHealth = Mathf.Max(1f, d.playerMaxHealth);
             if (d.playerHealth <= 0f || float.IsNaN(d.playerHealth)) d.playerHealth = d.playerMaxHealth;
             d.playerHealth = Mathf.Clamp(d.playerHealth, 1f, d.playerMaxHealth);

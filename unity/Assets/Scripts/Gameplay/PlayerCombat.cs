@@ -389,7 +389,7 @@ namespace Hexwrath.Gameplay
         /// <summary>Bağlamsal etkileşim: sunak yakınındaysa armağan al; elde taş varsa fırlat; yoksa taşı al.</summary>
         public void InteractThrowable()
         {
-            if (Bootstrap != null && Bootstrap.Rooms != null && Bootstrap.Rooms.TryInteractAltar()) return;
+            if (Bootstrap != null && Bootstrap.Rooms != null && Bootstrap.Rooms.TryInteractPedestal()) return;
 
             if (HeldStone != null)
             {

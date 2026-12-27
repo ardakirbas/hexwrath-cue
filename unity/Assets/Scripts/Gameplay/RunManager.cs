@@ -16,7 +16,8 @@ namespace Hexwrath.Gameplay
         Deal,
         Forge,
         Secret,
-        Boss
+        Boss,
+        Start
     }
 
     /// <summary>Seçenek panelindeki tek satır (sunak / bedel / ocak / gizli oda / boss ödülü).</summary>
@@ -25,6 +26,7 @@ namespace Hexwrath.Gameplay
         public string title;
         public string desc;
         public int cost;            // 0 = ücretsiz; ocakta kor fiyatı
+        public string icon;         // kaidede yüzen ikon kimliği (Resources/Icons/<ad>)
         public Action onPick;
     }
 
@@ -62,12 +64,12 @@ namespace Hexwrath.Gameplay
 
         // ── Run durumu ─────────────────────────────────────────────────────────────
         public int Floor { get; private set; } = 1;
-        public int RoomIndex { get; private set; }
         public int Loop { get; private set; }
         public int FloorSeed { get; private set; }
         public int Kills { get; private set; }
         public int Embers { get; private set; }
-        public RoomKind[] Plan { get; private set; } = { RoomKind.Combat, RoomKind.Altar, RoomKind.Deal, RoomKind.Boss };
+        /// <summary>Katın dallanan oda haritası (başlangıç → savaş katmanları → boss).</summary>
+        public FloorMap Map { get; private set; }
         public bool RoomCleared { get; private set; }
         public bool AutoAdvance = true;
 
@@ -80,21 +82,27 @@ namespace Hexwrath.Gameplay
         public string RunEndSubtitle { get; private set; } = "";
         public int RunEndVersion { get; private set; }
 
-        public int RoomCount => Plan != null ? Plan.Length : 0;
-        public RoomKind CurrentKind => Plan != null && RoomIndex >= 0 && RoomIndex < Plan.Length ? Plan[RoomIndex] : RoomKind.Combat;
+        /// <summary>Şu anki oda kimliği (haritadaki BFS sırası).</summary>
+        public int RoomIndex => Map != null ? Map.currentId : 0;
+        public int RoomCount => Map != null ? Map.Count : 0;
+        public RoomKind CurrentKind => Map != null ? Map.Current.kind : RoomKind.Combat;
+        public MapRoom CurrentRoom => Map != null ? Map.Current : null;
+        /// <summary>Harita/mini harita her değiştiğinde (oda girişi, temizlik, ziyaret) artar.</summary>
+        public int MapVersion { get; private set; }
 
-        // ── Panel durumu ───────────────────────────────────────────────────────────
-        public bool PanelOpen { get; private set; }
-        public RoomKind PanelKind { get; private set; }
-        public string PanelTitle { get; private set; } = "";
-        public string PanelSubtitle { get; private set; } = "";
-        public bool PanelHasClose { get; private set; }
-        public int PanelVersion { get; private set; }
+        // ── Seçim kaideleri (panel yok: seçenekler odadaki pedestallerde) ───────────
+        /// <summary>Odada seçilebilir kaide var mı (sunak / bedel / ocak / gizli / boss ödülü / çıkış kaidesi).</summary>
+        public bool ChoiceOpen => Pedestals != null;
+        public PedestalField Pedestals { get; private set; }
+        /// <summary>Oyuncunun menzilindeki kaide (HUD ipucu için; yoksa null).</summary>
+        public Pedestal FocusPedestal { get; private set; }
+        public int PedestalVersion { get; private set; }
         public readonly List<RunOption> Options = new List<RunOption>();
 
         Action onPanelPicked;
         bool waitingClear;
         float clearTimer;
+        float pedestalTimer;
 
         public static string KindLabel(RoomKind kind)
         {
@@ -105,6 +113,7 @@ namespace Hexwrath.Gameplay
                 case RoomKind.Forge: return "OCAK";
                 case RoomKind.Secret: return "GİZLİ";
                 case RoomKind.Boss: return "MUHAFIZ";
+                case RoomKind.Start: return "GİRİŞ";
                 default: return "SAVAŞ";
             }
         }
@@ -113,6 +122,7 @@ namespace Hexwrath.Gameplay
         {
             get
             {
+                if (FocusPedestal != null) return string.IsNullOrEmpty(FocusPedestal.title) ? "SEÇ" : FocusPedestal.title;
                 switch (CurrentKind)
                 {
                     case RoomKind.Altar: return "SUNAK";
@@ -146,7 +156,6 @@ namespace Hexwrath.Gameplay
             RunMods.Reset();
             Boot?.Combat?.ResetRun();
             Floor = 1;
-            RoomIndex = 0;
             Loop = 0;
             FloorSeed = UnityEngine.Random.Range(1, 999999);
             Kills = 0;
@@ -157,41 +166,82 @@ namespace Hexwrath.Gameplay
             Victory = false;
             RunEndTitle = "";
             RunEndSubtitle = "";
-            BuildPlan();
-            LoadRoom();
+            BuildMap();
+            LoadRoom(Map.Current, false);
             if (AutoAdvance) SaveNow();
             Boot?.Hud?.ShowBanner(ArenaBuilder.FloorName(Floor), 1.8f);
         }
 
-        void BuildPlan()
+        /// <summary>Kat haritasını tohumlu üretir (dallanan düğüm grafiği: 7→15 oda + boss).</summary>
+        void BuildMap()
         {
-            var rng = new System.Random(HashSeed(FloorSeed, Floor, Loop, 77));
-            var list = new List<RoomKind> { RoomKind.Combat, RoomKind.Altar, EventKind(), RoomKind.Boss };
-            // %45 ihtimalle sunak ile olay odası yer değiştirir (web buildFloorPlan).
-            if (rng.NextDouble() < 0.45) { var t = list[1]; list[1] = list[2]; list[2] = t; }
-            if (Loop > 0) list.Insert(1, RoomKind.Combat); // döngüde 5 oda
-            Plan = list.ToArray();
+            Map = new FloorMap();
+            Map.Generate(Floor, Loop, FloorSeed);
+            MapVersion++;
         }
 
-        RoomKind EventKind()
+        /// <summary>Bağlantılı komşu odaya geçer (kapı eşiğinden yürüyünce).</summary>
+        public void EnterDoor(DoorSide side)
         {
-            int m = ((Floor - 1) % 3 + 3) % 3;
-            return m == 0 ? RoomKind.Secret : m == 1 ? RoomKind.Deal : RoomKind.Forge;
+            if (Map == null) return;
+            var nb = Map.Neighbor(Map.Current, side);
+            if (nb == null) return;
+            EnterRoom(nb.id);
         }
 
-        /// <summary>Odayı kurar: tema, sunak görünürlüğü, kapı, düşmanlar, oyuncu konumu.</summary>
-        public void LoadRoom(bool startCleared = false)
+        /// <summary>Hedef odaya girer: ziyaret işaretlenir, oda kurulur, kaydedilir.</summary>
+        public void EnterRoom(int targetId)
         {
-            ClosePanelInternal();
+            if (Map == null) return;
+            var t = Map.ById(targetId);
+            if (t == null) return;
+            int from = Map.currentId;
+            Map.currentId = t.id;
+            t.cameFrom = from;
+            t.visited = true;
+            MapVersion++;
+            Sfx.Play(SfxId.Portal, 0.6f);
+            LoadRoom(t, t.cleared);
+            if (AutoAdvance) SaveNow();
+        }
+
+        /// <summary>Test / araç kancası: belirtilen odaya doğrudan atlar (ziyaret işaretlenir).</summary>
+        public bool JumpToRoom(int id)
+        {
+            if (Map == null) return false;
+            var r = Map.ById(id);
+            if (r == null) return false;
+            Map.currentId = r.id;
+            r.visited = true;
+            MapVersion++;
+            LoadRoom(r, r.cleared);
+            return true;
+        }
+
+        public bool JumpToKind(RoomKind kind)
+        {
+            if (Map == null) return false;
+            for (int i = 0; i < Map.Count; i++) if (Map.rooms[i].kind == kind) return JumpToRoom(i);
+            return false;
+        }
+
+        public bool JumpToBoss() => Map != null && JumpToRoom(Map.bossId);
+
+        /// <summary>Odayı kurar: tema, kapılar, kaideler, düşmanlar, oyuncu konumu.</summary>
+        public void LoadRoom(MapRoom room, bool startCleared = false)
+        {
+            ClosePedestals();
             waitingClear = false;
             clearTimer = 0f;
+            pedestalTimer = 0f;
+            if (room == null) return;
             var arena = Boot != null ? Boot.Arena : null;
             if (arena != null)
             {
                 arena.ApplyTheme(Floor);
-                arena.SetAltarVisible(CurrentKind == RoomKind.Altar || CurrentKind == RoomKind.Deal || CurrentKind == RoomKind.Forge || CurrentKind == RoomKind.Secret);
-                arena.SetPortalActive(false);
-                if (arena.Gate != null) arena.Gate.ResetClosed();
+                arena.SetAltarVisible(false);
+                arena.ResetAllDoors();
+                arena.ConfigureDoors(Map, room);
                 arena.ResetThrowables();
             }
             if (Boot != null)
@@ -201,37 +251,52 @@ namespace Hexwrath.Gameplay
                 if (Boot.Player != null) Boot.Player.Teleport(Boot.PlayerSpawnPoint, Boot.PlayerSpawnYaw);
             }
             RoomCleared = false;
-            if (startCleared)
+            bool cleared = startCleared || room.kind == RoomKind.Start;
+            if (cleared)
             {
                 RoomCleared = true;
-                if (arena != null)
-                {
-                    if (arena.Gate != null) arena.Gate.Open();
-                    arena.SetPortalActive(true);
-                }
+                room.cleared = true;
+                OpenDoorsNow();
             }
-            else
+            else if (room.kind == RoomKind.Combat)
             {
-                SpawnRoomEnemies();
+                SpawnCombatRoom(room);
+            }
+            else if (room.kind == RoomKind.Boss)
+            {
+                SpawnBoss();
+            }
+            else if (room.IsSpecial)
+            {
+                BuildSpecialRoom(room.kind);
             }
             UpdateStage();
+        }
+
+        /// <summary>Bağlantılı bütün kapıları açar (hedef odaların ikonları görünür, geçiş serbest).</summary>
+        void OpenDoorsNow()
+        {
+            var arena = Boot != null ? Boot.Arena : null;
+            if (arena == null) return;
+            arena.OpenLinkedDoors();
+            arena.SetPortalActive(true);
         }
 
         // ── Düşman doğurma ─────────────────────────────────────────────────────────
 
         public void SpawnRoomEnemies()
         {
-            if (Boot == null) return;
-            if (CurrentKind == RoomKind.Combat) SpawnCombatRoom();
+            if (Boot == null || Map == null) return;
+            if (CurrentKind == RoomKind.Combat) SpawnCombatRoom(Map.Current);
             else if (CurrentKind == RoomKind.Boss) SpawnBoss();
         }
 
-        void SpawnCombatRoom()
+        void SpawnCombatRoom(MapRoom room)
         {
-            int room1 = RoomIndex + 1;
-            int total = Mathf.Min(8, 3 + Mathf.FloorToInt((Floor - 1) * 0.55f + room1 * 0.4f) + Loop);
+            int layer = Mathf.Max(1, room != null ? room.layer : 1);
+            int total = Mathf.Min(8, 3 + Mathf.FloorToInt((Floor - 1) * 0.55f + layer * 0.45f) + Loop);
             if (total < 1) total = 1;
-            var rng = new Mulberry32((uint)HashSeed(FloorSeed, Floor * 31 + room1, Loop, 5));
+            var rng = new Mulberry32((uint)HashSeed(FloorSeed, Floor * 31 + (room != null ? room.id : 0) + 1, Loop, 5));
             float[] w = ThemeWeights[Mathf.Clamp(ArenaBuilder.ThemeIndex(Floor), 0, ThemeWeights.Length - 1)];
             var picks = new EnemyArchetype[total];
             for (int i = 0; i < total; i++)
@@ -248,7 +313,7 @@ namespace Hexwrath.Gameplay
                 picks[i] = WeightOrder[pick];
             }
             // 4+ düşmanlı odalarda ve 3. odadan sonra en az bir kalkanlı + bir bombacı garanti.
-            if (total >= 4 && Floor + room1 >= 3)
+            if (total >= 4 && Floor + layer >= 3)
             {
                 bool hasShielder = false, hasBomber = false;
                 for (int i = 0; i < total; i++)
@@ -356,19 +421,23 @@ namespace Hexwrath.Gameplay
         void FinishCombatClear()
         {
             RoomCleared = true;
+            MarkRoomCleared();
             GainEmbers(6f + (Floor - 1));
             if (RunMods.HasDeal("mend") && Boot != null && Boot.Combat != null) Boot.Combat.Heal(12f);
             OpenGateAndSave("ODA TEMİZLENDİ");
         }
 
+        /// <summary>Şu anki odayı haritada "temizlendi" işaretler (mini harita ve kayıt için).</summary>
+        void MarkRoomCleared()
+        {
+            if (Map == null) return;
+            var r = Map.Current;
+            if (!r.cleared) { r.cleared = true; MapVersion++; }
+        }
+
         void OpenGateAndSave(string banner)
         {
-            var arena = Boot != null ? Boot.Arena : null;
-            if (arena != null)
-            {
-                if (arena.Gate != null) arena.Gate.Open();
-                arena.SetPortalActive(true);
-            }
+            OpenDoorsNow();
             Sfx.Play(SfxId.RoomClear, 0.75f);
             if (!string.IsNullOrEmpty(banner)) Boot?.Hud?.ShowBanner(banner, 1.0f);
             if (AutoAdvance) SaveNow();
@@ -380,34 +449,31 @@ namespace Hexwrath.Gameplay
         {
             waitingClear = false;
             RoomCleared = true;
+            MarkRoomCleared();
             OpenGateAndSave(null);
         }
 
         // ── İlerleme ───────────────────────────────────────────────────────────────
 
+        /// <summary>İleri komşuya (yoksa geldiğin odaya) geçer; ikisi de yoksa sonraki kata iner.</summary>
         public void AdvanceRoom()
         {
-            if (RoomIndex + 1 < Plan.Length)
-            {
-                RoomIndex++;
-                LoadRoom();
-                Sfx.Play(SfxId.Portal, 0.6f);
-                if (AutoAdvance) SaveNow();
-            }
-            else
-            {
-                NextFloor();
-            }
+            if (Map == null) return;
+            var cur = Map.Current;
+            int target = -1;
+            if (cur.next != null && cur.next.Length > 0) target = cur.next[0];
+            else if (cur.prev != null && cur.prev.Length > 0) target = cur.prev[0];
+            if (target >= 0) EnterRoom(target);
+            else NextFloor();
         }
 
         public void NextFloor()
         {
             Floor++;
             Loop = (Floor - 1) / SpellData.FloorsPerLoop;
-            RoomIndex = 0;
             if (Boot != null && Boot.Combat != null) Boot.Combat.Heal(Mathf.Round(Boot.Combat.MaxHp * 0.15f));
-            BuildPlan();
-            LoadRoom();
+            BuildMap();
+            LoadRoom(Map.Current, false);
             Sfx.Play(SfxId.FloorTransition, 0.85f);
             Boot?.Hud?.ShowBanner(ArenaBuilder.FloorName(Floor), 1.8f);
             if (AutoAdvance) SaveNow();
@@ -418,7 +484,7 @@ namespace Hexwrath.Gameplay
         void Update()
         {
             if (Boot == null) return;
-            if (PanelOpen || RunOver) return;
+            if (RunOver) return;
             if (waitingClear)
             {
                 clearTimer -= Time.deltaTime;
@@ -429,13 +495,21 @@ namespace Hexwrath.Gameplay
                 }
                 return;
             }
+            if (pedestalTimer > 0f)
+            {
+                pedestalTimer -= Time.deltaTime;
+                if (pedestalTimer <= 0f) FinishPedestalClear();
+                return;
+            }
+            UpdateFocusPedestal();
             if (!AutoAdvance || !RoomCleared) return;
             var arena = Boot.Arena;
-            if (arena == null || arena.Gate == null || !arena.Gate.IsOpen || Boot.Player == null) return;
-            if (arena.InPortalZone(Boot.Player.transform.position))
-            {
-                AdvanceRoom();
-            }
+            var player = Boot.Player;
+            if (arena == null || player == null) return;
+            int side = arena.DoorZoneAt(player.transform.position);
+            if (side < 0 || !arena.IsDoorLinked(side) || !arena.IsDoorOpen(side)) return;
+            var nb = Map.Neighbor(Map.Current, (DoorSide)side);
+            if (nb != null) EnterDoor((DoorSide)side);
         }
 
         public void OnPlayerDied()
@@ -458,7 +532,7 @@ namespace Hexwrath.Gameplay
             RunEndTitle = victory ? "ZAFER" : "ÖLDÜN";
             RunEndSubtitle = victory
                 ? "Döngü " + Mathf.Max(1, Loop) + " tamamlandı — " + SpellData.FloorsPerLoop + ". katın muhafızı düştü"
-                : "Kat " + Floor + " · Oda " + (RoomIndex + 1) + " — " + KindLabel(CurrentKind) + " odasında düştün";
+                : "Kat " + Floor + " · Oda " + (Map != null ? Map.ClearedCount : 0) + "/" + Mathf.Max(1, RoomCount) + " — " + KindLabel(CurrentKind) + " odasında düştün";
             RunEndVersion++;
             waitingClear = false;
             if (!victory && AutoAdvance) RunSaveSystem.Clear();
@@ -609,66 +683,108 @@ namespace Hexwrath.Gameplay
             Boot?.Hud?.ShowBanner("DÖNGÜ " + (Loop + 1) + " BAŞLADI", 1.5f);
         }
 
-        // ── Etkileşim / paneller ───────────────────────────────────────────────────
+        // ── Etkileşim: pedestal kaideleri ──────────────────────────────────────────
 
-        /// <summary>Sunak/ocak/bedel/gizli oda etkileşimi. Yakındaysa paneli açar ve true döner.</summary>
-        public bool TryInteractAltar()
+        /// <summary>Yakındaki seçilebilir kaideyi bulur (HUD ipucu).</summary>
+        void UpdateFocusPedestal()
         {
-            if (Boot == null || PanelOpen || RoomCleared) return false;
-            if (Boot.Player == null || Boot.Arena == null) return false;
-            if (!Boot.Arena.IsNearAltar(Boot.Player.transform.position)) return false;
-            switch (CurrentKind)
-            {
-                case RoomKind.Altar: OpenAltar(); return true;
-                case RoomKind.Deal: OpenDeal(); return true;
-                case RoomKind.Forge: OpenForge(); return true;
-                case RoomKind.Secret: OpenSecret(); return true;
-            }
-            return false;
+            FocusPedestal = null;
+            if (Pedestals == null || Boot == null || Boot.Player == null) return;
+            FocusPedestal = Pedestals.Nearest(Boot.Player.transform.position, 3.7f);
         }
+
+        /// <summary>Bağlamsal düğme (E / AL): yakındaki kaideyi seçer. Kaide yoksa false döner.</summary>
+        public bool TryInteractPedestal()
+        {
+            if (Boot == null || Pedestals == null || Boot.Player == null) return false;
+            var ped = Pedestals.Nearest(Boot.Player.transform.position, 3.7f);
+            if (ped == null) return false;
+            FocusPedestal = ped;
+            // Çıkış kaidesi ya da boş (seçeneksiz) kaide: odayı temizleyip kapıları açar
+            if (ped.isExit || ped.index < 0) { ExitPedestalPicked(); return true; }
+            Choose(ped.index);
+            return true;
+        }
+
+        /// <summary>Eski ad (test / otomatik çekim uyumu): kaide etkileşimi.</summary>
+        public bool TryInteractAltar() => TryInteractPedestal();
 
         System.Random RoomRng(int salt)
         {
-            return new System.Random(HashSeed(FloorSeed, Floor * 17 + RoomIndex, Loop, salt));
+            int id = Map != null ? Map.currentId : 0;
+            return new System.Random(HashSeed(FloorSeed, Floor * 17 + id, Loop, salt));
         }
 
-        void OpenPanel(RoomKind kind, string title, string subtitle, bool hasClose, Action picked)
+        void ClosePedestals()
         {
-            PanelOpen = true;
-            PanelKind = kind;
-            PanelTitle = title;
-            PanelSubtitle = subtitle;
-            PanelHasClose = hasClose;
-            onPanelPicked = picked;
-            PanelVersion++;
-        }
-
-        void ClosePanelInternal()
-        {
-            if (!PanelOpen && Options.Count == 0) return;
-            PanelOpen = false;
-            PanelHasClose = false;
+            if (Pedestals != null)
+            {
+                Destroy(Pedestals.gameObject);
+                Pedestals = null;
+            }
+            FocusPedestal = null;
             Options.Clear();
             onPanelPicked = null;
-            PanelVersion++;
+            PedestalVersion++;
         }
 
-        /// <summary>HUD "KAPAT" düğmesi (sadece ocakta).</summary>
-        public void ClosePanel()
+        /// <summary>Seçenekleri oda içine kaideler olarak dizer (panel yok).</summary>
+        void ShowPedestals(RoomKind kind, bool hasExit)
         {
-            if (!PanelOpen) return;
-            bool wasForge = PanelKind == RoomKind.Forge;
-            var cb = onPanelPicked;
-            ClosePanelInternal();
-            if (wasForge)
+            if (Pedestals != null) { Destroy(Pedestals.gameObject); Pedestals = null; }
+            if (Boot == null || Boot.Arena == null) return;
+            Pedestals = PedestalField.Build(Boot.Arena.transform, Boot.Palette, Options, kind, hasExit);
+            if (hasExit && Pedestals.exitPedestal != null)
             {
-                RoomCleared = true;
-                OpenGateAndSave(null);
+                if (kind == RoomKind.Boss)
+                {
+                    Pedestals.exitPedestal.title = "MERDİVEN";
+                    Pedestals.exitPedestal.desc = "Sonraki kata in";
+                }
+                else if (kind == RoomKind.Forge)
+                {
+                    Pedestals.exitPedestal.title = "ÇIK";
+                    Pedestals.exitPedestal.desc = "Ocaktan ayrıl · kapılar açılır";
+                }
             }
-            else
+            PedestalVersion++;
+            UpdateFocusPedestal();
+        }
+
+        /// <summary>Özel odaya girince kaideleri kurar (Sunak / Bedel / Ocak / Gizli).</summary>
+        void BuildSpecialRoom(RoomKind kind)
+        {
+            switch (kind)
             {
-                cb?.Invoke();
+                case RoomKind.Altar: OpenAltar(); break;
+                case RoomKind.Deal: OpenDeal(); break;
+                case RoomKind.Forge: OpenForge(); break;
+                case RoomKind.Secret: OpenSecret(); break;
             }
+        }
+
+        /// <summary>Seçimden sonra 1,2 sn bekleme: seçim halesi görünsün, sonra kapılar açılır.</summary>
+        void FinishSpecialRoom()
+        {
+            MarkRoomCleared();
+            pedestalTimer = 1.2f;
+        }
+
+        void FinishPedestalClear()
+        {
+            pedestalTimer = 0f;
+            RoomCleared = true;
+            if (CurrentKind != RoomKind.Boss) ClosePedestals();
+            OpenGateAndSave(null);
+        }
+
+        void ExitPedestalPicked()
+        {
+            if (CurrentKind == RoomKind.Boss) { NextFloor(); return; }
+            MarkRoomCleared();
+            RoomCleared = true;
+            ClosePedestals();
+            OpenGateAndSave(null);
         }
 
         EssenceType? NextLockedEssence()
@@ -695,6 +811,7 @@ namespace Hexwrath.Gameplay
                 {
                     title = "ÖZ AÇILIŞI · " + SpellData.GetEssence(e).nameTr.ToUpper(new CultureInfo("tr-TR")),
                     desc = "Kilitli özü aç · yeni özler dairede eşleşme yolları açar",
+                    icon = Hexwrath.Rendering.GameArt.EssenceIconId(e),
                     onPick = () =>
                     {
                         RunMods.UnlockEssence(e);
@@ -708,6 +825,7 @@ namespace Hexwrath.Gameplay
                 {
                     title = "ÖZ AŞISI",
                     desc = "+%15 tüm hasar",
+                    icon = "pedestal_gift",
                     onPick = () => RunMods.DamageMult = RelicData.R2(RunMods.DamageMult + 0.15f)
                 });
             }
@@ -718,6 +836,7 @@ namespace Hexwrath.Gameplay
             {
                 title = "FORM USTALIĞI · " + SpellData.GetForm(form).nameTr.ToUpper(new CultureInfo("tr-TR")),
                 desc = "Hasar +%18 · bekleme −%10 (şu an seviye " + formLevel + ")",
+                icon = Hexwrath.Rendering.GameArt.FormIconId(form),
                 onPick = () => combat.AddFormBoon(form)
             });
 
@@ -727,14 +846,12 @@ namespace Hexwrath.Gameplay
             {
                 title = "MÜHÜR USTALIĞI · " + SpellData.GetSeal(seal).nameTr.ToUpper(new CultureInfo("tr-TR")),
                 desc = "Mühür gücü +%12 (şu an seviye " + sealLevel + ")",
+                icon = Hexwrath.Rendering.GameArt.SealIconId(seal),
                 onPick = () => combat.AddSealBoon(seal)
             });
 
-            OpenPanel(RoomKind.Altar, "RİTÜEL SUNAĞI", "Bir armağan seç · ücretsiz", false, () =>
-            {
-                RoomCleared = true;
-                OpenGateAndSave(null);
-            });
+            onPanelPicked = FinishSpecialRoom;
+            ShowPedestals(RoomKind.Altar, false);
         }
 
         void OpenDeal()
@@ -752,6 +869,7 @@ namespace Hexwrath.Gameplay
                 {
                     title = d.name,
                     desc = d.desc,
+                    icon = "pedestal_pact",
                     onPick = () =>
                     {
                         DealData.Apply(id, combat);
@@ -763,13 +881,11 @@ namespace Hexwrath.Gameplay
             {
                 title = "REDDET",
                 desc = "+15 can · bedel yok",
+                icon = "pedestal_refuse",
                 onPick = () => combat.Heal(15f)
             });
-            OpenPanel(RoomKind.Deal, "BEDEL ODASI", "Bir bedeli imzala ya da reddet", false, () =>
-            {
-                RoomCleared = true;
-                OpenGateAndSave(null);
-            });
+            onPanelPicked = FinishSpecialRoom;
+            ShowPedestals(RoomKind.Deal, false);
         }
 
         int ForgePrice(int baseCost)
@@ -790,6 +906,7 @@ namespace Hexwrath.Gameplay
             {
                 title = "FORM USTALIĞI · " + SpellData.GetForm(form).nameTr.ToUpper(new CultureInfo("tr-TR")),
                 desc = "Hasar +%18 · bekleme −%10",
+                icon = Hexwrath.Rendering.GameArt.FormIconId(form),
                 cost = ForgePrice(12),
                 onPick = () => combat.AddFormBoon(form)
             });
@@ -797,6 +914,7 @@ namespace Hexwrath.Gameplay
             {
                 title = "MÜHÜR USTALIĞI · " + SpellData.GetSeal(seal).nameTr.ToUpper(new CultureInfo("tr-TR")),
                 desc = "Mühür gücü +%12",
+                icon = Hexwrath.Rendering.GameArt.SealIconId(seal),
                 cost = ForgePrice(12),
                 onPick = () => combat.AddSealBoon(seal)
             });
@@ -804,6 +922,7 @@ namespace Hexwrath.Gameplay
             {
                 title = "İYİLEŞME",
                 desc = "+35 can",
+                icon = "pedestal_gift",
                 cost = ForgePrice(8),
                 onPick = () => combat.Heal(35f)
             });
@@ -811,14 +930,11 @@ namespace Hexwrath.Gameplay
             {
                 title = "ÖFKE",
                 desc = "+%10 tüm hasar",
+                icon = "essence_fire",
                 cost = ForgePrice(15),
                 onPick = () => RunMods.DamageMult = RelicData.R2(RunMods.DamageMult + 0.10f)
             });
-            OpenPanel(RoomKind.Forge, "ZANAAT OCAĞI", "Kor: " + Embers + " · alışveriş bitince ÇIK", true, () =>
-            {
-                RoomCleared = true;
-                OpenGateAndSave(null);
-            });
+            ShowPedestals(RoomKind.Forge, true);
         }
 
         void OpenSecret()
@@ -835,6 +951,7 @@ namespace Hexwrath.Gameplay
                 {
                     title = r.name,
                     desc = r.desc + " · +15 kor",
+                    icon = "pedestal_gift",
                     onPick = () =>
                     {
                         RelicData.Apply(id);
@@ -844,11 +961,8 @@ namespace Hexwrath.Gameplay
                     }
                 });
             }
-            OpenPanel(RoomKind.Secret, "GİZLİ ODA", "Bir eser seç", false, () =>
-            {
-                RoomCleared = true;
-                OpenGateAndSave(null);
-            });
+            onPanelPicked = FinishSpecialRoom;
+            ShowPedestals(RoomKind.Secret, false);
         }
 
         void OpenBossReward()
@@ -863,6 +977,7 @@ namespace Hexwrath.Gameplay
             {
                 title = "KADİM ÖFKE",
                 desc = "+%30 tüm hasar · +%15 savurma gücü",
+                icon = "essence_fire",
                 onPick = () =>
                 {
                     RunMods.DamageMult = RelicData.R2(RunMods.DamageMult + 0.30f);
@@ -873,6 +988,7 @@ namespace Hexwrath.Gameplay
             {
                 title = "MUHAFIZ KALBİ",
                 desc = "+30 maks can · tam iyileşme · alınan hasar −%15",
+                icon = "essence_blood",
                 onPick = () =>
                 {
                     combat.AddMaxHp(30f);
@@ -884,6 +1000,7 @@ namespace Hexwrath.Gameplay
             {
                 title = "USTALIK",
                 desc = "Rastgele bir form + bir mühür ustalığı kazan",
+                icon = "form_heavyOrb",
                 onPick = () =>
                 {
                     combat.AddFormBoon(SpellData.Phase1Forms[rng.Next(SpellData.Phase1Forms.Length)]);
@@ -898,20 +1015,27 @@ namespace Hexwrath.Gameplay
                 {
                     title = "ÖZ AÇILIŞI · " + SpellData.GetEssence(e).nameTr.ToUpper(new CultureInfo("tr-TR")),
                     desc = "Kilitli özü aç",
+                    icon = Hexwrath.Rendering.GameArt.EssenceIconId(e),
                     onPick = () => RunMods.UnlockEssence(e)
                 });
             }
-            OpenPanel(RoomKind.Boss, bossName + " DEVRİLDİ", "Bir ödül seç", false, () =>
-            {
-                RoomCleared = true;
-                OpenGateAndSave(null);
-            });
+            Boot?.Hud?.ShowBanner(bossName + " DEVRİLDİ", 1.8f);
+            onPanelPicked = null;
+            // Boss ödülleri + sonraki kata inen merdiven kaidesi
+            ShowPedestals(RoomKind.Boss, true);
         }
 
-        /// <summary>Panelde bir seçenek seçildi (HUD düğmeleri).</summary>
+        /// <summary>Kaideden bir seçenek seçildi (index = Options sırası).</summary>
         public void Choose(int index)
         {
-            if (!PanelOpen || index < 0 || index >= Options.Count) return;
+            if (Pedestals == null || index < 0 || index >= Options.Count) return;
+            Pedestal chosen = null;
+            for (int i = 0; i < Pedestals.items.Count; i++)
+            {
+                var p = Pedestals.items[i];
+                if (p != null && !p.isExit && p.index == index) { chosen = p; break; }
+            }
+            if (chosen == null || !chosen.available) return;
             var opt = Options[index];
             if (opt.cost > 0 && Embers < opt.cost)
             {
@@ -927,15 +1051,24 @@ namespace Hexwrath.Gameplay
             }
             opt.onPick?.Invoke();
 
-            if (PanelKind == RoomKind.Forge)
+            if (CurrentKind == RoomKind.Forge)
             {
-                if (opt.cost > 0) OpenForge(); // fiyatlar/teklifler yenilenir, panel açık kalır
-                PanelVersion++;
+                // Teklifler ve fiyatlar yenilenir, kaideler açık kalır; çıkış kaidesi odadan çıkarır.
+                OpenForge();
                 return;
             }
-            var cb = onPanelPicked;
-            ClosePanelInternal();
-            cb?.Invoke();
+            if (CurrentKind == RoomKind.Boss)
+            {
+                // Seçilmeyen ödüller söner; merdiven kaidesi açık kalır.
+                Pedestals.SpendAllExcept(Pedestals.exitPedestal);
+                chosen.Spend();
+                MarkRoomCleared();
+                RoomCleared = true;
+                OpenGateAndSave(null);
+                return;
+            }
+            Pedestals.SpendAllExcept(null);
+            onPanelPicked?.Invoke();
         }
 
         // ── Kor ekonomisi ──────────────────────────────────────────────────────────
@@ -965,6 +1098,14 @@ namespace Hexwrath.Gameplay
             d.isWheelBroken = RunMods.WheelBroken;
             d.roomCleared = RoomCleared;
             d.kills = Kills;
+            if (Map != null)
+            {
+                d.mapRooms = Map.ToSave();
+                d.mapCurrentId = Map.currentId;
+                d.mapStartId = Map.startId;
+                d.mapBossId = Map.bossId;
+                d.roomIndex = Map.currentId;
+            }
             if (combat != null)
             {
                 d.leftHandSpell = combat.LeftSpell;
@@ -994,8 +1135,14 @@ namespace Hexwrath.Gameplay
             Floor = Mathf.Max(1, d.floorIndex);
             Loop = (Floor - 1) / SpellData.FloorsPerLoop;
             FloorSeed = d.floorSeed != 0 ? d.floorSeed : UnityEngine.Random.Range(1, 999999);
-            BuildPlan();
-            RoomIndex = Mathf.Clamp(d.roomIndex, 0, Plan.Length - 1);
+            Map = FloorMap.FromSave(d.mapRooms, d.mapCurrentId, d.mapStartId, d.mapBossId, Floor, Loop, FloorSeed);
+            bool oldSave = Map == null;
+            if (Map == null)
+            {
+                Map = new FloorMap();
+                Map.Generate(Floor, Loop, FloorSeed);
+            }
+            MapVersion++;
             Kills = Mathf.Max(0, d.kills);
             Embers = Mathf.Max(0, d.currency);
 
@@ -1050,7 +1197,14 @@ namespace Hexwrath.Gameplay
                 combat.SetSpell(HandSide.Left, d.leftHandSpell);
                 combat.SetSpell(HandSide.Right, d.rightHandSpell);
             }
-            LoadRoom(d.roomCleared);
+            if (oldSave && d.roomIndex > 0)
+            {
+                // Eski kayıtta harita yoktu: oda numarasına en yakın odaya in
+                Map.currentId = Mathf.Clamp(d.roomIndex, 0, Map.Count - 1);
+            }
+            var cur = Map.Current;
+            cur.visited = true;
+            LoadRoom(cur, d.roomCleared || cur.cleared);
         }
 
         public void SaveNow()
@@ -1061,7 +1215,8 @@ namespace Hexwrath.Gameplay
 
         void UpdateStage()
         {
-            Boot?.Hud?.SetStage(Floor, RoomIndex + 1, RoomCount, KindLabel(CurrentKind));
+            int cleared = Map != null ? Map.ClearedCount : 0;
+            Boot?.Hud?.SetStage(Floor, cleared, RoomCount, KindLabel(CurrentKind));
         }
 
         // ── Deterministik rastgelelik ──────────────────────────────────────────────

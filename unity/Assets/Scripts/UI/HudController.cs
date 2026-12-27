@@ -30,11 +30,10 @@ namespace Hexwrath.UI
         public Text BannerText;
         public Text PromptText;
         public Text EmberText;
-        public Text PanelTitleText;
-        public Text PanelSubtitleText;
-        public GameObject PanelRoot;
-        public bool PanelVisible => PanelRoot != null && PanelRoot.activeSelf;
         public bool BannerVisible => bannerTimer > 0f;
+        /// <summary>Mini harita kökü ve son çizilen düğüm sayısı (test / ekran görüntüsü).</summary>
+        public GameObject MinimapRoot { get; private set; }
+        public int MinimapNodeCount => minimapNodeCount;
 
         TouchControls controls;
         PlayerController player;
@@ -53,10 +52,13 @@ namespace Hexwrath.UI
         float shownHpRatio = 1f;
         readonly List<FloatingEntry> floating = new List<FloatingEntry>();
         int nextFloat;
-        RectTransform optionsRoot;
-        GameObject closeButton;
         int shownPanelVersion = -1;
         RunManager rooms;
+
+        // Mini harita (sol üst, CAN panelinin altında): düğümler katman katman, bağlantılar bronz çizgi
+        RectTransform minimapContent;
+        int minimapNodeCount;
+        int shownMapVersion = -1;
 
         // Run sonu ekranı (ölüm / zafer) — mockup: docs/ui-mockups/preview-runend.png
         GameObject RunEndRoot;
@@ -161,35 +163,159 @@ namespace Hexwrath.UI
                 floating.Add(new FloatingEntry { text = t, rect = t.rectTransform, life = 0f, maxLife = 1f });
             }
 
-            BuildPanel(root);
+            BuildMinimap(root);
             BuildRunEnd(root);
         }
 
-        void BuildPanel(Transform root)
+        // ── Mini harita ─────────────────────────────────────────────────────────────
+
+        const float MapPanelW = 360f, MapPanelH = 232f, MapInnerW = 336f, MapInnerH = 204f, MapMargin = 22f;
+
+        void BuildMinimap(Transform root)
         {
-            var panel = UiFactory.Rect("ChoicePanel", root, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
-            panel.offsetMin = Vector2.zero;
-            panel.offsetMax = Vector2.zero;
-            PanelRoot = panel.gameObject;
+            var inner = UiTheme.Frame(root, "Minimap", 28f, 212f, MapPanelW, MapPanelH, false, UiTheme.A(UiTheme.Panel, 0.94f), UiTheme.A(UiTheme.Bronze, 0.7f));
+            MinimapRoot = inner.parent.gameObject;
+            minimapContent = inner;
+        }
 
-            var overlay = UiFactory.MakeImage("Overlay", panel, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero,
-                UiTheme.A(UiTheme.BgDeep, 0.92f), null, true);
-            overlay.rectTransform.offsetMin = Vector2.zero;
-            overlay.rectTransform.offsetMax = Vector2.zero;
+        /// <summary>Harita türüne göre ikon kimliği (Byte'ın room_*.png ikonları; yoksa şekil çizilir).</summary>
+        static string RoomIconId(RoomKind kind)
+        {
+            switch (kind)
+            {
+                case RoomKind.Altar: return "map_altar";
+                case RoomKind.Deal: return "map_deal";
+                case RoomKind.Forge: return "map_forge";
+                case RoomKind.Secret: return "map_secret";
+                case RoomKind.Boss: return "map_boss";
+                case RoomKind.Start: return "map_start";
+                default: return "map_combat";
+            }
+        }
 
-            PanelTitleText = UiTheme.TopCenterText(panel, "PanelTitle", 96f, 1400f, 76f, "", 48, UiTheme.Gold, true);
-            PanelSubtitleText = UiTheme.TopCenterText(panel, "PanelSubtitle", 178f, 1400f, 40f, "", 25, UiTheme.Muted);
-            UiTheme.RuneLine(panel, 960f, 232f, 520f);
+        void RefreshMinimap()
+        {
+            if (minimapContent == null || rooms == null || rooms.Map == null) return;
+            for (int i = minimapContent.childCount - 1; i >= 0; i--)
+            {
+                var ch = minimapContent.GetChild(i).gameObject;
+                ch.SetActive(false);
+                Destroy(ch);
+            }
+            var map = rooms.Map;
+            int n = map.Count;
+            minimapNodeCount = n;
+            if (n == 0) return;
 
-            optionsRoot = UiFactory.Rect("Options", panel, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1000f, 700f));
+            // Yerleşim: x = katman (soldan sağa), y = katman içi sıra (ortalanmış). Özel odalar ebeveynin yan dalı.
+            var pos = new Vector2[n];
+            var layerCount = new Dictionary<int, int>();
+            for (int i = 0; i < n; i++)
+            {
+                var r = map.rooms[i];
+                if (r.IsSpecial) continue;
+                layerCount[r.layer] = (layerCount.ContainsKey(r.layer) ? layerCount[r.layer] : 0) + 1;
+            }
+            for (int i = 0; i < n; i++)
+            {
+                var r = map.rooms[i];
+                if (r.IsSpecial) continue;
+                int c = layerCount[r.layer];
+                pos[i] = new Vector2(r.layer, r.row - (c - 1) * 0.5f);
+            }
+            for (int i = 0; i < n; i++)
+            {
+                var r = map.rooms[i];
+                if (!r.IsSpecial) continue;
+                if (r.prev != null && r.prev.Length > 0)
+                {
+                    int pid = r.prev[0];
+                    pos[i] = pos[pid] + new Vector2(0.85f, 0.72f);
+                }
+                else pos[i] = new Vector2(r.layer, 0f);
+            }
+            float minX = float.MaxValue, maxX = float.MinValue, minY = float.MaxValue, maxY = float.MinValue;
+            for (int i = 0; i < n; i++)
+            {
+                minX = Mathf.Min(minX, pos[i].x); maxX = Mathf.Max(maxX, pos[i].x);
+                minY = Mathf.Min(minY, pos[i].y); maxY = Mathf.Max(maxY, pos[i].y);
+            }
+            float spanX = Mathf.Max(1f, maxX - minX), spanY = Mathf.Max(1f, maxY - minY);
+            float availW = MapInnerW - MapMargin * 2f, availH = MapInnerH - MapMargin * 2f;
+            float scale = Mathf.Min(availW / spanX, availH / spanY);
+            float offX = (MapInnerW - spanX * scale) * 0.5f;
+            float offY = (MapInnerH - spanY * scale) * 0.5f;
+            var px = new Vector2[n];
+            for (int i = 0; i < n; i++)
+                px[i] = new Vector2(offX + (pos[i].x - minX) * scale, offY + (pos[i].y - minY) * scale);
 
-            var closeInner = UiTheme.CenterFrame(panel, "CloseButton", -372f, 280f, 70f, UiTheme.ChipSelBg, UiTheme.A(UiTheme.BronzeLight, 0.9f), true);
-            var closeTap = closeInner.parent.gameObject.AddComponent<TapButtonWidget>();
-            closeTap.onClick = () => { if (rooms != null) rooms.ClosePanel(); };
-            UiTheme.CT(closeInner, "Label", 138f, 33f, 270f, 60f, "ÇIK", 28, UiTheme.Ink, true);
-            closeButton = closeInner.parent.gameObject;
+            // Bağlantı çizgileri (bronz %28)
+            var linkColor = UiTheme.A(UiTheme.Bronze, 0.30f);
+            for (int i = 0; i < n; i++)
+            {
+                var r = map.rooms[i];
+                if (r.next == null) continue;
+                for (int k = 0; k < r.next.Length; k++)
+                {
+                    int j = r.next[k];
+                    if (j <= i || j >= n) continue;
+                    Vector2 a = px[i], b = px[j];
+                    Vector2 d = b - a;
+                    float len = d.magnitude;
+                    if (len < 0.5f) continue;
+                    var img = UiTheme.Img("Link_" + i + "_" + j, minimapContent, new Vector2(0.5f, 0.5f), new Vector2((a.x + b.x) * 0.5f, -((a.y + b.y) * 0.5f)), new Vector2(len, 2.5f), linkColor, null, false);
+                    img.rectTransform.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(-d.y, d.x) * Mathf.Rad2Deg);
+                }
+            }
 
-            PanelRoot.SetActive(false);
+            // Düğümler
+            int cur = map.currentId;
+            var curRoom = map.Current;
+            var lockedColor = UiTheme.Hex("#4f485c");
+            for (int i = 0; i < n; i++)
+            {
+                var r = map.rooms[i];
+                bool isCur = i == cur;
+                bool openNeighbor = false;
+                for (int s = 0; s < 4; s++) if (map.Slot(cur, (DoorSide)s) == i) openNeighbor = true;
+                Color c = isCur ? UiTheme.Gold : (r.visited ? UiTheme.A(UiTheme.Muted, 0.62f) : (openNeighbor ? UiTheme.BronzeLight : UiTheme.A(lockedColor, 0.95f)));
+                Vector2 p = px[i];
+                Color plate = UiTheme.A(c, 0.30f);
+                Sprite icon = Hexwrath.Rendering.GameArt.Icon(RoomIconId(r.kind));
+                Color glyph = c;
+                if (r.IsSpecial)
+                {
+                    // Özel oda: ◆ plaka + tür renginde ikon + küçük ◆ nokta
+                    Color kc = PedestalField.KindColor(r.kind);
+                    if (!r.visited && !openNeighbor) { glyph = c; kc = c; }
+                    else if (!r.visited) kc = UiTheme.A(kc, 0.8f);
+                    UiTheme.C(minimapContent, "Node" + i, p.x, p.y, 44f, 44f, plate, UiTheme.DiamondSprite);
+                    UiTheme.C(minimapContent, "SpecDot" + i, p.x + 16f, p.y - 15f, 11f, 11f, kc, UiTheme.DiamondSprite);
+                    glyph = kc;
+                }
+                else if (r.kind == RoomKind.Boss)
+                {
+                    UiTheme.C(minimapContent, "BossRingA", p.x, p.y, 54f, 54f, UiTheme.A(UiTheme.Orange, r.visited ? 0.9f : 0.62f), UiTheme.RingSprite);
+                    UiTheme.C(minimapContent, "BossRingB", p.x, p.y, 42f, 42f, UiTheme.A(UiTheme.Orange, r.visited ? 0.95f : 0.7f), UiTheme.RingSprite);
+                    UiTheme.C(minimapContent, "Node" + i, p.x, p.y, 42f, 42f, plate, UiTheme.DiamondSprite);
+                }
+                else if (r.kind == RoomKind.Start)
+                {
+                    UiTheme.C(minimapContent, "Node" + i, p.x, p.y, 42f, 42f, plate, UiTheme.Round(14));
+                }
+                else
+                {
+                    UiTheme.C(minimapContent, "Node" + i, p.x, p.y, 40f, 40f, plate, UiTheme.Round(9));
+                }
+                if (icon != null)
+                    UiTheme.C(minimapContent, "Icon" + i, p.x, p.y, r.kind == RoomKind.Boss ? 34f : 30f, r.kind == RoomKind.Boss ? 34f : 30f, glyph, icon);
+                // Mevcut oda: altın hale + halka
+                if (isCur)
+                {
+                    UiTheme.C(minimapContent, "CurGlow", p.x, p.y, 68f, 68f, UiTheme.A(UiTheme.Gold, 0.34f), UiTheme.GlowSprite);
+                    UiTheme.C(minimapContent, "CurRing", p.x, p.y, 48f, 48f, UiTheme.Gold, UiTheme.RingSprite);
+                }
+            }
         }
 
         void BuildRunEnd(Transform root)
@@ -348,39 +474,6 @@ namespace Hexwrath.UI
             if (FloorLabel != null) FloorLabel.text = "KAT " + floor + " · ODA " + room + "/" + roomCount + " · " + kindLabel;
         }
 
-        void RefreshPanel()
-        {
-            if (optionsRoot == null) return;
-            for (int i = optionsRoot.childCount - 1; i >= 0; i--)
-            {
-                var child = optionsRoot.GetChild(i).gameObject;
-                child.SetActive(false);
-                Destroy(child);
-            }
-            if (PanelTitleText != null) PanelTitleText.text = rooms.PanelTitle;
-            if (PanelSubtitleText != null) PanelSubtitleText.text = rooms.PanelSubtitle;
-            if (closeButton != null) closeButton.SetActive(rooms.PanelHasClose);
-
-            var opts = rooms.Options;
-            for (int i = 0; i < opts.Count; i++)
-            {
-                var opt = opts[i];
-                int index = i;
-                float y = 200f - i * 112f;
-                bool affordable = opt.cost <= 0 || rooms.Embers >= opt.cost;
-                var card = UiTheme.CenterFrame(optionsRoot, "Option" + i, y, 1060f, 102f, UiTheme.Panel2, affordable ? UiTheme.A(UiTheme.Bronze, 0.85f) : UiTheme.A(UiTheme.Muted, 0.35f), true);
-                var tap = card.parent.gameObject.AddComponent<TapButtonWidget>();
-                tap.onClick = () => { if (rooms != null) rooms.Choose(index); };
-                float textWidth = opt.cost > 0 ? 760f : 980f;
-                UiTheme.TLT(card, "Title", 28f, 14f, textWidth, 40f, opt.title, 29, affordable ? UiTheme.Gold : UiTheme.Muted, true, TextAnchor.MiddleLeft);
-                UiTheme.TLT(card, "Desc", 28f, 56f, textWidth, 34f, opt.desc, 20, UiTheme.Muted, false, TextAnchor.MiddleLeft);
-                if (opt.cost > 0)
-                {
-                    UiTheme.TLT(card, "Cost", 1056f - 28f - 240f, 26f, 240f, 48f, opt.cost + " KOR", 27, affordable ? UiTheme.Ember : UiTheme.Red, true, TextAnchor.MiddleRight);
-                }
-            }
-        }
-
         public void ShowBanner(string text, float duration)
         {
             if (BannerText == null) return;
@@ -523,15 +616,10 @@ namespace Hexwrath.UI
                     string spaced = UiTheme.SpacedWide(bn);
                     if (BiomeText.text != spaced) BiomeText.text = spaced;
                 }
-                if (PanelRoot != null)
+                if (minimapContent != null && shownMapVersion != rooms.MapVersion)
                 {
-                    bool open = rooms.PanelOpen;
-                    if (PanelRoot.activeSelf != open) PanelRoot.SetActive(open);
-                    if (open && shownPanelVersion != rooms.PanelVersion)
-                    {
-                        shownPanelVersion = rooms.PanelVersion;
-                        RefreshPanel();
-                    }
+                    shownMapVersion = rooms.MapVersion;
+                    RefreshMinimap();
                 }
                 if (RunEndRoot != null)
                 {
@@ -544,12 +632,6 @@ namespace Hexwrath.UI
                     }
                 }
             }
-            if (PanelRoot != null && PanelRoot.activeSelf)
-            {
-                if (controls.GrabRoot != null && controls.GrabRoot.activeSelf) controls.GrabRoot.SetActive(false);
-                SetPrompt("");
-                return;
-            }
             if (RunEndRoot != null && RunEndRoot.activeSelf)
             {
                 if (controls.GrabRoot != null && controls.GrabRoot.activeSelf) controls.GrabRoot.SetActive(false);
@@ -557,23 +639,31 @@ namespace Hexwrath.UI
                 return;
             }
 
-            // Bağlamsal kap / fırlat / sunak düğmesi
+            // Bağlamsal kap / fırlat / kaide seç düğmesi
             bool holding = combat.HeldStone != null;
             bool near = holding || combat.TryFindGrabbable(out _);
-            bool nearAltar = rooms != null && !rooms.RoomCleared && rooms.IsSpecialRoom && rooms.Boot != null && rooms.Boot.Arena != null && rooms.Boot.Arena.IsNearAltar(player.transform.position);
-            bool showGrab = near || nearAltar;
+            var ped = rooms != null ? rooms.FocusPedestal : null;
+            bool nearPed = ped != null;
+            bool showGrab = near || nearPed;
             if (controls.GrabRoot != null && controls.GrabRoot.activeSelf != showGrab) controls.GrabRoot.SetActive(showGrab);
             if (controls.GrabText != null)
             {
-                string grabLabel = holding ? "FIRLAT" : (near ? "AL" : (nearAltar ? rooms.InteractPrompt : "AL"));
+                // Kaide önceliklidir: odanın ana eylemi seçim; taş almak ikincil.
+                string grabLabel = holding ? "FIRLAT" : (nearPed ? "SEÇ" : "AL");
                 if (controls.GrabText.text != grabLabel) controls.GrabText.text = grabLabel;
             }
             if (PromptText != null)
             {
                 string prompt;
                 if (holding) prompt = "Bırakınca fırlat · sürükleyerek nişan al";
+                else if (nearPed)
+                {
+                    prompt = ped.title;
+                    if (ped.cost > 0) prompt += " · " + ped.cost + " KOR";
+                    if (!string.IsNullOrEmpty(ped.desc)) prompt += " · " + ped.desc;
+                    if (prompt.Length > 74) prompt = prompt.Substring(0, 72) + "…";
+                }
                 else if (near) prompt = "Taşı almak için AL'a bas (E)";
-                else if (nearAltar) prompt = rooms.InteractPrompt + " için düğmeye bas (E)";
                 else prompt = "";
                 SetPrompt(prompt);
             }

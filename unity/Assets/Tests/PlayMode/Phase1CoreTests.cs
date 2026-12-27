@@ -146,20 +146,39 @@ namespace Hexwrath.Tests
         }
 
         [UnityTest]
-        public IEnumerator FirstRoom_IsCombat_WithThemeWeightedEnemies_AndStageLabel()
+        public IEnumerator FloorMap_StartRoom_Cleared_DoorsOpen_AndFirstCombatHasThreeEnemies()
         {
             boot.Rooms.StartNewRun();
             yield return null;
-            Assert.AreEqual(4, boot.Rooms.Plan.Length, "ilk döngüde kat 4 odalı olmalı");
-            Assert.AreEqual(RoomKind.Combat, boot.Rooms.CurrentKind);
-            Assert.AreEqual(RoomKind.Boss, boot.Rooms.Plan[3], "kat boss odasıyla biter");
-            Assert.AreEqual(3, boot.Enemies.Count, "kat 1 oda 1: 3 düşman");
-            foreach (var e in boot.Enemies) Assert.IsNotNull(e);
-            Assert.AreEqual(3, boot.AliveEnemies);
-            Assert.AreEqual("KAT 1 · ODA 1/4 · SAVAŞ", boot.Hud.FloorLabel.text);
+            Assert.AreEqual(7, boot.Rooms.RoomCount, "kat 1: 7 oda (giriş + 5 savaş + sunak + boss)");
+            Assert.AreEqual(RoomKind.Start, boot.Rooms.CurrentKind, "giriş odası");
+            Assert.IsTrue(boot.Rooms.RoomCleared, "giriş odası temiz başlar");
+            Assert.AreEqual("KAT 1 · ODA 1/7 · GİRİŞ", boot.Hud.FloorLabel.text);
+            Assert.IsTrue(boot.Arena.IsDoorLinked((int)DoorSide.North), "kuzey kapısı bağlı");
+            Assert.IsTrue(boot.Arena.IsDoorOpen((int)DoorSide.North), "giriş odasının ileri kapısı açık");
+            Assert.IsFalse(boot.Arena.IsDoorLinked((int)DoorSide.South), "girişte geri kapı yok");
+            Assert.IsTrue(boot.Hud.MinimapRoot != null && boot.Hud.MinimapRoot.activeSelf, "mini harita görünmeli");
+            Assert.AreEqual(7, boot.Hud.MinimapNodeCount, "mini haritada 7 düğüm");
             Assert.IsTrue(boot.Hud.BannerVisible, "kat duyurusu görünmeli");
-            Assert.IsTrue(boot.Arena.Gate != null && !boot.Arena.Gate.IsOpen, "savaş odasında kapı kapalı");
+
+            var first = boot.Rooms.Map.Neighbor(boot.Rooms.Map.startId, DoorSide.North);
+            Assert.IsNotNull(first);
+            Assert.AreEqual(RoomKind.Combat, first.kind, "kuzeydeki oda savaş odası");
+            boot.Rooms.EnterDoor(DoorSide.North);
+            yield return null;
+            Assert.AreEqual(first.id, boot.Rooms.RoomIndex);
+            Assert.IsFalse(boot.Rooms.RoomCleared, "savaş odası temiz değil");
+            Assert.AreEqual(3, boot.Enemies.Count, "kat 1 ilk savaş odası: 3 düşman");
+            Assert.AreEqual(3, boot.AliveEnemies);
+            Assert.IsFalse(boot.Arena.IsDoorOpen((int)DoorSide.North), "savaş odasında kapılar kapalı");
+            Assert.IsTrue(boot.Arena.IsDoorLinked((int)DoorSide.South), "geri kapı (giriş odası) bağlı");
             Assert.IsFalse(boot.Arena.AltarRoot.gameObject.activeSelf, "savaş odasında sunak gizli");
+            // Geri kapı: temizlenmiş giriş odasına dönüş, düşman doğmaz
+            boot.Rooms.EnterDoor(DoorSide.South);
+            yield return null;
+            Assert.AreEqual(boot.Rooms.Map.startId, boot.Rooms.RoomIndex, "güney kapısı giriş odasına döndürür");
+            Assert.IsTrue(boot.Rooms.RoomCleared, "temizlenmiş oda temiz açılır");
+            Assert.AreEqual(0, boot.AliveEnemies, "geri dönülen odada düşman yok");
         }
 
         [UnityTest]
@@ -640,106 +659,216 @@ namespace Hexwrath.Tests
         }
 
         [UnityTest]
-        public IEnumerator RoomClear_OpensGate_PortalAdvancesToAltarRoom()
+        public IEnumerator RoomClear_OpensLinkedDoors_AndDoorZoneEntersNeighbor()
         {
             boot.Rooms.StartNewRun();
             yield return null;
-            Assert.AreEqual(RoomKind.Combat, boot.Rooms.CurrentKind);
-            Assert.IsFalse(boot.Arena.Gate.IsOpen);
-
+            boot.Rooms.EnterDoor(DoorSide.North);
+            yield return null;
+            var cur = boot.Rooms.CurrentRoom;
+            Assert.AreEqual(RoomKind.Combat, cur.kind);
+            int linked = 0;
+            for (int s = 0; s < 4; s++)
+            {
+                if (!boot.Arena.IsDoorLinked(s)) continue;
+                linked++;
+                Assert.IsFalse(boot.Arena.IsDoorOpen(s), "temizlenmeden kapı kapalı");
+            }
+            Assert.GreaterOrEqual(linked, 2, "güney + en az bir ileri kapı");
             boot.Rooms.ForceClearRoom();
             Assert.IsTrue(boot.Rooms.RoomCleared);
-            Assert.IsTrue(boot.Arena.Gate.IsOpen, "temizlenen odada kapı açılmalı");
-            Assert.IsTrue(boot.Arena.PortalGlow.activeSelf, "portal parlaması açılmalı");
+            Assert.IsTrue(cur.cleared, "oda haritada temiz işaretlenmeli");
+            for (int s = 0; s < 4; s++) if (boot.Arena.IsDoorLinked(s)) Assert.IsTrue(boot.Arena.IsDoorOpen(s), "temizlenen odada bağlı kapılar açılmalı");
 
-            boot.Rooms.AdvanceRoom();
+            // İleri kapı eşiğine yürü → komşu odaya geçiş (AutoAdvance açıkken Update eşiği yakalar)
+            DoorSide fwd = DoorSide.North;
+            for (int s = 0; s < 4; s++) if (s != (int)DoorSide.South && boot.Arena.IsDoorLinked(s)) { fwd = (DoorSide)s; break; }
+            int target = boot.Rooms.Map.Slot(cur.id, fwd);
+            Assert.GreaterOrEqual(target, 0, "ileri kapının hedefi olmalı");
+            Vector3 zone = new Vector3(FloorMap.DX[(int)fwd] * 14.5f, 0.1f, FloorMap.DY[(int)fwd] * 14.5f);
+            Assert.AreEqual((int)fwd, boot.Arena.DoorZoneAt(zone), "kapı eşiği algılanmalı");
+            boot.Rooms.AutoAdvance = true;
+            player.Teleport(zone, 180f);
             yield return null;
-            Assert.AreEqual(1, boot.Rooms.RoomIndex);
-            Assert.IsTrue(boot.Rooms.CurrentKind == RoomKind.Altar || boot.Rooms.CurrentKind == RoomKind.Secret, "2. oda sunak ya da olay odası");
-            Assert.IsFalse(boot.Arena.Gate.IsOpen, "yeni oda kapalı başlar");
-            Assert.IsTrue(boot.Arena.AltarRoot.gameObject.activeSelf, "özel odada sunak görünür");
-            StringAssert.Contains(RunManager.KindLabel(boot.Rooms.CurrentKind), boot.Hud.FloorLabel.text);
+            yield return null;
+            boot.Rooms.AutoAdvance = false;
+            Assert.AreEqual(target, boot.Rooms.RoomIndex, "kapı eşiğinden komşu odaya geçilmeli");
+            Assert.IsTrue(boot.Rooms.CurrentRoom.visited, "girilen oda ziyaret işaretlenmeli");
+            Assert.AreEqual(cur.id, boot.Rooms.CurrentRoom.cameFrom, "güney kapısı geldiğimiz odayı gösterir");
         }
 
         [UnityTest]
-        public IEnumerator AltarPanel_OpensNearAltar_AndUnlocksLockedEssence()
+        public IEnumerator AltarRoom_Pedestals_OnEntry_UnlockEssence_ThenDoorsOpen()
         {
-            // Sunağa taşı, etkileşim paneli açılsın
-            player.Teleport(ArenaBuilder.AltarPoint + new Vector3(0f, 0.1f, 1.6f), 180f);
+            boot.Rooms.StartNewRun();
+            yield return null;
+            Assert.IsTrue(boot.Rooms.JumpToKind(RoomKind.Altar), "kat 1'de sunak odası olmalı");
+            yield return null;
+            Assert.AreEqual(RoomKind.Altar, boot.Rooms.CurrentKind);
+            Assert.IsTrue(boot.Rooms.ChoiceOpen, "odaya girince kaideler kurulmalı (panel yok)");
+            Assert.IsNotNull(boot.Rooms.Pedestals);
+            Assert.AreEqual(3, boot.Rooms.Options.Count, "sunak 3 armağan");
+            Assert.AreEqual(3, boot.Rooms.Pedestals.items.Count, "3 seçenek kaidesi");
+            Assert.IsNull(boot.Rooms.Pedestals.exitPedestal, "sunakta çıkış kaidesi yok");
+            Assert.IsFalse(boot.Rooms.RoomCleared, "seçimden önce oda temiz sayılmaz");
+            for (int s = 0; s < 4; s++) if (boot.Arena.IsDoorLinked(s)) Assert.IsFalse(boot.Arena.IsDoorOpen(s), "seçimden önce kapılar kapalı");
+            // Kaideden uzakta: odak yok, seçilemez
+            player.Teleport(boot.PlayerSpawnPoint, boot.PlayerSpawnYaw);
             yield return null;
             yield return null;
-
-            Assert.IsFalse(boot.Rooms.TryInteractAltar(), "savaş odasında sunak yok");
-            boot.Rooms.AdvanceRoom();
-            yield return null;
-            if (boot.Rooms.CurrentKind != RoomKind.Altar)
-            {
-                boot.Rooms.AdvanceRoom();
-                yield return null;
-            }
-            Assert.AreEqual(RoomKind.Altar, boot.Rooms.CurrentKind, "sunak odası bulunamadı");
-            boot.ClearEnemies();
-            player.Teleport(ArenaBuilder.AltarPoint + new Vector3(0f, 0.1f, 1.6f), 180f);
+            Assert.IsNull(boot.Rooms.FocusPedestal, "uzakta odak kaidesi yok");
+            Assert.IsFalse(boot.Rooms.TryInteractPedestal(), "uzaktan seçilemez");
+            // İlk kaideye yaklaş
+            var p0 = boot.Rooms.Pedestals.items[0];
+            player.Teleport(p0.transform.position + new Vector3(0f, 0.1f, 1.4f), 180f);
             yield return null;
             yield return null;
-
-            Assert.IsTrue(boot.Rooms.TryInteractAltar(), "sunak paneli açılmalı");
-            yield return null;
-            Assert.IsTrue(boot.Rooms.PanelOpen);
-            Assert.IsTrue(boot.Hud.PanelVisible, "HUD paneli görünmeli");
-            Assert.GreaterOrEqual(boot.Rooms.Options.Count, 3, "sunak en az 3 armağan sunmalı");
+            Assert.IsNotNull(boot.Rooms.FocusPedestal, "kaide yakınında odaklanmalı");
+            Assert.AreEqual(p0, boot.Rooms.FocusPedestal);
+            Assert.IsTrue(boot.Controls.GrabRoot.activeSelf, "SEÇ düğmesi görünmeli");
+            Assert.AreEqual("SEÇ", boot.Controls.GrabText.text, "kaide öncelikli bağlam düğmesi");
+            Assert.IsTrue(boot.Hud.PromptText.text.Contains(p0.title), "ipucu kaide başlığını göstermeli");
             int unlockedBefore = RunMods.UnlockedEssences.Count;
-            boot.Rooms.Choose(0); // ilk seçenek: kilitli öz açılışı
+            Assert.IsTrue(boot.Rooms.TryInteractPedestal(), "kaide seçilmeli");
             yield return null;
             Assert.AreEqual(unlockedBefore + 1, RunMods.UnlockedEssences.Count, "kilitli öz açılmalı");
             Assert.IsTrue(RunMods.IsUnlocked(EssenceType.Light), "ilk kilitli öz Işık");
-            Assert.IsFalse(boot.Rooms.PanelOpen, "seçimden sonra panel kapanmalı");
+            Assert.IsTrue(boot.Rooms.ChoiceOpen, "seçim halesi 1,2 sn görünür (kaideler hemen kapanmaz)");
+            Assert.IsFalse(boot.Rooms.RoomCleared, "kapılar 1,2 sn sonra açılır");
+            yield return new WaitForSecondsRealtime(1.5f);
+            Assert.IsFalse(boot.Rooms.ChoiceOpen, "seçimden sonra kaideler kapanmalı");
             Assert.IsTrue(boot.Rooms.RoomCleared);
-            Assert.IsTrue(boot.Arena.Gate.IsOpen);
+            for (int s = 0; s < 4; s++) if (boot.Arena.IsDoorLinked(s)) Assert.IsTrue(boot.Arena.IsDoorOpen(s), "seçim sonrası kapılar açılmalı");
         }
 
         [UnityTest]
-        public IEnumerator DealRoom_OffersCircleBreak_AndBreaksWheel()
+        public IEnumerator DealRoom_FourPedestals_CircleBreak_OrRefuse()
         {
-            // Kat 2'de olay odası BEDEL'dir
-            var save = new RunSaveData { floorIndex = 2, roomIndex = 0, floorSeed = 12345, playerHealth = 100f, playerMaxHealth = 100f };
-            boot.Rooms.ApplySave(save);
-            yield return null;
-            boot.ClearEnemies();
-            for (int i = 0; i < 4 && boot.Rooms.CurrentKind != RoomKind.Deal; i++)
+            // Bedel odası K4'te (SpecialKinds: K1 Sunak, K2 Ocak, K3 Gizli, K4 Bedel)
+            Assert.AreEqual(RoomKind.Deal, FloorMap.SpecialKinds(4)[0], "K4 özel odası BEDEL olmalı");
+            int idx = -1, seedUsed = 0;
+            for (int seed = 1; seed <= 80 && idx < 0; seed++)
             {
-                boot.Rooms.AdvanceRoom();
+                var save = new RunSaveData { floorIndex = 4, roomIndex = 0, floorSeed = seed, playerHealth = 100f, playerMaxHealth = 100f };
+                boot.Rooms.ApplySave(save);
                 yield return null;
                 boot.ClearEnemies();
+                Assert.IsTrue(boot.Rooms.JumpToKind(RoomKind.Deal), "K4'te bedel odası olmalı");
+                yield return null;
+                Assert.AreEqual(4, boot.Rooms.Options.Count, "3 teklif + REDDET");
+                Assert.AreEqual("REDDET", boot.Rooms.Options[3].title, "Ret bir kaidedir");
+                Assert.AreEqual(4, boot.Rooms.Pedestals.items.Count, "4 kaide");
+                for (int i = 0; i < boot.Rooms.Options.Count; i++) if (boot.Rooms.Options[i].title == "DAİREYİ KIR") { idx = i; seedUsed = seed; }
             }
-            Assert.AreEqual(RoomKind.Deal, boot.Rooms.CurrentKind, "kat 2'de bedel odası olmalı");
-            player.Teleport(ArenaBuilder.AltarPoint + new Vector3(0f, 0.1f, 1.6f), 180f);
+            Assert.GreaterOrEqual(idx, 0, "80 tohum içinde DAİREYİ KIR teklifi gelmeli (tohum " + seedUsed + ")");
+            Assert.IsTrue(boot.Rooms.JumpToKind(RoomKind.Deal));
+            yield return null;
+            var ped = boot.Rooms.Pedestals.items[idx];
+            player.Teleport(ped.transform.position + new Vector3(0f, 0.1f, 1.4f), 180f);
             yield return null;
             yield return null;
-            Assert.IsTrue(boot.Rooms.TryInteractAltar(), "bedel paneli açılmalı");
-            yield return null;
-            Assert.AreEqual(4, boot.Rooms.Options.Count, "3 teklif + REDDET");
-            Assert.AreEqual("REDDET", boot.Rooms.Options[3].title);
-            // Daireyi Kır teklifini zorla bul (yoksa doğrudan uygula)
-            int idx = -1;
-            for (int i = 0; i < boot.Rooms.Options.Count; i++)
-            {
-                if (boot.Rooms.Options[i].title == "DAİREYİ KIR") idx = i;
-            }
-            if (idx >= 0)
-            {
-                boot.Rooms.Choose(idx);
-            }
-            else
-            {
-                boot.Rooms.ClosePanel();
-                DealData.Apply("circlebreak", combat);
-            }
+            Assert.IsTrue(boot.Rooms.TryInteractPedestal(), "bedel kaidesi seçilmeli");
             yield return null;
             Assert.IsTrue(RunMods.HasDeal("circlebreak"), "DAİREYİ KIR imzalanmalı");
             Assert.IsTrue(RunMods.WheelBroken, "daire kırılmalı");
             Assert.IsTrue(EssenceWheel.CanPair(EssenceType.Fire, EssenceType.Blood, true), "kırık dairede her öz eşleşir");
             Assert.AreEqual(70f, combat.MaxHp, 0.01f, "DAİREYİ KIR −30 maks can");
+            yield return new WaitForSecondsRealtime(1.5f);
+            Assert.IsTrue(boot.Rooms.RoomCleared, "seçim sonrası oda temiz");
+        }
+
+        [UnityTest]
+        public IEnumerator DealRoom_RefusePedestal_HealsAndClears()
+        {
+            var save = new RunSaveData { floorIndex = 4, roomIndex = 0, floorSeed = 12345, playerHealth = 50f, playerMaxHealth = 100f };
+            boot.Rooms.ApplySave(save);
+            yield return null;
+            boot.ClearEnemies();
+            Assert.IsTrue(boot.Rooms.JumpToKind(RoomKind.Deal));
+            yield return null;
+            combat.Hp = 50f;
+            var refuse = boot.Rooms.Pedestals.items[3];
+            player.Teleport(refuse.transform.position + new Vector3(0f, 0.1f, 1.4f), 180f);
+            yield return null;
+            yield return null;
+            Assert.AreEqual(refuse, boot.Rooms.FocusPedestal);
+            Assert.IsTrue(boot.Rooms.TryInteractPedestal());
+            yield return null;
+            Assert.AreEqual(65f, combat.Hp, 0.01f, "REDDET +15 can");
+            Assert.AreEqual(0, RunMods.Deals.Count, "ret hiçbir anlaşma imzalamaz");
+            yield return new WaitForSecondsRealtime(1.5f);
+            Assert.IsTrue(boot.Rooms.RoomCleared);
+            Assert.IsFalse(boot.Rooms.ChoiceOpen, "ret sonrası kaideler kapanır");
+        }
+
+        [UnityTest]
+        public IEnumerator ForgeRoom_CostsEmbers_KeepsPedestalsOpen_ExitPedestalClears()
+        {
+            var save = new RunSaveData { floorIndex = 2, roomIndex = 0, floorSeed = 4242, playerHealth = 100f, playerMaxHealth = 100f };
+            boot.Rooms.ApplySave(save);
+            yield return null;
+            boot.ClearEnemies();
+            Assert.IsTrue(boot.Rooms.JumpToKind(RoomKind.Forge), "K2 özel odası OCAK olmalı");
+            yield return null;
+            Assert.AreEqual(RoomKind.Forge, boot.Rooms.CurrentKind);
+            Assert.IsTrue(boot.Rooms.ChoiceOpen);
+            Assert.AreEqual(4, boot.Rooms.Options.Count, "4 teklif kaidesi");
+            Assert.IsNotNull(boot.Rooms.Pedestals.exitPedestal, "ocakta ÇIK kaidesi var");
+            Assert.AreEqual("ÇIK", boot.Rooms.Pedestals.exitPedestal.title);
+            for (int i = 0; i < 4; i++) Assert.Greater(boot.Rooms.Options[i].cost, 0, "ocak teklifleri kor ister");
+            // Kor yokken seçim reddedilir
+            Assert.AreEqual(0, boot.Rooms.Embers);
+            boot.Rooms.Choose(0);
+            yield return null;
+            Assert.IsTrue(boot.Rooms.ChoiceOpen, "kor yetmezse kaideler açık kalır");
+            Assert.AreEqual(0, RunMods.Relics.Count);
+            // Kor ver → seçim uygulanır, kaideler yenilenir
+            boot.Rooms.GainEmbers(200f);
+            int before = boot.Rooms.Embers;
+            int cost0 = boot.Rooms.Options[0].cost;
+            boot.Rooms.Choose(0);
+            yield return null;
+            Assert.AreEqual(before - cost0, boot.Rooms.Embers, "kor fiyatı düşülmeli");
+            Assert.IsTrue(boot.Rooms.ChoiceOpen, "ocakta kaideler açık kalır");
+            Assert.IsFalse(boot.Rooms.RoomCleared, "çıkış kaidesine kadar temizlenmez");
+            // ÇIK kaidesi
+            var exitPed = boot.Rooms.Pedestals.exitPedestal;
+            player.Teleport(exitPed.transform.position + new Vector3(0f, 0.1f, 1.4f), 180f);
+            yield return null;
+            yield return null;
+            Assert.AreEqual(exitPed, boot.Rooms.FocusPedestal, "çıkış kaidesine odaklanmalı");
+            Assert.IsTrue(boot.Rooms.TryInteractPedestal(), "çıkış kaidesi");
+            yield return null;
+            Assert.IsTrue(boot.Rooms.RoomCleared, "çıkış kaidesi odayı temizler");
+            Assert.IsFalse(boot.Rooms.ChoiceOpen, "kaideler kapanır");
+            for (int s = 0; s < 4; s++) if (boot.Arena.IsDoorLinked(s)) Assert.IsTrue(boot.Arena.IsDoorOpen(s), "kapılar açılır");
+        }
+
+        [UnityTest]
+        public IEnumerator SpecialRoom_EmptyOptions_StillShowsPedestal()
+        {
+            // Seçenek olmasa bile odada kaide görünür (pedestal boş kalır, oda temiz sayılır)
+            boot.Rooms.StartNewRun();
+            yield return null;
+            Assert.IsTrue(boot.Rooms.JumpToKind(RoomKind.Altar));
+            yield return null;
+            var field = PedestalField.Build(boot.Arena.transform, boot.Palette, new System.Collections.Generic.List<RunOption>(), RoomKind.Altar, false);
+            Assert.AreEqual(1, field.items.Count, "seçenek yokken bile tek boş kaide");
+            Assert.IsTrue(field.items[0].available, "boş kaide seçilebilir (odayı temizler)");
+            Assert.AreEqual(-1, field.items[0].index, "boş kaide seçenek değil");
+            Object.Destroy(field.gameObject);
+            yield return null;
+            // Gerçek akış: kaideyi seç → oda temizlenir, kapılar açılır
+            Assert.IsTrue(boot.Rooms.JumpToKind(RoomKind.Altar));
+            yield return null;
+            var p0 = boot.Rooms.Pedestals.items[0];
+            player.Teleport(p0.transform.position + new Vector3(0f, 0.1f, 1.4f), 180f);
+            yield return null;
+            yield return null;
+            boot.Rooms.Pedestals.SpendAllExcept(null);
+            Assert.IsFalse(p0.available, "seçilmeyen kaide söner");
+            Object.Destroy(boot.Rooms.Pedestals.gameObject);
+            yield return null;
         }
 
         [UnityTest]
@@ -785,17 +914,21 @@ namespace Hexwrath.Tests
         [UnityTest]
         public IEnumerator BossRoom_SpawnsBossMatchingFloor()
         {
-            var save = new RunSaveData { floorIndex = 1, roomIndex = 3, floorSeed = 777, playerHealth = 100f, playerMaxHealth = 100f };
-            boot.Rooms.ApplySave(save);
+            boot.Rooms.ApplySave(new RunSaveData { floorIndex = 1, roomIndex = 0, floorSeed = 777, playerHealth = 100f, playerMaxHealth = 100f });
+            yield return null;
+            Assert.IsTrue(boot.Rooms.JumpToBoss(), "boss odasına atlanmalı");
             yield return null;
             Assert.AreEqual(RoomKind.Boss, boot.Rooms.CurrentKind);
+            Assert.AreEqual(boot.Rooms.RoomCount - 1, boot.Rooms.Map.bossId, "boss haritanın son odası");
             EnemyRagdoll boss = null;
             foreach (var e in boot.Enemies) if (e != null && e.IsBoss) boss = e;
             Assert.IsNotNull(boss, "boss doğmalı");
             Assert.AreEqual(BossKind.Warden, boss.Boss, "kat 1 bossu Muhafız");
             Assert.AreEqual(360f, boss.MaxHp, 0.5f, "Muhafız taban canı 360");
 
-            boot.Rooms.ApplySave(new RunSaveData { floorIndex = 5, roomIndex = 3, floorSeed = 777, playerHealth = 100f, playerMaxHealth = 100f });
+            boot.Rooms.ApplySave(new RunSaveData { floorIndex = 5, roomIndex = 0, floorSeed = 777, playerHealth = 100f, playerMaxHealth = 100f });
+            yield return null;
+            Assert.IsTrue(boot.Rooms.JumpToBoss());
             yield return null;
             boss = null;
             foreach (var e in boot.Enemies) if (e != null && e.IsBoss) boss = e;
@@ -803,7 +936,9 @@ namespace Hexwrath.Tests
             Assert.AreEqual(BossKind.Colossus, boss.Boss, "kat 5 bossu Asit Kolosu");
             Assert.AreEqual(Mathf.Round(480f * 1.4f), boss.MaxHp, 0.5f, "Asit Kolosu ölçekli canı");
 
-            boot.Rooms.ApplySave(new RunSaveData { floorIndex = 6, roomIndex = 3, floorSeed = 777, playerHealth = 100f, playerMaxHealth = 100f });
+            boot.Rooms.ApplySave(new RunSaveData { floorIndex = 6, roomIndex = 0, floorSeed = 777, playerHealth = 100f, playerMaxHealth = 100f });
+            yield return null;
+            Assert.IsTrue(boot.Rooms.JumpToBoss());
             yield return null;
             boss = null;
             foreach (var e in boot.Enemies) if (e != null && e.IsBoss) boss = e;
@@ -813,18 +948,93 @@ namespace Hexwrath.Tests
         }
 
         [UnityTest]
-        public IEnumerator LoopScaling_FifthFloorAddsCombatRoom_FifthLoopRoomCountFive()
+        public IEnumerator BossRoom_RewardPedestals_AndStairsToNextFloor()
+        {
+            boot.Rooms.ApplySave(new RunSaveData { floorIndex = 1, roomIndex = 0, floorSeed = 777, playerHealth = 100f, playerMaxHealth = 100f });
+            yield return null;
+            Assert.IsTrue(boot.Rooms.JumpToBoss());
+            yield return null;
+            // Boss ölümünü tetikle → ödül kaideleri + MERDİVEN kaidesi
+            EnemyRagdoll boss = null;
+            foreach (var e in boot.Enemies) if (e != null && e.IsBoss) boss = e;
+            Assert.IsNotNull(boss, "boss bulunamadı");
+            boot.Rooms.AutoAdvance = true; // boss ölümü ödül kaidelerini yalnız otomatik akışta açar
+            boss.TakeHit(boss.Hp + 500f, Vector3.forward, 4f, boss.TorsoPosition, 1f);
+            yield return new WaitForSecondsRealtime(1.6f);
+            boot.Rooms.AutoAdvance = false;
+            Assert.IsTrue(boot.Rooms.ChoiceOpen, "boss ödül kaideleri açılmalı");
+            Assert.IsNotNull(boot.Rooms.Pedestals.exitPedestal, "MERDİVEN kaidesi olmalı");
+            Assert.AreEqual("MERDİVEN", boot.Rooms.Pedestals.exitPedestal.title);
+            Assert.GreaterOrEqual(boot.Rooms.Options.Count, 3, "en az 3 boss ödülü");
+            // Bir ödül seç → seçilmeyenler söner, merdiven kaidesi açık kalır
+            int before = boot.Rooms.Options.Count;
+            boot.Rooms.Choose(0);
+            yield return null;
+            Assert.IsTrue(boot.Rooms.RoomCleared, "ödül seçilince oda temiz");
+            Assert.IsTrue(boot.Rooms.ChoiceOpen, "merdiven kaidesi açık kalır");
+            int alive = 0;
+            foreach (var p in boot.Rooms.Pedestals.items) if (p.available) alive++;
+            Assert.AreEqual(1, alive, "yalnız merdiven kaidesi açık");
+            // Merdiven → sonraki kat
+            var exitPed = boot.Rooms.Pedestals.exitPedestal;
+            player.Teleport(exitPed.transform.position + new Vector3(0f, 0.1f, 1.4f), 180f);
+            yield return null;
+            yield return null;
+            Assert.IsTrue(boot.Rooms.TryInteractPedestal(), "merdiven kaidesi");
+            yield return null;
+            Assert.AreEqual(2, boot.Rooms.Floor, "sonraki kata inilmeli");
+            Assert.AreEqual(8, boot.Rooms.RoomCount, "kat 2: 8 oda");
+            Assert.AreEqual(RoomKind.Start, boot.Rooms.CurrentKind, "yeni kat giriş odasıyla başlar");
+        }
+
+        [UnityTest]
+        public IEnumerator LoopScaling_SecondLoopGrowsRoomCount_AndThemeWraps()
         {
             boot.Rooms.ApplySave(new RunSaveData { floorIndex = 7, roomIndex = 0, floorSeed = 4242, playerHealth = 100f, playerMaxHealth = 100f });
             yield return null;
             Assert.AreEqual(1, boot.Rooms.Loop, "kat 7 ikinci döngü");
-            Assert.AreEqual(5, boot.Rooms.Plan.Length, "döngüde kat 5 odalı olmalı");
-            Assert.AreEqual(RoomKind.Combat, boot.Rooms.Plan[1], "döngüde ekstra savaş odası");
-            Assert.AreEqual(RoomKind.Boss, boot.Rooms.Plan[4]);
-            Assert.IsTrue(boot.Hud.FloorLabel.text.Contains("/5"), "etiket 5 oda göstermeli: " + boot.Hud.FloorLabel.text);
+            Assert.AreEqual(15, boot.Rooms.RoomCount, "döngüde K7: [3,4,4] savaş + 2 özel + giriş + boss = 15");
+            Assert.IsTrue(boot.Hud.FloorLabel.text.Contains("/15"), "etiket 15 oda göstermeli: " + boot.Hud.FloorLabel.text);
             Assert.AreEqual(0, ArenaBuilder.ThemeIndex(7), "tema her 6 katta başa döner");
             StringAssert.Contains("KÜLLÜ KATEDRAL", ArenaBuilder.ThemeName(7));
             StringAssert.Contains("2. DÖNGÜ", ArenaBuilder.ThemeName(7));
+        }
+
+        [UnityTest]
+        public IEnumerator SaveAndResume_RestoresMapProgress()
+        {
+            boot.Rooms.StartNewRun();
+            yield return null;
+            int startId = boot.Rooms.Map.startId;
+            int count = boot.Rooms.RoomCount;
+            boot.Rooms.EnterDoor(DoorSide.North);
+            yield return null;
+            var roomA = boot.Rooms.CurrentRoom;
+            boot.Rooms.ForceClearRoom();
+            yield return null;
+            // İleri bir komşuya geç
+            DoorSide fwd = DoorSide.North;
+            for (int s = 0; s < 4; s++) if (s != (int)DoorSide.South && boot.Arena.IsDoorLinked(s)) { fwd = (DoorSide)s; break; }
+            boot.Rooms.EnterDoor(fwd);
+            yield return null;
+            int roomB = boot.Rooms.RoomIndex;
+            boot.Rooms.SaveNow();
+            var loaded = RunSaveSystem.Load();
+            Assert.IsNotNull(loaded, "kayıt okunmalı");
+            Assert.AreEqual(count, loaded.mapRooms.Count, "harita odaları kaydedilmeli");
+            Assert.AreEqual(roomB, loaded.mapCurrentId);
+            Assert.AreEqual(startId, loaded.mapStartId);
+
+            boot.Rooms.StartNewRun();
+            yield return null;
+            Assert.AreNotEqual(count, 0);
+            boot.Rooms.ApplySave(loaded);
+            yield return null;
+            Assert.AreEqual(count, boot.Rooms.RoomCount, "devam edince aynı harita");
+            Assert.AreEqual(roomB, boot.Rooms.RoomIndex, "aynı odada devam");
+            Assert.IsTrue(boot.Rooms.Map.startId == startId && boot.Rooms.Map.ById(startId).cleared, "giriş odası temiz");
+            Assert.IsTrue(boot.Rooms.Map.ById(roomA.id).cleared, "temizlenen oda temiz kalmalı");
+            Assert.IsTrue(boot.Rooms.Map.ById(roomA.id).visited && boot.Rooms.Map.ById(roomB).visited, "ziyaretler korunmalı");
         }
     }
 }

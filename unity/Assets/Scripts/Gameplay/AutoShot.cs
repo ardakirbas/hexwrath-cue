@@ -66,7 +66,7 @@ namespace Hexwrath.Gameplay
             // Diğer modlar doğrudan oyuna girer: başlangıç ekranı kapatılır
             if (menu != null && menu.StartVisible) menu.ForceGameplay();
             yield return new WaitForSecondsRealtime(1.6f);
-            if (panelMode)
+            if (panelMode || mode == "map")
             {
                 yield return PanelShots();
                 yield break;
@@ -159,24 +159,58 @@ namespace Hexwrath.Gameplay
 
         IEnumerator PanelShots()
         {
-            for (int i = 0; i < 4 && boot != null && boot.Rooms != null && boot.Rooms.CurrentKind != RoomKind.Altar; i++)
+            if (boot == null || boot.Rooms == null) yield break;
+            // 1) Sunak odası: odaya girince kaideler ve "SEÇ" istemi
+            boot.ClearEnemies();
+            boot.Rooms.JumpToKind(RoomKind.Altar);
+            yield return null;
+            if (boot.Player != null) boot.Player.Teleport(new Vector3(0f, 0.1f, -2.0f), 180f);
+            yield return new WaitForSecondsRealtime(0.9f);
+            Shot("hexwrath_02_pedestals.png");
+            yield return new WaitForSecondsRealtime(0.15f);
+            boot.Rooms.TryInteractPedestal();
+            yield return new WaitForSecondsRealtime(0.5f);
+            Shot("hexwrath_03_pedestal_picked.png");
+            yield return new WaitForSecondsRealtime(1.7f);
+            Shot("hexwrath_04_pedestal_done.png");
+            // 2) Giriş odası: mini harita + kapı işaretleri
+            boot.Rooms.JumpToRoom(boot.Rooms.Map.startId);
+            yield return null;
+            if (boot.Player != null) boot.Player.Teleport(boot.PlayerSpawnPoint, boot.PlayerSpawnYaw);
+            yield return new WaitForSecondsRealtime(0.8f);
+            Shot("hexwrath_05_map_start.png");
+            yield return new WaitForSecondsRealtime(0.15f);
+            // 3) Bedel odası: 3 seçenek + Ret kaidesi
+            boot.ClearEnemies();
+            // K4 haritası üret (Bedel odası 4. katta); kayıt yok → FloorMap.Generate
+            boot.Rooms.ApplySave(new RunSaveData { floorIndex = 4, floorSeed = 12345, playerHealth = 100f, playerMaxHealth = 100f });
+            yield return null;
+            boot.ClearEnemies();
+            boot.Rooms.JumpToKind(RoomKind.Deal);
+            yield return null;
+            if (boot.Player != null) boot.Player.Teleport(new Vector3(0f, 0.1f, -2.0f), 180f);
+            yield return new WaitForSecondsRealtime(0.8f);
+            Shot("hexwrath_06_deal_pedestals.png");
+            yield return new WaitForSecondsRealtime(0.15f);
+            // 4) Boss odası: boss kaidesi (çıkış)
+            boot.ClearEnemies();
+            boot.Rooms.JumpToBoss();
+            yield return null;
+            // Boss'u devir → ödül kaideleri (eser / form-mühür / kırık) + MERDİVEN kaidesi açılır
+            EnemyRagdoll boss = null;
+            if (boot.Enemies != null) foreach (var e in boot.Enemies) if (e != null && e.IsBoss) boss = e;
+            if (boss != null)
             {
-                boot.Rooms.AdvanceRoom();
-                boot.ClearEnemies();
-                yield return null;
+                boot.Rooms.AutoAdvance = true;
+                boss.TakeHit(boss.Hp + 500f, Vector3.forward, 4f, boss.TorsoPosition, 1f);
+                yield return new WaitForSecondsRealtime(1.9f);
             }
-            if (boot != null && boot.Player != null)
-            {
-                boot.Player.Teleport(ArenaBuilder.AltarPoint + new Vector3(0f, 0.1f, 1.6f), 180f);
-                yield return null;
-                yield return null;
-                boot.Rooms.TryInteractAltar();
-                yield return new WaitForSecondsRealtime(0.45f);
-                Shot("hexwrath_02_panel.png");
-                yield return new WaitForSecondsRealtime(0.4f);
-            }
+            if (boot.Player != null) boot.Player.Teleport(new Vector3(0f, 0.1f, -2.0f), 180f);
+            yield return new WaitForSecondsRealtime(1.0f);
+            Shot("hexwrath_07_boss_pedestal.png");
+            yield return new WaitForSecondsRealtime(0.15f);
+            Debug.Log("[Hexwrath] AutoShot panel done. map=" + boot.Rooms.RoomCount + " pedestals=" + (boot.Rooms.Pedestals != null));
         }
-
         IEnumerator BasicShots()
         {
             Shot("hexwrath_01_hud.png");

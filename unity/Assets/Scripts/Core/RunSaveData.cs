@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Hexwrath.Magic;
+using Hexwrath.Gameplay;
 
 namespace Hexwrath.Core
 {
@@ -24,6 +25,12 @@ namespace Hexwrath.Core
         public bool roomCleared = false;
         /// <summary>Bu run'daki toplam öldürme sayısı.</summary>
         public int kills = 0;
+        // ── Kat haritası (dallanan oda grafiği) ───────────────────────────────────
+        /// <summary>Kattaki tüm odalar: tür, katman, bağlantılar, ziyaret/temiz durumu.</summary>
+        public List<MapRoomSave> mapRooms = new List<MapRoomSave>();
+        public int mapCurrentId = 0;
+        public int mapStartId = 0;
+        public int mapBossId = 0;
 
         public CraftedSpell leftHandSpell = new CraftedSpell(
             EssenceType.Frost,

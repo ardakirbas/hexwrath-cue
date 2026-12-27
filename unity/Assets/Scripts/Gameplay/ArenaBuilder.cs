@@ -28,6 +28,13 @@ namespace Hexwrath.Gameplay
         public Volume PostVolume { get; private set; }
         public Hexwrath.Rendering.ArenaVisuals Visuals { get; private set; }
         public GateController Gate { get; private set; }
+        /// <summary>Dört yönün kapıları: 0 kuzey, 1 doğu, 2 güney, 3 batı.</summary>
+        public readonly GateController[] Gates = new GateController[4];
+        public readonly GameObject[] DoorGlows = new GameObject[4];
+        public readonly GameObject[] DoorSigns = new GameObject[4];
+        readonly MeshRenderer[] doorSignRenderers = new MeshRenderer[4];
+        readonly Material[] doorSignMats = new Material[4];
+        readonly bool[] doorLinked = new bool[4];
         public Transform AltarRoot { get; private set; }
         public GameObject PortalGlow { get; private set; }
         public int CurrentTheme { get; private set; }
@@ -147,28 +154,11 @@ namespace Hexwrath.Gameplay
             // Tavan (projeksiyonları içeride tutar)
             MakeBox("Ceiling", new Vector3(0f, WallHeight + 0.25f, 0f), new Vector3(hs * 2f + 2f, 0.5f, hs * 2f + 2f), p.ceiling, ArenaSurfaceKind.Floor, 1f, true, p.groundPhys);
             // 4 duvar
-            float wl = hs * 2f + WallThickness * 2f;
-            MakeBox("Wall_North", new Vector3(0f, WallHeight * 0.5f, hs + WallThickness * 0.5f), new Vector3(wl, WallHeight, WallThickness), p.wall, ArenaSurfaceKind.Wall, 1f, true, p.groundPhys);
-            // Güney duvarı: ortada kapı boşluğu (3.8 m geniş, 4.2 m yüksek)
-            float southZ = -hs - WallThickness * 0.5f;
-            float sideW = hs + WallThickness - GateHalfWidth;
-            float sideCx = GateHalfWidth + sideW * 0.5f;
-            MakeBox("Wall_South_L", new Vector3(-sideCx, WallHeight * 0.5f, southZ), new Vector3(sideW, WallHeight, WallThickness), p.wall, ArenaSurfaceKind.Wall, 1f, true, p.groundPhys);
-            MakeBox("Wall_South_R", new Vector3(sideCx, WallHeight * 0.5f, southZ), new Vector3(sideW, WallHeight, WallThickness), p.wall, ArenaSurfaceKind.Wall, 1f, true, p.groundPhys);
-            MakeBox("Wall_South_Top", new Vector3(0f, (GateHeight + WallHeight) * 0.5f, southZ), new Vector3(GateHalfWidth * 2f, WallHeight - GateHeight, WallThickness), p.wall, ArenaSurfaceKind.Wall, 1f, true, p.groundPhys);
-            MakeBox("Wall_East", new Vector3(hs + WallThickness * 0.5f, WallHeight * 0.5f, 0f), new Vector3(WallThickness, WallHeight, wl), p.wall, ArenaSurfaceKind.Wall, 1f, true, p.groundPhys);
-            MakeBox("Wall_West", new Vector3(-hs - WallThickness * 0.5f, WallHeight * 0.5f, 0f), new Vector3(WallThickness, WallHeight, wl), p.wall, ArenaSurfaceKind.Wall, 1f, true, p.groundPhys);
-
-            // Kapı kanadı (oda temizlenince aşağı kayar) + çerçeve + portal parıltısı
-            var gateGo = MakeBox("Gate", new Vector3(0f, GateHeight * 0.5f, southZ), new Vector3(GateHalfWidth * 2f - 0.04f, GateHeight, 0.5f), p.pillar, ArenaSurfaceKind.Wall, 1f, true, p.groundPhys);
-            Gate = gateGo.AddComponent<GateController>();
-            Gate.Init(gateGo.transform.position, GateHeight + 0.2f);
-            MakeBox("GateFrame_L", new Vector3(-GateHalfWidth - 0.16f, GateHeight * 0.5f, -hs + 0.16f), new Vector3(0.32f, GateHeight + 0.34f, 0.34f), p.trim, ArenaSurfaceKind.Wall, 1f, false);
-            MakeBox("GateFrame_R", new Vector3(GateHalfWidth + 0.16f, GateHeight * 0.5f, -hs + 0.16f), new Vector3(0.32f, GateHeight + 0.34f, 0.34f), p.trim, ArenaSurfaceKind.Wall, 1f, false);
-            MakeBox("GateFrame_Top", new Vector3(0f, GateHeight + 0.17f, -hs + 0.16f), new Vector3(GateHalfWidth * 2f + 0.64f, 0.34f, 0.34f), p.trim, ArenaSurfaceKind.Wall, 1f, false);
-            var glow = MakeBox("PortalGlow", new Vector3(0f, GateHeight * 0.5f, -hs + 0.02f), new Vector3(GateHalfWidth * 2f - 0.3f, GateHeight - 0.3f, 0.06f), p.fx, ArenaSurfaceKind.Wall, 1f, false);
-            PortalGlow = glow;
-            PortalGlow.SetActive(false);
+            // Dört duvarın hepsinde ortada kapı boşluğu var (3.8 m geniş, 4.2 m yüksek). Hangi kapıların açılacağını
+            // kat haritası belirler; bağlantısı olmayan kapı taş kanatla kapalı kalır.
+            for (int s = 0; s < 4; s++) BuildDoorWall(p, s, hs);
+            Gate = Gates[(int)DoorSide.South];
+            PortalGlow = DoorGlows[(int)DoorSide.South];
 
             // Köşe sütunları (duvar sarsıntısı için — web: ±6.8, 1.65 kalınlık)
             for (int i = 0; i < PillarPositions.Length; i++)
@@ -287,14 +277,177 @@ namespace Hexwrath.Gameplay
             rootGo.SetActive(false);
         }
 
+        // ── Kapılar ────────────────────────────────────────────────────────────────
+
+        public static string SideName(int s)
+        {
+            switch (s)
+            {
+                case 0: return "North";
+                case 1: return "East";
+                case 2: return "South";
+                default: return "West";
+            }
+        }
+
+        static string SideLetter(int s)
+        {
+            switch (s)
+            {
+                case 0: return "N";
+                case 1: return "E";
+                case 2: return "S";
+                default: return "W";
+            }
+        }
+
+        /// <summary>Teğet yönü ve ölçülerden eksen hizalı kutu boyutu üretir.</summary>
+        static Vector3 Size(Vector3 tanDir, float along, float height, float depth)
+        {
+            return new Vector3(Mathf.Abs(tanDir.x) * along + Mathf.Abs(tanDir.z) * depth, height, Mathf.Abs(tanDir.z) * along + Mathf.Abs(tanDir.x) * depth);
+        }
+
+        /// <summary>Bir yönün duvarını kapı boşluğuyla kurar: iki yan duvar + üst lento, kapı kanadı, çerçeve, parıltı, rün işareti.</summary>
+        void BuildDoorWall(GreyboxPalette p, int s, float hs)
+        {
+            float t = WallThickness;
+            Vector3 outDir = new Vector3(FloorMap.DX[s], 0f, FloorMap.DY[s]);
+            Vector3 tanDir = new Vector3(FloorMap.DY[s], 0f, FloorMap.DX[s]);
+            Vector3 center = outDir * (hs + t * 0.5f);
+            string name = SideName(s);
+            string tag = s == (int)DoorSide.South ? "" : "_" + SideLetter(s);
+            float sideW = hs + t - GateHalfWidth;
+            float sideC = GateHalfWidth + sideW * 0.5f;
+            // Duvar: iki yan parça + kapı üstü lento
+            MakeBox("Wall_" + name + "_L", center - tanDir * sideC + Vector3.up * (WallHeight * 0.5f), Size(tanDir, sideW, WallHeight, t), p.wall, ArenaSurfaceKind.Wall, 1f, true, p.groundPhys);
+            MakeBox("Wall_" + name + "_R", center + tanDir * sideC + Vector3.up * (WallHeight * 0.5f), Size(tanDir, sideW, WallHeight, t), p.wall, ArenaSurfaceKind.Wall, 1f, true, p.groundPhys);
+            MakeBox("Wall_" + name + "_Top", center + Vector3.up * ((GateHeight + WallHeight) * 0.5f), Size(tanDir, GateHalfWidth * 2f, WallHeight - GateHeight, t), p.wall, ArenaSurfaceKind.Wall, 1f, true, p.groundPhys);
+            // Kapı kanadı (oda temizlenince aşağı kayar)
+            var gateGo = MakeBox("Gate" + tag, center + Vector3.up * (GateHeight * 0.5f), Size(tanDir, GateHalfWidth * 2f - 0.04f, GateHeight, 0.5f), p.pillar, ArenaSurfaceKind.Wall, 1f, true, p.groundPhys);
+            var gate = gateGo.AddComponent<GateController>();
+            gate.Init(gateGo.transform.position, GateHeight + 0.2f);
+            Gates[s] = gate;
+            // Bronz çerçeve (oda tarafına 0.34 m taşar)
+            Vector3 frameC = center - outDir * 0.34f;
+            MakeBox("GateFrame_" + name + "_L", frameC - tanDir * (GateHalfWidth + 0.16f) + Vector3.up * (GateHeight * 0.5f), Size(tanDir, 0.32f, GateHeight + 0.34f, 0.34f), p.trim, ArenaSurfaceKind.Wall, 1f, false);
+            MakeBox("GateFrame_" + name + "_R", frameC + tanDir * (GateHalfWidth + 0.16f) + Vector3.up * (GateHeight * 0.5f), Size(tanDir, 0.32f, GateHeight + 0.34f, 0.34f), p.trim, ArenaSurfaceKind.Wall, 1f, false);
+            MakeBox("GateFrame_" + name + "_Top", frameC + Vector3.up * (GateHeight + 0.17f), Size(tanDir, GateHalfWidth * 2f + 0.64f, 0.34f, 0.34f), p.trim, ArenaSurfaceKind.Wall, 1f, false);
+            // Portal parıltısı (kapı açılınca yanar)
+            var glow = MakeBox("PortalGlow" + tag, center - outDir * 0.48f + Vector3.up * (GateHeight * 0.5f), Size(tanDir, GateHalfWidth * 2f - 0.3f, GateHeight - 0.3f, 0.06f), p.fx, ArenaSurfaceKind.Wall, 1f, false);
+            glow.SetActive(false);
+            DoorGlows[s] = glow;
+            // Hedef oda rün işareti (kapının üstünde, odaya bakar; dört yön için ayrı dönüş)
+            var sign = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            sign.name = "DoorSign_" + name;
+            sign.transform.SetParent(Root, false);
+            sign.transform.position = center - outDir * 0.62f + Vector3.up * (GateHeight + 1.05f);
+            sign.transform.rotation = Quaternion.Euler(0f, s * 90f, 0f);
+            sign.transform.localScale = new Vector3(0.95f, 0.95f, 1f);
+            var sc = sign.GetComponent<Collider>();
+            if (sc != null) Destroy(sc);
+            var smr = sign.GetComponent<MeshRenderer>();
+            if (smr != null)
+            {
+                smr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                smr.receiveShadows = false;
+            }
+            doorSignRenderers[s] = smr;
+            DoorSigns[s] = sign;
+            sign.SetActive(false);
+        }
+
+        static readonly Dictionary<RoomKind, Material> doorSignCache = new Dictionary<RoomKind, Material>();
+
+        /// <summary>Kapı üstündeki rün işareti için ikon kimliği (yazı yok, ikon + renk).</summary>
+        public static string DoorIconId(RoomKind kind)
+        {
+            switch (kind)
+            {
+                case RoomKind.Altar: return "essence_light";
+                case RoomKind.Deal: return "essence_blood";
+                case RoomKind.Forge: return "essence_fire";
+                case RoomKind.Secret: return "essence_void";
+                case RoomKind.Boss: return "form_heavyOrb";
+                case RoomKind.Start: return "essence_time";
+                default: return "form_thinSpear";
+            }
+        }
+
+        static Material DoorSignMaterial(RoomKind kind)
+        {
+            if (doorSignCache.TryGetValue(kind, out var m) && m != null) return m;
+            var sp = Hexwrath.Rendering.GameArt.Icon(DoorIconId(kind));
+            m = Pedestal.IconMaterial(sp != null ? sp.texture : null, PedestalField.KindColor(kind));
+            doorSignCache[kind] = m;
+            return m;
+        }
+
+        /// <summary>Odanın harita bağlantılarına göre dört kapıyı ayarlar: bağlı kapılar kapalı + hedef ikonu görünür.</summary>
+        public void ConfigureDoors(FloorMap map, MapRoom room)
+        {
+            for (int s = 0; s < 4; s++)
+            {
+                var nb = map != null && room != null ? map.Neighbor(room, (DoorSide)s) : null;
+                doorLinked[s] = nb != null;
+                if (Gates[s] != null) Gates[s].ResetClosed();
+                if (DoorGlows[s] != null && DoorGlows[s].activeSelf) DoorGlows[s].SetActive(false);
+                var sign = DoorSigns[s];
+                if (sign == null) continue;
+                bool show = nb != null;
+                if (show)
+                {
+                    var mat = DoorSignMaterial(nb.kind);
+                    if (mat != null && doorSignRenderers[s] != null) doorSignRenderers[s].sharedMaterial = mat;
+                }
+                if (sign.activeSelf != show) sign.SetActive(show);
+            }
+        }
+
+        public bool IsDoorLinked(int side) => side >= 0 && side < 4 && doorLinked[side];
+        public bool IsDoorOpen(int side) => side >= 0 && side < 4 && Gates[side] != null && Gates[side].IsOpen;
+
+        /// <summary>Bağlantılı bütün kapıları açar (oda temizlendi).</summary>
+        public void OpenLinkedDoors()
+        {
+            for (int s = 0; s < 4; s++)
+            {
+                if (!doorLinked[s] || Gates[s] == null) continue;
+                Gates[s].Open();
+                if (DoorGlows[s] != null && !DoorGlows[s].activeSelf) DoorGlows[s].SetActive(true);
+            }
+        }
+
+        public void ResetAllDoors()
+        {
+            for (int s = 0; s < 4; s++)
+            {
+                if (Gates[s] != null) Gates[s].ResetClosed();
+                if (DoorGlows[s] != null && DoorGlows[s].activeSelf) DoorGlows[s].SetActive(false);
+            }
+        }
+
+        /// <summary>Oyuncu açık bir kapının eşiğinde mi? Kapı yönünü döndürür, değilse -1.</summary>
+        public int DoorZoneAt(Vector3 pos)
+        {
+            for (int s = 0; s < 4; s++)
+            {
+                float along = pos.x * FloorMap.DX[s] + pos.z * FloorMap.DY[s];
+                float lateral = pos.x * FloorMap.DY[s] + pos.z * FloorMap.DX[s];
+                if (along > HalfSize - 0.8f && Mathf.Abs(lateral) < PortalHalfWidth) return s;
+            }
+            return -1;
+        }
+
         public void SetAltarVisible(bool visible)
         {
             if (AltarRoot != null && AltarRoot.gameObject.activeSelf != visible) AltarRoot.gameObject.SetActive(visible);
         }
 
+        /// <summary>Güney kapısı portal parıltısı (eski akış uyumu): yalnız kapı bağlıysa yanar.</summary>
         public void SetPortalActive(bool active)
         {
-            if (PortalGlow != null && PortalGlow.activeSelf != active) PortalGlow.SetActive(active);
+            bool on = active && doorLinked[(int)DoorSide.South];
+            if (PortalGlow != null && PortalGlow.activeSelf != on) PortalGlow.SetActive(on);
         }
 
         /// <summary>Portal bölgesi: kapı eşiğinin hemen önü (|x| &lt; 1.6, z &lt; −14.5).</summary>

@@ -134,13 +134,15 @@ namespace Hexwrath.Tests
         }
 
         [Test]
-        public void RoomCount_IsFourPerFloor_FiveInLoops()
+        public void RoomCount_IsSevenOnFloorOne_AndGrowsWithFloorAndLoop()
         {
-            Assert.AreEqual(4, RunSaveSystem.RoomCountForLoop(0));
-            Assert.AreEqual(5, RunSaveSystem.RoomCountForLoop(1));
-            Assert.AreEqual(5, RunSaveSystem.RoomCountForLoop(3));
+            Assert.AreEqual(7, RunSaveSystem.RoomCountForLoop(0), "kat 1: 7 oda");
+            Assert.AreEqual(10, RunSaveSystem.RoomCountForLoop(1), "döngü 1 kat 1: [2,3,2] + 1 özel + 2 = 10");
+            Assert.AreEqual(14, RunSaveSystem.RoomCountForLoop(3), "döngü 3 kat 1: [3,4,4] + 1 + 2 = 14");
+            Assert.AreEqual(9, RunSaveSystem.RoomCountForFloor(3, 0), "kat 3: 9 oda");
+            Assert.AreEqual(15, RunSaveSystem.RoomCountForFloor(9, 0), "kat 9: 15 oda");
+            Assert.AreEqual(7, RunSaveSystem.RoomCountForFloor(1, 0));
         }
-
         [Test]
         public void BossKind_CyclesEverySixFloors()
         {

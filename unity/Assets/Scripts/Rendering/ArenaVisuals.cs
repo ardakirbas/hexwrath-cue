@@ -179,7 +179,7 @@ namespace Hexwrath.Rendering
                 else if (n.StartsWith("PillarCap")) { kind = Kind.Trim; baseMat = palette.trim; tiling = new Vector2(1.6f, 0.5f); }
                 else if (n.StartsWith("Pillar_")) { kind = Kind.Pillar; baseMat = palette.pillar; tiling = new Vector2(sc.x / 2.0f, sc.y / 3.2f); }
                 else if (n.StartsWith("GateFrame")) { kind = Kind.Trim; baseMat = palette.trim; tiling = new Vector2(1.4f, Mathf.Max(1f, sc.y) / 1.6f); }
-                else if (n == "Gate") { kind = Kind.Gate; baseMat = palette.pillar; tiling = new Vector2(sc.x / 2.2f, sc.y / 2.2f); }
+                else if (n == "Gate" || n.StartsWith("Gate_")) { kind = Kind.Gate; baseMat = palette.pillar; tiling = new Vector2(sc.x / 2.2f, sc.y / 2.2f); }
                 else continue;
 
                 if (baseMat == null) continue;
