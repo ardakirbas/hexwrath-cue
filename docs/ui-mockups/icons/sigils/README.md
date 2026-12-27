@@ -8,8 +8,8 @@ Hepsi `docs/ui-mockups/palette.json` renkleriyle, 256×256 şeffaf PNG (RGBA, k�
 | Dosya | Ne | Renk |
 |---|---|---|
 | `<essenceId>.png` × 12 | Öz mühür diski: koyu bazalt disk, üzerine oyulmuş 12 çentikli rün halkası, paslı bronz çerçeve + 4 perçin, ortada o özün silüeti (`essence_<id>.png` ile aynı çizim) öz renginde halo + kor parıltısıyla | Öz rengi ikonun içine gömülü (`palette.essences[id]`) |
-| `seal_<sealId>.png` × 6 | Yalnız altın-bronz ince halka + mühüre özgü işaret; içi boş, öz mührünün **üzerine** bindirilir | Altın `#ffd97d` → kor `#ffb36e`, bronz gölge `#a47c53` |
-| `_contact-sheet.png` | Koyu zeminde 12 öz mührü, her birinin 80 px hali ve 6 halkanın örnek mühürler üzerindeki hali | Önizleme |
+| `seal_<sealId>.png` × 8 | Yalnız altın-bronz ince halka + mühüre özgü işaret; içi boş, öz mührünün **üzerine** bindirilir | Altın `#ffd97d` → kor `#ffb36e`, bronz gölge `#a47c53` |
+| `_contact-sheet.png` | Koyu zeminde 12 öz mührü, her birinin 80 px hali ve halkaların örnek mühürler üzerindeki hali | Önizleme |
 
 Öz sırası (00:00'dan saat yönü): `light, fire, stone, lightning, wind, water, blood, acid, bone, void, frost, time`.
 
@@ -23,6 +23,8 @@ Mühür halkaları ve işaretleri:
 | `seal_echoDelay.png` | Üstte dur işareti; sol altta halka içinde 3 sönümlenen yankı yayı |
 | `seal_split.png` | Üstte çatala ayrılan iki çatal diş (V), altta küçük çatal çentik |
 | `seal_linkChain.png` | Halkada 3 zincir halkası düğümü, aralarında noktalı zincir gövdesi |
+| `seal_shockRing.png` | Halkanın alt yarısında iç içe 3 eş merkezli yay (dışa yayılan şok), tepede çarpma elması |
+| `seal_twinWay.png` | Tepede iki yana çatallanan iki ok (Y çatalı), altta iki yan yana nokta (iki kopya) |
 
 ## Unity'de kullanım
 

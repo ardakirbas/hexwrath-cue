@@ -459,15 +459,15 @@ flowchart LR
 Tek renk silüet, `icons.tint` #f4ecdf (Unity'de `Image.color` ile durum rengine boyanır). Ölçü: harita düğümü 40×40 px
 (844×390'da 32 px), kapı plakası 24 px, seçili oda başlıkta 48 px. Aynı çizim hem mini haritada hem kapı plakasında kullanılır.
 
-| Oda türü | Öneri ikon | Ne gösterir | Öneri dosya adı |
+| Oda türü | İkon çizimi | Ne gösterir | Dosya (`icons/` altında) |
 |---|---|---|---|
-| Savaş | Çapraz iki kılıç | Standart savaş odası | `room_combat.png` |
-| Sunak | Alev çanağı / sunak taşı | Öz, Form, Mühür seçimi (armağan) | `room_altar.png` |
-| Bedel | Damlayan kalp / kan damlası | Lanetli anlaşma | `room_deal.png` |
-| Ocak | Örs + çekiç | Kor ile yükseltme | `room_forge.png` |
-| Gizli | Göz içinde anahtar | Nadir eser | `room_secret.png` |
-| Muhafız | Taçlı kurukafa | Boss | `room_boss.png` |
-| Başlangıç | İçi boş daire içinde yarım ay (giriş kapısı) | Katın başladığı oda | `room_start.png` |
+| Savaş | Çapraz iki kılıç | Standart savaş odası | `map/map_combat.png` |
+| Sunak | Alev çanağı / sunak taşı | Öz, Form, Mühür seçimi (armağan) | `map/map_altar.png` |
+| Bedel | Damlayan kalp / kan damlası | Lanetli anlaşma | `map/map_deal.png` |
+| Ocak | Örs + çekiç | Kor ile yükseltme | `map/map_forge.png` |
+| Gizli | Anahtar | Nadir eser | `map/map_secret.png` |
+| Muhafız | Taçlı kurukafa | Boss | `map/map_boss.png` |
+| Başlangıç | Kemerli kapı + yukarı ok | Katın başladığı oda | `map/map_start.png` |
 
 Durum renkleri (`palette.json`):
 
@@ -480,6 +480,7 @@ Durum renkleri (`palette.json`):
 | Özel oda vurgusu | öz rengi (Sunak `light`, Bedel `blood`, Ocak `ember`, Gizli `void`) | İkonun yanında küçük ◆ |
 | Boss | `bossHigh` #ff7a33 | Düğümün çevresinde çift halka |
 
+İşaret dosyaları (`icons/map/`, 64×64): `mark_boss.png` (boss düğümü çevresinde çift halka + elmas), `mark_lock.png` (kilitli düğümün ortasında asma kilit), `mark_elite.png` (elit düşmanın baş üstünde altın taç).
 Mini harita yerleşimi: ekranın sol üst köşesi (HUD can barının altı, 844×390'da 150×110 px panel, `panel` #141018 %80 opak);
 katmanlar yatay, düğümler arası 22 px, bağlantı çizgileri `line` (bronz %28). Harita dokunmayla açılıp kapanır (tek dokunuş:
 aç/kapa, seçili düğüm büyür).
