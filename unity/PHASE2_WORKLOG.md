@@ -103,3 +103,10 @@ Amaç: web prototipinin çok ötesine geçmek — görsel dil, his, ses imzalar�
 - **`Audio/SfxSynth.cs`**: WeaponSwing, WeaponHeavy, WeaponThrow, EssenceCharge, EssenceFull, ChargedCast (sentez + kayıtlı WAV eşlemesi).
 - **Testler**: `EditMode/DrawWeaponTests.cs` (5 yeni → 30/30), `PlayMode/Phase1CoreTests.cs` (SetUp eski yükleme için `ApplyLegacyLoadout`, Sunak/Ocak beklentileri güncel, 6 yeni silah/çekiliş testi → 41/41).
 - **Hata düzeltmeleri**: `TryThrowWeapon` içinde `BuildFlyObject → CancelWeaponFlight` bayrağı sıfırlıyordu; bayrak artık kurulumdan sonra açılıyor.
+
+## 27 Ara 23:57 — Büyü Çemberi silah modu + dokunmatik ağır vuruş (commit 2)
+- CraftWheelUi: sağ elde silah varken sol el düzenlenir; SAĞ EL kartı (ad, HASAR · AŞILAMA · katman özeti, BIRAK / DEĞİŞTİR); kilitli öz/form/mühür çipleri "KİLİTLİ" ve seçilemez; "YOK" mührü ayrı çip; durum satırı, özet ve önizleme silah farkındalığı. FORM/MÜHÜR etiketleri daraltıldı, çipler 100 px'ten başlıyor (çakışma giderildi).
+- TouchControls: sağ el silah ikonu (weapon_korPala), Öz Yükü 3 altın nokta + halka, basılı tut (≥0.30 sn) ağır vuruş, F/G/V kısayolları, imza hash'ine silah bitleri.
+- HudController: fırlatılabilir silah varken AL düğmesi "FIRLAT" olur, ipucu satırı.
+- AutoShot "weapon" modu: 6 ekran görüntüsü (Docs/overnight 22–27).
+- PlayMode 41/41, EditMode 30/30.

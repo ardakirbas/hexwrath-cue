@@ -252,10 +252,10 @@ namespace Hexwrath.UI
             float cpH = colH - 96f; // 712
             var t = Panel(root, "ControlPanel", x, cpY, RightW, cpH, A(PanelCol, 0.96f), A(Bronze, 0.42f));
 
-            TLText(t, "FormLabel", 14f, 12f, 76f, 26f, "FORM · 10", 14, BronzeLight, true);
-            formRoot = UiFactory.Rect("Forms", t, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(90f, -8f), new Vector2(858f, 100f));
-            TLText(t, "SealLabel", 14f, 120f, 76f, 26f, "MÜHÜR · 6", 14, BronzeLight, true);
-            sealRoot = UiFactory.Rect("Seals", t, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(90f, -112f), new Vector2(858f, 50f));
+            TLText(t, "FormLabel", 12f, 12f, 82f, 26f, "FORM · 10", 13, BronzeLight, true);
+            formRoot = UiFactory.Rect("Forms", t, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(100f, -8f), new Vector2(848f, 100f));
+            TLText(t, "SealLabel", 12f, 120f, 82f, 26f, "MÜHÜR · 6", 13, BronzeLight, true);
+            sealRoot = UiFactory.Rect("Seals", t, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(100f, -112f), new Vector2(848f, 50f));
 
             summaryRoot = Panel(t, "Summary", 14f, 168f, 934f, 88f, A(Panel2, 0.85f), A(Bronze, 0.36f));
             previewRoot = Panel(t, "Preview", 14f, 266f, 934f, 336f, A(Hex("#100c12"), 0.9f), A(Bronze, 0.3f));
@@ -270,6 +270,8 @@ namespace Hexwrath.UI
         {
             if (root == null) return;
             statusOverride = "";
+            // Sağ elde silah varken çark yalnız sol eli düzenler (sağ el kartı silah kartıdır).
+            if (combat != null && combat.WeaponEquipped) EditingHand = HandSide.Left;
             root.gameObject.SetActive(true);
             if (controls != null) controls.SetMove(0f, 0f);
             Refresh();
@@ -289,6 +291,12 @@ namespace Hexwrath.UI
 
         public void SelectHand(HandSide hand)
         {
+            if (hand == HandSide.Right && combat != null && combat.WeaponEquipped)
+            {
+                statusOverride = "SAĞ ELDE SİLAH — bırakmak için silah kartındaki BIRAK'a dokun.";
+                Refresh();
+                return;
+            }
             EditingHand = hand;
             statusOverride = "";
             Refresh();
@@ -320,6 +328,12 @@ namespace Hexwrath.UI
         public void SelectForm(SpellFormType form)
         {
             if (combat == null) return;
+            if (!RunMods.IsFormUnlocked(form))
+            {
+                statusOverride = "KİLİTLİ: " + SpellData.GetForm(form).nameTr + " formu kilitli — bir Sunak odasında aç.";
+                Refresh();
+                return;
+            }
             CraftedSpell next = combat.GetSpell(EditingHand);
             next.form = form;
             if (!combat.TryEquipSpell(EditingHand, next, out string reason)) statusOverride = "X " + reason;
@@ -331,6 +345,12 @@ namespace Hexwrath.UI
         public void SelectSeal(SpellSealType seal)
         {
             if (combat == null) return;
+            if (SpellData.IsRealSeal(seal) && !RunMods.IsSealUnlocked(seal))
+            {
+                statusOverride = "KİLİTLİ: " + SpellData.GetSeal(seal).nameTr + " mührü kilitli — bir Sunak odasında aç.";
+                Refresh();
+                return;
+            }
             CraftedSpell next = combat.GetSpell(EditingHand);
             next.seal = seal;
             if (!combat.TryEquipSpell(EditingHand, next, out string reason)) statusOverride = "X " + reason;
@@ -374,6 +394,11 @@ namespace Hexwrath.UI
                 statusText.text = "! DAİRE KIRIK — her öz her özle eşleşir · çapraz eller +%25 hasar";
                 statusText.color = OrangeSoft;
             }
+            else if (combat.WeaponEquipped)
+            {
+                statusText.text = "SİLAH: " + combat.WeaponDef.nameTr + " · sol el özü serbest (sağ elde silah varken uyum kuralı yok)";
+                statusText.color = Compatible;
+            }
             else
             {
                 var ex = SpellData.GetExceptionPair(left.essence, right.essence);
@@ -394,7 +419,50 @@ namespace Hexwrath.UI
         {
             ClearChildren(handRoot);
             MakeHandCard(handRoot, 0f, "SOL EL", left, EditingHand == HandSide.Left, HandSide.Left);
-            MakeHandCard(handRoot, 487f, "SAĞ EL", right, EditingHand == HandSide.Right, HandSide.Right);
+            if (combat.WeaponEquipped) MakeWeaponCard(handRoot, 487f);
+            else MakeHandCard(handRoot, 487f, "SAĞ EL", right, EditingHand == HandSide.Right, HandSide.Right);
+        }
+
+        /// <summary>Sağ el silah kartı: ad, hasar/aşılama/katman özeti, BIRAK ve (rafta birden çok silah varsa) DEĞİŞTİR.</summary>
+        void MakeWeaponCard(Transform parent, float x)
+        {
+            WeaponDef def = combat.WeaponDef;
+            var card = TLImg(parent, "Hand_Weapon", x, 0f, 475f, 86f, A(Bronze, 0.55f), ChipSprite, false);
+            var inner = StretchFill(card.transform, A(Panel2, 0.92f), ChipSprite, 2f);
+            var it = inner.transform;
+            TLText(it, "HandLabel", 16f, 8f, 300f, 18f, "SAĞ EL · SİLAH", 14, BronzeLight, true);
+            TLText(it, "Name", 16f, 24f, 330f, 30f, def.nameTr, 22, Ink, true);
+            TLText(it, "Sub", 16f, 52f, 340f, 20f, "HASAR " + Mathf.RoundToInt(combat.WeaponHitDamage(false)) + " · AŞILAMA " + combat.WeaponInfusion + "/3 · " + WeaponData.LayerSummary(RunMods.WeaponLayers), 12, Muted);
+
+            // BIRAK: silah rafta kalır, sağ el yedek büyüye döner
+            var leave = TLImg(it, "UnequipButton", 366f, 24f, 96f, 38f, A(Orange, 0.75f), ChipSprite, true);
+            var lt = leave.gameObject.AddComponent<TapButtonWidget>();
+            lt.onClick = () =>
+            {
+                combat.UnequipWeapon();
+                statusOverride = "Silah bırakıldı — sağ el yedek büyüye döndü.";
+                if (controls != null) controls.RefreshAllLabels();
+                Refresh();
+            };
+            var li = StretchFill(leave.transform, A(Hex("#241a1d"), 0.98f), ChipSprite, 2f);
+            TLText(li.transform, "Label", 0f, 0f, 92f, 34f, "BIRAK", 15, OrangeSoft, true, TextAnchor.MiddleCenter);
+
+            if (combat.Rack.Count > 1)
+            {
+                var swap = TLImg(it, "SwapButton", 366f, 4f, 96f, 22f, A(Bronze, 0.6f), ChipSprite, true);
+                var st = swap.gameObject.AddComponent<TapButtonWidget>();
+                st.onClick = () =>
+                {
+                    int idx = combat.Rack.IndexOf(combat.Weapon);
+                    WeaponId next = combat.Rack[(idx + 1) % combat.Rack.Count];
+                    combat.EquipWeapon(next, false);
+                    statusOverride = "";
+                    if (controls != null) controls.RefreshAllLabels();
+                    Refresh();
+                };
+                var si = StretchFill(swap.transform, A(Panel2, 0.98f), ChipSprite, 1.5f);
+                TLText(si.transform, "Label", 0f, 0f, 92f, 19f, "DEĞİŞTİR", 11, Ink, true, TextAnchor.MiddleCenter);
+            }
         }
 
         void MakeHandCard(Transform parent, float x, string label, CraftedSpell s, bool active, HandSide hand)
@@ -411,7 +479,8 @@ namespace Hexwrath.UI
 
         static string DescribeSpell(CraftedSpell s)
         {
-            string txt = SpellData.GetEssence(s.essence).nameTr + " · " + SpellData.GetForm(s.form).shortTr + " · " + SpellData.GetSeal(s.seal).shortTr;
+            string sealTxt = SpellData.IsRealSeal(s.seal) ? SpellData.GetSeal(s.seal).shortTr : "mühürsüz";
+            string txt = SpellData.GetEssence(s.essence).nameTr + " · " + SpellData.GetForm(s.form).shortTr + " · " + sealTxt;
             if (SpellSignatures.IsApocalypse(s)) txt += "  » " + SpellSignatures.ApocalypseName;
             else if (SpellSignatures.IsSilentSpear(s)) txt += "  » " + SpellSignatures.SilentSpearName;
             return txt;
@@ -448,7 +517,8 @@ namespace Hexwrath.UI
                 bool unlocked = RunMods.IsUnlocked(e);
                 bool isActive = e == active.essence;
                 bool isExc = unlocked && !isActive && EssenceWheel.GetExceptionReaction(e, other.essence) != ExceptionReactionType.None;
-                bool allowed = unlocked && EssenceWheel.CanPair(e, other.essence, RunMods.WheelBroken);
+                // Sağ elde silah varken sol el serbesttir (uyum kuralı yok); mühürsüz çekilişte iki öz de seçilebilir.
+                bool allowed = unlocked && (combat.WeaponEquipped || EssenceWheel.CanPair(e, other.essence, RunMods.WheelBroken));
 
                 Color ringColor; float ringSize;
                 if (isActive) { ringColor = Gold; ringSize = NodeSize + 18f; }
@@ -498,41 +568,45 @@ namespace Hexwrath.UI
             for (int i = 0; i < SpellData.Forms.Length; i++)
             {
                 SpellFormDef f = SpellData.Forms[i];
+                bool unlocked = RunMods.IsFormUnlocked(f.type);
                 int col = i % 5, row = i / 5;
-                MakeChip(formRoot, "Form_" + f.id, col * 170f, row * 50f, 164f, 44f, f.type == active.form,
-                    GameArt.Icon(GameArt.FormIconId(f.type)), f.nameTr, 16, () => SelectForm(f.type));
+                MakeChip(formRoot, "Form_" + f.id, col * 168f, row * 50f, 162f, 44f, f.type == active.form,
+                    GameArt.Icon(GameArt.FormIconId(f.type)), unlocked ? f.nameTr : "KİLİTLİ", 16, () => SelectForm(f.type), !unlocked);
             }
         }
 
         void RefreshSeals(CraftedSpell active)
         {
             ClearChildren(sealRoot);
+            // "YOK" (mühürsüz) + 6 gerçek mühür; kilitli mühürler "KİLİTLİ" görünür ve seçilemez.
+            MakeChip(sealRoot, "Seal_None", 0f, 0f, 116f, 42f, active.seal == SpellSealType.None, null, "YOK", 14, () => SelectSeal(SpellSealType.None));
             for (int i = 0; i < SpellData.Seals.Length; i++)
             {
                 SpellSealDef s = SpellData.Seals[i];
-                MakeChip(sealRoot, "Seal_" + s.id, i * 142f, 0f, 136f, 42f, s.type == active.seal,
-                    GameArt.Icon(GameArt.SealIconId(s.type)), s.nameTr, 15, () => SelectSeal(s.type));
+                bool unlocked = RunMods.IsSealUnlocked(s.type);
+                MakeChip(sealRoot, "Seal_" + s.id, (i + 1) * 120f, 0f, 116f, 42f, s.type == active.seal,
+                    GameArt.Icon(GameArt.SealIconId(s.type)), unlocked ? s.nameTr : "KİLİTLİ", 14, () => SelectSeal(s.type), !unlocked);
             }
         }
 
-        void MakeChip(Transform parent, string name, float x, float y, float w, float h, bool selected, Sprite icon, string label, int fontSize, System.Action onClick)
+        void MakeChip(Transform parent, string name, float x, float y, float w, float h, bool selected, Sprite icon, string label, int fontSize, System.Action onClick, bool locked = false)
         {
-            Color border = selected ? Gold : A(Bronze, 0.42f);
+            Color border = locked ? A(LockedCol, 0.7f) : selected ? Gold : A(Bronze, 0.42f);
             var outer = TLImg(parent, name, x, y, w, h, border, ChipSprite, true);
             var tap = outer.gameObject.AddComponent<TapButtonWidget>();
             tap.onClick = onClick;
-            var inner = StretchFill(outer.transform, selected ? A(ChipSelBg, 0.98f) : A(Panel2, 0.95f), ChipSprite, 2f);
+            var inner = StretchFill(outer.transform, selected ? A(ChipSelBg, 0.98f) : locked ? A(Hex("#0e0c12"), 0.95f) : A(Panel2, 0.95f), ChipSprite, 2f);
             var it = inner.transform;
             float ih = h - 4f;
             float tx = 9f;
             if (icon != null)
             {
                 float isz = Mathf.Min(24f, ih - 14f);
-                var ic = Img("Icon", it, new Vector2(0f, 1f), new Vector2(0.5f, 0.5f), new Vector2(tx + isz * 0.5f, -ih * 0.5f), new Vector2(isz, isz), selected ? Gold : A(BronzeLight, 0.95f), icon, false);
+                var ic = Img("Icon", it, new Vector2(0f, 1f), new Vector2(0.5f, 0.5f), new Vector2(tx + isz * 0.5f, -ih * 0.5f), new Vector2(isz, isz), selected ? Gold : locked ? A(LockedCol, 0.8f) : A(BronzeLight, 0.95f), icon, false);
                 ic.preserveAspect = true;
                 tx += isz + 6f;
             }
-            var t = TLText(it, "Label", tx, 0f, w - 4f - tx - 6f, ih, label, fontSize, selected ? Gold : Ink, selected, TextAnchor.MiddleLeft);
+            var t = TLText(it, "Label", tx, 0f, w - 4f - tx - 6f, ih, label, fontSize, selected ? Gold : locked ? A(LockedCol, 0.95f) : Ink, selected, TextAnchor.MiddleLeft);
             Fit(t, fontSize);
         }
 
@@ -542,12 +616,14 @@ namespace Hexwrath.UI
             EssenceDef ess = SpellData.GetEssence(active.essence);
             SpellFormDef form = SpellData.GetForm(active.form);
             SpellSealDef seal = SpellData.GetSeal(active.seal);
-            TLText(summaryRoot, "Formula", 16f, 10f, 740f, 30f, "[ÖZ] " + ess.nameTr + "  +  [FORM] " + form.nameTr + "  +  [MÜHÜR] " + seal.nameTr, 20, Ink, true);
+            string sealName = SpellData.IsRealSeal(active.seal) ? seal.nameTr : "—";
+            TLText(summaryRoot, "Formula", 16f, 10f, 740f, 30f, "[ÖZ] " + ess.nameTr + "  +  [FORM] " + form.nameTr + "  +  [MÜHÜR] " + sealName, 20, Ink, true);
             float cd = form.cooldown * SpellData.FormBoonCooldownMult(combat.FormBoons[(int)active.form]) * RunMods.CooldownMult;
             float dmg = form.baseDamage * SpellData.FormBoonPower(combat.FormBoons[(int)active.form]) * RunMods.DamageMult;
             TLText(summaryRoot, "Stats", 16f, 46f, 740f, 26f,
                 "BEKLEME " + cd.ToString("0.00", CultureInfo.InvariantCulture) + " sn    HASAR " + Mathf.RoundToInt(dmg) + "    SAVURMA " + form.baseForce.ToString("0.0", CultureInfo.InvariantCulture)
-                + "    USTALIK F" + combat.FormBoons[(int)active.form] + "/M" + combat.SealBoons[(int)active.seal], 15, Muted, false);
+                + "    USTALIK F" + combat.FormBoons[(int)active.form] + "/M" + combat.SealBoons[(int)active.seal]
+                + (SpellData.IsRealSeal(active.seal) ? "" : "    MÜHÜR YOK"), 15, Muted, false);
 
             // KAPAT
             var close = TLImg(summaryRoot, "CloseButton", 788f, 10f, 130f, 40f, A(Bronze, 0.7f), ChipSprite, true);
@@ -560,6 +636,7 @@ namespace Hexwrath.UI
             bool exc = !RunMods.WheelBroken && SpellData.GetExceptionPair(left.essence, right.essence) != null;
             string pillText; Color pillCol;
             if (RunMods.WheelBroken) { pillText = "DAİRE KIRIK"; pillCol = OrangeSoft; }
+            else if (combat.WeaponEquipped) { pillText = "SİLAH ELDE · SOL SERBEST"; pillCol = BronzeLight; }
             else if (exc) { pillText = "İSTİSNA REAKSİYONU"; pillCol = Orange; }
             else { pillText = "UYUMLU ÇİFT"; pillCol = Compatible; }
             var pill = TLImg(summaryRoot, "StatePill", 750f, 56f, 168f, 26f, A(PanelCol, 0.9f), ChipSprite, false);
@@ -585,7 +662,7 @@ namespace Hexwrath.UI
                 ic.preserveAspect = true;
             }
 
-            TLText(previewRoot, "Hand", 184f, 22f, 600f, 20f, (EditingHand == HandSide.Left ? "AKTİF EL · SOL EL" : "AKTİF EL · SAĞ EL"), 13, BronzeLight, true);
+            TLText(previewRoot, "Hand", 184f, 22f, 600f, 20f, (EditingHand == HandSide.Left ? "AKTİF EL · SOL EL" : "AKTİF EL · SAĞ EL") + (combat.WeaponEquipped ? " · SAĞ ELDE SİLAH" : ""), 13, BronzeLight, true);
             TLText(previewRoot, "Title", 184f, 40f, 730f, 40f, ess.nameTr + " · " + form.nameTr, 30, Ink, true);
             TLText(previewRoot, "Desc", 184f, 82f, 730f, 24f, DescribePreview(active, ess, form, seal), 16, Muted);
 
@@ -604,16 +681,18 @@ namespace Hexwrath.UI
 
         static string DescribePreview(CraftedSpell active, EssenceDef ess, SpellFormDef form, SpellSealDef seal)
         {
-            if (SpellSignatures.IsApocalypse(active)) return "İmza: Ateş + Ağır Gülle · seçili mühür: " + seal.nameTr + ".";
-            if (SpellSignatures.IsSilentSpear(active)) return "İmza: Buz + İnce Mızrak · seçili mühür: " + seal.nameTr + ".";
+            if (SpellSignatures.IsApocalypse(active)) return "İmza: Ateş + Ağır Gülle · seçili mühür: " + SealLabel(seal) + ".";
+            if (SpellSignatures.IsSilentSpear(active)) return "İmza: Buz + İnce Mızrak · seçili mühür: " + SealLabel(seal) + ".";
             EssenceDef partner = SpellData.GetExceptionPartner(active.essence);
             if (partner != null)
             {
                 var ex = SpellData.GetExceptionPair(active.essence, partner.type);
-                if (ex != null) return "İstisna eşi: " + partner.nameTr + " – " + ess.nameTr + " · " + ex.nameTr + ". Seçili mühür: " + seal.nameTr + ".";
+                if (ex != null) return "İstisna eşi: " + partner.nameTr + " – " + ess.nameTr + " · " + ex.nameTr + ". Seçili mühür: " + SealLabel(seal) + ".";
             }
-            return "Komşu özlerle uyumlu · seçili mühür: " + seal.nameTr + ".";
+            return "Komşu özlerle uyumlu · seçili mühür: " + SealLabel(seal) + ".";
         }
+
+        static string SealLabel(SpellSealDef s) => SpellData.IsRealSeal(s.type) ? s.nameTr : "mühür yok";
 
         void MakeStatBar(float y, string label, float ratio, string value)
         {

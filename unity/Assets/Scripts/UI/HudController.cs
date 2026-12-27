@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Hexwrath.Core;
 using Hexwrath.Gameplay;
 using Hexwrath.Magic;
 using UnityEngine;
@@ -644,12 +645,14 @@ namespace Hexwrath.UI
             bool near = holding || combat.TryFindGrabbable(out _);
             var ped = rooms != null ? rooms.FocusPedestal : null;
             bool nearPed = ped != null;
-            bool showGrab = near || nearPed;
+            // Fırlatma katmanı açıkken elde taş yoksa ve kaide yoksa: düğme dönen silahı fırlatır.
+            bool weaponThrow = !holding && !nearPed && combat.WeaponEquipped && RunMods.HasLayer(WeaponData.LayerThrow);
+            bool showGrab = near || nearPed || weaponThrow;
             if (controls.GrabRoot != null && controls.GrabRoot.activeSelf != showGrab) controls.GrabRoot.SetActive(showGrab);
             if (controls.GrabText != null)
             {
-                // Kaide önceliklidir: odanın ana eylemi seçim; taş almak ikincil.
-                string grabLabel = holding ? "FIRLAT" : (nearPed ? "SEÇ" : "AL");
+                // Kaide önceliklidir: odanın ana eylemi seçim; taş almak ikincil; sonra silah fırlatma.
+                string grabLabel = holding ? "FIRLAT" : (nearPed ? "SEÇ" : (near ? "AL" : "FIRLAT"));
                 if (controls.GrabText.text != grabLabel) controls.GrabText.text = grabLabel;
             }
             if (PromptText != null)
@@ -664,6 +667,7 @@ namespace Hexwrath.UI
                     if (prompt.Length > 74) prompt = prompt.Substring(0, 72) + "…";
                 }
                 else if (near) prompt = "Taşı almak için AL'a bas (E)";
+                else if (weaponThrow) prompt = "Silahı fırlat (V) · 1.5 sn uçar, geri döner";
                 else prompt = "";
                 SetPrompt(prompt);
             }

@@ -91,6 +91,9 @@ namespace Hexwrath.Gameplay
                 case "end":
                     yield return EndShots();
                     break;
+                case "weapon":
+                    yield return WeaponShots();
+                    break;
                 default:
                     yield return BasicShots();
                     break;
@@ -292,6 +295,9 @@ namespace Hexwrath.Gameplay
         IEnumerator CraftShots()
         {
             PrepareShowcase();
+            // Eski çark ekran görüntüleri her şey açık yüklemeyle çekilir; silah bırakılır ki iki el de büyü olsun.
+            RunMods.Reset();
+            if (boot.Combat != null) boot.Combat.UnequipWeapon();
             if (boot.Arena != null) boot.Arena.ApplyTheme(1);
             var craft = boot.Controls != null ? boot.Controls.Craft : null;
             if (craft == null) { Debug.Log("[Hexwrath] AutoShot craft: CraftWheelUi yok"); yield break; }
@@ -338,6 +344,64 @@ namespace Hexwrath.Gameplay
             Shot("craft_6_silent_cast.png");
             yield return new WaitForSecondsRealtime(0.5f);
             Debug.Log("[Hexwrath] AutoShot craft done. right=" + SpellData.FormatSpellFull(boot.Combat.RightSpell) + " left=" + SpellData.FormatSpellFull(boot.Combat.LeftSpell));
+        }
+
+        /// <summary>Yeni run çekilişi + sağ el silahı: HUD, savurma, kilitli çark, Öz Yükü, fırlatma, aşılı ağır vuruş.</summary>
+        IEnumerator WeaponShots()
+        {
+            boot.Rooms.StartNewRun();
+            boot.SetAutoWaves(false);
+            boot.ClearEnemies();
+            if (boot.Arena != null) boot.Arena.ApplyTheme(1);
+            yield return new WaitForSecondsRealtime(0.5f);
+            var d = RunDrawRoller.Roll(boot.Rooms.FloorSeed);
+            Debug.Log("[Hexwrath] AutoShot weapon draw: " + d.essenceA + " + " + d.essenceB + " / " + d.form);
+            if (boot.Player != null)
+            {
+                boot.Player.Teleport(new Vector3(0f, 0.1f, -0.7f), 0f);
+                boot.Player.Pitch = -4f;
+            }
+            var brute = boot.SpawnEnemy(EnemyArchetype.Brute, new Vector3(0f, 0.05f, 1.2f));
+            if (brute != null && brute.AI != null) brute.AI.enabled = false;
+            yield return new WaitForSecondsRealtime(0.55f);
+            Shot("weapon_1_hud.png");
+            yield return new WaitForSecondsRealtime(0.2f);
+            if (boot.Combat != null) boot.Combat.WeaponTap();
+            yield return new WaitForSecondsRealtime(0.11f);
+            Shot("weapon_2_swing.png");
+            yield return new WaitForSecondsRealtime(0.5f);
+            var craft = boot.Controls != null ? boot.Controls.Craft : null;
+            if (craft != null)
+            {
+                craft.Open();
+                yield return new WaitForSecondsRealtime(0.45f);
+                Shot("weapon_3_craft_locked.png");
+                yield return new WaitForSecondsRealtime(0.25f);
+                craft.Close();
+                yield return new WaitForSecondsRealtime(0.2f);
+            }
+            RunMods.UnlockLayer(WeaponData.LayerEssenceCharge);
+            if (boot.Combat != null) boot.Combat.AddEssenceCharge(3);
+            yield return new WaitForSecondsRealtime(0.4f);
+            Shot("weapon_4_charges.png");
+            yield return new WaitForSecondsRealtime(0.2f);
+            RunMods.UnlockLayer(WeaponData.LayerThrow);
+            if (boot.Combat != null) boot.Combat.TryThrowWeapon();
+            yield return new WaitForSecondsRealtime(0.22f);
+            Shot("weapon_5_throw.png");
+            yield return new WaitForSecondsRealtime(1.6f);
+            if (boot.Combat != null) { boot.Combat.UpgradeWeaponInfusion(); boot.Combat.UpgradeWeaponInfusion(); }
+            if (brute != null && !brute.Dead && boot.Player != null)
+            {
+                Vector3 p = brute.TorsoPosition;
+                boot.Player.Teleport(new Vector3(p.x, 0.1f, p.z - 1.9f), 0f);
+            }
+            yield return new WaitForSecondsRealtime(0.2f);
+            if (boot.Combat != null) boot.Combat.WeaponHeavy();
+            yield return new WaitForSecondsRealtime(0.18f);
+            Shot("weapon_6_infused_heavy.png");
+            yield return new WaitForSecondsRealtime(0.5f);
+            Debug.Log("[Hexwrath] AutoShot weapon done. equipped=" + boot.Combat.WeaponEquipped + " inf=" + boot.Combat.WeaponInfusion + " layers=" + RunMods.WeaponLayers);
         }
 
         IEnumerator EndShots()

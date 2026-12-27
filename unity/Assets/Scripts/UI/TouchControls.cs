@@ -1,6 +1,7 @@
 using Hexwrath.Audio;
 using Hexwrath.Core;
 using Hexwrath.Gameplay;
+using Hexwrath.Magic;
 using Hexwrath.Rendering;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -235,6 +236,7 @@ namespace Hexwrath.UI
         public bool Pressed => pointerId != -1;
         int pointerId = -1;
         bool aiming;
+        float downTime;
         public const float AimSensitivity = 0.17f;
 
         public void OnPointerDown(PointerEventData e)
@@ -242,6 +244,7 @@ namespace Hexwrath.UI
             if (pointerId != -1) return;
             pointerId = e.pointerId;
             aiming = true;
+            downTime = Time.unscaledTime;
             owner.SetAiming(hand, true);
         }
 
@@ -259,7 +262,8 @@ namespace Hexwrath.UI
             {
                 aiming = false;
                 owner.SetAiming(hand, false);
-                owner.Cast(hand);
+                // Sağ elde silah varken basılı tutma süresi ağır vuruşu seçer (0.30 sn).
+                owner.CastOrAttack(hand, Time.unscaledTime - downTime);
             }
         }
 
@@ -330,6 +334,10 @@ namespace Hexwrath.UI
         public Image LeftAimRing;
         public Image RightAimRing;
         public CraftWheelUi Craft;
+        /// <summary>El taşı çapı (1920x1080 tuval).</summary>
+        public const float HandD = 228f;
+        Image rightChargeRing;
+        Image[] rightChargeDots;
 
         PlayerController player;
         PlayerCombat combat;
@@ -511,7 +519,7 @@ namespace Hexwrath.UI
         /// </summary>
         void BuildHandButton(Transform root, HandSide hand, string name, Vector2 pos)
         {
-            const float D = 228f;
+            const float D = HandD;
             var c = new Vector2(0.5f, 0.5f);
             var spell = combat != null ? combat.GetSpell(hand) : new Hexwrath.Magic.CraftedSpell();
             Color essence = Hexwrath.Magic.SpellData.GetEssence(spell.essence).color;
@@ -561,6 +569,20 @@ namespace Hexwrath.UI
             ring.fillOrigin = (int)Image.Origin360.Top;
             ring.fillClockwise = true;
             ring.fillAmount = 0f;
+
+            if (hand == HandSide.Right)
+            {
+                // Öz Yükü: taşın üstünde 3 nokta (dolu = yük) ve 3 yükte altın dış halka; katman açıkken görünür.
+                rightChargeRing = UiFactory.MakeImage("ChargeRing", hit.transform, c, c, c, Vector2.zero, Vector2.one * (D * 1.1f), UiTheme.A(UiTheme.Gold, 0.9f), UiTheme.RingSprite, false);
+                rightChargeRing.enabled = false;
+                rightChargeDots = new Image[3];
+                for (int i = 0; i < 3; i++)
+                {
+                    rightChargeDots[i] = UiFactory.MakeImage("ChargeDot" + i, hit.transform, c, c, c, new Vector2((i - 1) * 30f, D * 0.33f), new Vector2(18f, 18f),
+                        UiTheme.A(UiTheme.BronzeLight, 0.28f), UiFactory.Circle, false);
+                    rightChargeDots[i].enabled = false;
+                }
+            }
 
             // Form rozeti: sağ altta, çerçeveye iliştirilmiş bronz-altın madalyon (içinde form ikonu)
             var formBadge = BuildSigilBadge(hit.transform, "FormBadge", new Vector2(D * 0.275f, -D * 0.275f), D * 0.34f, out var formIcon);
@@ -644,7 +666,30 @@ namespace Hexwrath.UI
             var r = combat.RightSpell;
             int left = ((int)l.essence * 100 + (int)l.form) * 10 + (int)l.seal;
             int right = ((int)r.essence * 100 + (int)r.form) * 10 + (int)r.seal;
-            return left * 100000 + right;
+            // Silah durumu da imzaya girer: takılı mı, hangi silah, aşılama, katmanlar, raf sayısı.
+            int w = (combat.WeaponEquipped ? 1 : 0) | ((int)combat.Weapon << 1) | (combat.WeaponInfusion << 5) | (RunMods.WeaponLayers << 8) | (combat.Rack.Count << 14);
+            return unchecked((left * 100000 + right) * 31 + w);
+        }
+
+        /// <summary>Sağ el taşındaki Öz Yükü noktaları ve 3 yükte altın halka.</summary>
+        void RefreshChargeDots()
+        {
+            if (rightChargeDots == null) return;
+            bool show = combat != null && combat.WeaponEquipped && RunMods.HasLayer(WeaponData.LayerEssenceCharge);
+            for (int i = 0; i < rightChargeDots.Length; i++)
+            {
+                var d = rightChargeDots[i];
+                if (d == null) continue;
+                if (d.enabled != show) d.enabled = show;
+                if (!show) continue;
+                d.color = i < combat.EssenceCharges ? UiTheme.Gold : UiTheme.A(UiTheme.BronzeLight, 0.28f);
+            }
+            if (rightChargeRing != null)
+            {
+                bool full = show && combat.EssenceCharges >= 3;
+                if (rightChargeRing.enabled != full) rightChargeRing.enabled = full;
+                if (full) rightChargeRing.color = UiTheme.A(UiTheme.Gold, 0.7f + 0.3f * Mathf.PingPong(Time.unscaledTime * 2.2f, 1f));
+            }
         }
 
         /// <summary>
@@ -655,15 +700,44 @@ namespace Hexwrath.UI
         {
             var spell = combat.GetSpell(hand);
             Color col = Hexwrath.Magic.SpellData.GetEssence(spell.essence).color;
+            bool weapon = hand == HandSide.Right && combat.WeaponEquipped;
             if (disc != null)
             {
-                bool custom = GameArt.HasCustomSigil(spell.essence);
-                var sp = custom ? GameArt.Sigil(spell.essence) : GameArt.Icon(GameArt.EssenceIconId(spell.essence));
-                disc.sprite = sp;
-                disc.enabled = sp != null;
-                // Öz mührü (Byte'ın diski) kendi renkleriyle gelir: tint değiştirilmez. Yedek ikon öz rengine boyanır.
-                disc.color = custom ? Color.white : SigilColor(col);
+                if (weapon)
+                {
+                    // Sağ elde silah: taşın üstünde silahın kendi ikonu (weapon_<key>.png), öz diski yerine.
+                    var wsp = GameArt.Icon(WeaponData.IconId(combat.Weapon));
+                    disc.sprite = wsp;
+                    disc.enabled = wsp != null;
+                    disc.color = new Color(1f, 0.93f, 0.8f, 1f);
+                    disc.rectTransform.sizeDelta = Vector2.one * (HandD * 0.62f);
+                    disc.rectTransform.anchoredPosition = new Vector2(0f, 2f);
+                }
+                else
+                {
+                    bool custom = GameArt.HasCustomSigil(spell.essence);
+                    var sp = custom ? GameArt.Sigil(spell.essence) : GameArt.Icon(GameArt.EssenceIconId(spell.essence));
+                    disc.sprite = sp;
+                    disc.enabled = sp != null;
+                    // Öz mührü (Byte'ın diski) kendi renkleriyle gelir: tint değiştirilmez. Yedek ikon öz rengine boyanır.
+                    disc.color = custom ? Color.white : SigilColor(col);
+                    disc.rectTransform.sizeDelta = Vector2.one * (custom ? HandD : HandD * 0.5f);
+                    disc.rectTransform.anchoredPosition = custom ? Vector2.zero : new Vector2(0f, 2f);
+                }
             }
+            if (weapon)
+            {
+                // Mühür halkası ve form rozeti yalnız büyü içindir; silahın kendi görünümü vardır.
+                if (sealRing != null) sealRing.enabled = false;
+                if (RightFormBadge != null && RightFormBadge.activeSelf) RightFormBadge.SetActive(false);
+                Color wc = new Color(1f, 0.80f, 0.50f, 1f);
+                if (glow != null) glow.color = HandGlow(wc);
+                if (aura != null) aura.color = HandAura(wc);
+                RefreshChargeDots();
+                return;
+            }
+            if (hand == HandSide.Right && RightFormBadge != null && !RightFormBadge.activeSelf) RightFormBadge.SetActive(true);
+            RefreshChargeDots();
             if (sealRing != null)
             {
                 // Mühür halkası öz diskinin üzerine biner; mühür ikonu bulunamazsa halka gizlenir.
@@ -730,6 +804,19 @@ namespace Hexwrath.UI
             if (combat != null) combat.CastHand(hand);
         }
 
+        /// <summary>El taşı bırakıldı: sağ elde silah varken 0.30 sn ve üzeri basış ağır vuruş, kısa dokunuş kombo vuruşu.</summary>
+        public void CastOrAttack(HandSide hand, float held)
+        {
+            if (combat == null) return;
+            if (hand == HandSide.Right && combat.WeaponEquipped)
+            {
+                if (held >= PlayerCombat.WeaponHeavyHold) combat.WeaponHeavy();
+                else combat.WeaponTap();
+                return;
+            }
+            combat.CastHand(hand);
+        }
+
         void Update()
         {
             if (player == null || combat == null) return;
@@ -738,6 +825,7 @@ namespace Hexwrath.UI
             // Büyü herhangi bir yoldan değiştiyse (çark, klavye, kod) el mühürleri kendiliğinden yenilenir.
             int sig = SpellSignature();
             if (sig != lastSpellSignature) { lastSpellSignature = sig; RefreshEssenceLabels(); }
+            RefreshChargeDots();
             // Başlangıç ekranı / duraklatma menüsü açıkken dünya girdisi tamamen kapalı (ESC ve C'yi MenuScreens yönetir)
             var menu = MenuScreens.Instance;
             if (MenuScreens.BlocksGameplay)
@@ -811,7 +899,9 @@ namespace Hexwrath.UI
                 if (kb.spaceKey.wasReleasedThisFrame) combat.TriggerDefenseUp();
                 if (kb.eKey.wasPressedThisFrame) combat.InteractThrowable();
                 if (kb.qKey.wasPressedThisFrame) combat.CastHand(HandSide.Left);
-                if (kb.fKey.wasPressedThisFrame) combat.CastHand(HandSide.Right);
+                if (kb.fKey.wasPressedThisFrame) combat.CastHand(HandSide.Right);          // silah varsa hafif/kombo vuruş
+                if (kb.gKey.wasPressedThisFrame && combat.WeaponEquipped) combat.WeaponHeavy();
+                if (kb.vKey.wasPressedThisFrame && combat.WeaponEquipped) combat.TryThrowWeapon();
                 if (kb.digit1Key.wasPressedThisFrame) { combat.CycleForm(HandSide.Left); RefreshFormLabels(); }
                 if (kb.digit2Key.wasPressedThisFrame) { combat.CycleForm(HandSide.Right); RefreshFormLabels(); }
                 if (kb.digit3Key.wasPressedThisFrame) { combat.CycleEssence(HandSide.Left); RefreshEssenceLabels(); }
