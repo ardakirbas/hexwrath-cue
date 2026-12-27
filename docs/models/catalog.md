@@ -33,7 +33,6 @@ unity/Assets/ArtGenerated/Models/_raw/quaternius/
 ├── UltimateMonsters_fbx/   45 klasör, her biri tek FBX  ← Unity'de FBX tercih edilirse
 ├── AnimatedEnemies_glb/    5 GLB
 ├── AnimatedEnemies_fbx/    5 klasör (Frog, Rat, Snake, Spider, Wasp)
-├── _zips/                  indirilen özgün zip'ler (arşiv)
 └── _license/               paket sayfası anlık görüntüleri
 ```
 
@@ -190,3 +189,35 @@ Notlar: `glb` ucu tek tek model GLB'lerini (dosya adları `Alien.glb`, `Alien-RR
 ucu FBX'leri klasörlü verir. URL'lerdeki `--821180547` / `--782929875` sürüm damgasıdır; uç her çağrıda
 güncel URL'yi döndürür. `Dog.glb` zip'in içinde yok; ayrıca tek model sayfasından indirildi (3604 poligon,
 içinde `Atlas_Monsters.png` dokusu var; diğer 50 model düz renkli materyal kullanır).
+
+## Tema giydirme
+
+Seçilen her model için "Karanlık Stilize" giydirmesi. Renkler yalnız `docs/ui-mockups/palette.json`'dan.
+Modeller (Dog hariç) düz renkli materyal kullanır, yani materyalin `baseColor`'ını doğrudan bu hex'e
+çevirmek yeterli; rün rengi ayrıca emissive olarak da verilir (göz/çatlak parlasın, düşük yoğunluk).
+Sütunlar: **gövde** = ana kütle, **vurgu** = boynuz/kuşak/plaka gibi metal detay, **rün** = göz veya
+göğüs rünü ve yeri.
+
+| Rol | Model | Gövde (bazalt) | Vurgu (bronz) | Rün (öz) ve yeri |
+|---|---|---|---|---|
+| Koşucu | `Ninja.glb` | `panel2` #1b1520 kıyafet | `bronze` #a47c53 kuşak, bilek sargısı | `void` #a65eff — tek göz yarığı (bant) ve iki kuyruk ucunda iki nokta |
+| Avcı | `Wizard.glb` | `panel` #141018 cübbe | `bronzeLight` #d8b184 şapka kenarı, asa | `fire` #ff6429 — göğüs rünü ve asa ucundaki kor |
+| Dev | `Orc.glb` | `stageCenter` #2c2024 deri | `bronze` #a47c53 omuz plakası, silah başı | `stone` #c48f5a — göğüs çatlağı ve gözler |
+| Asit | `Green Spiky Blob.glb` | `panel2` #1b1520 gövde | `bronze` #a47c53 diken uçları | `acid` #8ef02c — tek göz ve sırttaki diken arası çatlaklar |
+| Gölge | `Ghost.glb` | `bgDeep` #050406 cübbe | `bronze` #a47c53 etek süsü, kol ağzı | `void` #a65eff — iki göz ve göğüste süzülen rün |
+| **Kül Muhafızı** (boss) | `Demon-LnfIziKv4o.glb` | `stageCenter` #2c2024 deri | `bronze` #a47c53 boynuz uçları, pençe | `fire` #ff6429 — göğüs yarığı, gözler; öfkede `bossHigh` #ff7a33'e parlar |
+| **Asit Kolosu** (boss) | `Goleling Evolved.glb` | `panel2` #1b1520 taş | `bronzeLight` #d8b184 taç ve omuz zırhı | `acid` #8ef02c — göğüs çekirdeği ve eklem çatlakları |
+| **Zaman Hükümdarı** (boss) | `Monkroose.glb` | `panel` #141018 tüy/gövde | `bronzeLight` #d8b184 boynuzlar | `time` #e6b8ff — boynuzlar arası halka, göğüs rünü |
+| Uçan | `Glub.glb` | `bgDeep` #050406 gövde | `bronze` #a47c53 kanat kemikleri | `blood` #d92638 — iki göz |
+| Patlayan | `Pink Blob.glb` | `panel2` #1b1520 gövde | `bronze` #a47c53 taç dikenleri | `acid` #8ef02c — göz; patlamadan hemen önce tüm gövde `acid`'e yanıp söner |
+| Kalkanlı | `Goleling.glb` | `stageCenter` #2c2024 taş | `bronze` #a47c53 omuz/kalkan kenarı | `stone` #c48f5a — göğüs çekirdeği; kalkan düşünce söner |
+| Menzilli | `Ghost Skull.glb` | `panel2` #1b1520 kanat ve gövde | `bronze` #a47c53 kanat kemikleri | `frost` #5ef2ff — göz çukurları ve avuç içi (kemik `bone` #d4ccb8) |
+| Sürü | `Rat.glb` | `stageCenter` #2c2024 post | `bronze` #a47c53 diş ve tırnak | `blood` #d92638 — gözler |
+| Alan kontrolü | `Spider.glb` | `bgDeep` #050406 gövde | `bronze` #a47c53 eklem bantları | `acid` #8ef02c — sekiz göz |
+| Pusu | `Snake.glb` | `panel2` #1b1520 sırt | `bronze` #a47c53 karın plakaları | `acid` #8ef02c — gözler ve dil |
+| Çağırıcı | `Mushroom King.glb` | `panel` #141018 gövde | `bronzeLight` #d8b184 taç, asa | `acid` #8ef02c — şapka benekleri ve gözler |
+
+Yedek modeller için aynı kural: `Mushnub.glb` → gövde `panel2`, vurgu `bronze`, rün `acid` gözler;
+`Yeti-ceRHrn8HHE.glb` → gövde `stageCenter`, vurgu `bronze` pençe, rün `frost` #5ef2ff göğüs ve ağız içi;
+`Blue Demon.glb` → gövde `stageCenter`, vurgu `bronze` boynuz, rün `frost` #5ef2ff (soğuk kül) göğüs ve gözler;
+`Tribal.glb` → gövde `panel`, vurgu `bronzeLight` başlık, rün `time` #e6b8ff gözler ve göğüs.
