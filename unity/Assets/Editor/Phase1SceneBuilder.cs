@@ -57,6 +57,10 @@ namespace Hexwrath.EditorTools
 
             // Grafik ayarları: PC kalite seviyesi de URP kullansın (varsayılan zaten öyle)
             QualitySettings.SetQualityLevel(QualitySettings.names.Length > 1 ? 1 : 0, false);
+
+            // Marka: uygulama ikonu (legacy + adaptive) ve açılış ekranı (docs/ui-mockups/branding)
+            try { BrandingSetup.ApplyBranding(); }
+            catch (System.Exception e) { Debug.LogWarning("[Hexwrath] Branding setup skipped: " + e.Message); }
             AssetDatabase.SaveAssets();
         }
 
