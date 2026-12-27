@@ -78,3 +78,13 @@ Risk: disk (5.4 GB boş) ve Android derleme süresi. 04:00 civarı bir ara APK d
 - 10 Boss Yarığı: SEÇİLDİ (boss %50'de arenada rün yarığı; içine büyü atarsan boss 1 sn sersemler, yarık kapanır).
 - 11 Panik Dalgası: SEÇİLDİ (düşman patlamasında 2,5 m içindeki düşmanlar 0,8 sn donar).
 - 12 Ölümün Son Notası: SEÇİLDİ (ölüm sesi türe göre: iskelet kuru takırtı, kalkan düşmesi, bombacı sönmüş cızırtı).
+
+### Byte (23:23) — ikinci tur, seçimler
+- 1 Aşılama İzi: SEÇİLDİ, Syntax 1 (Yankılı Çelik) ile aynı çizgide — tek kural olarak birleşir: silahla vurulan düşman 2 sn sol el özünün rengiyle işaretlenir; o özle gelen sol el büyüsü +%15 hasar verir (Yankılı Çelik'in ikinci patlaması bu işaretin üstüne biner, ayrı çarpan açılmaz).
+- 2 Mühür Yankısı: SEÇİLDİ (Mühür Taşıma açıkken ağır vuruşun mührü sol el büyüsüne yarı etkiyle yansır).
+- 3 Fırlatma Boşluğu: SEÇİLDİ (silah uçarken sol el beklemesi %20 hızlanır; dönüşte vurur, +1 Öz Yükü).
+- 4 Hırsız Düşman (Toplayıcı): SONRAYA — yeni tür + kor pickup mantığı gece yarısından sonra ancak zaman kalırsa; önce 11 tür bitsin.
+- 5 Kalkan Bağı: SONRAYA — Shielder kalkanının yanındaki bir düşmanı koruması; mevcut arketip üzerinde tek bayrakla ucuzsa alınır, yoksa yeni türlere zaman kalsın.
+- 6 Panik Dalgası: HAYIR (Syntax 11 ile aynı isim/benzer etki; Syntax'ın patlama-donma sürümü seçildi).
+- 7 Son Kırık Hedefi: SEÇİLDİ (hub satırlarında "elinde 9 kırık · sonraki oyma 4 → alınabilir" ilerleme çubuğu).
+- 8 Yeni Rekor Damgası: SEÇİLDİ (kat geçişinde "YENİ REKOR · K4" 1 sn altın etiket; run sonunda "En iyi: K5 · Döngü 1").
