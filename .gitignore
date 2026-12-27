@@ -44,3 +44,6 @@ Thumbs.db
 *.log
 *.ulf
 *.alf
+
+# Raw third-party model downloads (not redistributed; see docs/models/catalog*.md)
+unity/Assets/ArtGenerated/Models/_raw/
