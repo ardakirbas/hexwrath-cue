@@ -1,0 +1,49 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0e874b99957044aec9cedbf99d27e9e1, type: 3}
+  m_Name: GreyboxPalette
+  m_EditorClassIdentifier: Hexwrath.Runtime::Hexwrath.Gameplay.GreyboxPalette
+  floor: {fileID: 2100000, guid: 3e80a46064ceec0e994adc3699d2445f, type: 2}
+  wall: {fileID: 2100000, guid: 0b46ecd83c34e17ecab9aeb0621cc48c, type: 2}
+  pillar: {fileID: 2100000, guid: e9bd5b04a439b59f1afbccaeabf6d3d3, type: 2}
+  trim: {fileID: 2100000, guid: 64840648be6917a58b881ee1a73b55e5, type: 2}
+  ceiling: {fileID: 2100000, guid: d99a5b772d6eeb652bad4c00a86a6802, type: 2}
+  brazier: {fileID: 2100000, guid: f48a24bac3f431e81878e24ddf37a385, type: 2}
+  stone: {fileID: 2100000, guid: 41048f6b10f74f500952402530a1738a, type: 2}
+  debris: {fileID: 2100000, guid: 96844ea833058bd288874c18c6d99963, type: 2}
+  player: {fileID: 2100000, guid: ceee8bafd8e5d712d976b3d9f98baee5, type: 2}
+  runnerBody: {fileID: 2100000, guid: 545c574965a4d17e582df5617b5e7201, type: 2}
+  runnerArmor: {fileID: 2100000, guid: 4c883fa5c787d271dbb11d57c65bf04a, type: 2}
+  runnerCore: {fileID: 2100000, guid: f6110e786766735be8658c9fee83e802, type: 2}
+  bruteBody: {fileID: 2100000, guid: 0f9255b204bae5596a99a5705773f3c7, type: 2}
+  bruteArmor: {fileID: 2100000, guid: b25db83132aea95f89a986a67ba4bdfd, type: 2}
+  bruteCore: {fileID: 2100000, guid: 9571fa90062d44d89bedc1a95c291e06, type: 2}
+  corpse: {fileID: 2100000, guid: ea0c04e04a1bb65a3b15f43ae9d75539, type: 2}
+  fx: {fileID: 2100000, guid: 06cb9df88d27a9cefa3ed364d9384e94, type: 2}
+  hpBarBg: {fileID: 2100000, guid: 41aea988960cc38f9b8a5828ba4795dc, type: 2}
+  hpBarFill: {fileID: 2100000, guid: 6f1f48deee9ea4ff69f44ee128442f93, type: 2}
+  essenceMaterials:
+  - {fileID: 2100000, guid: 073778092f96df042ba9ebe855cab4bc, type: 2}
+  - {fileID: 2100000, guid: 1299ccd290c6ba7b7bfc36518e7843d9, type: 2}
+  - {fileID: 2100000, guid: b12dfd2df8fbcc6a88ca9bdbc8c0ab7b, type: 2}
+  - {fileID: 2100000, guid: 193f2527ea6109bd78ee0365a56c61d2, type: 2}
+  - {fileID: 2100000, guid: 9c952ed247f08c650a1c3ae310198c28, type: 2}
+  - {fileID: 2100000, guid: 45dbe8b11a6d12ba488524ec3b228d3a, type: 2}
+  - {fileID: 2100000, guid: 414c1eba4fc86238c95eadcb709d5609, type: 2}
+  - {fileID: 2100000, guid: 7a03c5762443dd829bbc83b3e1712be7, type: 2}
+  - {fileID: 2100000, guid: 5d305cac3e45263a5815b1ffe6ed3981, type: 2}
+  - {fileID: 2100000, guid: 2607691afb6608d1ca5ba42e1ca92781, type: 2}
+  - {fileID: 2100000, guid: 56ab59d6f62b21378a9554989afa7f3b, type: 2}
+  - {fileID: 2100000, guid: 48f6072a903f90ab3a9548ee20cd46f8, type: 2}
+  bodyPhys: {fileID: 13400000, guid: a6323de1b7343c193892dbf9292250d8, type: 2}
+  groundPhys: {fileID: 13400000, guid: 830b4d5eaefc7c7839498b458fd48c51, type: 2}
+  stonePhys: {fileID: 13400000, guid: 215d5b634372e3b27b664bde4ee103b1, type: 2}

@@ -1,0 +1,236 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Hexwrath.Gameplay
+{
+    /// <summary>Vuruş hissi: kısa hitstop (zaman yavaşlaması) + ölçeksiz zamanlayıcı.</summary>
+    public class GameFeel : MonoBehaviour
+    {
+        public static GameFeel Instance { get; private set; }
+
+        float hitstopTimer;
+        float hitstopDuration;
+        const float HitstopScale = 0.05f;
+
+        public static GameFeel Ensure()
+        {
+            if (Instance != null) return Instance;
+            var go = new GameObject("GameFeel");
+            return go.AddComponent<GameFeel>();
+        }
+
+        void Awake()
+        {
+            Instance = this;
+        }
+
+        void OnDestroy()
+        {
+            if (Instance == this) Instance = null;
+            Time.timeScale = 1f;
+        }
+
+        void OnDisable()
+        {
+            Time.timeScale = 1f;
+        }
+
+        /// <summary>Verilen (gerçek zamanlı) süre kadar dünyayı neredeyse dondurur. Daha uzun olan süre kazanır.</summary>
+        public static void HitStop(float seconds)
+        {
+            var inst = Ensure();
+            if (seconds > inst.hitstopTimer)
+            {
+                inst.hitstopTimer = seconds;
+                inst.hitstopDuration = seconds;
+            }
+        }
+
+        public static bool InHitStop => Instance != null && Instance.hitstopTimer > 0f;
+
+        void Update()
+        {
+            if (hitstopTimer > 0f)
+            {
+                hitstopTimer -= Time.unscaledDeltaTime;
+                Time.timeScale = hitstopTimer > 0f ? HitstopScale : 1f;
+            }
+            else if (Time.timeScale != 1f && !Paused)
+            {
+                Time.timeScale = 1f;
+            }
+        }
+
+        public static bool Paused;
+    }
+
+    /// <summary>Kamera sarsıntısı — CameraPivot üzerinde çalışır, LateUpdate'te taban dönüşün üstüne biner.</summary>
+    public class CameraShake : MonoBehaviour
+    {
+        float trauma;
+
+        public void Add(float amount)
+        {
+            trauma = Mathf.Clamp01(Mathf.Max(trauma, 0f) + amount);
+        }
+
+        public void Clear()
+        {
+            trauma = 0f;
+        }
+
+        void LateUpdate()
+        {
+            if (trauma <= 0f) return;
+            trauma = Mathf.Max(0f, trauma - Time.unscaledDeltaTime * 1.45f);
+            float t = trauma * trauma;
+            float time = Time.unscaledTime * 34f;
+            Vector3 offset = new Vector3(
+                (Mathf.PerlinNoise(time, 0.3f) - 0.5f) * 0.28f,
+                (Mathf.PerlinNoise(0.7f, time) - 0.5f) * 0.28f,
+                0f) * t;
+            Vector3 euler = new Vector3(
+                (Mathf.PerlinNoise(time, 3.1f) - 0.5f) * 5f,
+                (Mathf.PerlinNoise(1.9f, time) - 0.5f) * 5f,
+                (Mathf.PerlinNoise(time * 0.7f, 7.7f) - 0.5f) * 6f) * t;
+            transform.localPosition += offset;
+            transform.localRotation = transform.localRotation * Quaternion.Euler(euler);
+        }
+    }
+
+    /// <summary>Kısa ömürlü ışık parlaması (büyü atışı / patlama).</summary>
+    public class FlashLightVfx : MonoBehaviour
+    {
+        Light lightComp;
+        float duration;
+        float intensity;
+        float timer;
+
+        public static void Spawn(Vector3 pos, Color color, float intensity, float range, float duration)
+        {
+            var go = new GameObject("FlashLight");
+            go.transform.position = pos;
+            var l = go.AddComponent<Light>();
+            l.type = LightType.Point;
+            l.color = color;
+            l.intensity = intensity;
+            l.range = range;
+            l.shadows = LightShadows.None;
+            var f = go.AddComponent<FlashLightVfx>();
+            f.lightComp = l;
+            f.duration = duration;
+            f.intensity = intensity;
+        }
+
+        void Update()
+        {
+            timer += Time.deltaTime;
+            float k = Mathf.Clamp01(1f - timer / duration);
+            if (lightComp != null) lightComp.intensity = intensity * k;
+            if (timer >= duration) Destroy(gameObject);
+        }
+    }
+
+    /// <summary>Genişleyen halka VFX'i (LineRenderer, düzlem normali verilebilir).</summary>
+    public class RingVfx : MonoBehaviour
+    {
+        LineRenderer line;
+        float startRadius;
+        float endRadius;
+        float duration;
+        float timer;
+        Color color;
+        int count = 48;
+
+        public static void Spawn(Material fxMaterial, Vector3 pos, Color color, float startRadius, float endRadius, float duration, Vector3 normal, float width = 0.14f)
+        {
+            var go = new GameObject("RingVfx");
+            go.transform.position = pos;
+            go.transform.rotation = Quaternion.FromToRotation(Vector3.up, normal.sqrMagnitude > 0.001f ? normal.normalized : Vector3.up);
+            var lr = go.AddComponent<LineRenderer>();
+            lr.useWorldSpace = false;
+            lr.loop = true;
+            lr.positionCount = 48;
+            lr.widthMultiplier = width;
+            lr.material = fxMaterial;
+            lr.startColor = color;
+            lr.endColor = color;
+            lr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            lr.receiveShadows = false;
+            var r = go.AddComponent<RingVfx>();
+            r.line = lr;
+            r.startRadius = startRadius;
+            r.endRadius = endRadius;
+            r.duration = Mathf.Max(0.02f, duration);
+            r.color = color;
+            r.SetRadius(startRadius);
+        }
+
+        void SetRadius(float radius)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                float a = (i / (float)count) * Mathf.PI * 2f;
+                line.SetPosition(i, new Vector3(Mathf.Cos(a) * radius, 0f, Mathf.Sin(a) * radius));
+            }
+        }
+
+        void Update()
+        {
+            timer += Time.deltaTime;
+            float k = Mathf.Clamp01(timer / duration);
+            float eased = 1f - (1f - k) * (1f - k);
+            float radius = Mathf.Lerp(startRadius, endRadius, eased);
+            SetRadius(radius);
+            float alpha = 1f - k;
+            Color c = color;
+            c.a = alpha;
+            line.startColor = c;
+            line.endColor = c;
+            if (timer >= duration) Destroy(gameObject);
+        }
+    }
+
+    /// <summary>Küçük taş parçası (duvar/sütun çarpması ve patlamalarda saçılır).</summary>
+    public class DebrisPiece : MonoBehaviour
+    {
+        public float life = 4f;
+        float maxLife;
+        Vector3 startScale;
+
+        public static DebrisPiece Spawn(Material mat, Vector3 pos, Vector3 velocity, float size, float life, PhysicsMaterial phys)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            go.name = "Debris";
+            go.transform.position = pos;
+            go.transform.rotation = Random.rotation;
+            go.transform.localScale = Vector3.one * size;
+            var col = go.GetComponent<Collider>();
+            if (col != null && phys != null) col.material = phys;
+            var mr = go.GetComponent<MeshRenderer>();
+            if (mr != null && mat != null) mr.sharedMaterial = mat;
+            var rb = go.AddComponent<Rigidbody>();
+            rb.mass = 0.35f;
+            rb.linearDamping = 0.2f;
+            rb.angularDamping = 0.5f;
+            rb.linearVelocity = velocity;
+            rb.angularVelocity = Random.insideUnitSphere * 8f;
+            var d = go.AddComponent<DebrisPiece>();
+            d.life = life;
+            d.maxLife = life;
+            d.startScale = Vector3.one * size;
+            return d;
+        }
+
+        void Update()
+        {
+            life -= Time.deltaTime;
+            if (life <= 0.45f)
+            {
+                float k = Mathf.Clamp01(life / 0.45f);
+                transform.localScale = startScale * k;
+            }
+            if (life <= 0f) Destroy(gameObject);
+        }
+    }
+}
