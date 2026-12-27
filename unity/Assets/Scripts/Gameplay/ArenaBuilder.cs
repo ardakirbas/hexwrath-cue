@@ -26,6 +26,77 @@ namespace Hexwrath.Gameplay
         public readonly List<ArenaSurface> Surfaces = new List<ArenaSurface>();
         public Transform Root { get; private set; }
         public Volume PostVolume { get; private set; }
+        public GateController Gate { get; private set; }
+        public Transform AltarRoot { get; private set; }
+        public GameObject PortalGlow { get; private set; }
+        public int CurrentTheme { get; private set; }
+        Light keyLight;
+        Light fillLight;
+
+        public const float GateHalfWidth = 1.9f;
+        public const float GateHeight = 4.2f;
+        public const float PortalHalfWidth = 1.6f;
+        public const float PortalZ = -14.5f;
+        public static readonly Vector3 AltarPoint = new Vector3(0f, 0f, -3.0f);
+
+        public static readonly string[] ThemeNames =
+        {
+            "KÜLLÜ KATEDRAL",
+            "ZİNCİRLİ MAHZEN",
+            "DONMUŞ ÇAN KULESİ",
+            "YÜZEN KEMİK KÖPRÜLERİ",
+            "ASİT KUYUSU",
+            "ZAMAN ÇÖKÜĞÜ",
+        };
+
+        // Web rooms.ts FLOOR_THEMES: sis rengi/yoğunluk, yönlü ışık rengi/şiddeti, ortam (hemiSky) rengi
+        static readonly Color[] ThemeFog =
+        {
+            new Color(0x1a / 255f, 0x11 / 255f, 0x13 / 255f),
+            new Color(0x1a / 255f, 0x0d / 255f, 0x0d / 255f),
+            new Color(0x0f / 255f, 0x18 / 255f, 0x28 / 255f),
+            new Color(0x16 / 255f, 0x13 / 255f, 0x20 / 255f),
+            new Color(0x12 / 255f, 0x1c / 255f, 0x0c / 255f),
+            new Color(0x1a / 255f, 0x14 / 255f, 0x26 / 255f),
+        };
+        static readonly float[] ThemeFogDensity = { 0.034f, 0.038f, 0.036f, 0.040f, 0.042f, 0.044f };
+        static readonly Color[] ThemeDir =
+        {
+            new Color(1f, 0xd9 / 255f, 0xc2 / 255f),
+            new Color(1f, 0xcd / 255f, 0xb8 / 255f),
+            new Color(0xdc / 255f, 0xec / 255f, 1f),
+            new Color(0xf2 / 255f, 0xe6 / 255f, 0xc8 / 255f),
+            new Color(0xe2 / 255f, 1f, 0xc4 / 255f),
+            new Color(0xf0 / 255f, 0xe2 / 255f, 1f),
+        };
+        static readonly float[] ThemeDirIntensity = { 0.85f, 0.78f, 0.88f, 0.84f, 0.80f, 0.84f };
+        static readonly Color[] ThemeAmbient =
+        {
+            new Color(0x9a / 255f, 0x7d / 255f, 0x86 / 255f),
+            new Color(0x7a / 255f, 0x5c / 255f, 0x5a / 255f),
+            new Color(0x7c / 255f, 0x8a / 255f, 0xa8 / 255f),
+            new Color(0x8a / 255f, 0x82 / 255f, 0x9a / 255f),
+            new Color(0x7c / 255f, 0x8c / 255f, 0x66 / 255f),
+            new Color(0x88 / 255f, 0x7c / 255f, 0xa8 / 255f),
+        };
+
+        public static int ThemeIndex(int floor)
+        {
+            int n = ThemeNames.Length;
+            return (((Mathf.Max(1, floor) - 1) % n) + n) % n;
+        }
+
+        public static string ThemeName(int floor)
+        {
+            int cycle = (Mathf.Max(1, floor) - 1) / ThemeNames.Length;
+            string name = ThemeNames[ThemeIndex(floor)];
+            return cycle > 0 ? name + " " + (cycle + 1) + ". DÖNGÜ" : name;
+        }
+
+        public static string FloorName(int floor)
+        {
+            return "KAT " + Mathf.Max(1, floor) + " · " + ThemeName(floor);
+        }
 
         public static ArenaBuilder Build(GreyboxPalette palette)
         {
@@ -71,9 +142,26 @@ namespace Hexwrath.Gameplay
             // 4 duvar
             float wl = hs * 2f + WallThickness * 2f;
             MakeBox("Wall_North", new Vector3(0f, WallHeight * 0.5f, hs + WallThickness * 0.5f), new Vector3(wl, WallHeight, WallThickness), p.wall, ArenaSurfaceKind.Wall, 1f, true, p.groundPhys);
-            MakeBox("Wall_South", new Vector3(0f, WallHeight * 0.5f, -hs - WallThickness * 0.5f), new Vector3(wl, WallHeight, WallThickness), p.wall, ArenaSurfaceKind.Wall, 1f, true, p.groundPhys);
+            // Güney duvarı: ortada kapı boşluğu (3.8 m geniş, 4.2 m yüksek)
+            float southZ = -hs - WallThickness * 0.5f;
+            float sideW = hs + WallThickness - GateHalfWidth;
+            float sideCx = GateHalfWidth + sideW * 0.5f;
+            MakeBox("Wall_South_L", new Vector3(-sideCx, WallHeight * 0.5f, southZ), new Vector3(sideW, WallHeight, WallThickness), p.wall, ArenaSurfaceKind.Wall, 1f, true, p.groundPhys);
+            MakeBox("Wall_South_R", new Vector3(sideCx, WallHeight * 0.5f, southZ), new Vector3(sideW, WallHeight, WallThickness), p.wall, ArenaSurfaceKind.Wall, 1f, true, p.groundPhys);
+            MakeBox("Wall_South_Top", new Vector3(0f, (GateHeight + WallHeight) * 0.5f, southZ), new Vector3(GateHalfWidth * 2f, WallHeight - GateHeight, WallThickness), p.wall, ArenaSurfaceKind.Wall, 1f, true, p.groundPhys);
             MakeBox("Wall_East", new Vector3(hs + WallThickness * 0.5f, WallHeight * 0.5f, 0f), new Vector3(WallThickness, WallHeight, wl), p.wall, ArenaSurfaceKind.Wall, 1f, true, p.groundPhys);
             MakeBox("Wall_West", new Vector3(-hs - WallThickness * 0.5f, WallHeight * 0.5f, 0f), new Vector3(WallThickness, WallHeight, wl), p.wall, ArenaSurfaceKind.Wall, 1f, true, p.groundPhys);
+
+            // Kapı kanadı (oda temizlenince aşağı kayar) + çerçeve + portal parıltısı
+            var gateGo = MakeBox("Gate", new Vector3(0f, GateHeight * 0.5f, southZ), new Vector3(GateHalfWidth * 2f - 0.04f, GateHeight, 0.5f), p.pillar, ArenaSurfaceKind.Wall, 1f, true, p.groundPhys);
+            Gate = gateGo.AddComponent<GateController>();
+            Gate.Init(gateGo.transform.position, GateHeight + 0.2f);
+            MakeBox("GateFrame_L", new Vector3(-GateHalfWidth - 0.16f, GateHeight * 0.5f, -hs + 0.16f), new Vector3(0.32f, GateHeight + 0.34f, 0.34f), p.trim, ArenaSurfaceKind.Wall, 1f, false);
+            MakeBox("GateFrame_R", new Vector3(GateHalfWidth + 0.16f, GateHeight * 0.5f, -hs + 0.16f), new Vector3(0.32f, GateHeight + 0.34f, 0.34f), p.trim, ArenaSurfaceKind.Wall, 1f, false);
+            MakeBox("GateFrame_Top", new Vector3(0f, GateHeight + 0.17f, -hs + 0.16f), new Vector3(GateHalfWidth * 2f + 0.64f, 0.34f, 0.34f), p.trim, ArenaSurfaceKind.Wall, 1f, false);
+            var glow = MakeBox("PortalGlow", new Vector3(0f, GateHeight * 0.5f, -hs + 0.02f), new Vector3(GateHalfWidth * 2f - 0.3f, GateHeight - 0.3f, 0.06f), p.fx, ArenaSurfaceKind.Wall, 1f, false);
+            PortalGlow = glow;
+            PortalGlow.SetActive(false);
 
             // Köşe sütunları (duvar sarsıntısı için — web: ±6.8, 1.65 kalınlık)
             for (int i = 0; i < PillarPositions.Length; i++)
@@ -137,6 +225,94 @@ namespace Hexwrath.Gameplay
                 s.transform.SetParent(Root, true);
                 Throwables.Add(s);
             }
+
+            // Ritüel sunağı (yalnızca sunak odasında görünür)
+            BuildAltar(p);
+        }
+
+        void BuildAltar(GreyboxPalette p)
+        {
+            var rootGo = new GameObject("AltarRoot");
+            rootGo.transform.SetParent(Root, false);
+            rootGo.transform.position = AltarPoint;
+            AltarRoot = rootGo.transform;
+
+            var pedestal = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            pedestal.name = "AltarPedestal";
+            pedestal.transform.SetParent(AltarRoot, false);
+            pedestal.transform.localPosition = new Vector3(0f, 0.45f, 0f);
+            pedestal.transform.localScale = new Vector3(1.5f, 0.45f, 1.5f);
+            pedestal.GetComponent<Renderer>().sharedMaterial = p.trim;
+
+            var plate = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            plate.name = "AltarPlate";
+            plate.transform.SetParent(AltarRoot, false);
+            plate.transform.localPosition = new Vector3(0f, 0.95f, 0f);
+            plate.transform.localScale = new Vector3(1.9f, 0.08f, 1.9f);
+            plate.GetComponent<Renderer>().sharedMaterial = p.pillar;
+
+            var crystal = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            crystal.name = "AltarCrystal";
+            crystal.transform.SetParent(AltarRoot, false);
+            crystal.transform.localPosition = new Vector3(0f, 1.75f, 0f);
+            crystal.transform.localRotation = Quaternion.Euler(45f, 0f, 45f);
+            crystal.transform.localScale = new Vector3(0.5f, 0.9f, 0.5f);
+            crystal.GetComponent<Renderer>().sharedMaterial = p.brazier;
+            crystal.AddComponent<AltarSpinner>();
+
+            var lgo = new GameObject("AltarLight");
+            lgo.transform.SetParent(AltarRoot, false);
+            lgo.transform.localPosition = new Vector3(0f, 2.3f, 0f);
+            var l = lgo.AddComponent<Light>();
+            l.type = LightType.Point;
+            l.color = new Color(1f, 0.86f, 0.5f);
+            l.intensity = 16f;
+            l.range = 10f;
+            l.shadows = LightShadows.None;
+
+            rootGo.SetActive(false);
+        }
+
+        public void SetAltarVisible(bool visible)
+        {
+            if (AltarRoot != null && AltarRoot.gameObject.activeSelf != visible) AltarRoot.gameObject.SetActive(visible);
+        }
+
+        public void SetPortalActive(bool active)
+        {
+            if (PortalGlow != null && PortalGlow.activeSelf != active) PortalGlow.SetActive(active);
+        }
+
+        /// <summary>Portal bölgesi: kapı eşiğinin hemen önü (|x| &lt; 1.6, z &lt; −14.5).</summary>
+        public bool InPortalZone(Vector3 pos)
+        {
+            return Mathf.Abs(pos.x) < PortalHalfWidth && pos.z < PortalZ;
+        }
+
+        public bool IsNearAltar(Vector3 pos)
+        {
+            float dx = pos.x - AltarPoint.x;
+            float dz = pos.z - AltarPoint.z;
+            return dx * dx + dz * dz < 3.5f * 3.5f;
+        }
+
+        /// <summary>Kat temasını uygular: sis rengi/yoğunluğu, yönlü ışık ve ortam ışığı.</summary>
+        public void ApplyTheme(int floor)
+        {
+            int t = ThemeIndex(floor);
+            CurrentTheme = t;
+            RenderSettings.fogColor = ThemeFog[t];
+            RenderSettings.fogDensity = ThemeFogDensity[t] * Mathf.Max(0.2f, Hexwrath.Core.RunMods.FogMult);
+            RenderSettings.ambientLight = ThemeAmbient[t];
+            if (keyLight != null)
+            {
+                keyLight.color = ThemeDir[t];
+                keyLight.intensity = ThemeDirIntensity[t];
+            }
+            if (fillLight != null)
+            {
+                fillLight.color = Color.Lerp(ThemeDir[t], new Color(0.35f, 0.42f, 0.75f), 0.65f);
+            }
         }
 
         void ApplyAtmosphere()
@@ -160,6 +336,7 @@ namespace Hexwrath.Gameplay
             sun.intensity = 1.3f;
             sun.shadows = LightShadows.Soft;
             sun.shadowStrength = 0.85f;
+            keyLight = sun;
 
             // Dolgu ışığı (soğuk, gölgesiz)
             var fillGo = new GameObject("ArenaFillLight");
@@ -170,6 +347,7 @@ namespace Hexwrath.Gameplay
             fill.color = new Color(0.46f, 0.54f, 0.86f);
             fill.intensity = 0.55f;
             fill.shadows = LightShadows.None;
+            fillLight = fill;
 
             // Post-processing yer tutucusu: Bloom + Vignette + Tonemapping
             var volGo = new GameObject("PostVolume");
@@ -194,6 +372,7 @@ namespace Hexwrath.Gameplay
             ca.saturation.Override(6f);
             vol.sharedProfile = profile;
             PostVolume = vol;
+            ApplyTheme(1);
         }
 
         public void ResetThrowables()

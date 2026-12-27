@@ -1,3 +1,4 @@
+using Hexwrath.Audio;
 using Hexwrath.Enemies;
 using Hexwrath.Gameplay;
 using Hexwrath.Magic;
@@ -5,7 +6,7 @@ using UnityEngine;
 
 namespace Hexwrath.Spells
 {
-    /// <summary>Yay şeklinde yakın dövüş VFX'i (tırpan / yumruk savuruşu).</summary>
+    /// <summary>Yay şeklinde yakın dövüş VFX'i (tırpan / yumruk / gürz savuruşu).</summary>
     public class ArcVfx : MonoBehaviour
     {
         LineRenderer line;
@@ -66,8 +67,8 @@ namespace Hexwrath.Spells
     }
 
     /// <summary>
-    /// Faz 1 büyü çözümlemeleri. Form değerleri (hasar/savurma/bekleme) SpellData tablolarından gelir;
-    /// mühürlerden Ağır Kütle ve Çekim Faz 1'de etkindir, diğer 4 mühür Faz 2'ye bırakılmıştır.
+    /// Tüm 10 formun ve 6 mührün çözümlemesi. Hasar/savurma/bekleme değerleri SpellData tablolarından gelir;
+    /// her düşman vuruşu SpellCombat.ApplyHit'ten geçer (işaretler, istisnalar, bağ paylaşımı).
     /// </summary>
     public static class SpellEffects
     {
@@ -78,6 +79,12 @@ namespace Hexwrath.Spells
         public static float SizeMult(CraftedSpell spell) => spell.seal == SpellSealType.HeavyMass ? HeavyMassSizeMult : 1f;
         public static float ForceMult(CraftedSpell spell) => spell.seal == SpellSealType.HeavyMass ? HeavyMassForceMult : 1f;
         public static float DamageMult(CraftedSpell spell) => spell.seal == SpellSealType.HeavyMass ? HeavyMassDamageMult : 1f;
+
+        /// <summary>Mühür ustalığı gücü (1 + 0.12 × seviye). Yankı/Çekim nabız hasarı bununla çarpılır.</summary>
+        public static float SealPower(PlayerCombat owner, CraftedSpell spell)
+        {
+            return SpellData.SealBoonPower(owner != null ? owner.GetSealBoon(spell.seal) : 0);
+        }
 
         static Color EssenceColor(CraftedSpell spell) => SpellData.GetEssence(spell.essence).color;
         static Color EssenceEmissive(CraftedSpell spell) => SpellData.GetEssence(spell.essence).emissive;
@@ -98,9 +105,9 @@ namespace Hexwrath.Spells
             }
         }
 
-        // ── MENZİL: Ağır Gülle / İnce Mızrak ────────────────────────────────────────
+        // ── MENZİL: Ağır Gülle / İnce Mızrak / Girdap / Zincir ──────────────────────
 
-        public static SpellProjectile CastProjectile(PlayerCombat owner, CraftedSpell spell, Vector3 dir, bool isOrb)
+        public static SpellProjectile CastProjectile(PlayerCombat owner, CraftedSpell spell, Vector3 dir, bool isOrb, bool allowSplit = true, float damageScale = 1f, Vector3? spawnOverride = null)
         {
             var form = SpellData.GetForm(spell.form);
             float sizeMult = SizeMult(spell);
@@ -116,13 +123,50 @@ namespace Hexwrath.Spells
 
             Vector3 right = Vector3.Cross(Vector3.up, dir).normalized;
             float side = (owner.ActiveHand == HandSide.Left ? -1f : 1f) * 0.28f;
-            Vector3 spawn = owner.Player.EyePosition + dir * 1.0f + right * side - Vector3.up * 0.08f;
+            Vector3 spawn = spawnOverride ?? (owner.Player.EyePosition + dir * 1.0f + right * side - Vector3.up * 0.08f);
 
-            var proj = SpellProjectile.Create(owner, spell, spawn, dir.normalized * speed, isOrb, radius, gravity, life,
-                form.baseDamage * dmgMult, form.baseForce * forceMult, blastRadius, pierce);
-            owner.Bootstrap?.Hud?.PulseHitmarker(0f);
+            var proj = SpellProjectile.Create(owner, spell, spawn, dir.normalized * speed, isOrb ? ProjectileKind.Orb : ProjectileKind.Spear, radius, gravity, life,
+                form.baseDamage * dmgMult * damageScale, form.baseForce * forceMult, blastRadius, pierce, allowSplit);
             FlashLightVfx.Spawn(spawn, EssenceEmissive(spell), 10f, 6f, 0.1f);
             return proj;
+        }
+
+        public static SpellProjectile CastVortex(PlayerCombat owner, CraftedSpell spell, Vector3 dir)
+        {
+            var form = SpellData.GetForm(spell.form);
+            bool heavy = spell.seal == SpellSealType.HeavyMass;
+            float radius = 0.52f * (heavy ? 1.2f : 1f);
+            Vector3 right = Vector3.Cross(Vector3.up, dir).normalized;
+            float side = (owner.ActiveHand == HandSide.Left ? -1f : 1f) * 0.28f;
+            Vector3 spawn = owner.Player.EyePosition + dir * 1.0f + right * side - Vector3.up * 0.08f;
+            var proj = SpellProjectile.Create(owner, spell, spawn, dir.normalized * 11f, ProjectileKind.Vortex, radius, 0f, 2.6f, form.baseDamage, form.baseForce, 0f, 0, false);
+            FlashLightVfx.Spawn(spawn, EssenceEmissive(spell), 12f, 6f, 0.14f);
+            return proj;
+        }
+
+        public static SpellProjectile CastChain(PlayerCombat owner, CraftedSpell spell, Vector3 dir)
+        {
+            var form = SpellData.GetForm(spell.form);
+            Vector3 right = Vector3.Cross(Vector3.up, dir).normalized;
+            float side = (owner.ActiveHand == HandSide.Left ? -1f : 1f) * 0.28f;
+            Vector3 spawn = owner.Player.EyePosition + dir * 1.0f + right * side - Vector3.up * 0.08f;
+            var proj = SpellProjectile.Create(owner, spell, spawn, dir.normalized * 42f, ProjectileKind.Chain, 0.2f, 0f, 1.9f, form.baseDamage, form.baseForce, 0f, 0, false);
+            FlashLightVfx.Spawn(spawn, EssenceEmissive(spell), 10f, 5f, 0.1f);
+            return proj;
+        }
+
+        public static TotemEntity CastTotem(PlayerCombat owner, CraftedSpell spell, Vector3 dir)
+        {
+            Vector3 playerPos = owner.Player.transform.position;
+            Vector3 fwd = Flat(dir).normalized;
+            if (fwd.sqrMagnitude < 0.001f) fwd = owner.Player.Forward;
+            Vector3 target = playerPos + fwd * 4.2f;
+            float lim = ArenaBuilder.HalfSize - 1.5f;
+            target.x = Mathf.Clamp(target.x, -lim, lim);
+            target.z = Mathf.Clamp(target.z, -lim, lim);
+            var totem = TotemEntity.Plant(owner, spell, target, owner.Palette);
+            owner.Bootstrap?.Hud?.ShowBanner("RÜN TOTEMİ", 0.8f);
+            return totem;
         }
 
         /// <summary>Gülle patlaması / mızrak çarpma etkisi. directHit zaten doğrudan hasar aldıysa atlanır.</summary>
@@ -150,8 +194,7 @@ namespace Hexwrath.Spells
                     float k = Mathf.Clamp01(1f - Mathf.Max(0f, dist) / Mathf.Max(0.01f, radius));
                     float dmg = damage * Mathf.Lerp(0.55f, 1f, k);
                     Vector3 flatDir = Flat(to).sqrMagnitude > 0.0001f ? Flat(to).normalized : Flat(travelDir).normalized;
-                    e.TakeHit(dmg, flatDir, force * Mathf.Lerp(0.7f, 1f, k), e.AimPoint, heavy ? 1.4f : 1f);
-                    boot.DoFloatText(e.AimPoint + Vector3.up * 0.3f, Mathf.RoundToInt(dmg).ToString(), col);
+                    SpellCombat.ApplyHit(owner, e, spell, dmg, flatDir, force * Mathf.Lerp(0.7f, 1f, k), true, false, heavy ? 1.4f : 1f);
                     hits++;
                 }
 
@@ -195,7 +238,8 @@ namespace Hexwrath.Spells
 
             GameFeel.HitStop(isOrb ? (heavy ? 0.06f : 0.045f) : 0.02f);
             Phase1Bootstrap.Shake(isOrb ? (heavy ? 0.32f : 0.2f) : 0.08f);
-            if (hits > 0) owner.HitCounter += hits;
+            Sfx.Play(isOrb ? SfxId.Explosion : SfxId.Impact, isOrb ? 0.95f : 0.6f);
+            if (hits > 0) owner.PulseHitmarker();
         }
 
         // ── ALAN: Şok Dalgası ───────────────────────────────────────────────────────
@@ -235,10 +279,9 @@ namespace Hexwrath.Spells
                     if (Vector3.Dot(fwd, dirTo) < -0.35f && dist > 1.5f) continue; // arkada kalanları es geç
                     float k = Mathf.Clamp01(1f - Mathf.Max(0f, dist) / radius);
                     float dmg = damage * Mathf.Lerp(0.6f, 1f, k);
-                    e.TakeHit(dmg, dirTo, force * Mathf.Lerp(0.75f, 1f, k), e.AimPoint, spell.seal == SpellSealType.HeavyMass ? 1.4f : 1f);
-                    boot.DoFloatText(e.AimPoint + Vector3.up * 0.3f, Mathf.RoundToInt(dmg).ToString(), col);
+                    SpellCombat.ApplyHit(owner, e, spell, dmg, dirTo, force * Mathf.Lerp(0.75f, 1f, k), true, false, spell.seal == SpellSealType.HeavyMass ? 1.4f : 1f);
                     hits++;
-                    if (pull) e.PullToward(playerPos, 6f, 0.5f);
+                    if (pull && !e.Dead) e.PullToward(playerPos, 6f, 0.5f);
                 }
 
                 var stones = boot.Arena.Throwables;
@@ -259,9 +302,15 @@ namespace Hexwrath.Spells
                 SpawnDebris(palette, playerPos + fwd * 1.2f + Vector3.up * 0.1f, 4, 3.5f, 0.06f, 0.15f);
             }
 
+            // Gecikme mührü: 0.85 sn sonra aynı yönde ikinci bir darbe (38 × mühür gücü)
+            if (spell.seal == SpellSealType.EchoDelay)
+            {
+                DelayedPulse.Schedule(owner, spell, playerPos + fwd * 2.2f + Vector3.up * 0.2f, radius * 0.9f, 38f * SealPower(owner, spell), 15f, 0.85f);
+            }
+
             GameFeel.HitStop(0.05f);
             Phase1Bootstrap.Shake(0.3f);
-            if (hits > 0) owner.HitCounter += hits;
+            Sfx.Play(SfxId.CastShockwave, 0.7f);
         }
 
         // ── MELEE: Ağır Yumruk / Ruh Tırpanı ───────────────────────────────────────
@@ -301,8 +350,7 @@ namespace Hexwrath.Spells
                     if (dist > range) continue;
                     if (Vector3.Angle(fwd, flatTo) > halfAngle) continue;
                     Vector3 kdir = flatTo.sqrMagnitude > 0.0001f ? flatTo.normalized : fwd;
-                    e.TakeHit(damage, kdir, force, e.AimPoint, spell.seal == SpellSealType.HeavyMass ? 1.35f : 1f);
-                    boot.DoFloatText(e.AimPoint + Vector3.up * 0.3f, (scythe ? "TIRPAN +" : "YUMRUK +") + Mathf.RoundToInt(damage), col);
+                    SpellCombat.ApplyHit(owner, e, spell, damage, kdir, force, true, false, spell.seal == SpellSealType.HeavyMass ? 1.35f : 1f);
                     hits++;
                 }
             }
@@ -315,7 +363,143 @@ namespace Hexwrath.Spells
 
             GameFeel.HitStop(hits > 0 ? (scythe ? 0.05f : 0.062f) : 0.0f);
             Phase1Bootstrap.Shake(hits > 0 ? (scythe ? 0.2f : 0.26f) : 0.1f);
-            if (hits > 0) owner.HitCounter += hits;
+            Sfx.Play(hits > 0 ? SfxId.Impact : SfxId.CastMelee, hits > 0 ? 0.7f : 0.5f);
+        }
+
+        // ── Yere Çakılan Çekiç (HammerSlam) ─────────────────────────────────────────
+
+        public static void HammerSlam(PlayerCombat owner, CraftedSpell spell, Vector3 dir)
+        {
+            var form = SpellData.GetForm(spell.form);
+            var palette = owner.Palette;
+            bool heavy = spell.seal == SpellSealType.HeavyMass;
+            bool pull = spell.seal == SpellSealType.GravityPull;
+            bool split = spell.seal == SpellSealType.Split;
+            Color col = EssenceColor(spell);
+            Color em = EssenceEmissive(spell);
+
+            Vector3 playerPos = owner.Player.transform.position;
+            Vector3 fwd = Flat(dir).normalized;
+            if (fwd.sqrMagnitude < 0.001f) fwd = owner.Player.Forward;
+            Vector3 center = playerPos + fwd * 1.9f;
+            center.y = 0.12f;
+
+            float radius = 3.6f * (heavy ? 1.3f : 1f);
+            float damage = form.baseDamage * (heavy ? 1.3f : 1f);
+            float force = 6.5f * (heavy ? 1.3f : 1f);
+            float lift = pull ? 1.8f : 6.4f;
+
+            SlamWave(owner, spell, center, radius, damage, force, lift, pull, heavy);
+
+            if (split)
+            {
+                Vector3 side = Vector3.Cross(Vector3.up, fwd).normalized;
+                float r2 = radius * 0.7f;
+                SlamWave(owner, spell, center + side * (radius * 0.78f), r2, damage * 0.72f, force * 0.85f, lift, pull, heavy);
+                SlamWave(owner, spell, center - side * (radius * 0.78f), r2, damage * 0.72f, force * 0.85f, lift, pull, heavy);
+            }
+
+            if (spell.seal == SpellSealType.EchoDelay)
+            {
+                DelayedPulse.Schedule(owner, spell, center, radius * 0.92f, 38f * SealPower(owner, spell), 15f, 0.72f);
+            }
+
+            if (palette != null)
+            {
+                RingVfx.Spawn(palette.fx, center, col, 0.5f, radius, 0.34f, Vector3.up, 0.22f);
+                RingVfx.Spawn(palette.fx, center + Vector3.up * 0.5f, col, 0.3f, radius * 0.6f, 0.26f, Vector3.up, 0.12f);
+                FlashLightVfx.Spawn(center + Vector3.up * 0.6f, em, 18f, radius * 2f, 0.2f);
+                SpawnDebris(palette, center + Vector3.up * 0.05f, 8, 4.6f, 0.07f, 0.2f);
+            }
+
+            GameFeel.HitStop(0.07f);
+            Phase1Bootstrap.Shake(0.42f);
+            Sfx.Play(SfxId.ExQuake, 0.55f, 1.25f);
+        }
+
+        static void SlamWave(PlayerCombat owner, CraftedSpell spell, Vector3 center, float radius, float damage, float force, float lift, bool pull, bool heavy)
+        {
+            var boot = owner.Bootstrap;
+            if (boot == null) return;
+            var enemies = boot.Enemies;
+            for (int i = enemies.Count - 1; i >= 0; i--)
+            {
+                var e = enemies[i];
+                if (e == null || e.Dead) continue;
+                Vector3 to = e.TorsoPosition - center;
+                to.y = 0f;
+                if (to.magnitude - e.BodyRadius > radius) continue;
+                Vector3 outDir = to.sqrMagnitude > 0.0001f ? to.normalized : Vector3.forward;
+                Vector3 kdir = pull ? -outDir : outDir;
+                SpellCombat.ApplyHit(owner, e, spell, damage, kdir, force, true, false, heavy ? 1.4f : 1f);
+                if (!e.Dead)
+                {
+                    e.ApplyKnockback(kdir, force, lift, 1.8f);
+                    e.ExtendStun(0.8f);
+                }
+            }
+        }
+
+        // ── Zincirli Gürz (ChainFlail) ──────────────────────────────────────────────
+
+        public static void ChainFlail(PlayerCombat owner, CraftedSpell spell, Vector3 dir)
+        {
+            var form = SpellData.GetForm(spell.form);
+            var boot = owner.Bootstrap;
+            var palette = owner.Palette;
+            bool heavy = spell.seal == SpellSealType.HeavyMass;
+            bool pull = spell.seal == SpellSealType.GravityPull;
+            Color col = EssenceColor(spell);
+            Color em = EssenceEmissive(spell);
+
+            float radius = 4.0f * (heavy ? 1.2f : 1f);
+            float damage = form.baseDamage * (heavy ? 1.28f : 1f);
+            float force = form.baseForce * (heavy ? 1.25f : 1f);
+            float sign = owner.ActiveHand == HandSide.Right ? 1f : -1f;
+
+            Vector3 playerPos = owner.Player.transform.position;
+            Vector3 origin = playerPos + Vector3.up * 1.05f;
+            Vector3 fwd = Flat(dir).normalized;
+            if (fwd.sqrMagnitude < 0.001f) fwd = owner.Player.Forward;
+
+            if (boot != null)
+            {
+                var enemies = boot.Enemies;
+                for (int i = enemies.Count - 1; i >= 0; i--)
+                {
+                    var e = enemies[i];
+                    if (e == null || e.Dead) continue;
+                    Vector3 to = Flat(e.TorsoPosition - playerPos);
+                    float d = to.magnitude;
+                    if (d - e.BodyRadius > radius) continue;
+                    Vector3 dirTo = d > 0.01f ? to / d : fwd;
+                    if (Vector3.Dot(fwd, dirTo) < -0.82f && d > 1.6f) continue; // arkada kalan dar boşluk atlanır
+                    Vector3 tangent = Vector3.Cross(Vector3.up, dirTo) * sign;
+                    Vector3 kdir = pull ? -dirTo : (dirTo * 0.72f + tangent * 0.5f).normalized;
+                    SpellCombat.ApplyHit(owner, e, spell, damage, kdir, force, true, false, heavy ? 1.4f : 1f);
+                    if (!e.Dead)
+                    {
+                        e.ApplyKnockback(kdir, force, 2.6f, 2.0f);
+                        e.ExtendStun(0.55f);
+                    }
+                }
+            }
+
+            if (spell.seal == SpellSealType.EchoDelay)
+            {
+                DelayedPulse.Schedule(owner, spell, new Vector3(playerPos.x, 0.2f, playerPos.z), radius * 0.9f, 38f * SealPower(owner, spell), 15f, 0.72f);
+            }
+
+            if (palette != null)
+            {
+                ArcVfx.Spawn(palette.fx, origin, fwd, radius * 0.9f, 150f, col, 0.24f);
+                RingVfx.Spawn(palette.fx, new Vector3(playerPos.x, 0.15f, playerPos.z), col, 0.4f, radius, 0.26f, Vector3.up, 0.14f);
+                FlashLightVfx.Spawn(origin + fwd * 1.4f, em, 12f, 7f, 0.14f);
+            }
+
+            GameFeel.HitStop(0.06f);
+            Phase1Bootstrap.Shake(0.36f);
+            Sfx.Play(SfxId.CastFlail, 0.8f);
         }
     }
 }

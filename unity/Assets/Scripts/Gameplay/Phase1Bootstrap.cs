@@ -1,4 +1,6 @@
 using System.Collections.Generic;
+using Hexwrath.Audio;
+using Hexwrath.Core;
 using Hexwrath.Enemies;
 using Hexwrath.Spells;
 using Hexwrath.UI;
@@ -22,11 +24,13 @@ namespace Hexwrath.Gameplay
         public PlayerCombat Combat { get; private set; }
         public HudController Hud { get; private set; }
         public TouchControls Controls { get; private set; }
+        public RunManager Rooms { get; private set; }
         public readonly List<EnemyRagdoll> Enemies = new List<EnemyRagdoll>();
 
         public bool AutoWaves = true;
-        public int Wave { get; private set; }
-        public int Kills { get; private set; }
+        /// <summary>Şu anki oda numarası (1 tabanlı).</summary>
+        public int Wave => Rooms != null ? Rooms.RoomIndex + 1 : 1;
+        public int Kills { get; internal set; }
         public int Deaths { get; private set; }
         public float RespawnDelay = 2.6f;
         public Vector3 PlayerSpawnPoint => spawnPoint;
@@ -34,7 +38,6 @@ namespace Hexwrath.Gameplay
 
         readonly Vector3 spawnPoint = new Vector3(0f, 0.1f, 9.5f);
         const float SpawnYaw = 180f;
-        float nextWaveTimer = -1f;
         bool built;
 
         public int AliveEnemies
@@ -67,6 +70,7 @@ namespace Hexwrath.Gameplay
             Physics.defaultSolverVelocityIterations = 2;
             Time.fixedDeltaTime = 1f / 60f;
             GameFeel.Ensure();
+            Sfx.Ensure();
 
             Arena = ArenaBuilder.Build(Palette);
             Player = PlayerController.Create(Palette, spawnPoint, SpawnYaw);
@@ -76,59 +80,31 @@ namespace Hexwrath.Gameplay
 
             Controls = TouchControls.Build(Player, Combat);
             Hud = HudController.Build(Controls, Player, Combat);
-            Hud.SetStage(1, 1, 0);
             AutoShot.TryEnable(this);
 
-            SpawnWave();
+            // Oda/kat döngüsü: kayıt varsa oradan devam, yoksa yeni run.
+            Rooms = gameObject.AddComponent<RunManager>();
+            Rooms.Init(this);
+            Rooms.AutoAdvance = AutoWaves;
+            Rooms.StartOrResume();
         }
 
-        void Update()
-        {
-            if (!AutoWaves || Player == null) return;
-            if (AliveEnemies == 0)
-            {
-                if (nextWaveTimer < 0f) nextWaveTimer = RespawnDelay;
-                nextWaveTimer -= Time.deltaTime;
-                if (nextWaveTimer <= 0f)
-                {
-                    nextWaveTimer = -1f;
-                    SpawnWave();
-                }
-            }
-            else
-            {
-                nextWaveTimer = -1f;
-            }
-        }
+        // ------------------------------------------------------------------ Odalar
 
-        // ------------------------------------------------------------------ Dalgalar
-
+        /// <summary>Şu anki odanın düşmanlarını doğurur (eski "dalga" adı korunur).</summary>
         public void SpawnWave()
         {
-            Wave++;
-            int runners = Mathf.Min(4, 1 + Wave);
-            int brutes = Wave >= 1 ? 1 : 0;
-            if (Wave >= 4) brutes = 2;
-
-            Hud?.SetStage(1, 1, Wave);
-            Hud?.ShowBanner("DALGA " + Wave, 1.1f);
-
-            float z = -4.5f;
-            for (int i = 0; i < runners; i++)
-            {
-                float x = Mathf.Lerp(-5.5f, 5.5f, runners == 1 ? 0.5f : (float)i / (runners - 1));
-                SpawnEnemy(EnemyArchetype.Runner, new Vector3(x, 0.05f, z - Mathf.Abs(x) * 0.35f));
-            }
-            for (int i = 0; i < brutes; i++)
-            {
-                float x = brutes == 1 ? 0f : (i == 0 ? -2.5f : 2.5f);
-                SpawnEnemy(EnemyArchetype.Brute, new Vector3(x, 0.05f, z - 3.2f));
-            }
+            Rooms?.SpawnRoomEnemies();
         }
 
         public EnemyRagdoll SpawnEnemy(EnemyArchetype archetype, Vector3 pos)
         {
-            var e = EnemyRagdoll.Create(Palette, archetype, pos);
+            return SpawnEnemy(archetype, pos, BossKind.None, -1f);
+        }
+
+        public EnemyRagdoll SpawnEnemy(EnemyArchetype archetype, Vector3 pos, BossKind boss, float bossHp)
+        {
+            var e = EnemyRagdoll.Create(Palette, archetype, pos, boss, bossHp);
             if (e != null)
             {
                 Enemies.Add(e);
@@ -145,7 +121,7 @@ namespace Hexwrath.Gameplay
         public void SetAutoWaves(bool enabled)
         {
             AutoWaves = enabled;
-            if (!enabled) nextWaveTimer = -1f;
+            if (Rooms != null) Rooms.AutoAdvance = enabled;
         }
 
         public void ClearEnemies()
@@ -164,6 +140,7 @@ namespace Hexwrath.Gameplay
         {
             Kills++;
             Hud?.PulseHitmarker();
+            Rooms?.OnEnemyKilled(enemy);
         }
 
         public void NotifyEnemyRemoved(EnemyRagdoll enemy)
@@ -184,11 +161,36 @@ namespace Hexwrath.Gameplay
             DoShake(0.25f);
             DoFloatText(point + Vector3.up * 0.45f, "DUVAR +" + Mathf.RoundToInt(dmg), new Color(1f, 0.62f, 0.25f));
             if (strength >= 13f) Hud?.ShowBanner("DUVARA ÇARPTI!", 0.7f);
+
+            // ŞARAPNEL DUVARI eseri: duvara çarpan düşmanın çevresine şarapnel (3.2m · 18 hasar).
+            if (enemy != null && RunMods.HasRelic("shrapnel"))
+            {
+                Sfx.PlayAt(SfxId.Shrapnel, point, 0.75f);
+                if (Palette != null)
+                {
+                    RingVfx.Spawn(Palette.fx, point, new Color(1f, 0.85f, 0.55f), 0.3f, 3.2f, 0.28f, Vector3.up, 0.12f);
+                    SpellEffects.SpawnDebris(Palette, point, 6, 4.5f, 0.06f, 0.24f);
+                }
+                for (int i = 0; i < Enemies.Count; i++)
+                {
+                    var other = Enemies[i];
+                    if (other == null || other == enemy || other.Dead) continue;
+                    Vector3 d = other.TorsoPosition - point;
+                    d.y = 0f;
+                    float dist = d.magnitude;
+                    if (dist > 3.2f) continue;
+                    Vector3 dir = dist > 0.01f ? d / dist : Vector3.forward;
+                    other.ApplyRawDamage(18f);
+                    other.ExtendStun(0.35f);
+                    other.ApplyKnockback(dir, 7.5f, 1.6f, 0.8f);
+                }
+            }
         }
 
         public void OnPlayerDied()
         {
             Deaths++;
+            Rooms?.OnPlayerDied();
             Combat?.ResetHealth();
             Combat?.ReleaseHeldStone();
             if (Player != null) Player.Teleport(spawnPoint, SpawnYaw);

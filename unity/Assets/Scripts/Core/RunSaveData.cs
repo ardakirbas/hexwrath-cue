@@ -5,8 +5,9 @@ using Hexwrath.Magic;
 namespace Hexwrath.Core
 {
     /// <summary>
-    /// Oda-bazlı otomatik kayıt (Suspend & Resume) veri modeli.
-    /// Mobilde 55-110+ dakikalık run'ların parça parça oynanabilmesini sağlar.
+    /// Oda-bazlı otomatik kayıt (Suspend & Resume) veri modeli. Web RunSaveData (v4) alanlarının karşılığı:
+    /// currency = kor (embers), isWheelBroken = daire kırıldı, relicIds = eserler, activeCurseIds = anlaşmalar,
+    /// unlockedEssenceIds = açılmış özler, formBoons/sealBoons = ustalıklar, *Mult = run çarpanları.
     /// </summary>
     [Serializable]
     public class RunSaveData
@@ -14,10 +15,15 @@ namespace Hexwrath.Core
         public int floorIndex = 1;
         public int roomIndex = 0;
         public int loopCount = 0;
+        public int floorSeed = 0;
         public float playerHealth = 100f;
         public float playerMaxHealth = 100f;
         public int currency = 0;
         public bool isWheelBroken = false;
+        /// <summary>Odadaki düşmanlar temizlenip kapı açıldıysa true (devam edince oda kapı önünde başlar).</summary>
+        public bool roomCleared = false;
+        /// <summary>Bu run'daki toplam öldürme sayısı.</summary>
+        public int kills = 0;
 
         public CraftedSpell leftHandSpell = new CraftedSpell(
             EssenceType.Frost,
@@ -33,6 +39,25 @@ namespace Hexwrath.Core
 
         public List<string> relicIds = new List<string>();
         public List<string> activeCurseIds = new List<string>();
+        /// <summary>Açılmış özler ((int)EssenceType). Boşsa varsayılan Ateş/Buz/Boşluk kabul edilir.</summary>
+        public List<int> unlockedEssenceIds = new List<int>();
+
+        // ── Ustalıklar ────────────────────────────────────────────────────────────
+        /// <summary>Form ustalıkları: (int)SpellFormType sırasıyla 10 formun seviyesi (0 = ustalık yok).</summary>
+        public int[] formBoons = new int[SpellData.FormCount];
+        /// <summary>Mühür ustalıkları: (int)SpellSealType sırasıyla 6 mührün seviyesi.</summary>
+        public int[] sealBoons = new int[SpellData.SealCount];
+
+        // ── Run çarpanları (eser + anlaşma birikimi) ──────────────────────────────
+        public float damageMult = 1f;
+        public float forceMult = 1f;
+        public float cooldownMult = 1f;
+        public float damageTakenMult = 1f;
+        public float enemySpeedMult = 1f;
+        public float spellSizeMult = 1f;
+        public float moveMult = 1f;
+        public float fogMult = 1f;
+
         public long savedAtUnixSeconds = 0;
     }
 }

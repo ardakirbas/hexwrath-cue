@@ -76,12 +76,14 @@ namespace Hexwrath.Tests
         }
 
         [Test]
-        public void Forms_Phase1Set_HasFivePlayableForms()
+        public void Forms_Phase1Set_HasAllTenPlayableForms()
         {
             CollectionAssert.AreEqual(new[]
             {
-                SpellFormType.HeavyOrb, SpellFormType.ThinSpear, SpellFormType.Shockwave, SpellFormType.HeavyFist, SpellFormType.CleaveScythe
+                SpellFormType.HeavyOrb, SpellFormType.ThinSpear, SpellFormType.Shockwave, SpellFormType.HeavyFist, SpellFormType.CleaveScythe,
+                SpellFormType.Totem, SpellFormType.Vortex, SpellFormType.Chain, SpellFormType.HammerSlam, SpellFormType.ChainFlail
             }, SpellData.Phase1Forms);
+            Assert.AreEqual(SpellData.FormCount, SpellData.Phase1Forms.Length);
         }
 
         [Test]

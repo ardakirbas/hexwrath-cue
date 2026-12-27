@@ -132,7 +132,7 @@ namespace Hexwrath.Magic
             new ExceptionPairDef { a = EssenceType.Wind,      b = EssenceType.Acid,  reaction = ExceptionReactionType.PlagueTempest,  nameTr = "Zehir Fırtınası" },
         };
 
-        /// <summary>Faz 1'de oynanabilir Formlar (dokunmatik form döngüsü bu sırayı kullanır).</summary>
+        /// <summary>Oynanabilir 10 Form (dokunmatik form döngüsü bu sırayı kullanır; data.ts Forms sırası).</summary>
         public static readonly SpellFormType[] Phase1Forms =
         {
             SpellFormType.HeavyOrb,
@@ -140,6 +140,11 @@ namespace Hexwrath.Magic
             SpellFormType.Shockwave,
             SpellFormType.HeavyFist,
             SpellFormType.CleaveScythe,
+            SpellFormType.Totem,
+            SpellFormType.Vortex,
+            SpellFormType.Chain,
+            SpellFormType.HammerSlam,
+            SpellFormType.ChainFlail,
         };
 
         public static EssenceDef GetEssence(EssenceType type)

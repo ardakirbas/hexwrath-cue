@@ -1,3 +1,5 @@
+using Hexwrath.Audio;
+using Hexwrath.Core;
 using Hexwrath.Gameplay;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -296,6 +298,11 @@ namespace Hexwrath.UI
         public Image RightCooldownOverlay;
         public Text LeftFormText;
         public Text RightFormText;
+        public Text LeftEssenceText;
+        public Text RightEssenceText;
+        public Text LeftSealText;
+        public Text RightSealText;
+        public Text SoundText;
         public GameObject GrabRoot;
         public Text GrabText;
         public Image LeftAimRing;
@@ -384,6 +391,26 @@ namespace Hexwrath.UI
             var rightForm = BuildSmallButton("RightFormButton", root, new Vector2(-215f, 352f), new Vector2(214f, 58f), "FORM: " + FormShort(combat, HandSide.Right), out RightFormText);
             rightForm.onClick = () => { if (combat != null) combat.CycleForm(HandSide.Right); RefreshFormLabels(); };
 
+            // Öz ve mühür döngüsü düğmeleri (sol/sağ el)
+            var leftEss = BuildSmallButton("LeftEssenceButton", root, new Vector2(-455f, 414f), new Vector2(214f, 50f), "ÖZ: " + EssenceShort(combat, HandSide.Left), out LeftEssenceText);
+            leftEss.onClick = () => { if (combat != null) combat.CycleEssence(HandSide.Left); RefreshEssenceLabels(); };
+            var rightEss = BuildSmallButton("RightEssenceButton", root, new Vector2(-215f, 414f), new Vector2(214f, 50f), "ÖZ: " + EssenceShort(combat, HandSide.Right), out RightEssenceText);
+            rightEss.onClick = () => { if (combat != null) combat.CycleEssence(HandSide.Right); RefreshEssenceLabels(); };
+            var leftSeal = BuildSmallButton("LeftSealButton", root, new Vector2(-455f, 470f), new Vector2(214f, 50f), "MÜHÜR: " + SealShort(combat, HandSide.Left), out LeftSealText);
+            leftSeal.onClick = () => { if (combat != null) combat.CycleSeal(HandSide.Left); RefreshEssenceLabels(); };
+            var rightSeal = BuildSmallButton("RightSealButton", root, new Vector2(-215f, 470f), new Vector2(214f, 50f), "MÜHÜR: " + SealShort(combat, HandSide.Right), out RightSealText);
+            rightSeal.onClick = () => { if (combat != null) combat.CycleSeal(HandSide.Right); RefreshEssenceLabels(); };
+
+            // Üst sağ köşe: YENİ RUN ve SES (sessiz) düğmeleri
+            var newRun = BuildCornerButton("NewRunButton", root, new Vector2(1f, 1f), new Vector2(-132f, -40f), new Vector2(220f, 54f), "YENİ RUN", out _);
+            newRun.onClick = () => { if (Phase1Bootstrap.Instance != null && Phase1Bootstrap.Instance.Rooms != null) { Phase1Bootstrap.Instance.Rooms.StartNewRun(); RefreshAllLabels(); } };
+            var sound = BuildCornerButton("SoundButton", root, new Vector2(1f, 1f), new Vector2(-372f, -40f), new Vector2(200f, 54f), "SES: AÇIK", out SoundText);
+            sound.onClick = () =>
+            {
+                Sfx.Muted = !Sfx.Muted;
+                if (SoundText != null) SoundText.text = Sfx.Muted ? "SES: KAPALI" : "SES: AÇIK";
+            };
+
             // 5) Bağlamsal kap / fırlat düğmesi
             var grabImg = UiFactory.MakeImage("GrabButton", root, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0.5f), new Vector2(-335f, 500f), new Vector2(176f, 176f),
                 new Color(0.55f, 0.42f, 0.85f, 0.82f), UiFactory.Circle, true);
@@ -438,6 +465,46 @@ namespace Hexwrath.UI
         {
             if (c == null) return "-";
             return Hexwrath.Magic.SpellData.GetForm(c.GetSpell(hand).form).shortTr;
+        }
+
+        static string EssenceShort(PlayerCombat c, HandSide hand)
+        {
+            if (c == null) return "-";
+            return Hexwrath.Magic.SpellData.GetEssence(c.GetSpell(hand).essence).nameTr.ToUpper(new System.Globalization.CultureInfo("tr-TR"));
+        }
+
+        static string SealShort(PlayerCombat c, HandSide hand)
+        {
+            if (c == null) return "-";
+            return Hexwrath.Magic.SpellData.GetSeal(c.GetSpell(hand).seal).shortTr;
+        }
+
+        TapButtonWidget BuildCornerButton(string name, Transform root, Vector2 anchor, Vector2 pos, Vector2 size, string text, out Text label)
+        {
+            var img = UiFactory.MakeImage(name, root, anchor, anchor, new Vector2(0.5f, 0.5f), pos, size,
+                new Color(0.1f, 0.09f, 0.14f, 0.78f), UiFactory.Rounded, true);
+            label = UiFactory.MakeText("Label", img.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, size,
+                text, 21, new Color(0.95f, 0.92f, 1f, 0.95f), TextAnchor.MiddleCenter, true);
+            return img.gameObject.AddComponent<TapButtonWidget>();
+        }
+
+        public void RefreshEssenceLabels()
+        {
+            if (combat == null) return;
+            if (LeftEssenceText != null) LeftEssenceText.text = "ÖZ: " + EssenceShort(combat, HandSide.Left);
+            if (RightEssenceText != null) RightEssenceText.text = "ÖZ: " + EssenceShort(combat, HandSide.Right);
+            if (LeftSealText != null) LeftSealText.text = "MÜHÜR: " + SealShort(combat, HandSide.Left);
+            if (RightSealText != null) RightSealText.text = "MÜHÜR: " + SealShort(combat, HandSide.Right);
+            var lc = Hexwrath.Magic.SpellData.GetEssence(combat.LeftSpell.essence).color;
+            var rc = Hexwrath.Magic.SpellData.GetEssence(combat.RightSpell.essence).color;
+            if (LeftHandImage != null) LeftHandImage.color = new Color(lc.r, lc.g, lc.b, 0.62f);
+            if (RightHandImage != null) RightHandImage.color = new Color(rc.r, rc.g, rc.b, 0.62f);
+        }
+
+        public void RefreshAllLabels()
+        {
+            RefreshFormLabels();
+            RefreshEssenceLabels();
         }
 
         public void RefreshFormLabels()
@@ -507,6 +574,20 @@ namespace Hexwrath.UI
                 if (kb.fKey.wasPressedThisFrame) combat.CastHand(HandSide.Right);
                 if (kb.digit1Key.wasPressedThisFrame) { combat.CycleForm(HandSide.Left); RefreshFormLabels(); }
                 if (kb.digit2Key.wasPressedThisFrame) { combat.CycleForm(HandSide.Right); RefreshFormLabels(); }
+                if (kb.digit3Key.wasPressedThisFrame) { combat.CycleEssence(HandSide.Left); RefreshEssenceLabels(); }
+                if (kb.digit4Key.wasPressedThisFrame) { combat.CycleEssence(HandSide.Right); RefreshEssenceLabels(); }
+                if (kb.digit5Key.wasPressedThisFrame) { combat.CycleSeal(HandSide.Left); RefreshEssenceLabels(); }
+                if (kb.digit6Key.wasPressedThisFrame) { combat.CycleSeal(HandSide.Right); RefreshEssenceLabels(); }
+                if (kb.rKey.wasPressedThisFrame && Phase1Bootstrap.Instance != null && Phase1Bootstrap.Instance.Rooms != null)
+                {
+                    Phase1Bootstrap.Instance.Rooms.StartNewRun();
+                    RefreshAllLabels();
+                }
+                if (kb.mKey.wasPressedThisFrame)
+                {
+                    Sfx.Muted = !Sfx.Muted;
+                    if (SoundText != null) SoundText.text = Sfx.Muted ? "SES: KAPALI" : "SES: AÇIK";
+                }
             }
 
             var mouse = Mouse.current;

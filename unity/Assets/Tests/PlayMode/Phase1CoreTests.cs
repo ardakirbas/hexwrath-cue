@@ -1,4 +1,6 @@
 using System.Collections;
+using System.IO;
+using Hexwrath.Core;
 using Hexwrath.Enemies;
 using Hexwrath.Gameplay;
 using Hexwrath.Magic;
@@ -20,17 +22,35 @@ namespace Hexwrath.Tests
         PlayerController player;
         PlayerCombat combat;
 
+        [OneTimeSetUp]
+        public void OneTimeSetUp()
+        {
+            // Testler gerçek kayıt dosyasına dokunmasın
+            RunSaveSystem.FilePathOverride = Path.Combine(Application.temporaryCachePath, "hexwrath_test_save.json");
+            RunSaveSystem.Clear();
+        }
+
+        [OneTimeTearDown]
+        public void OneTimeTearDown()
+        {
+            RunSaveSystem.Clear();
+            RunSaveSystem.FilePathOverride = null;
+        }
+
         [UnitySetUp]
         public IEnumerator SetUp()
         {
             Time.timeScale = 1f;
             GameFeel.Paused = false;
+            RunSaveSystem.Clear();
             SceneManager.LoadScene("Phase1Arena", LoadSceneMode.Single);
             yield return null;
             yield return null;
             boot = Phase1Bootstrap.Instance;
             Assert.IsNotNull(boot, "Phase1Bootstrap sahnesi yüklenmedi");
+            Assert.IsNotNull(boot.Rooms, "RunManager yok");
             boot.SetAutoWaves(false);
+            boot.Rooms.StartNewRun(); // RunMods/ustalıklar sıfır, kat 1 oda 1
             boot.ClearEnemies();
             yield return null;
             player = boot.Player;
@@ -98,21 +118,49 @@ namespace Hexwrath.Tests
         }
 
         [UnityTest]
-        public IEnumerator InitialWave_HasTwoRunnersAndOneBrute()
+        public IEnumerator FirstRoom_IsCombat_WithThemeWeightedEnemies_AndStageLabel()
         {
-            // SetUp ilk dalgayı temizledi; yeni dalga aynı bileşimi üretmeli
-            boot.SpawnWave();
+            boot.Rooms.StartNewRun();
             yield return null;
-            int runners = 0, brutes = 0;
-            foreach (var e in boot.Enemies)
-            {
-                if (e.Archetype == EnemyArchetype.Runner) runners++; else brutes++;
-            }
-            Assert.GreaterOrEqual(runners, 2, "koşucu sayısı");
-            Assert.GreaterOrEqual(brutes, 1, "dev sayısı");
-            Assert.AreEqual(runners + brutes, boot.AliveEnemies);
-            Assert.IsTrue(boot.Hud.FloorLabel.text.Contains("DALGA"), "dalga etiketi güncellenmeli");
-            Assert.IsTrue(boot.Hud.BannerVisible, "dalga duyurusu görünmeli");
+            Assert.AreEqual(4, boot.Rooms.Plan.Length, "ilk döngüde kat 4 odalı olmalı");
+            Assert.AreEqual(RoomKind.Combat, boot.Rooms.CurrentKind);
+            Assert.AreEqual(RoomKind.Boss, boot.Rooms.Plan[3], "kat boss odasıyla biter");
+            Assert.AreEqual(3, boot.Enemies.Count, "kat 1 oda 1: 3 düşman");
+            foreach (var e in boot.Enemies) Assert.IsNotNull(e);
+            Assert.AreEqual(3, boot.AliveEnemies);
+            Assert.AreEqual("KAT 1 · ODA 1/4 · SAVAŞ", boot.Hud.FloorLabel.text);
+            Assert.IsTrue(boot.Hud.BannerVisible, "kat duyurusu görünmeli");
+            Assert.IsTrue(boot.Arena.Gate != null && !boot.Arena.Gate.IsOpen, "savaş odasında kapı kapalı");
+            Assert.IsFalse(boot.Arena.AltarRoot.gameObject.activeSelf, "savaş odasında sunak gizli");
+        }
+
+        [UnityTest]
+        public IEnumerator Enemies_NewArchetypes_HaveDistinctStats()
+        {
+            var caster = SpawnDummy(EnemyArchetype.Caster, new Vector3(-4f, 0.05f, 4f));
+            var shielder = SpawnDummy(EnemyArchetype.Shielder, new Vector3(0f, 0.05f, 4f));
+            var bomber = SpawnDummy(EnemyArchetype.Bomber, new Vector3(4f, 0.05f, 4f));
+            var runner = SpawnDummy(EnemyArchetype.Runner, new Vector3(7f, 0.05f, 4f));
+            yield return new WaitForSecondsRealtime(0.4f);
+            Assert.Greater(caster.MaxHp, runner.MaxHp, "menzilci koşucudan dayanıklı");
+            Assert.Greater(shielder.MaxHp, runner.MaxHp, "kalkanlı daha dayanıklı");
+            Assert.Greater(shielder.ShieldMax, 0f, "kalkanlı kalkan taşır");
+            Assert.Greater(shielder.ShieldHp, 0f);
+            Assert.Less(bomber.MaxHp, runner.MaxHp, "bombacı daha kırılgan");
+            Assert.Greater(runner.Torso.mass, bomber.Torso.mass * 1.2f, "bombacı daha hafif olmalı");
+        }
+
+        [UnityTest]
+        public IEnumerator Bomber_ExplodesOnDeath_DamagesNearbyEnemy()
+        {
+            var bomber = SpawnDummy(EnemyArchetype.Bomber, new Vector3(0f, 0.05f, 5f));
+            var runner = SpawnDummy(EnemyArchetype.Runner, new Vector3(1.2f, 0.05f, 5f));
+            yield return new WaitForSecondsRealtime(0.5f);
+            float hp = runner.Hp;
+            bomber.ApplyRawDamage(9999f);
+            yield return new WaitForSecondsRealtime(0.3f);
+            Assert.IsTrue(bomber.Dead, "bombacı ölmeli");
+            Assert.Less(runner.Hp, hp, "bombacı patlaması yakındaki düşmana hasar vermeli");
         }
 
         // ------------------------------------------------------------------ Büyüler
@@ -442,17 +490,208 @@ namespace Hexwrath.Tests
             Assert.AreEqual("Ateş · Mızrak · Kütle", boot.Hud.RightHandLabel.text);
         }
 
+        // ------------------------------------------------------------------ Toplu port: 10 form, odalar, kayıt
+
         [UnityTest]
-        public IEnumerator UnsupportedForm_DoesNotCast_ShowsPhase2Banner()
+        public IEnumerator AllTenForms_CastWithoutError()
         {
-            combat.SetSpell(HandSide.Right, new CraftedSpell(EssenceType.Void, SpellFormType.Vortex, SpellSealType.EchoDelay));
+            foreach (var form in SpellData.Phase1Forms)
+            {
+                combat.SetSpell(HandSide.Right, new CraftedSpell(EssenceType.Fire, form, SpellSealType.GravityPull));
+                combat.ResetCooldowns();
+                int before = combat.CastCount;
+                Assert.IsTrue(combat.CastHand(HandSide.Right), form + " atılamadı");
+                Assert.AreEqual(before + 1, combat.CastCount, form + " sayaç");
+                yield return new WaitForSecondsRealtime(0.12f);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator RoomClear_OpensGate_PortalAdvancesToAltarRoom()
+        {
+            boot.Rooms.StartNewRun();
             yield return null;
-            Assert.AreEqual("Boşluk · Girdap · Yankı", boot.Hud.RightHandLabel.text);
-            int casts = combat.CastCount;
-            Assert.IsFalse(combat.CastHand(HandSide.Right), "Faz 2 formu Faz 1'de atılmamalı");
-            Assert.AreEqual(casts, combat.CastCount);
-            Assert.IsTrue(boot.Hud.BannerVisible);
-            Assert.IsTrue(boot.Hud.BannerText.text.Contains("FAZ 2"), "banner: " + boot.Hud.BannerText.text);
+            Assert.AreEqual(RoomKind.Combat, boot.Rooms.CurrentKind);
+            Assert.IsFalse(boot.Arena.Gate.IsOpen);
+
+            boot.Rooms.ForceClearRoom();
+            Assert.IsTrue(boot.Rooms.RoomCleared);
+            Assert.IsTrue(boot.Arena.Gate.IsOpen, "temizlenen odada kapı açılmalı");
+            Assert.IsTrue(boot.Arena.PortalGlow.activeSelf, "portal parlaması açılmalı");
+
+            boot.Rooms.AdvanceRoom();
+            yield return null;
+            Assert.AreEqual(1, boot.Rooms.RoomIndex);
+            Assert.IsTrue(boot.Rooms.CurrentKind == RoomKind.Altar || boot.Rooms.CurrentKind == RoomKind.Secret, "2. oda sunak ya da olay odası");
+            Assert.IsFalse(boot.Arena.Gate.IsOpen, "yeni oda kapalı başlar");
+            Assert.IsTrue(boot.Arena.AltarRoot.gameObject.activeSelf, "özel odada sunak görünür");
+            StringAssert.Contains(RunManager.KindLabel(boot.Rooms.CurrentKind), boot.Hud.FloorLabel.text);
+        }
+
+        [UnityTest]
+        public IEnumerator AltarPanel_OpensNearAltar_AndUnlocksLockedEssence()
+        {
+            // Sunağa taşı, etkileşim paneli açılsın
+            player.Teleport(ArenaBuilder.AltarPoint + new Vector3(0f, 0.1f, 1.6f), 180f);
+            yield return null;
+            yield return null;
+
+            Assert.IsFalse(boot.Rooms.TryInteractAltar(), "savaş odasında sunak yok");
+            boot.Rooms.AdvanceRoom();
+            yield return null;
+            if (boot.Rooms.CurrentKind != RoomKind.Altar)
+            {
+                boot.Rooms.AdvanceRoom();
+                yield return null;
+            }
+            Assert.AreEqual(RoomKind.Altar, boot.Rooms.CurrentKind, "sunak odası bulunamadı");
+            boot.ClearEnemies();
+            player.Teleport(ArenaBuilder.AltarPoint + new Vector3(0f, 0.1f, 1.6f), 180f);
+            yield return null;
+            yield return null;
+
+            Assert.IsTrue(boot.Rooms.TryInteractAltar(), "sunak paneli açılmalı");
+            yield return null;
+            Assert.IsTrue(boot.Rooms.PanelOpen);
+            Assert.IsTrue(boot.Hud.PanelVisible, "HUD paneli görünmeli");
+            Assert.GreaterOrEqual(boot.Rooms.Options.Count, 3, "sunak en az 3 armağan sunmalı");
+            int unlockedBefore = RunMods.UnlockedEssences.Count;
+            boot.Rooms.Choose(0); // ilk seçenek: kilitli öz açılışı
+            yield return null;
+            Assert.AreEqual(unlockedBefore + 1, RunMods.UnlockedEssences.Count, "kilitli öz açılmalı");
+            Assert.IsTrue(RunMods.IsUnlocked(EssenceType.Light), "ilk kilitli öz Işık");
+            Assert.IsFalse(boot.Rooms.PanelOpen, "seçimden sonra panel kapanmalı");
+            Assert.IsTrue(boot.Rooms.RoomCleared);
+            Assert.IsTrue(boot.Arena.Gate.IsOpen);
+        }
+
+        [UnityTest]
+        public IEnumerator DealRoom_OffersCircleBreak_AndBreaksWheel()
+        {
+            // Kat 2'de olay odası BEDEL'dir
+            var save = new RunSaveData { floorIndex = 2, roomIndex = 0, floorSeed = 12345, playerHealth = 100f, playerMaxHealth = 100f };
+            boot.Rooms.ApplySave(save);
+            yield return null;
+            boot.ClearEnemies();
+            for (int i = 0; i < 4 && boot.Rooms.CurrentKind != RoomKind.Deal; i++)
+            {
+                boot.Rooms.AdvanceRoom();
+                yield return null;
+                boot.ClearEnemies();
+            }
+            Assert.AreEqual(RoomKind.Deal, boot.Rooms.CurrentKind, "kat 2'de bedel odası olmalı");
+            player.Teleport(ArenaBuilder.AltarPoint + new Vector3(0f, 0.1f, 1.6f), 180f);
+            yield return null;
+            yield return null;
+            Assert.IsTrue(boot.Rooms.TryInteractAltar(), "bedel paneli açılmalı");
+            yield return null;
+            Assert.AreEqual(4, boot.Rooms.Options.Count, "3 teklif + REDDET");
+            Assert.AreEqual("REDDET", boot.Rooms.Options[3].title);
+            // Daireyi Kır teklifini zorla bul (yoksa doğrudan uygula)
+            int idx = -1;
+            for (int i = 0; i < boot.Rooms.Options.Count; i++)
+            {
+                if (boot.Rooms.Options[i].title == "DAİREYİ KIR") idx = i;
+            }
+            if (idx >= 0)
+            {
+                boot.Rooms.Choose(idx);
+            }
+            else
+            {
+                boot.Rooms.ClosePanel();
+                DealData.Apply("circlebreak", combat);
+            }
+            yield return null;
+            Assert.IsTrue(RunMods.HasDeal("circlebreak"), "DAİREYİ KIR imzalanmalı");
+            Assert.IsTrue(RunMods.WheelBroken, "daire kırılmalı");
+            Assert.IsTrue(EssenceWheel.CanPair(EssenceType.Fire, EssenceType.Blood, true), "kırık dairede her öz eşleşir");
+            Assert.AreEqual(70f, combat.MaxHp, 0.01f, "DAİREYİ KIR −30 maks can");
+        }
+
+        [UnityTest]
+        public IEnumerator SaveAndResume_RestoresFloorEmbersRelicsAndBoons()
+        {
+            boot.Rooms.StartNewRun();
+            yield return null;
+            boot.ClearEnemies();
+            boot.Rooms.GainEmbers(40f);
+            RelicData.Apply("boneArmor");
+            RelicData.Apply("timeShard");
+            combat.AddFormBoon(SpellFormType.Vortex);
+            combat.Hp = 73f;
+            boot.Rooms.SaveNow();
+            Assert.IsTrue(RunSaveSystem.HasSave, "kayıt yazılmalı");
+
+            var loaded = RunSaveSystem.Load();
+            Assert.AreEqual(1, loaded.floorIndex);
+            Assert.AreEqual(boot.Rooms.Embers, loaded.currency);
+            Assert.AreEqual(73f, loaded.playerHealth, 0.01f);
+            CollectionAssert.Contains(loaded.relicIds, "boneArmor");
+            Assert.AreEqual(1, loaded.formBoons[(int)SpellFormType.Vortex]);
+
+            // Yeni run her şeyi sıfırlar
+            boot.Rooms.StartNewRun();
+            yield return null;
+            Assert.AreEqual(0, boot.Rooms.Embers);
+            Assert.AreEqual(0, RunMods.Relics.Count);
+            Assert.AreEqual(0, combat.GetFormBoon(SpellFormType.Vortex));
+
+            // Kayıttan devam
+            boot.Rooms.ApplySave(loaded);
+            yield return null;
+            Assert.AreEqual(1, boot.Rooms.Floor);
+            Assert.AreEqual(loaded.currency, boot.Rooms.Embers);
+            Assert.AreEqual(73f, combat.Hp, 0.01f);
+            Assert.IsTrue(RunMods.HasRelic("boneArmor"));
+            Assert.AreEqual(0.8f, RunMods.DamageTakenMult, 0.001f);
+            Assert.AreEqual(0.8f, RunMods.CooldownMult, 0.001f);
+            Assert.AreEqual(1, combat.GetFormBoon(SpellFormType.Vortex));
+        }
+
+        [UnityTest]
+        public IEnumerator BossRoom_SpawnsBossMatchingFloor()
+        {
+            var save = new RunSaveData { floorIndex = 1, roomIndex = 3, floorSeed = 777, playerHealth = 100f, playerMaxHealth = 100f };
+            boot.Rooms.ApplySave(save);
+            yield return null;
+            Assert.AreEqual(RoomKind.Boss, boot.Rooms.CurrentKind);
+            EnemyRagdoll boss = null;
+            foreach (var e in boot.Enemies) if (e != null && e.IsBoss) boss = e;
+            Assert.IsNotNull(boss, "boss doğmalı");
+            Assert.AreEqual(BossKind.Warden, boss.Boss, "kat 1 bossu Muhafız");
+            Assert.AreEqual(360f, boss.MaxHp, 0.5f, "Muhafız taban canı 360");
+
+            boot.Rooms.ApplySave(new RunSaveData { floorIndex = 5, roomIndex = 3, floorSeed = 777, playerHealth = 100f, playerMaxHealth = 100f });
+            yield return null;
+            boss = null;
+            foreach (var e in boot.Enemies) if (e != null && e.IsBoss) boss = e;
+            Assert.IsNotNull(boss);
+            Assert.AreEqual(BossKind.Colossus, boss.Boss, "kat 5 bossu Asit Kolosu");
+            Assert.AreEqual(Mathf.Round(480f * 1.4f), boss.MaxHp, 0.5f, "Asit Kolosu ölçekli canı");
+
+            boot.Rooms.ApplySave(new RunSaveData { floorIndex = 6, roomIndex = 3, floorSeed = 777, playerHealth = 100f, playerMaxHealth = 100f });
+            yield return null;
+            boss = null;
+            foreach (var e in boot.Enemies) if (e != null && e.IsBoss) boss = e;
+            Assert.IsNotNull(boss);
+            Assert.AreEqual(BossKind.Sovereign, boss.Boss, "kat 6 bossu Zaman Hükümdarı");
+            Assert.AreEqual(Mathf.Round(430f * 1.5f), boss.MaxHp, 0.5f, "Zaman Hükümdarı ölçekli canı");
+        }
+
+        [UnityTest]
+        public IEnumerator LoopScaling_FifthFloorAddsCombatRoom_FifthLoopRoomCountFive()
+        {
+            boot.Rooms.ApplySave(new RunSaveData { floorIndex = 7, roomIndex = 0, floorSeed = 4242, playerHealth = 100f, playerMaxHealth = 100f });
+            yield return null;
+            Assert.AreEqual(1, boot.Rooms.Loop, "kat 7 ikinci döngü");
+            Assert.AreEqual(5, boot.Rooms.Plan.Length, "döngüde kat 5 odalı olmalı");
+            Assert.AreEqual(RoomKind.Combat, boot.Rooms.Plan[1], "döngüde ekstra savaş odası");
+            Assert.AreEqual(RoomKind.Boss, boot.Rooms.Plan[4]);
+            Assert.IsTrue(boot.Hud.FloorLabel.text.Contains("/5"), "etiket 5 oda göstermeli: " + boot.Hud.FloorLabel.text);
+            Assert.AreEqual(0, ArenaBuilder.ThemeIndex(7), "tema her 6 katta başa döner");
+            StringAssert.Contains("KÜLLÜ KATEDRAL", ArenaBuilder.ThemeName(7));
+            StringAssert.Contains("2. DÖNGÜ", ArenaBuilder.ThemeName(7));
         }
     }
 }

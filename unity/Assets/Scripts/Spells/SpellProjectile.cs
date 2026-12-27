@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Hexwrath.Audio;
 using Hexwrath.Enemies;
 using Hexwrath.Gameplay;
 using Hexwrath.Magic;
@@ -6,15 +7,28 @@ using UnityEngine;
 
 namespace Hexwrath.Spells
 {
+    public enum ProjectileKind
+    {
+        Orb = 0,
+        Spear = 1,
+        Vortex = 2,
+        Chain = 3
+    }
+
     /// <summary>
-    /// Uçan büyü mermisi: Ağır Gülle (yavaş, yerçekimli, çarpınca patlar) ve İnce Mızrak (hızlı, 2 düşmana saplanıp geçer).
+    /// Uçan büyü mermisi. Dört tür:
+    ///  • Orb: yavaş, yerçekimli, çarpınca patlar (Ağır Gülle)
+    ///  • Spear: hızlı, 2 düşmana saplanıp geçer (İnce Mızrak)
+    ///  • Vortex: sürüklenir, çevresindeki düşmanları içe çeker, 0.34 sn'de bir 13 hasar verir, ömür/duvar sonunda implode eder
+    ///  • Chain: ilk düşmana çarpar, sonra 8.5 m içindeki en yakın vurulmamış düşmana zıplar (en fazla 3 vuruş, %12 azalan hasar)
+    /// Mühürler: Ricochet (3 sekme), Split (3 yelpaze), EchoDelay (gecikmeli nabız), GravityPull (çekim nabzı).
     /// </summary>
     public class SpellProjectile : MonoBehaviour
     {
         PlayerCombat owner;
         CraftedSpell spell;
         Vector3 velocity;
-        bool isOrb;
+        ProjectileKind kind;
         float radius;
         float gravity;
         float life;
@@ -23,27 +37,54 @@ namespace Hexwrath.Spells
         float blastRadius;
         int pierceLeft;
         bool heavy;
+        float vortexSizeMult = 1f;
+        bool isPull;
         bool exploded;
+        bool canSplit;
+        int bouncesLeft;
         readonly HashSet<EnemyRagdoll> hitEnemies = new HashSet<EnemyRagdoll>();
 
-        public bool IsOrb => isOrb;
+        // Vortex
+        const float VortexTickInterval = 0.34f;
+        const float VortexInnerRadius = 2.5f;
+        float vortexTick;
+        float vortexPullRadius;
+
+        // Zincir
+        const int ChainMaxHits = 3;
+        const float ChainHopRange = 8.5f;
+        const float ChainHomingSpeed = 30f;
+        int chainHitsLeft = ChainMaxHits;
+        int hop;
+        int chainHitCount;
+        EnemyRagdoll chainTarget;
+        LineRenderer chainLine;
+
+        public ProjectileKind Kind => kind;
+        public bool IsOrb => kind == ProjectileKind.Orb;
         public float Damage => damage;
         public float Force => force;
         public float BlastRadius => blastRadius;
+        public int BouncesLeft => bouncesLeft;
+        public int ChainHitCount => chainHitCount;
+        public int SplitChildCount { get; private set; }
 
-        public static SpellProjectile Create(PlayerCombat owner, CraftedSpell spell, Vector3 pos, Vector3 velocity, bool isOrb, float radius,
-            float gravity, float life, float damage, float force, float blastRadius, int pierce)
+        public static SpellProjectile Create(PlayerCombat owner, CraftedSpell spell, Vector3 pos, Vector3 velocity, ProjectileKind kind, float radius,
+            float gravity, float life, float damage, float force, float blastRadius, int pierce, bool allowSplit = true)
         {
+            bool isOrb = kind == ProjectileKind.Orb;
             var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            go.name = isOrb ? "HeavyOrb" : "ThinSpear";
+            go.name = kind == ProjectileKind.Vortex ? "Vortex" : (kind == ProjectileKind.Chain ? "ChainHead" : (isOrb ? "HeavyOrb" : "ThinSpear"));
             go.transform.position = pos;
             var col = go.GetComponent<Collider>();
             if (col != null) Destroy(col);
 
-            if (isOrb)
-            {
+            if (kind == ProjectileKind.Vortex)
                 go.transform.localScale = Vector3.one * (radius * 2f);
-            }
+            else if (kind == ProjectileKind.Chain)
+                go.transform.localScale = Vector3.one * (radius * 2.4f);
+            else if (isOrb)
+                go.transform.localScale = Vector3.one * (radius * 2f);
             else
             {
                 go.transform.localScale = new Vector3(radius * 2f, radius * 2f, radius * 6f);
@@ -61,7 +102,7 @@ namespace Hexwrath.Spells
             p.owner = owner;
             p.spell = spell;
             p.velocity = velocity;
-            p.isOrb = isOrb;
+            p.kind = kind;
             p.radius = radius;
             p.gravity = gravity;
             p.life = life;
@@ -70,21 +111,33 @@ namespace Hexwrath.Spells
             p.blastRadius = blastRadius;
             p.pierceLeft = pierce;
             p.heavy = spell.seal == SpellSealType.HeavyMass;
+            p.isPull = spell.seal == SpellSealType.GravityPull;
+            p.canSplit = allowSplit;
+            p.bouncesLeft = spell.seal == SpellSealType.Ricochet && kind != ProjectileKind.Vortex && kind != ProjectileKind.Chain ? 3 : 0;
+            p.vortexTick = 0.05f;
+            p.vortexPullRadius = 4.9f * (p.heavy ? 1.25f : 1f);
+            // Boyut anlaşmaları (Dev / Titreyen El) + Burgaç Kalbi eseri (girdap alanları ×1.3)
+            float size = Mathf.Max(0.3f, Hexwrath.Core.RunMods.SpellSizeMult);
+            p.vortexSizeMult = size * (Hexwrath.Core.RunMods.HasRelic("vortexheart") ? 1.3f : 1f);
+            p.radius = radius * (1f + (size - 1f) * 0.75f);
+            p.vortexPullRadius *= p.vortexSizeMult;
+            p.velocity = velocity / Mathf.Sqrt(size);
+            if (kind == ProjectileKind.Vortex) p.radius = radius * p.vortexSizeMult;
 
-            // Işık ve iz (mobil için ucuz)
+            // Işık (mobil için gölgesiz)
             var lgo = new GameObject("ProjectileLight");
             lgo.transform.SetParent(go.transform, false);
             var l = lgo.AddComponent<Light>();
             l.type = LightType.Point;
             l.color = SpellData.GetEssence(spell.essence).emissive;
-            l.intensity = isOrb ? 14f : 9f;
-            l.range = isOrb ? 8f : 5.5f;
+            l.intensity = kind == ProjectileKind.Vortex ? 12f : (isOrb ? 14f : 9f);
+            l.range = kind == ProjectileKind.Vortex ? 7f : (isOrb ? 8f : 5.5f);
             l.shadows = LightShadows.None;
 
             if (owner.Palette != null)
             {
                 var trail = go.AddComponent<TrailRenderer>();
-                trail.time = isOrb ? 0.22f : 0.14f;
+                trail.time = isOrb || kind == ProjectileKind.Vortex ? 0.22f : 0.14f;
                 trail.startWidth = radius * 1.6f;
                 trail.endWidth = 0f;
                 trail.material = owner.Palette.Essence(spell.essence);
@@ -93,7 +146,27 @@ namespace Hexwrath.Spells
                 trail.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 trail.receiveShadows = false;
             }
+
+            if (kind == ProjectileKind.Chain)
+            {
+                var lr = go.AddComponent<LineRenderer>();
+                lr.positionCount = 2;
+                lr.useWorldSpace = true;
+                lr.widthMultiplier = 0.08f;
+                lr.material = owner.Palette != null ? owner.Palette.Essence(spell.essence) : null;
+                lr.startColor = SpellData.GetEssence(spell.essence).color;
+                lr.endColor = SpellData.GetEssence(spell.essence).color;
+                lr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                lr.receiveShadows = false;
+                p.chainLine = lr;
+            }
             return p;
+        }
+
+        static Vector3 Flat(Vector3 v)
+        {
+            v.y = 0f;
+            return v;
         }
 
         void Update()
@@ -101,7 +174,15 @@ namespace Hexwrath.Spells
             if (exploded) return;
             float dt = Time.deltaTime;
             if (dt <= 0f) return;
+            if (kind == ProjectileKind.Vortex) UpdateVortex(dt);
+            else if (kind == ProjectileKind.Chain) UpdateChain(dt);
+            else UpdateBallistic(dt);
+        }
 
+        // ── Orb / Spear ────────────────────────────────────────────────────────────
+
+        void UpdateBallistic(float dt)
+        {
             velocity += Vector3.down * gravity * dt;
             Vector3 pos = transform.position;
             float speed = velocity.magnitude;
@@ -116,13 +197,34 @@ namespace Hexwrath.Spells
                     if (!hitEnemies.Contains(enemy))
                     {
                         hitEnemies.Add(enemy);
-                        Vector3 flatDir = new Vector3(dir.x, 0f, dir.z);
+                        Vector3 flatDir = Flat(dir);
                         if (flatDir.sqrMagnitude < 0.0001f) flatDir = dir;
-                        enemy.TakeHit(damage, flatDir.normalized, force, hit.point, heavy ? 1.4f : 1f);
-                        owner.HitCounter++;
-                        owner.Bootstrap?.DoFloatText(hit.point + Vector3.up * 0.4f, Mathf.RoundToInt(damage).ToString(), SpellData.GetEssence(spell.essence).color);
-                        GameFeel.HitStop(isOrb ? 0.04f : 0.02f);
-                        Phase1Bootstrap.Shake(isOrb ? 0.16f : 0.06f);
+                        flatDir.Normalize();
+                        SpellCombat.ApplyHit(owner, enemy, spell, damage, flatDir, force, true, true, heavy ? 1.4f : 1f);
+                        GameFeel.HitStop(IsOrb ? 0.04f : 0.02f);
+                        Phase1Bootstrap.Shake(IsOrb ? 0.16f : 0.06f);
+                        Sfx.Play(SfxId.Impact, 0.55f, IsOrb ? 0.85f : 1.35f);
+
+                        // Bölünme mührü: ilk düşman vuruşunda 3 yelpazeye ayrılır
+                        if (canSplit && spell.seal == SpellSealType.Split)
+                        {
+                            SplitFan(hit.point, flatDir);
+                            exploded = true;
+                            Destroy(gameObject);
+                            return;
+                        }
+
+                        // Sekme mührü: düşman yüzeyinden yansır
+                        if (bouncesLeft > 0)
+                        {
+                            bouncesLeft--;
+                            Vector3 n = hit.normal.sqrMagnitude > 0.01f ? hit.normal : -flatDir;
+                            velocity = Vector3.Reflect(velocity, n) * 0.95f;
+                            transform.position = hit.point + n * (radius + 0.12f);
+                            Sfx.Play(SfxId.Ricochet, 0.6f);
+                            return;
+                        }
+
                         if (pierceLeft > 0)
                         {
                             pierceLeft--;
@@ -132,28 +234,329 @@ namespace Hexwrath.Spells
                         Explode(hit.point, enemy);
                         return;
                     }
-                    // Zaten vurulan düşman: mızrak içinden geçmeye devam eder
+                    // Zaten vurulan düşman: içinden geçmeye devam eder
                     transform.position = hit.point + dir * (radius + 0.08f);
                     return;
                 }
 
+                // Duvar / sütun: sekme varsa yansı, yoksa patla
+                if (bouncesLeft > 0 && hit.normal.sqrMagnitude > 0.01f)
+                {
+                    bouncesLeft--;
+                    velocity = Vector3.Reflect(velocity, hit.normal) * 0.95f;
+                    transform.position = hit.point + hit.normal * (radius + 0.1f);
+                    Sfx.Play(SfxId.Ricochet, 0.55f);
+                    return;
+                }
                 Explode(hit.point, null);
                 return;
             }
 
             transform.position = pos + velocity * dt;
-            if (!isOrb) transform.rotation = Quaternion.LookRotation(dir);
+            if (kind == ProjectileKind.Spear) transform.rotation = Quaternion.LookRotation(dir);
 
             life -= dt;
             if (life <= 0f) Explode(transform.position, null);
         }
 
+        void SplitFan(Vector3 point, Vector3 dir)
+        {
+            float[] angles = { -0.42f, 0f, 0.42f };
+            SplitChildCount = 0;
+            for (int i = 0; i < angles.Length; i++)
+            {
+                Vector3 fanned = Quaternion.AngleAxis(angles[i] * Mathf.Rad2Deg, Vector3.up) * dir;
+                var child = SpellEffects.CastProjectile(owner, spell, fanned, IsOrb, false, 1f, point + fanned * 0.7f);
+                if (child != null) SplitChildCount++;
+            }
+            if (owner.Palette != null)
+            {
+                RingVfx.Spawn(owner.Palette.fx, point, SpellData.GetEssence(spell.essence).color, 0.2f, 1.4f, 0.2f, Vector3.up, 0.1f);
+            }
+            Sfx.Play(SfxId.CastSpear, 0.7f, 1.2f);
+        }
+
+        /// <summary>Mermi patlaması: Çekim/Gecikme mühründe normal patlama yerine gecikmeli nabız kurar.</summary>
         public void Explode(Vector3 point, EnemyRagdoll directHit)
         {
             if (exploded) return;
             exploded = true;
             Vector3 travel = velocity.sqrMagnitude > 0.0001f ? velocity.normalized : transform.forward;
-            SpellEffects.Explode(owner, spell, point, blastRadius, damage, force, travel, directHit, isOrb);
+
+            if (spell.seal == SpellSealType.GravityPull)
+            {
+                float r = 7.2f + 1.2f * (owner != null ? owner.GetSealBoon(SpellSealType.GravityPull) : 0);
+                DelayedPulse.Schedule(owner, spell, point, r, 38f * SpellEffects.SealPower(owner, spell), 15f, 0.85f);
+                PulseFx(point);
+            }
+            else if (spell.seal == SpellSealType.EchoDelay)
+            {
+                float r = 6.8f + 1.2f * (owner != null ? owner.GetSealBoon(SpellSealType.EchoDelay) : 0);
+                DelayedPulse.Schedule(owner, spell, point, r, 38f * SpellEffects.SealPower(owner, spell), 15f, 0.9f);
+                PulseFx(point);
+            }
+            else
+            {
+                SpellEffects.Explode(owner, spell, point, blastRadius, damage, force, travel, directHit, IsOrb);
+            }
+            Destroy(gameObject);
+        }
+
+        void PulseFx(Vector3 point)
+        {
+            var palette = owner != null ? owner.Palette : null;
+            if (palette != null)
+            {
+                RingVfx.Spawn(palette.fx, point, SpellData.GetEssence(spell.essence).color, 0.3f, 2.2f, 0.24f, Vector3.up, 0.12f);
+                FlashLightVfx.Spawn(point, SpellData.GetEssence(spell.essence).emissive, 10f, 6f, 0.16f);
+            }
+            Sfx.Play(SfxId.Impact, 0.5f, 1.2f);
+        }
+
+        // ── Vortex ─────────────────────────────────────────────────────────────────
+
+        void UpdateVortex(float dt)
+        {
+            velocity *= Mathf.Exp(-dt * 3.6f);
+            Vector3 pos = transform.position;
+            float speed = velocity.magnitude;
+            float step = Mathf.Max(speed * dt, 0.01f);
+            Vector3 dir = speed > 0.0001f ? velocity / speed : transform.forward;
+
+            if (Physics.SphereCast(pos, radius * 0.85f, dir, out RaycastHit hit, step + 0.05f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+            {
+                var e = hit.collider.GetComponentInParent<EnemyRagdoll>();
+                if (e == null)
+                {
+                    Implode(hit.point);
+                    return;
+                }
+            }
+
+            transform.position = pos + velocity * dt;
+
+            var boot = owner != null ? owner.Bootstrap : null;
+            if (boot != null)
+            {
+                var enemies = boot.Enemies;
+                for (int i = 0; i < enemies.Count; i++)
+                {
+                    var e = enemies[i];
+                    if (e == null || e.Dead || e.Torso == null) continue;
+                    Vector3 to = Flat(e.TorsoPosition - transform.position);
+                    float d = to.magnitude;
+                    if (d > vortexPullRadius || d < 0.05f) continue;
+                    float k = Mathf.Clamp01(dt * 5.2f * (1f - d / (vortexPullRadius * 1.35f)));
+                    Vector3 desired = -(to / d) * 9.8f;
+                    Vector3 v = e.Torso.linearVelocity;
+                    Vector3 hv = new Vector3(v.x, 0f, v.z);
+                    Vector3 nv = Vector3.Lerp(hv, desired, k);
+                    e.Torso.linearVelocity = new Vector3(nv.x, v.y, nv.z);
+                }
+            }
+
+            vortexTick -= dt;
+            if (vortexTick <= 0f)
+            {
+                vortexTick = VortexTickInterval;
+                VortexTick();
+            }
+
+            life -= dt;
+            if (life <= 0f) Implode(transform.position);
+        }
+
+        void VortexTick()
+        {
+            var boot = owner != null ? owner.Bootstrap : null;
+            var palette = owner != null ? owner.Palette : null;
+            Color col = SpellData.GetEssence(spell.essence).color;
+            if (boot != null)
+            {
+                var enemies = boot.Enemies;
+                for (int i = enemies.Count - 1; i >= 0; i--)
+                {
+                    var e = enemies[i];
+                    if (e == null || e.Dead) continue;
+                    Vector3 to = Flat(e.TorsoPosition - transform.position);
+                    if (to.magnitude - e.BodyRadius > VortexInnerRadius * vortexSizeMult) continue;
+                    Vector3 inward = to.sqrMagnitude > 0.0001f ? -to.normalized : Vector3.forward;
+                    SpellCombat.ApplyHit(owner, e, spell, 13f * (heavy ? 1.2f : 1f), inward, 2.2f, false);
+                }
+            }
+            if (palette != null) RingVfx.Spawn(palette.fx, transform.position, col, 0.3f, VortexInnerRadius * vortexSizeMult, 0.22f, Vector3.up, 0.1f);
+            Sfx.Play(SfxId.VortexTick, 0.5f);
+        }
+
+        void Implode(Vector3 point)
+        {
+            if (exploded) return;
+            exploded = true;
+            var boot = owner != null ? owner.Bootstrap : null;
+            var palette = owner != null ? owner.Palette : null;
+            Color col = SpellData.GetEssence(spell.essence).color;
+            Color em = SpellData.GetEssence(spell.essence).emissive;
+
+            float r = (isPull ? 4.6f : 3.9f) * (heavy ? 1.2f : 1f) * vortexSizeMult;
+            float dmg = 26f * (heavy ? 1.25f : 1f);
+            float f = (isPull ? 13f : 15f) * (heavy ? 1.25f : 1f);
+
+            if (boot != null)
+            {
+                var enemies = boot.Enemies;
+                for (int i = enemies.Count - 1; i >= 0; i--)
+                {
+                    var e = enemies[i];
+                    if (e == null || e.Dead) continue;
+                    Vector3 to = Flat(e.TorsoPosition - point);
+                    if (to.magnitude - e.BodyRadius > r) continue;
+                    Vector3 outDir = to.sqrMagnitude > 0.0001f ? to.normalized : Vector3.forward;
+                    Vector3 kdir = isPull ? -outDir : outDir;
+                    SpellCombat.ApplyHit(owner, e, spell, dmg, kdir, f, true, false, heavy ? 1.4f : 1f);
+                }
+            }
+
+            if (spell.seal == SpellSealType.EchoDelay)
+            {
+                DelayedPulse.Schedule(owner, spell, point, r * 0.95f, 38f * SpellEffects.SealPower(owner, spell), 15f, 0.75f);
+            }
+
+            if (palette != null)
+            {
+                RingVfx.Spawn(palette.fx, point, col, 0.4f, r, 0.32f, Vector3.up, 0.2f);
+                RingVfx.Spawn(palette.fx, point + Vector3.up * 0.6f, col, 0.3f, r * 0.65f, 0.26f, Vector3.up, 0.12f);
+                FlashLightVfx.Spawn(point + Vector3.up * 0.5f, em, 18f, r * 2f, 0.2f);
+            }
+            GameFeel.HitStop(0.06f);
+            Phase1Bootstrap.Shake(0.34f);
+            Sfx.Play(SfxId.VortexImplode, 0.95f);
+            Destroy(gameObject);
+        }
+
+        // ── Zincir ─────────────────────────────────────────────────────────────────
+
+        void UpdateChain(float dt)
+        {
+            Vector3 pos = transform.position;
+            Vector3 dir = velocity.sqrMagnitude > 0.001f ? velocity.normalized : transform.forward;
+
+            if (chainTarget != null && !chainTarget.Dead)
+            {
+                Vector3 to = chainTarget.AimPoint - pos;
+                if (to.sqrMagnitude > 0.001f)
+                {
+                    Vector3 desired = to.normalized * ChainHomingSpeed;
+                    velocity = Vector3.Lerp(velocity, desired, Mathf.Clamp01(dt * 20f));
+                }
+            }
+
+            float speed = Mathf.Max(velocity.magnitude, 1f);
+            dir = velocity / speed;
+            float step = speed * dt;
+
+            if (Physics.SphereCast(pos, radius, dir, out RaycastHit hit, step + 0.06f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+            {
+                var e = hit.collider.GetComponentInParent<EnemyRagdoll>();
+                if (e != null && !e.Dead)
+                {
+                    if (!hitEnemies.Contains(e))
+                    {
+                        ChainHit(e, hit.point, dir);
+                        return;
+                    }
+                    transform.position = hit.point + dir * (radius + 0.1f);
+                }
+                else
+                {
+                    EndChain(hit.point);
+                    return;
+                }
+            }
+            else
+            {
+                transform.position = pos + velocity * dt;
+                transform.rotation = Quaternion.LookRotation(dir);
+            }
+
+            life -= dt;
+            if (life <= 0f)
+            {
+                EndChain(transform.position);
+                return;
+            }
+            UpdateChainLine();
+        }
+
+        void UpdateChainLine()
+        {
+            if (chainLine == null) return;
+            Vector3 hand = owner != null && owner.Player != null ? owner.Player.EyePosition - Vector3.up * 0.35f : transform.position;
+            chainLine.SetPosition(0, hand);
+            chainLine.SetPosition(1, transform.position);
+        }
+
+        void ChainHit(EnemyRagdoll e, Vector3 point, Vector3 dir)
+        {
+            hitEnemies.Add(e);
+            chainHitCount++;
+            chainHitsLeft--;
+            hop++;
+
+            float dmg = damage * Mathf.Pow(0.88f, hop - 1) * (heavy ? 1.25f : 1f);
+            float f = force * (heavy ? 1.3f : 1f);
+            Vector3 toOwner = owner != null && owner.Player != null ? Flat(owner.Player.transform.position - e.TorsoPosition) : -Flat(dir);
+            Vector3 kdir = toOwner.sqrMagnitude > 0.001f ? toOwner.normalized : (-Flat(dir).sqrMagnitude > 0.001f ? -Flat(dir).normalized : Vector3.back);
+            if (isPull) kdir = -kdir;
+
+            SpellCombat.ApplyHit(owner, e, spell, dmg, kdir, f, true, false, heavy ? 1.4f : 1f);
+            GameFeel.HitStop(0.03f);
+            Phase1Bootstrap.Shake(0.14f);
+            Sfx.Play(SfxId.ChainHit, 0.8f);
+
+            if (chainHitsLeft <= 0 || e.Dead)
+            {
+                EndChain(point);
+                return;
+            }
+
+            // Sonraki hedef: 8.5 m içindeki en yakın vurulmamış düşman
+            EnemyRagdoll next = null;
+            float best = ChainHopRange;
+            var boot = owner != null ? owner.Bootstrap : Phase1Bootstrap.Instance;
+            if (boot != null)
+            {
+                var enemies = boot.Enemies;
+                for (int i = 0; i < enemies.Count; i++)
+                {
+                    var o = enemies[i];
+                    if (o == null || o.Dead || hitEnemies.Contains(o)) continue;
+                    float d = Flat(o.TorsoPosition - e.TorsoPosition).magnitude - o.BodyRadius;
+                    if (d < best) { best = d; next = o; }
+                }
+            }
+            if (next == null)
+            {
+                EndChain(point);
+                return;
+            }
+            chainTarget = next;
+            Vector3 to = next.AimPoint - point;
+            velocity = (to.sqrMagnitude > 0.001f ? to.normalized : dir) * ChainHomingSpeed;
+            transform.position = point + dir * (radius + 0.1f);
+            life = Mathf.Max(life, 0.6f);
+        }
+
+        void EndChain(Vector3 point)
+        {
+            if (exploded) return;
+            exploded = true;
+            var palette = owner != null ? owner.Palette : null;
+            if (palette != null)
+            {
+                RingVfx.Spawn(palette.fx, point, SpellData.GetEssence(spell.essence).color, 0.15f, 1.1f, 0.16f, Vector3.up, 0.08f);
+                FlashLightVfx.Spawn(point, SpellData.GetEssence(spell.essence).emissive, 6f, 4f, 0.1f);
+            }
+            Sfx.Play(SfxId.ChainLink, 0.6f);
             Destroy(gameObject);
         }
     }

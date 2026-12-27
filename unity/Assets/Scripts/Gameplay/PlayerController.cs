@@ -168,7 +168,7 @@ namespace Hexwrath.Gameplay
             float dt = Time.deltaTime;
             if (dt <= 0f) return;
 
-            float speed = MoveSpeed * (IsBlocking ? BlockSpeedMult : 1f);
+            float speed = MoveSpeed * Hexwrath.Core.RunMods.MoveMult * (IsBlocking ? BlockSpeedMult : 1f);
             Quaternion yawRot = Quaternion.Euler(0f, Yaw, 0f);
             Vector3 wish = yawRot * new Vector3(MoveInput.x, 0f, MoveInput.y);
             if (wish.sqrMagnitude > 1f) wish.Normalize();

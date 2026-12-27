@@ -14,6 +14,7 @@ namespace Hexwrath.Gameplay
     {
         Phase1Bootstrap boot;
         string dir;
+        bool panelMode;
 
         public static void TryEnable(Phase1Bootstrap bootstrap)
         {
@@ -26,6 +27,7 @@ namespace Hexwrath.Gameplay
                     var s = go.AddComponent<AutoShot>();
                     s.boot = bootstrap;
                     s.dir = args[i + 1];
+                    for (int k = 0; k < args.Length; k++) if (args[k] == "-hexpanel") s.panelMode = true;
                     Directory.CreateDirectory(s.dir);
                     Debug.Log("[Hexwrath] AutoShot enabled -> " + s.dir);
                     return;
@@ -43,6 +45,28 @@ namespace Hexwrath.Gameplay
 
             // İlk karelerde URP pozlama/sis ısınması sürer; ilk görüntüyü biraz geç al.
             yield return new WaitForSecondsRealtime(1.6f);
+            if (panelMode)
+            {
+                // Tanılama: sunak odasına geç, sunağın yanına yürü, paneli aç ve görüntüle.
+                for (int i = 0; i < 4 && boot != null && boot.Rooms != null && boot.Rooms.CurrentKind != RoomKind.Altar; i++)
+                {
+                    boot.Rooms.AdvanceRoom();
+                    boot.ClearEnemies();
+                    yield return null;
+                }
+                if (boot != null && boot.Player != null)
+                {
+                    boot.Player.Teleport(ArenaBuilder.AltarPoint + new Vector3(0f, 0.1f, 1.6f), 180f);
+                    yield return null;
+                    yield return null;
+                    boot.Rooms.TryInteractAltar();
+                    yield return new WaitForSecondsRealtime(0.45f);
+                    ScreenCapture.CaptureScreenshot(Path.Combine(dir, "hexwrath_02_panel.png"));
+                    yield return new WaitForSecondsRealtime(0.4f);
+                }
+                Application.Quit();
+                yield break;
+            }
             ScreenCapture.CaptureScreenshot(p1);
 
             yield return new WaitForSecondsRealtime(0.15f);

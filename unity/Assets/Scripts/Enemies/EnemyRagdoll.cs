@@ -1,13 +1,42 @@
 using System;
+using Hexwrath.Audio;
 using Hexwrath.Gameplay;
 using UnityEngine;
 
 namespace Hexwrath.Enemies
 {
+    /// <summary>Web applySpellHit'teki öz işaretleri (durum etkileri).</summary>
+    public enum StatusMark
+    {
+        Burn = 0,
+        Frost = 1,
+        Void = 2,
+        Light = 3,
+        Stone = 4,
+        Shock = 5,
+        Wind = 6,
+        Wet = 7,
+        Bleed = 8,
+        Acid = 9,
+        Bone = 10,
+        Time = 11
+    }
+
     public enum EnemyArchetype
     {
         Runner = 0, // hızlı / hafif koşucu
-        Brute = 1   // ağır / zırhlı yakın dövüşçü
+        Brute = 1,  // ağır / zırhlı yakın dövüşçü
+        Caster = 2, // menzilci: geri çekilir, büyü mermisi atar
+        Shielder = 3, // kalkanlı: önden gelen hasarın çoğunu kalkanı emer
+        Bomber = 4  // intihar bombacısı: yaklaşınca fünye yakar, patlar
+    }
+
+    public enum BossKind
+    {
+        None = 0,
+        Warden = 1,    // Muhafız (kat 1-4, 7-10...)
+        Colossus = 2,  // Asit Kolosu (kat 5, 11...)
+        Sovereign = 3  // Zaman Hükümdarı (kat 6, 12...)
     }
 
     /// <summary>Parça çarpışmalarını gövdeye ileten küçük yardımcı (her uzuv kendi Rigidbody'sine sahip).</summary>
@@ -51,6 +80,28 @@ namespace Hexwrath.Enemies
         public float StunTimer;
         public float SlamCooldown;
         public float SlamDamageMult = 1f;
+        public bool IsBoss { get; private set; }
+        public BossKind Boss { get; private set; }
+        public bool Enraged => IsBoss && Hp < MaxHp * 0.5f;
+
+        // ── Kalkan (Shielder) ─────────────────────────────────────────────────────
+        public float ShieldHp;
+        public float ShieldMax;
+        public bool ShieldBroken;
+        /// <summary>Bombacı fünyesi/patlaması bir kez çalışsın diye.</summary>
+        public bool exploded;
+        GameObject shieldVisual;
+
+        /// <summary>Duran Kum Saati eseri: parry sonrası düşmanı kısa süre %60 yavaşlatır.</summary>
+        public float ExtraSlowTimer;
+        public float ExtraSlowFactor = 1f;
+
+        // ── Durum işaretleri (web applySpellHit) ───────────────────────────────────
+        public const int MarkCount = 12;
+        readonly float[] marks = new float[MarkCount];
+        public const float BurnDps = 5.5f;
+        public const float BleedDps = 4.5f;
+        public const float AcidDps = 3.5f;
 
         // Test / telemetri
         public float LastHitDamage { get; private set; }
@@ -63,6 +114,99 @@ namespace Hexwrath.Enemies
         public Vector3 AimPoint => TorsoPosition + Vector3.up * (0.15f * Scale);
         public bool IsStunned => StunTimer > 0f;
         public event Action<EnemyRagdoll> OnDied;
+
+        public float GetMark(StatusMark m) => marks[(int)m];
+        public bool HasMark(StatusMark m) => marks[(int)m] > 0f;
+        public void SetMark(StatusMark m, float seconds) { if (seconds > marks[(int)m]) marks[(int)m] = seconds; }
+        public void ClearMark(StatusMark m) { marks[(int)m] = 0f; }
+
+        public int ActiveMarkCount
+        {
+            get
+            {
+                int n = 0;
+                for (int i = 0; i < MarkCount; i++) if (marks[i] > 0f) n++;
+                return n;
+            }
+        }
+
+        /// <summary>Frost/wet/time/stone yavaşlatması: 0.5 / 0.8 / 0.5 / 0.85 (en güçlüsü geçerli).</summary>
+        public float SlowMult
+        {
+            get
+            {
+                float s = 1f;
+                if (marks[(int)StatusMark.Frost] > 0f) s = Mathf.Min(s, 0.5f);
+                if (marks[(int)StatusMark.Wet] > 0f) s = Mathf.Min(s, 0.8f);
+                if (marks[(int)StatusMark.Time] > 0f) s = Mathf.Min(s, 0.5f);
+                if (marks[(int)StatusMark.Stone] > 0f) s = Mathf.Min(s, 0.85f);
+                if (ExtraSlowTimer > 0f) s = Mathf.Min(s, ExtraSlowFactor);
+                return s;
+            }
+        }
+
+        /// <summary>Boss/kat ölçeklemesi: HP çarpanı uygular (dolu HP ile başlar).</summary>
+        public void ScaleHp(float mult)
+        {
+            MaxHp *= Mathf.Max(0.1f, mult);
+            Hp = MaxHp;
+        }
+
+        /// <summary>Muhafız (boss) odası için: büyük HP havuzu + isim.</summary>
+        public void PromoteBoss(float hp)
+        {
+            IsBoss = true;
+            MaxHp = hp;
+            Hp = hp;
+            gameObject.name = "Enemy_Boss_Muhafiz";
+        }
+
+        /// <summary>Boss türüyle terfi: isim, tür ve HP havuzu.</summary>
+        public void PromoteBoss(BossKind kind, float hp)
+        {
+            IsBoss = true;
+            Boss = kind;
+            MaxHp = hp;
+            Hp = hp;
+            gameObject.name = kind == BossKind.Colossus ? "Enemy_Boss_AsitKolosu" : kind == BossKind.Sovereign ? "Enemy_Boss_ZamanHukumdari" : "Enemy_Boss_Muhafiz";
+        }
+
+        /// <summary>Zırhı uygulayan, savurma/sersemletme yapmayan ham hasar (zincir paylaşımı, yankı darbesi, istisnalar).</summary>
+        public float ApplyRawDamage(float rawAmount)
+        {
+            if (Dead || rawAmount <= 0f) return 0f;
+            float dmg = rawAmount * ArmorDamageMult;
+            Hp -= dmg;
+            if (Hp <= 0f)
+            {
+                Hp = 0f;
+                Die(Vector3.zero, 0f);
+            }
+            UpdateHealthBar();
+            return dmg;
+        }
+
+        void TickMarks(float dt)
+        {
+            if (dt <= 0f) return;
+            float dot = 0f;
+            if (marks[(int)StatusMark.Burn] > 0f) dot += BurnDps * dt;
+            if (marks[(int)StatusMark.Bleed] > 0f) dot += BleedDps * dt;
+            if (marks[(int)StatusMark.Acid] > 0f) dot += AcidDps * dt;
+            for (int i = 0; i < MarkCount; i++)
+            {
+                if (marks[i] > 0f) marks[i] = Mathf.Max(0f, marks[i] - dt);
+            }
+            if (dot > 0f)
+            {
+                Hp -= dot;
+                if (Hp <= 0f)
+                {
+                    Hp = 0f;
+                    Die(Vector3.zero, 0f);
+                }
+            }
+        }
 
         const int PartTorso = 0, PartHead = 1, PartArmL = 2, PartArmR = 3, PartLegL = 4, PartLegR = 5;
         Rigidbody[] parts;
@@ -79,14 +223,31 @@ namespace Hexwrath.Enemies
         float coreBaseScale;
         Vector3[] partSinkOffsets;
 
-        public static EnemyRagdoll Create(GreyboxPalette palette, EnemyArchetype archetype, Vector3 pos)
+        public static EnemyRagdoll Create(GreyboxPalette palette, EnemyArchetype archetype, Vector3 pos, BossKind boss = BossKind.None, float bossHp = -1f)
         {
-            var root = new GameObject(archetype == EnemyArchetype.Brute ? "Enemy_Brute" : "Enemy_Runner");
+            string name = "Enemy_" + archetype;
+            var root = new GameObject(name);
             root.transform.position = pos;
             var er = root.AddComponent<EnemyRagdoll>();
             er.Archetype = archetype;
+            er.Boss = boss;
             er.ConfigureArchetype();
+            if (boss != BossKind.None)
+            {
+                float scale = boss == BossKind.Colossus ? 1.6f : boss == BossKind.Sovereign ? 1.3f : 1.4f;
+                er.Scale *= scale;
+                er.StandHeight *= scale;
+                er.BodyRadius *= scale;
+                er.SlamMassFactor *= 0.8f;
+                er.KnockbackResist = Mathf.Min(er.KnockbackResist, 0.35f);
+            }
             er.BuildBody(palette, pos);
+            if (boss != BossKind.None)
+            {
+                er.IsBoss = true;
+                er.PromoteBoss(boss, bossHp > 0f ? bossHp : er.MaxHp * 2.2f);
+                root.name = er.gameObject.name;
+            }
             er.AI = root.AddComponent<EnemyAI>();
             er.AI.Init(er);
             return er;
@@ -94,35 +255,34 @@ namespace Hexwrath.Enemies
 
         void ConfigureArchetype()
         {
-            if (Archetype == EnemyArchetype.Brute)
+            switch (Archetype)
             {
-                Scale = 1.30f;
-                Density = 3.2f;
-                MaxHp = 155f;
-                StandHeight = 1.66f;
-                KnockbackResist = 0.78f;
-                ArmorDamageMult = 0.72f;
-                SlamMassFactor = 0.9f;
-                BodyRadius = 0.62f;
-                UprightKp = 85f;
-                UprightKd = 14f;
-                HeightKp = 14f;
-                MoveAccel = 7f;
-            }
-            else
-            {
-                Scale = 0.96f;
-                Density = 1.7f;
-                MaxHp = 68f;
-                StandHeight = 1.30f;
-                KnockbackResist = 1.0f;
-                ArmorDamageMult = 1.0f;
-                SlamMassFactor = 1.0f;
-                BodyRadius = 0.46f;
-                UprightKp = 70f;
-                UprightKd = 11f;
-                HeightKp = 12f;
-                MoveAccel = 10f;
+                case EnemyArchetype.Brute:
+                    Scale = 1.30f; Density = 3.2f; MaxHp = 155f; StandHeight = 1.66f;
+                    KnockbackResist = 0.78f; ArmorDamageMult = 0.72f; SlamMassFactor = 0.9f; BodyRadius = 0.62f;
+                    UprightKp = 85f; UprightKd = 14f; HeightKp = 14f; MoveAccel = 7f;
+                    break;
+                case EnemyArchetype.Caster:
+                    Scale = 1.04f; Density = 1.4f; MaxHp = 78f; StandHeight = 1.36f;
+                    KnockbackResist = 1.0f; ArmorDamageMult = 1.0f; SlamMassFactor = 1.0f; BodyRadius = 0.5f;
+                    UprightKp = 74f; UprightKd = 12f; HeightKp = 12f; MoveAccel = 9f;
+                    break;
+                case EnemyArchetype.Shielder:
+                    Scale = 1.10f; Density = 2.6f; MaxHp = 115f; StandHeight = 1.48f;
+                    KnockbackResist = 0.86f; ArmorDamageMult = 0.85f; SlamMassFactor = 0.95f; BodyRadius = 0.56f;
+                    UprightKp = 82f; UprightKd = 13f; HeightKp = 13f; MoveAccel = 8f;
+                    ShieldMax = 70f; ShieldHp = ShieldMax;
+                    break;
+                case EnemyArchetype.Bomber:
+                    Scale = 0.76f; Density = 1.7f; MaxHp = 46f; StandHeight = 1.08f;
+                    KnockbackResist = 1.0f; ArmorDamageMult = 1.0f; SlamMassFactor = 1.15f; BodyRadius = 0.4f;
+                    UprightKp = 68f; UprightKd = 10f; HeightKp = 12f; MoveAccel = 11f;
+                    break;
+                default:
+                    Scale = 0.96f; Density = 1.7f; MaxHp = 68f; StandHeight = 1.30f;
+                    KnockbackResist = 1.0f; ArmorDamageMult = 1.0f; SlamMassFactor = 1.0f; BodyRadius = 0.46f;
+                    UprightKp = 70f; UprightKd = 11f; HeightKp = 12f; MoveAccel = 10f;
+                    break;
             }
             Hp = MaxHp;
         }
@@ -137,10 +297,15 @@ namespace Hexwrath.Enemies
             float s = Scale;
             float m = Density * s * s * s;
             Vector3 torsoPos = origin + Vector3.up * StandHeight;
-            bool brute = Archetype == EnemyArchetype.Brute;
-            Material bodyMat = brute ? p.bruteBody : p.runnerBody;
-            Material armorMat = brute ? p.bruteArmor : p.runnerArmor;
-            Material coreMat = brute ? p.bruteCore : p.runnerCore;
+            bool heavy = Archetype == EnemyArchetype.Brute || Archetype == EnemyArchetype.Shielder;
+            bool brute = heavy;
+            Material bodyMat = heavy ? p.bruteBody : p.runnerBody;
+            Material armorMat = heavy ? p.bruteArmor : p.runnerArmor;
+            Material coreMat = heavy ? p.bruteCore : p.runnerCore;
+            if (Archetype == EnemyArchetype.Caster && p.essenceMaterials != null && p.essenceMaterials.Length > (int)Hexwrath.Magic.EssenceType.Void)
+                coreMat = p.essenceMaterials[(int)Hexwrath.Magic.EssenceType.Void];
+            if (Archetype == EnemyArchetype.Bomber && p.essenceMaterials != null && p.essenceMaterials.Length > (int)Hexwrath.Magic.EssenceType.Fire)
+                coreMat = p.essenceMaterials[(int)Hexwrath.Magic.EssenceType.Fire];
             PhysicsMaterial phys = p != null ? p.bodyPhys : null;
 
             parts = new Rigidbody[6];
@@ -221,11 +386,26 @@ namespace Hexwrath.Enemies
             core.transform.SetParent(torsoGo.transform, false);
             core.transform.localPosition = new Vector3(0f, 0.12f, 0.62f);
             coreBaseScale = (brute ? 0.3f : 0.22f);
+            if (Archetype == EnemyArchetype.Bomber) coreBaseScale = 0.34f;
             core.transform.localScale = Vector3.one * coreBaseScale;
             coreRenderer = core.GetComponent<MeshRenderer>();
             coreRenderer.sharedMaterial = coreMat;
             coreRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             Core = core.transform;
+
+            // Kalkan görseli (yalnız Shielder): gövdenin önünde kalın levha
+            if (Archetype == EnemyArchetype.Shielder)
+            {
+                var sh = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                sh.name = "Shield";
+                Destroy(sh.GetComponent<Collider>());
+                sh.transform.SetParent(torsoGo.transform, false);
+                sh.transform.localPosition = new Vector3(0f, 0.05f, 0.85f);
+                sh.transform.localScale = new Vector3(1.25f, 1.45f, 0.16f);
+                var shr = sh.GetComponent<Renderer>();
+                if (shr != null && armorMat != null) shr.sharedMaterial = armorMat;
+                shieldVisual = sh;
+            }
 
             // Sağlık çubuğu
             if (p != null)
@@ -322,6 +502,11 @@ namespace Hexwrath.Enemies
             }
 
             if (SlamCooldown > 0f) SlamCooldown = Mathf.Max(0f, SlamCooldown - dt);
+            if (ExtraSlowTimer > 0f) ExtraSlowTimer = Mathf.Max(0f, ExtraSlowTimer - dt);
+
+            // Durum işaretleri: yanma/kanama/asit hasarı sersemlikte de işler
+            TickMarks(dt);
+            if (Dead) return;
 
             if (StunTimer > 0f)
             {
@@ -418,6 +603,46 @@ namespace Hexwrath.Enemies
         public void TakeHit(float damage, Vector3 dir, float forceSpeed, Vector3 hitPoint, float wallSlamMult = 1f)
         {
             if (Dead) return;
+
+            // Shielder: kalkan açık, sersem değil ve darbe önden geliyorsa kalkan hasarın %75'ini emer
+            if (Archetype == EnemyArchetype.Shielder && !ShieldBroken && StunTimer <= 0f)
+            {
+                Vector3 fwd = Quaternion.Euler(0f, FacingYaw, 0f) * Vector3.forward;
+                Vector3 toAttacker = new Vector3(-dir.x, 0f, -dir.z);
+                float frontDot = toAttacker.sqrMagnitude > 0.0001f ? Vector3.Dot(fwd, toAttacker.normalized) : 1f;
+                if (frontDot > 0.3f)
+                {
+                    float hpDmg = Mathf.Round(damage * ArmorDamageMult * 0.2f);
+                    float shDmg = Mathf.Round(damage * 0.75f * (HasMark(StatusMark.Acid) ? 1.5f : 1f));
+                    ShieldHp -= shDmg;
+                    LastHitDamage = hpDmg;
+                    HitCount++;
+                    Hp -= hpDmg;
+                    if (ShieldHp <= 0f)
+                    {
+                        ShieldHp = 0f;
+                        ShieldBroken = true;
+                        if (shieldVisual != null) shieldVisual.SetActive(false);
+                        StunTimer = Mathf.Max(StunTimer, 1.4f);
+                        Sfx.PlayAt(SfxId.ShieldBreak, TorsoPosition, 0.85f);
+                    }
+                    else
+                    {
+                        Sfx.PlayAt(SfxId.ShieldClank, TorsoPosition, 0.6f);
+                    }
+                    if (Hp <= 0f)
+                    {
+                        Hp = 0f;
+                        Die(dir, forceSpeed * 0.3f);
+                        return;
+                    }
+                    float sf = forceSpeed * KnockbackResist * 0.25f;
+                    ApplyKnockback(dir, sf, 0.8f, 0.4f);
+                    UpdateHealthBar();
+                    return;
+                }
+            }
+
             float dmg = damage * ArmorDamageMult;
             LastHitDamage = dmg;
             HitCount++;
@@ -504,6 +729,14 @@ namespace Hexwrath.Enemies
             if (coreRenderer != null) coreRenderer.enabled = false;
             if (HealthBar != null) HealthBar.SetVisible(false);
             if (AI != null) AI.enabled = false;
+            Sfx.PlayAt(SfxId.Kill, TorsoPosition, IsBoss ? 1f : 0.72f, IsBoss ? 0.7f : 1f);
+
+            // Bombacı: ölünce (veya fünye bitince) anında patlar
+            if (Archetype == EnemyArchetype.Bomber && !exploded)
+            {
+                exploded = true;
+                EnemyAI.BomberExplode(this, 0.7f);
+            }
 
             OnDied?.Invoke(this);
             if (Phase1Bootstrap.Instance != null) Phase1Bootstrap.Instance.OnEnemyDied(this);
@@ -520,6 +753,7 @@ namespace Hexwrath.Enemies
             if (slamStrength < 5.8f) return;
 
             float dmg = Mathf.Round(slamStrength * 3.0f * surf.slamDamageMult * SlamDamageMult);
+            if (Hexwrath.Core.RunMods.HasRelic("wallbreaker")) dmg *= 1.6f;
             SlamCooldown = 0.5f;
             SlamDamageMult = 1f;
             Vector3 point = c.contactCount > 0 ? c.GetContact(0).point : rb.position;

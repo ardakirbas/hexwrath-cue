@@ -30,6 +30,11 @@ namespace Hexwrath.UI
         public Text RightHandLabel;
         public Text BannerText;
         public Text PromptText;
+        public Text EmberText;
+        public Text PanelTitleText;
+        public Text PanelSubtitleText;
+        public GameObject PanelRoot;
+        public bool PanelVisible => PanelRoot != null && PanelRoot.activeSelf;
         public bool BannerVisible => bannerTimer > 0f;
 
         TouchControls controls;
@@ -46,6 +51,10 @@ namespace Hexwrath.UI
         float shownHpRatio = 1f;
         readonly List<FloatingEntry> floating = new List<FloatingEntry>();
         int nextFloat;
+        RectTransform optionsRoot;
+        GameObject closeButton;
+        int shownPanelVersion = -1;
+        RunManager rooms;
 
         public static HudController Build(TouchControls controls, PlayerController player, PlayerCombat combat)
         {
@@ -79,12 +88,14 @@ namespace Hexwrath.UI
                 "100 / 100", 23, Color.white, TextAnchor.MiddleCenter, true);
 
             // Kat / oda / dalga yer tutucu
-            FloorLabel = UiFactory.MakeText("FloorLabel", root, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 0.5f), new Vector2(0f, -98f), new Vector2(900f, 40f),
-                "KAT 1 · ODA 1 · DALGA 1", 26, new Color(0.86f, 0.82f, 0.98f, 0.92f), TextAnchor.MiddleCenter, true);
+            FloorLabel = UiFactory.MakeText("FloorLabel", root, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 0.5f), new Vector2(0f, -98f), new Vector2(1000f, 40f),
+                "KAT 1 · ODA 1/4 · SAVAŞ", 26, new Color(0.86f, 0.82f, 0.98f, 0.92f), TextAnchor.MiddleCenter, true);
 
-            // Sol üst köşe: oyun adı / sürüm etiketi
-            UiFactory.MakeText("Brand", root, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(24f, -16f), new Vector2(500f, 30f),
-                "HEXWRATH · FAZ 1 GRİ KUTU", 20, new Color(0.75f, 0.7f, 0.9f, 0.65f), TextAnchor.UpperLeft, true);
+            // Sol üst köşe: oyun adı / sürüm etiketi + kor / eser sayacı
+            UiFactory.MakeText("Brand", root, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(24f, -14f), new Vector2(520f, 30f),
+                "HEXWRATH · FAZ 1.5 GRİ KUTU", 20, new Color(0.75f, 0.7f, 0.9f, 0.65f), TextAnchor.UpperLeft, true);
+            EmberText = UiFactory.MakeText("EmberText", root, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(24f, -44f), new Vector2(620f, 32f),
+                "KOR 0 · ESER 0", 22, new Color(1f, 0.78f, 0.42f, 0.92f), TextAnchor.UpperLeft, true);
 
             // Nişangâh + isabet işareti
             crosshair = UiFactory.MakeImage("Crosshair", root, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(10f, 10f),
@@ -114,11 +125,80 @@ namespace Hexwrath.UI
                 t.color = new Color(1f, 1f, 1f, 0f);
                 floating.Add(new FloatingEntry { text = t, rect = t.rectTransform, life = 0f, maxLife = 1f });
             }
+
+            BuildPanel(root);
         }
 
-        public void SetStage(int floor, int room, int wave)
+        void BuildPanel(Transform root)
         {
-            if (FloorLabel != null) FloorLabel.text = "KAT " + floor + " · ODA " + room + " · DALGA " + wave;
+            var panel = UiFactory.Rect("ChoicePanel", root, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
+            panel.offsetMin = Vector2.zero;
+            panel.offsetMax = Vector2.zero;
+            PanelRoot = panel.gameObject;
+
+            var overlay = UiFactory.MakeImage("Overlay", panel, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero,
+                new Color(0.02f, 0.015f, 0.04f, 0.78f), null, true);
+            overlay.rectTransform.offsetMin = Vector2.zero;
+            overlay.rectTransform.offsetMax = Vector2.zero;
+
+            PanelTitleText = UiFactory.MakeText("PanelTitle", panel, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 372f), new Vector2(1300f, 70f),
+                "", 48, new Color(1f, 0.86f, 0.5f, 1f), TextAnchor.MiddleCenter, true);
+            PanelSubtitleText = UiFactory.MakeText("PanelSubtitle", panel, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 316f), new Vector2(1300f, 44f),
+                "", 26, new Color(0.85f, 0.82f, 0.95f, 0.92f), TextAnchor.MiddleCenter, false);
+
+            optionsRoot = UiFactory.Rect("Options", panel, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1000f, 700f));
+
+            var closeImg = UiFactory.MakeImage("CloseButton", panel, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -360f), new Vector2(260f, 66f),
+                new Color(0.28f, 0.2f, 0.3f, 0.95f), UiFactory.Rounded, true);
+            var closeTap = closeImg.gameObject.AddComponent<TapButtonWidget>();
+            closeTap.onClick = () => { if (rooms != null) rooms.ClosePanel(); };
+            UiFactory.MakeText("Label", closeImg.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(260f, 60f),
+                "ÇIK", 28, new Color(1f, 0.95f, 0.9f, 1f), TextAnchor.MiddleCenter, true);
+            closeButton = closeImg.gameObject;
+
+            PanelRoot.SetActive(false);
+        }
+
+        public void SetStage(int floor, int room, int roomCount, string kindLabel)
+        {
+            if (FloorLabel != null) FloorLabel.text = "KAT " + floor + " · ODA " + room + "/" + roomCount + " · " + kindLabel;
+        }
+
+        void RefreshPanel()
+        {
+            if (optionsRoot == null) return;
+            for (int i = optionsRoot.childCount - 1; i >= 0; i--)
+            {
+                var child = optionsRoot.GetChild(i).gameObject;
+                child.SetActive(false);
+                Destroy(child);
+            }
+            if (PanelTitleText != null) PanelTitleText.text = rooms.PanelTitle;
+            if (PanelSubtitleText != null) PanelSubtitleText.text = rooms.PanelSubtitle;
+            if (closeButton != null) closeButton.SetActive(rooms.PanelHasClose);
+
+            var opts = rooms.Options;
+            for (int i = 0; i < opts.Count; i++)
+            {
+                var opt = opts[i];
+                int index = i;
+                float y = 200f - i * 112f;
+                bool affordable = opt.cost <= 0 || rooms.Embers >= opt.cost;
+                var img = UiFactory.MakeImage("Option" + i, optionsRoot, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, y), new Vector2(1040f, 102f),
+                    new Color(0.13f, 0.11f, 0.18f, 0.96f), UiFactory.Rounded, true);
+                var tap = img.gameObject.AddComponent<TapButtonWidget>();
+                tap.onClick = () => { if (rooms != null) rooms.Choose(index); };
+                float textWidth = opt.cost > 0 ? 760f : 980f;
+                UiFactory.MakeText("Title", img.transform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(30f, 16f), new Vector2(textWidth, 40f),
+                    opt.title, 30, new Color(1f, 0.9f, 0.66f, 1f), TextAnchor.MiddleLeft, true);
+                UiFactory.MakeText("Desc", img.transform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(30f, -20f), new Vector2(textWidth, 34f),
+                    opt.desc, 21, new Color(0.85f, 0.83f, 0.95f, 0.95f), TextAnchor.MiddleLeft, false);
+                if (opt.cost > 0)
+                {
+                    UiFactory.MakeText("Cost", img.transform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-28f, 0f), new Vector2(230f, 50f),
+                        opt.cost + " KOR", 28, affordable ? new Color(1f, 0.78f, 0.4f, 1f) : new Color(0.9f, 0.35f, 0.3f, 1f), TextAnchor.MiddleRight, true);
+                }
+            }
         }
 
         public void ShowBanner(string text, float duration)
@@ -217,14 +297,52 @@ namespace Hexwrath.UI
             if (LeftHandLabel != null) LeftHandLabel.text = SpellData.FormatSpellShort(combat.LeftSpell);
             if (RightHandLabel != null) RightHandLabel.text = SpellData.FormatSpellShort(combat.RightSpell);
 
-            // Bağlamsal kap / fırlat düğmesi
+            // Kor / eser sayacı + seçenek paneli
+            if (rooms == null) rooms = Phase1Bootstrap.Instance != null ? Phase1Bootstrap.Instance.Rooms : null;
+            if (rooms != null)
+            {
+                if (EmberText != null)
+                {
+                    int relics = Hexwrath.Core.RunMods.Relics.Count;
+                    string ember = "KOR " + rooms.Embers + " · ESER " + relics + (Hexwrath.Core.RunMods.WheelBroken ? " · DAİRE KIRIK" : "");
+                    if (EmberText.text != ember) EmberText.text = ember;
+                }
+                if (PanelRoot != null)
+                {
+                    bool open = rooms.PanelOpen;
+                    if (PanelRoot.activeSelf != open) PanelRoot.SetActive(open);
+                    if (open && shownPanelVersion != rooms.PanelVersion)
+                    {
+                        shownPanelVersion = rooms.PanelVersion;
+                        RefreshPanel();
+                    }
+                }
+            }
+            if (PanelRoot != null && PanelRoot.activeSelf)
+            {
+                if (controls.GrabRoot != null && controls.GrabRoot.activeSelf) controls.GrabRoot.SetActive(false);
+                if (PromptText != null && PromptText.text.Length > 0) PromptText.text = "";
+                return;
+            }
+
+            // Bağlamsal kap / fırlat / sunak düğmesi
             bool holding = combat.HeldStone != null;
             bool near = holding || combat.TryFindGrabbable(out _);
-            if (controls.GrabRoot != null && controls.GrabRoot.activeSelf != near) controls.GrabRoot.SetActive(near);
-            if (controls.GrabText != null) controls.GrabText.text = holding ? "FIRLAT" : "AL";
+            bool nearAltar = rooms != null && !rooms.RoomCleared && rooms.IsSpecialRoom && rooms.Boot != null && rooms.Boot.Arena != null && rooms.Boot.Arena.IsNearAltar(player.transform.position);
+            bool showGrab = near || nearAltar;
+            if (controls.GrabRoot != null && controls.GrabRoot.activeSelf != showGrab) controls.GrabRoot.SetActive(showGrab);
+            if (controls.GrabText != null)
+            {
+                string grabLabel = holding ? "FIRLAT" : (near ? "AL" : (nearAltar ? rooms.InteractPrompt : "AL"));
+                if (controls.GrabText.text != grabLabel) controls.GrabText.text = grabLabel;
+            }
             if (PromptText != null)
             {
-                string prompt = holding ? "Bırakınca fırlat · sürükleyerek nişan al" : (near ? "Taşı almak için AL'a bas (E)" : "");
+                string prompt;
+                if (holding) prompt = "Bırakınca fırlat · sürükleyerek nişan al";
+                else if (near) prompt = "Taşı almak için AL'a bas (E)";
+                else if (nearAltar) prompt = rooms.InteractPrompt + " için düğmeye bas (E)";
+                else prompt = "";
                 if (PromptText.text != prompt) PromptText.text = prompt;
             }
         }

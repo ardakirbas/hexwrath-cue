@@ -1,5 +1,7 @@
 using System.Collections.Generic;
 using System.Globalization;
+using Hexwrath.Audio;
+using Hexwrath.Core;
 using Hexwrath.Enemies;
 using Hexwrath.Magic;
 using Hexwrath.Spells;
@@ -15,7 +17,7 @@ namespace Hexwrath.Gameplay
 
     /// <summary>
     /// Oyuncu savaş mantığı: çift el büyü atışı (dokun/sürükle), tek tuş hibrit savunma (Blok/Parry ↔ Ağır Atılma),
-    /// bağlamsal obje kap/fırlat, hasar ve ölüm.
+    /// bağlamsal obje kap/fırlat, sunak etkileşimi, ustalık bonusları, hasar ve ölüm.
     /// </summary>
     public class PlayerCombat : MonoBehaviour
     {
@@ -23,12 +25,20 @@ namespace Hexwrath.Gameplay
         public Phase1Bootstrap Bootstrap;
         public GreyboxPalette Palette;
 
-        public CraftedSpell LeftSpell = new CraftedSpell(EssenceType.Frost, SpellFormType.ThinSpear, SpellSealType.GravityPull);
-        public CraftedSpell RightSpell = new CraftedSpell(EssenceType.Fire, SpellFormType.HeavyOrb, SpellSealType.HeavyMass);
+        public static readonly CraftedSpell DefaultLeft = new CraftedSpell(EssenceType.Frost, SpellFormType.ThinSpear, SpellSealType.GravityPull);
+        public static readonly CraftedSpell DefaultRight = new CraftedSpell(EssenceType.Fire, SpellFormType.HeavyOrb, SpellSealType.HeavyMass);
+
+        public CraftedSpell LeftSpell = DefaultLeft;
+        public CraftedSpell RightSpell = DefaultRight;
 
         public float MaxHp = 100f;
         public float Hp = 100f;
         public HandSide ActiveHand { get; private set; }
+
+        /// <summary>Form ustalıkları (SpellFormType değerine göre 0..9).</summary>
+        public readonly int[] FormBoons = new int[SpellData.FormCount];
+        /// <summary>Mühür ustalıkları (SpellSealType değerine göre 0..5).</summary>
+        public readonly int[] SealBoons = new int[SpellData.SealCount];
 
         public const float BashDuration = 0.22f;
         public const float BashCooldown = 1.15f;
@@ -74,6 +84,87 @@ namespace Hexwrath.Gameplay
             Hp = MaxHp;
         }
 
+        // ── Ustalıklar ─────────────────────────────────────────────────────────────
+
+        public int GetFormBoon(SpellFormType form) => FormBoons[(int)form];
+        public int GetSealBoon(SpellSealType seal) => SealBoons[(int)seal];
+
+        public void AddFormBoon(SpellFormType form, int amount = 1)
+        {
+            int i = (int)form;
+            FormBoons[i] = Mathf.Clamp(FormBoons[i] + amount, 0, 9);
+        }
+
+        public void AddSealBoon(SpellSealType seal, int amount = 1)
+        {
+            int i = (int)seal;
+            SealBoons[i] = Mathf.Clamp(SealBoons[i] + amount, 0, 9);
+        }
+
+        /// <summary>Form ustalığı hasar çarpanı (1 + 0.18 × seviye) × run hasar çarpanı.</summary>
+        public float FormPower(CraftedSpell spell)
+        {
+            return SpellData.FormBoonPower(FormBoons[(int)spell.form]) * RunMods.DamageMult;
+        }
+
+        /// <summary>Mühür ustalığı gücü (1 + 0.12 × seviye).</summary>
+        public float SealPower(CraftedSpell spell)
+        {
+            return SpellData.SealBoonPower(SealBoons[(int)spell.seal]);
+        }
+
+        public float CooldownFor(CraftedSpell spell)
+        {
+            float cd = SpellData.GetForm(spell.form).cooldown * SpellData.FormBoonCooldownMult(FormBoons[(int)spell.form]) * RunMods.CooldownMult;
+            // Son Nefes eseri: can %30 altındayken bekleme −%25
+            if (RunMods.HasRelic("lastBreath") && MaxHp > 0f && Hp < MaxHp * 0.3f) cd *= 0.75f;
+            return cd;
+        }
+
+        /// <summary>Kor Kalp (öldürme) / Yankı Çanı (parry) eserleri: iki elin beklemesini sıfırlar.</summary>
+        public void ResetCooldowns()
+        {
+            cooldowns[0] = 0f;
+            cooldowns[1] = 0f;
+            cooldownMax[0] = 0f;
+            cooldownMax[1] = 0f;
+        }
+
+        public void ResetBoons()
+        {
+            for (int i = 0; i < FormBoons.Length; i++) FormBoons[i] = 0;
+            for (int i = 0; i < SealBoons.Length; i++) SealBoons[i] = 0;
+        }
+
+        /// <summary>Yeni run: eller varsayılan büyülere döner, ustalıklar sıfırlanır, HP dolar.</summary>
+        public void ResetRun()
+        {
+            LeftSpell = DefaultLeft;
+            RightSpell = DefaultRight;
+            ResetBoons();
+            MaxHp = 100f;
+            Hp = MaxHp;
+            cooldowns[0] = cooldowns[1] = 0f;
+            cooldownMax[0] = cooldownMax[1] = 0f;
+            blocking = false;
+            parryWindow = 0f;
+            bashTimer = 0f;
+            bashCd = 0f;
+            damageFlash = 0f;
+            ReleaseHeldStone();
+        }
+
+        public void AddMaxHp(float amount, bool healSameAmount = true)
+        {
+            MaxHp = Mathf.Max(1f, MaxHp + amount);
+            if (healSameAmount) Hp = Mathf.Min(MaxHp, Hp + Mathf.Max(0f, amount));
+        }
+
+        public void Heal(float amount)
+        {
+            Hp = Mathf.Min(MaxHp, Hp + Mathf.Max(0f, amount));
+        }
+
         public CraftedSpell GetSpell(HandSide hand) => hand == HandSide.Left ? LeftSpell : RightSpell;
 
         public void SetSpell(HandSide hand, CraftedSpell spell)
@@ -90,7 +181,21 @@ namespace Hexwrath.Gameplay
             SetSpell(hand, s);
         }
 
-        /// <summary>Faz 1'deki 5 form arasında sırayla geçer (Gülle → Mızrak → Dalga → Yumruk → Tırpan).</summary>
+        public void SetSpellSeal(HandSide hand, SpellSealType seal)
+        {
+            var s = GetSpell(hand);
+            s.seal = seal;
+            SetSpell(hand, s);
+        }
+
+        public void SetSpellEssence(HandSide hand, EssenceType essence)
+        {
+            var s = GetSpell(hand);
+            s.essence = essence;
+            SetSpell(hand, s);
+        }
+
+        /// <summary>10 form arasında sırayla geçer (data.ts Forms sırası).</summary>
         public void CycleForm(HandSide hand)
         {
             var s = GetSpell(hand);
@@ -103,6 +208,31 @@ namespace Hexwrath.Gameplay
             s.form = forms[(idx + 1) % forms.Length];
             SetSpell(hand, s);
             Bootstrap?.Hud?.ShowBanner(SpellData.GetForm(s.form).nameTr.ToUpper(new CultureInfo("tr-TR")), 0.8f);
+        }
+
+        /// <summary>Mühürler arasında sırayla geçer (HeavyMass → GravityPull → Ricochet → EchoDelay → Split → LinkChain).</summary>
+        public void CycleSeal(HandSide hand)
+        {
+            var s = GetSpell(hand);
+            int next = ((int)s.seal + 1) % SpellData.SealCount;
+            s.seal = (SpellSealType)next;
+            SetSpell(hand, s);
+            Bootstrap?.Hud?.ShowBanner(SpellData.GetSeal(s.seal).nameTr.ToUpper(new CultureInfo("tr-TR")), 0.8f);
+        }
+
+        /// <summary>Açılmış özler arasında sırayla geçer (varsayılan: Ateş, Buz, Boşluk + açılanlar).</summary>
+        public void CycleEssence(HandSide hand)
+        {
+            var s = GetSpell(hand);
+            var unlocked = RunMods.UnlockedEssences;
+            int idx = 0;
+            for (int i = 0; i < unlocked.Count; i++)
+            {
+                if (unlocked[i] == s.essence) { idx = i; break; }
+            }
+            s.essence = unlocked[(idx + 1) % unlocked.Count];
+            SetSpell(hand, s);
+            Bootstrap?.Hud?.ShowBanner(SpellData.GetEssence(s.essence).nameTr.ToUpper(new CultureInfo("tr-TR")), 0.8f);
         }
 
         public float GetCooldownRemaining(HandSide hand) => cooldowns[(int)hand];
@@ -120,17 +250,11 @@ namespace Hexwrath.Gameplay
             if (cooldowns[i] > 0f) return false;
             CraftedSpell spell = GetSpell(hand);
             SpellFormDef form = SpellData.GetForm(spell.form);
-            bool supported = spell.form == SpellFormType.HeavyOrb || spell.form == SpellFormType.ThinSpear || spell.form == SpellFormType.Shockwave
-                             || spell.form == SpellFormType.HeavyFist || spell.form == SpellFormType.CleaveScythe;
-            if (!supported)
-            {
-                Bootstrap?.Hud?.ShowBanner(form.nameTr + " — FAZ 2", 0.9f);
-                return false;
-            }
 
             ActiveHand = hand;
-            cooldowns[i] = form.cooldown;
-            cooldownMax[i] = form.cooldown;
+            float cd = CooldownFor(spell);
+            cooldowns[i] = cd;
+            cooldownMax[i] = cd;
             CastCount++;
             Player.Recoil(hand == HandSide.Left);
 
@@ -139,18 +263,38 @@ namespace Hexwrath.Gameplay
             {
                 case SpellFormType.HeavyOrb:
                     SpellEffects.CastProjectile(this, spell, dir, true);
+                    Sfx.Play(SfxId.CastOrb, 0.75f);
                     break;
                 case SpellFormType.ThinSpear:
                     SpellEffects.CastProjectile(this, spell, dir, false);
+                    Sfx.Play(SfxId.CastSpear, 0.7f);
                     break;
                 case SpellFormType.Shockwave:
                     SpellEffects.Shockwave(this, spell, dir);
+                    break;
+                case SpellFormType.Vortex:
+                    SpellEffects.CastVortex(this, spell, dir);
+                    Sfx.Play(SfxId.CastVortex, 0.78f);
+                    break;
+                case SpellFormType.Chain:
+                    SpellEffects.CastChain(this, spell, dir);
+                    Sfx.Play(SfxId.CastChain, 0.78f);
+                    break;
+                case SpellFormType.Totem:
+                    SpellEffects.CastTotem(this, spell, dir);
+                    Sfx.Play(SfxId.CastTotem, 0.8f);
                     break;
                 case SpellFormType.HeavyFist:
                     SpellEffects.MeleeStrike(this, spell, dir, false);
                     break;
                 case SpellFormType.CleaveScythe:
                     SpellEffects.MeleeStrike(this, spell, dir, true);
+                    break;
+                case SpellFormType.HammerSlam:
+                    SpellEffects.HammerSlam(this, spell, dir);
+                    break;
+                case SpellFormType.ChainFlail:
+                    SpellEffects.ChainFlail(this, spell, dir);
                     break;
             }
             return true;
@@ -175,6 +319,7 @@ namespace Hexwrath.Gameplay
                 Player.AddImpulse(bashDir * 5.5f);
                 Bootstrap?.DoShake(0.22f);
                 Bootstrap?.Hud?.ShowBanner("AĞIR ATILMA!", 0.6f);
+                Sfx.Play(SfxId.Bash, 0.8f);
                 if (Palette != null)
                 {
                     ArcVfx.Spawn(Palette.fx, Player.transform.position + Vector3.up * 1.0f, bashDir, BashRange * 0.8f, 40f, new Color(1f, 0.85f, 0.5f), 0.2f);
@@ -216,8 +361,11 @@ namespace Hexwrath.Gameplay
             return stone != null;
         }
 
+        /// <summary>Bağlamsal etkileşim: sunak yakınındaysa armağan al; elde taş varsa fırlat; yoksa taşı al.</summary>
         public void InteractThrowable()
         {
+            if (Bootstrap != null && Bootstrap.Rooms != null && Bootstrap.Rooms.TryInteractAltar()) return;
+
             if (HeldStone != null)
             {
                 var s = HeldStone;
@@ -226,12 +374,14 @@ namespace Hexwrath.Gameplay
                 if (dir.y < -0.25f) dir.y = -0.25f;
                 s.Throw(dir.normalized);
                 Bootstrap?.DoShake(0.14f);
+                Sfx.Play(SfxId.Throw, 0.7f);
                 return;
             }
             if (TryFindGrabbable(out var target))
             {
                 target.Grab();
                 HeldStone = target;
+                Sfx.Play(SfxId.Grab, 0.65f);
             }
         }
 
@@ -254,7 +404,15 @@ namespace Hexwrath.Gameplay
                 {
                     attacker.TakeHit(ParryDamage, -dirToAttacker, ParryForce, attacker.AimPoint);
                     attacker.ExtendStun(2.4f);
+                    // Duran Kum Saati eseri: parry düşmanı 1.8 sn boyunca %60 yavaşlatır
+                    if (RunMods.HasRelic("hourglass"))
+                    {
+                        attacker.ExtraSlowTimer = 1.8f;
+                        attacker.ExtraSlowFactor = 0.4f;
+                    }
                 }
+                // Yankı Çanı eseri: parry iki elin beklemesini anında sıfırlar
+                if (RunMods.HasRelic("echoBell")) ResetCooldowns();
                 Vector3 parryPos = Player.EyePosition + Player.Forward * 1.3f;
                 if (Palette != null)
                 {
@@ -265,23 +423,71 @@ namespace Hexwrath.Gameplay
                 Bootstrap?.DoShake(0.36f);
                 Bootstrap?.Hud?.ShowBanner("YANKI!", 0.9f);
                 Bootstrap?.DoFloatText(parryPos + Vector3.up * 0.4f, "PARRY", new Color(1f, 0.85f, 0.49f));
+                Sfx.Play(SfxId.Parry, 0.9f);
                 return;
             }
 
             float final = blocking ? dmg * BlockedDamageMult : dmg;
+            // Dikenli Zırh eseri: kalkanla bloklanan darbe en yakın düşmana 10 hasar + savurma
+            if (blocking && RunMods.HasRelic("thorns") && Bootstrap != null)
+            {
+                EnemyRagdoll near = null;
+                float best = 3.2f;
+                for (int i = 0; i < Bootstrap.Enemies.Count; i++)
+                {
+                    var e = Bootstrap.Enemies[i];
+                    if (e == null || e.Dead) continue;
+                    float d = Vector3.Distance(e.TorsoPosition, Player.transform.position);
+                    if (d < best) { best = d; near = e; }
+                }
+                if (near != null)
+                {
+                    near.ApplyRawDamage(10f);
+                    Vector3 away = near.TorsoPosition - Player.transform.position;
+                    away.y = 0f;
+                    near.ApplyKnockback(away.sqrMagnitude > 0.001f ? away.normalized : Player.Forward, 7.5f, 2.5f, 1f);
+                    Sfx.Play(SfxId.Thorns, 0.8f);
+                }
+            }
             Vector3 fromAttacker = -dirToAttacker;
             TakeDamage(final, attackerPos);
             Player.AddImpulse(fromAttacker * (knockback > 0f ? knockback : (blocking ? 1.5f : 3.5f)));
         }
 
+        /// <summary>Düşman mermisi parry penceresine denk geldi mi? (mermi yansıtması EnemyProjectile'da)</summary>
+        public bool TryParryProjectile(Vector3 at)
+        {
+            if (Hp <= 0f || !blocking || parryWindow <= 0f) return false;
+            parryWindow = 0f;
+            ParryCount++;
+            Vector3 parryPos = Player.EyePosition + Player.Forward * 1.2f;
+            if (Palette != null)
+            {
+                RingVfx.Spawn(Palette.fx, parryPos, new Color(1f, 0.85f, 0.49f), 0.4f, 3.0f, 0.28f, Player.Forward, 0.16f);
+                FlashLightVfx.Spawn(parryPos, new Color(1f, 0.85f, 0.49f), 16f, 8f, 0.2f);
+            }
+            GameFeel.HitStop(0.07f);
+            Bootstrap?.DoShake(0.32f);
+            Bootstrap?.Hud?.ShowBanner("YANSITMA!", 0.8f);
+            Sfx.Play(SfxId.Parry, 0.9f);
+            if (RunMods.HasRelic("echoBell")) ResetCooldowns();
+            return true;
+        }
+
         public void TakeDamage(float dmg, Vector3 sourcePos)
         {
             if (Hp <= 0f) return;
-            Hp = Mathf.Max(0f, Hp - dmg);
+            float final = dmg * RunMods.DamageTakenMult;
+            Hp = Mathf.Max(0f, Hp - final);
             damageFlash = 1f;
             Bootstrap?.DoShake(blocking ? 0.18f : 0.45f);
-            Bootstrap?.DoFloatText(Player.EyePosition + Vector3.down * 0.45f + Player.Forward * 0.6f, "-" + Mathf.RoundToInt(dmg), new Color(1f, 0.3f, 0.28f));
-            if (Hp <= 0f) Bootstrap?.OnPlayerDied();
+            Bootstrap?.DoFloatText(Player.EyePosition + Vector3.down * 0.45f + Player.Forward * 0.6f, "-" + Mathf.RoundToInt(final), new Color(1f, 0.3f, 0.28f));
+            Sfx.Play(SfxId.PlayerHurt, 0.8f);
+            if (Hp <= 0f)
+            {
+                Sfx.Play(SfxId.PlayerDeath, 0.9f);
+                Bootstrap?.OnPlayerDied();
+            }
         }
 
         public void ResetHealth()
@@ -342,11 +548,11 @@ namespace Hexwrath.Gameplay
                 if (dist > BashRange) continue;
                 if (flatTo.sqrMagnitude > 0.0001f && Vector3.Dot(bashDir, flatTo.normalized) < 0.3f) continue;
                 bashHit.Add(e);
-                e.TakeHit(BashDamage, bashDir, BashForce, e.AimPoint);
+                e.TakeHit(BashDamage * RunMods.DamageMult, bashDir, BashForce * RunMods.ForceMult, e.AimPoint);
                 HitCounter++;
                 GameFeel.HitStop(0.07f);
                 Bootstrap.DoShake(0.5f);
-                Bootstrap.DoFloatText(e.AimPoint + Vector3.up * 0.3f, "ATILMA +" + Mathf.RoundToInt(BashDamage), new Color(1f, 0.85f, 0.5f));
+                Bootstrap.DoFloatText(e.AimPoint + Vector3.up * 0.3f, "ATILMA +" + Mathf.RoundToInt(BashDamage * RunMods.DamageMult), new Color(1f, 0.85f, 0.5f));
                 if (Palette != null)
                 {
                     RingVfx.Spawn(Palette.fx, e.TorsoPosition, new Color(1f, 0.85f, 0.5f), 0.3f, 2.2f, 0.22f, Vector3.up, 0.12f);
