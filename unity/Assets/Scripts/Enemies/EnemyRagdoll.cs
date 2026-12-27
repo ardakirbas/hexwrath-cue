@@ -394,6 +394,45 @@ namespace Hexwrath.Enemies
             coreRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             Core = core.transform;
 
+            // Yüz siperi: kafa küresinin önünde çekirdek renginde parlayan ince şerit (düşman uzaktan okunur).
+            var visor = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            visor.name = "Visor";
+            Destroy(visor.GetComponent<Collider>());
+            visor.transform.SetParent(headGo.transform, false);
+            visor.transform.localPosition = new Vector3(0f, 0.05f, 0.43f);
+            visor.transform.localScale = new Vector3(0.58f, 0.11f, 0.16f);
+            var visorRenderer = visor.GetComponent<MeshRenderer>();
+            if (visorRenderer != null)
+            {
+                visorRenderer.sharedMaterial = coreMat;
+                visorRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+            // Kaş zırhı: siperin üstünde bronz bant (ağırlarda daha kalın).
+            var brow = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            brow.name = "Brow";
+            Destroy(brow.GetComponent<Collider>());
+            brow.transform.SetParent(headGo.transform, false);
+            brow.transform.localPosition = new Vector3(0f, 0.27f, 0.30f);
+            brow.transform.localScale = new Vector3(0.92f, 0.16f, brute ? 0.5f : 0.36f);
+            brow.GetComponent<Renderer>().sharedMaterial = armorMat;
+
+            // Kemerde bronz kuşak ve göğüs çekirdeği yuvası.
+            var belt = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            belt.name = "Belt";
+            Destroy(belt.GetComponent<Collider>());
+            belt.transform.SetParent(torsoGo.transform, false);
+            belt.transform.localPosition = new Vector3(0f, -0.40f, 0f);
+            belt.transform.localScale = new Vector3(1.06f, 0.14f, 1.06f);
+            belt.GetComponent<Renderer>().sharedMaterial = armorMat;
+
+            var housing = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            housing.name = "CoreHousing";
+            Destroy(housing.GetComponent<Collider>());
+            housing.transform.SetParent(torsoGo.transform, false);
+            housing.transform.localPosition = new Vector3(0f, 0.12f, 0.52f);
+            housing.transform.localScale = new Vector3(brute ? 0.5f : 0.4f, brute ? 0.5f : 0.4f, 0.14f);
+            housing.GetComponent<Renderer>().sharedMaterial = armorMat;
+
             // Kalkan görseli (yalnız Shielder): gövdenin önünde kalın levha
             if (Archetype == EnemyArchetype.Shielder)
             {
