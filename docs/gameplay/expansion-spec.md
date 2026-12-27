@@ -325,35 +325,34 @@ Denge (§7'deki açılışla): silahın ham DPS'i tek el büyüsüne yakın ama 
 3. **Anlaşma bedelleri — karara bağlandı (Ordis):** §4b duran fiyat (kabulde 1 kez), her oda bedeli yalnız Taş Yemin (−%5 mevcut can → o odada zırh +3) ve İki Yüzlü Mühür (−2 kor); Açgözlü Kor'da ekstra her oda bedeli yok. §6d tablosu buna göre.
 4. **Mühür adı — kapandı:** kod `twinPath`; ikon `seal_twinPath.png` (Ordis'in ilk istediği `seal_twinWay.png` aynı çizimle yedek duruyor).
 5. **Silah adı:** ek "silah = weapon, gun değil" diyor; dosya/ kod adları `weapon_<id>` ve `pala, battleaxe, spear, flail, sickle, hammer` (Türkçe karakter yok).
-6. **Roguelite ilerleme (§7–§8):** `roguelite-progression.md` (`3e48f40`) §6f ve §6g'nin oyma bedelleri, katman açılışı ve başlangıç yüklemesi bakımından üstündür; çelişen satırlar §7'ye göre okunur. C listesinden Kor İzi alınmadı.
+6. **Roguelite ilerleme (§7–§8):** `roguelite-progression.md` (`f2560b8`) §6f ve §6g'nin oyma bedelleri, katman açılışı ve başlangıç yüklemesi bakımından üstündür; çelişen satırlar §7'ye göre okunur. C listesinden Kor İzi alınmadı.
 
 ## 7. Roguelite ilerleme (Arda, 27 Aralık 22:56)
 
-Kaynak: `docs/gameplay/roguelite-progression.md` (`3e48f40`), A ve B maddeleri. Amaç: roguelite'ın "zayıf başla, ilerleyerek güçlen" tarafı baskın; güçlenme ölümle değil ilerlemeyle (kat, oyma, bulunan şeyler) gelir. Bu bölüm §6f (Daireyi Sen Çiz) ve §6g (Silah Kuşanma) ile çeliştiği yerde geçerlidir. C maddesindeki onaylı içerikler §8'de. Kaynak notun son hâli `3e48f40` (Arda 23:01): başlangıç çekilişi 2 öz / 2 form / 2 mühür, uyum kuralı yok.
+Kaynak: `docs/gameplay/roguelite-progression.md` (`f2560b8`), A ve B maddeleri. Amaç: roguelite'ın "zayıf başla, ilerleyerek güçlen" tarafı baskın; güçlenme ölümle değil ilerlemeyle (kat, oyma, bulunan şeyler) gelir. Bu bölüm §6f (Daireyi Sen Çiz) ve §6g (Silah Kuşanma) ile çeliştiği yerde geçerlidir. C maddesindeki onaylı içerikler §8'de. Kaynak notun son hâli `f2560b8` (Arda 23:04): başlangıç çekilişi 2 öz / 1 form / 0 mühür, uyum kuralı yok.
 
 ### 7a. Başlangıç yüklemesi (hiç oyulmamış çember, Run 1)
 
-Kaynak notun son hâli (`3e48f40`, Arda 23:01): her run rastgele bir **başlangıç çekilişi** ile açılır — 2 rastgele öz, 2 rastgele form, 2 rastgele mühür. Çekiliş run başına bir kez yapılır; aynı tohum aynı sonucu verir.
+Kaynak notun son hâli (`f2560b8`, Arda 23:04): her run rastgele bir **başlangıç çekilişi** ile açılır — **2 rastgele öz, 1 rastgele form, 0 mühür**. Çekiliş run başına bir kez yapılır; aynı tohum aynı sonucu verir.
 
 | El | Başlangıçta | Ne yok |
 |---|---|---|
-| Sol el | Çekilişten **1 öz + 1 form + 1 mühür**; kalan 10 öz, 8 form, 4 mühür kilitli (craft çemberinde alternatif olarak durur) | — |
+| Sol el | Çekilişten **1 öz + 1 form** (ilk form sol ele uygulanır); **mühür yuvası boş** (saf, mühürsüz); ikinci öz craft çemberinde alternatif durur | Mühür yok |
 | Sağ el | **Kör Pala**: ham yakın dövüş silahı (3'lü seri vuruş, taban hasar 10) | Öz aşılama, mühür taşıma, Öz Yükü, fırlatma — dört katman da kapalı |
 
 | İçerik | Başlangıçta açık | Kilitli görünen | Nasıl açılır |
 |---|---:|---:|---|
 | Öz | 2 (rastgele, ör. Ateş + Kemik) | 10 | Run içinde sunak/pedestal ya da hub'da oyma |
-| Form | 2 (rastgele, ör. Ağır Gülle + İnce Mızrak) | 8 | Run içinde pedestal, forge, sunak |
-| Mühür | 2 (rastgele, ör. Ağır Kütle + Sekme) | 4 | Run içinde bulunur |
+| Form | 1 (rastgele) | 9 | Run içinde pedestal, forge, sunak |
+| Mühür | 0 | 6 (tamamı) | Run içinde bulunur (pedestal, sunak) |
 | Eser / anlaşma | 0 | — | Run içinde (zaten böyle) |
-| Silah | Yalnız Kör Pala | 5 | Paslı Pala, Savaş Baltası, Kırık Mızrak, Zincirli Topuz, Kemik Orak, Taş Çekiç: kırıkla Silah Rafı'ndan ya da run içi pedestaldan |
+| Silah | Yalnız Kör Pala | 6 | Paslı Pala, Savaş Baltası, Kırık Mızrak, Zincirli Topuz, Kemik Orak, Taş Çekiç: kırıkla Silah Rafı'ndan ya da run içi pedestaldan |
 
 - **Uyum kuralı yok:** çekilen iki öz uyumlu olmak zorunda değil (ör. Ateş + Boşluk yan yana gelebilir). Uyumlu ve istisna çiftlerini oyuncu run içinde bulur; craft çemberi baştan "çözülmüş" bir ikili vermez, denemesi için iki ham öz verir.
 - **İlerledikçe rastgelelik azalır:** hub'daki 12 dilimin 2. oyması (4 kırık) o özü başlangıç havuzuna sabitler; oyuncu run başında hangi özle açacağını seçebilir hâle gelir. Oyun başı tamamen rastgele, oyun sonuna doğru seçtiğin özlerle açılır. (Eski "o özle run'a başlama hakkı" ifadesi bunu anlatır.)
-- **Yedek davranış (saf öz):** forma ya da mühüre eklenmemişse öz saf hâlde, düz bir küre (top) atar: taban hasar 10, düz uçuş, patlama yok. Bu her zaman yedek davranış olarak kalır.
-- İlk run'ın ilk odaları sadedir: 2 öz, 2 form, 2 mühür, ham pala.
-- Craft çemberi ilk açıldığında 12 özün 10'u, 10 formun 8'i, 6 mührün 4'ü "KİLİTLİ" görünür. "FORM" ve "MÜHÜR" yuvaları kilitli seçenekler için boş taş yuva olarak durur ("kilitli — run'da bulunur"); form seçilmemişse sol el kartı "SAF ÖZ" yazar.
-- Yeni bir form ya da mühür bulunduğunda sol el büyüsü ilk kez "biçim" kazanır; run'ın en açılış anı budur.
+- **Yedek davranış (saf öz):** forma ya da mühüre eklenmemişse öz saf hâlde, düz bir küre (top) atar: taban hasar 10, düz uçuş, patlama yok. Bu her zaman yedek davranış olarak kalır; ilk run'da mühür yuvası boş olduğundan sol el mühürsüz çalışır.
+- İlk run'ın ilk odaları sadedir: 2 öz, 1 form, 0 mühür, ham pala. İlk mühür bulunduğunda sol el büyüsü ilk kez mühürle tanışır; ilk yeni form bulunduğunda ilk kez "biçim" kazanır.
+- Craft çemberi ilk açıldığında 12 özün 10'u, 10 formun 9'u, 6 mührün tamamı "KİLİTLİ" görünür; sol elin mühür yuvası boş taş yuva durur. "FORM" ve "MÜHÜR" yuvaları kilitli seçenekler için boş taş yuva olarak durur ("kilitli — run'da bulunur"); form seçilmemişse (ya da saf öz küresi kullanılırsa) sol el kartı "SAF ÖZ" yazar.
 - Mevcut başlangıç yüklemesi (Buz İnce Mızrak + Çekim, Ateş Ağır Gülle + Ağır Kütle, 3 öz, 6 form, 6 mühür) geçersizdir.
 - Kör Pala, Paslı Pala'nın başlangıç hâli değildir: ayrı 7. silahtır; Silah Rafı'nda Paslı Pala ayrıca açılır.
 
@@ -415,7 +414,7 @@ Açılmamış katmanlar craft panelinde silah kartında "kilitli — Eldiven Oca
 
 ## 8. Roguelite içerikleri (onaylı C listesi — Arda 23:00)
 
-Kaynak: `roguelite-progression.md` (`3e48f40`) C maddesi. Arda 1 (Kor İzi) hariç hepsini onayladı; Kor İzi "çok güçlü olur" diye alınmadı ve bu spec'te yok. Önerilen uygulama sırası: 8a → 8b → 8c → 8d → 8e → 8f (notun sırası; numaralar nottaki C numaraları).
+Kaynak: `roguelite-progression.md` (`f2560b8`) C maddesi. Arda 1 (Kor İzi) hariç hepsini onayladı; Kor İzi "çok güçlü olur" diye alınmadı ve bu spec'te yok. Önerilen uygulama sırası: 8a → 8b → 8c → 8d → 8e → 8f (notun sırası; numaralar nottaki C numaraları).
 
 ### 8a. Hasarsız oda (C-2)
 
