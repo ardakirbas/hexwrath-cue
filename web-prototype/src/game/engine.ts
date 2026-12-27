@@ -232,10 +232,12 @@ export class HexwrathEngine {
   private pulses: DelayedPulse[] = [];
   private particles: Particle[] = [];
   private rings: RingVfx[] = [];
+  private scorches: { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial; life: number; maxLife: number; baseScale: number }[] = [];
   private links: LinkEntity[] = [];
   private swings: SwingVfx[] = [];
   private timeSlowTimer = 0;
   private linkGuard = false;
+  private thornsGuard = false;
 
   // Viewmodel hands & shield
   private leftHandGroup = new THREE.Group();
@@ -332,6 +334,8 @@ export class HexwrathEngine {
 
   private sharedParticleGeo = new THREE.BoxGeometry(0.14, 0.14, 0.14);
   private sharedRingGeo = new THREE.RingGeometry(0.62, 1.0, 28);
+  private sharedScorchGeo = new THREE.CircleGeometry(1, 20);
+  private scorchTex: THREE.CanvasTexture | null = null;
 
   constructor(
     container: HTMLElement,
@@ -374,7 +378,7 @@ export class HexwrathEngine {
     this.world = new RAPIER.World({ x: 0, y: -19.5, z: 0 });
     this.arena = buildArena(this.scene, RAPIER, this.world);
     this.scene.add(this.roomPropGroup);
-    this.arena.applyTheme(this.floorTheme);
+    this.refreshTheme();
 
     window.addEventListener('resize', this.handleResize);
     this.lastTime = performance.now();
@@ -499,6 +503,8 @@ export class HexwrathEngine {
     const found = this.rewardChoices.find((r) => r.id === id);
     if (!found) return;
     found.apply();
+    // Bedel anlaşması sisi kalınlaştırmış olabilir: temayı hemen tazele
+    if (this.roomKind === 'deal') this.refreshTheme();
     if (this.roomKind === 'secret') this.save.embers += 15;
     this.rewardChoices = null;
     this.paused = false;
@@ -506,6 +512,17 @@ export class HexwrathEngine {
     this.markRoomCleared();
   }
 
+  /** Bedel: KÖR NÖBET — oda sisi kalınlaşır (fogMult > 1). */
+  private fogMult(): number {
+    return this.save.deals.includes('fog') ? 1.4 : 1;
+  }
+  private refreshTheme(): void {
+    this.arena.applyTheme(this.floorTheme, this.fogMult());
+  }
+  /** Eser: KOR KESESİ — her öldürmeden +2 fazla kor. */
+  private gainEmbers(base: number): void {
+    this.save.embers += base + (this.save.relics.includes('emberPurse') ? 2 : 0);
+  }
   closeForge(): void {
     if (!this.forgeOpen) return;
     this.forgeOpen = false;
@@ -749,7 +766,7 @@ export class HexwrathEngine {
     };
     if (isVortex) {
       proj.vortexTick = 0.12;
-      proj.vortexPull = 4.9 * (1 + (size - 1) * 0.5) * (isHeavy ? 1.25 : 1);
+      proj.vortexPull = 4.9 * (1 + (size - 1) * 0.5) * (isHeavy ? 1.25 : 1) * this.vortexRelicMult();
     }
     if (isChain) {
       proj.chainHops = 0;
@@ -981,7 +998,7 @@ export class HexwrathEngine {
     proj.vortexTick = (proj.vortexTick ?? 0) - dt;
     if (proj.vortexTick <= 0) {
       proj.vortexTick = 0.34;
-      const innerR = 2.5 * (1 + ((this.save.spellSizeMult || 1) - 1) * 0.45);
+      const innerR = 2.5 * (1 + ((this.save.spellSizeMult || 1) - 1) * 0.45) * this.vortexRelicMult();
       let hitAny = false;
       for (const e of this.enemies) {
         if (e.dead) continue;
@@ -1017,7 +1034,7 @@ export class HexwrathEngine {
     const isPull = proj.spell.seal === 'gravityPull';
     const isHeavy = proj.spell.seal === 'heavyMass';
     const hmSp = this.sealPower('heavyMass');
-    const radius = (isPull ? 4.6 : 3.9) * (1 + (size - 1) * 0.45) * (isHeavy ? 1.2 : 1);
+    const radius = (isPull ? 4.6 : 3.9) * (1 + (size - 1) * 0.45) * (isHeavy ? 1.2 : 1) * this.vortexRelicMult();
     const pos = proj.pos;
     this.spawnRing(pos.clone().add(new THREE.Vector3(0, -0.6, 0)), col, radius * 2.1, 0.36);
     this.spawnRing(pos, 0xffffff, radius * 1.2, 0.22);
@@ -1551,7 +1568,7 @@ export class HexwrathEngine {
     const knock = knockbackSpeed * (spell.essence === 'stone' ? 1.4 : 1);
     applyKnockbackToRagdoll(enemy, dir, knock, heavy ? 4.4 : spell.essence === 'stone' ? 3.4 : 2.8, heavy ? 3.2 : 1.6);
     this.spawnParticles(hitPos, essDef.emissive, 10, 7.5);
-    this.sound.playEssenceHit(spell.essence, dmg >= 40 ? 1.3 : 1);
+    this.sound.playEssenceHit(spell.essence, dmg >= 40 ? 1.3 : 1, spell.form);
     // Öz başına imza parçacıkları
     if (spell.essence === 'fire') this.spawnParticles(hitPos, 0xff8a2b, 7, 5.5);
     else if (spell.essence === 'frost') this.spawnParticles(hitPos, 0xbfefff, 7, 4.4);
@@ -1677,7 +1694,7 @@ export class HexwrathEngine {
     const pos = new THREE.Vector3(t.x, t.y, t.z);
     if (enemy.archetype === 'warden') {
       enemy.deadTimer = 4.6;
-      this.save.embers += 25;
+      this.gainEmbers(25);
       this.warden = null;
       if (this.bossTelegraph) this.bossTelegraph.visible = false;
       this.sound.playBossSlam(1.5);
@@ -1733,14 +1750,15 @@ export class HexwrathEngine {
 
     // Bomber ölünce fitili ateşlenir: gecikmesiz patlar (menzildeyse oyuncuyu da yakar)
     if (enemy.archetype === 'bomber') {
-      enemy.deadTimer = 3.2;
-      this.save.embers += 2;
+      // Ceset patlamadan sonra bir süre kömürleşmiş halde kalsın, sonra toprağa karışsın
+      enemy.deadTimer = 4.6;
+      this.gainEmbers(2);
       this.explodeBomber(enemy);
       return;
     }
 
     enemy.deadTimer = 3.6;
-    this.save.embers += 3;
+    this.gainEmbers(3);
     this.spawnParticles(pos, 0xff4500, 12, 6.5);
     this.spawnParticles(pos, enemy.accentHex, 6, 8.5);
     this.sound.playKill();
@@ -1810,6 +1828,7 @@ export class HexwrathEngine {
     this.spawnRing(new THREE.Vector3(t.x, 0.26, t.z), 0xffe066, RADIUS * 1.3, 0.24);
     this.spawnParticles(pos, 0xff7a1a, 22, 11);
     this.spawnParticles(pos, 0x2a1a14, 12, 7);
+    this.spawnScorch(t.x, t.z, RADIUS);
     this.triggerFlashLight(pos, 0xff8a2b, 40, 0.24);
     this.shakeIntensity = Math.max(this.shakeIntensity, 0.5);
     this.hitstopTimer = Math.max(this.hitstopTimer, 0.06);
@@ -1884,7 +1903,7 @@ export class HexwrathEngine {
     this.save.room = Math.max(1, Math.min(this.roomPlan.length, this.save.room));
     this.roomKind = this.roomPlan[this.save.room - 1];
     this.floorTheme = getFloorTheme(this.save.floor);
-    this.arena.applyTheme(this.floorTheme);
+    this.refreshTheme();
     this.gateOpen = false;
     this.arena.gate.setOpen(false, true);
     this.save.roomCleared = cleared;
@@ -2111,6 +2130,31 @@ export class HexwrathEngine {
         },
       },
       {
+        id: 'deal-fog',
+        tag: 'BEDEL',
+        title: 'KÖR NÖBET',
+        desc: 'Oda sisi kalınlaşır · +%25 hasar · bekleme −%15',
+        accent: '#8f9bb3',
+        apply: () => {
+          this.save.damageMult = r2(this.save.damageMult + 0.25);
+          this.save.cooldownMult = r2(this.save.cooldownMult * 0.85);
+          this.save.deals.push('fog');
+          this.showBanner('KÖR NÖBET: SİS ÇÖKÜYOR', 1.6);
+        },
+      },
+      {
+        id: 'deal-mend',
+        tag: 'BEDEL',
+        title: 'ÇÜRÜK KEMİKLER',
+        desc: '−15 maksimum can · her oda temizliğinde +12 can',
+        accent: '#b8d98a',
+        apply: () => {
+          this.save.maxHp = Math.max(40, this.save.maxHp - 15);
+          this.save.hp = Math.min(this.save.hp, this.save.maxHp);
+          this.save.deals.push('mend');
+        },
+      },
+      {
         id: 'deal-refuse',
         tag: 'RED',
         title: 'REDDET',
@@ -2212,6 +2256,54 @@ export class HexwrathEngine {
         },
       });
     }
+    if (!has('thorns')) {
+      pool.push({
+        id: 'relic-thorns',
+        tag: 'ESER',
+        title: 'DİKENLİ ZIRH',
+        desc: 'Kalkanla bloklanan her darbe saldırana 10 hasar geri yansıtır ve savurur',
+        accent: '#c9d1e0',
+        apply: () => {
+          this.save.relics.push('thorns');
+        },
+      });
+    }
+    if (!has('emberPurse')) {
+      pool.push({
+        id: 'relic-emberpurse',
+        tag: 'ESER',
+        title: 'KOR KESESİ',
+        desc: 'Her öldürme +2 kor · ocaktaki fiyatlar −%25',
+        accent: '#ffb347',
+        apply: () => {
+          this.save.relics.push('emberPurse');
+        },
+      });
+    }
+    if (!has('wallbreaker')) {
+      pool.push({
+        id: 'relic-wallbreaker',
+        tag: 'ESER',
+        title: 'DUVAR KIRICI',
+        desc: 'Duvara/sütuna çarpan düşmanlar %60 daha fazla hasar alır',
+        accent: '#ffd97d',
+        apply: () => {
+          this.save.relics.push('wallbreaker');
+        },
+      });
+    }
+    if (!has('vortexheart')) {
+      pool.push({
+        id: 'relic-vortexheart',
+        tag: 'ESER',
+        title: 'BURGAÇ KALBİ',
+        desc: 'Girdap Küresi %30 daha geniş alan çeker ve patlar',
+        accent: '#8a6bff',
+        apply: () => {
+          this.save.relics.push('vortexheart');
+        },
+      });
+    }
     const shuffled = pool.sort(() => Math.random() - 0.5);
     return shuffled.slice(0, this.save.loopCount > 0 ? 3 : 2);
   }
@@ -2261,14 +2353,12 @@ export class HexwrathEngine {
 
   private buildForgeOffers(): ForgeOffer[] {
     const embers = this.save.embers;
-    const mk = (id: string, title: string, desc: string, cost: number, accent: string): ForgeOffer => ({
-      id,
-      title,
-      desc,
-      cost,
-      accent,
-      affordable: embers >= cost,
-    });
+    // Eser: KOR KESESİ — ocakta fiyatlar −%25
+    const discount = this.save.relics.includes('emberPurse') ? 0.75 : 1;
+    const mk = (id: string, title: string, desc: string, cost: number, accent: string): ForgeOffer => {
+      const finalCost = Math.max(1, Math.round(cost * discount));
+      return { id, title, desc, cost: finalCost, accent, affordable: embers >= finalCost };
+    };
     return [
       mk('forge-form', 'FORM DÖVME', 'Rastgele bir Form ustalığı +1', 12, '#5ef2ff'),
       mk('forge-seal', 'MÜHÜR DÖVME', 'Rastgele bir Mühür ustalığı +1', 12, '#a65eff'),
@@ -2403,6 +2493,15 @@ export class HexwrathEngine {
     }
     this.save.embers += 6;
     this.sound.playEmber();
+    // Bedel: ÇÜRÜK KEMİKLER — her oda temizliğinde biraz can toplar
+    if (this.save.deals.includes('mend') && this.save.hp < this.save.maxHp) {
+      const before = this.save.hp;
+      this.save.hp = Math.min(this.save.maxHp, this.save.hp + 12);
+      const healed = this.save.hp - before;
+      if (healed > 0) {
+        this.emitFloatText(this.playerPos.clone().add(new THREE.Vector3(0, 0.6, 0)), `+${healed}`, '#b8d98a', false);
+      }
+    }
     this.markRoomCleared();
   }
 
@@ -2816,6 +2915,7 @@ export class HexwrathEngine {
     } else {
       this.sound.playImpact(0.7);
       this.damageFlash = Math.max(this.damageFlash, 0.35);
+      if (this.save.relics.includes('thorns')) this.triggerThorns();
     }
     if (this.save.hp <= 0) {
       this.gameOver = true;
@@ -2829,6 +2929,39 @@ export class HexwrathEngine {
     d.normalize();
     this.playerKnockTimer = 0.3;
     this.playerVel.set(d.x * speed, 0, d.z * speed);
+  }
+  private vortexRelicMult(): number {
+    return this.save.relics.includes('vortexheart') ? 1.3 : 1;
+  }
+  /** Eser: DİKENLİ ZIRH — bloklanan darbeyi en yakın saldırgana geri yansıtır. */
+  private triggerThorns(): void {
+    if (this.thornsGuard) return;
+    let best: RagdollEnemy | null = null;
+    let bestD = 3.2;
+    for (const e of this.enemies) {
+      if (e.dead) continue;
+      const t = e.torso.body.translation();
+      const d = Math.hypot(t.x - this.playerPos.x, t.z - this.playerPos.z);
+      if (d < bestD) {
+        bestD = d;
+        best = e;
+      }
+    }
+    if (!best) return;
+    this.thornsGuard = true;
+    const t = best.torso.body.translation();
+    const pos = new THREE.Vector3(t.x, t.y, t.z);
+    const away = new THREE.Vector3(t.x - this.playerPos.x, 0, t.z - this.playerPos.z);
+    if (away.lengthSq() < 0.01) away.set(1, 0, 0);
+    away.normalize();
+    this.dealDamageToEnemy(best, 10, pos);
+    applyKnockbackToRagdoll(best, away, 7.5, 2.6, 2.2);
+    this.emitFloatText(pos.clone().add(new THREE.Vector3(0, 0.9, 0)), 'DİKEN 10', '#c9d1e0', false);
+    this.spawnParticles(pos, 0xd8deea, 8, 6.5);
+    this.spawnRing(new THREE.Vector3(this.playerPos.x, this.playerPos.y - 1.2, this.playerPos.z), 0xd8deea, 3.4, 0.24);
+    this.sound.playThorns();
+    if (best.hp <= 0 && !best.dead) this.killEnemy(best);
+    this.thornsGuard = false;
   }
 
   private clearCombatEntities(): void {
@@ -2857,6 +2990,11 @@ export class HexwrathEngine {
       this.disposeObject3D(sw.group);
     }
     this.swings = [];
+    for (const s of this.scorches) {
+      this.scene.remove(s.mesh);
+      s.mat.dispose();
+    }
+    this.scorches = [];
     this.timeSlowTimer = 0;
     this.linkGuard = false;
   }
@@ -2948,6 +3086,44 @@ export class HexwrathEngine {
     this.rings.push({ mesh, life: maxLife, maxLife, maxScale });
   }
 
+  /** İs lekesi için yumuşak kenarlı radyal maske (64 px, bir kez üretilir). */
+  private getScorchTexture(): THREE.CanvasTexture {
+    if (this.scorchTex) return this.scorchTex;
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const g = c.getContext('2d')!;
+    const grad = g.createRadialGradient(32, 32, 2, 32, 32, 32);
+    grad.addColorStop(0, 'rgba(255,255,255,0.95)');
+    grad.addColorStop(0.4, 'rgba(255,255,255,0.8)');
+    grad.addColorStop(0.75, 'rgba(255,255,255,0.32)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 64, 64);
+    const tex = new THREE.CanvasTexture(c);
+    tex.anisotropy = 1;
+    this.scorchTex = tex;
+    return tex;
+  }
+  /** Bomber patlaması: zeminde bir süre duran, sonra solup kaybolan is lekesi. */
+  private spawnScorch(x: number, z: number, radius: number): void {
+    const mat = new THREE.MeshBasicMaterial({
+      color: 0x120a08,
+      map: this.getScorchTexture(),
+      transparent: true,
+      opacity: 0.85,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+    });
+    const mesh = new THREE.Mesh(this.sharedScorchGeo, mat);
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.set(x, 0.045, z);
+    const baseScale = radius * 1.0;
+    mesh.scale.setScalar(baseScale * 0.7);
+    mesh.renderOrder = 1;
+    this.scene.add(mesh);
+    this.scorches.push({ mesh, mat, life: 7, maxLife: 7, baseScale });
+  }
   private showBanner(text: string, duration = 1.4): void {
     this.bannerText = text;
     this.bannerTimer = duration;
@@ -3426,7 +3602,9 @@ export class HexwrathEngine {
         {
           e.slamCooldown = 0.5;
           e.wallArm = 0;
-          const slamDmg = Math.round(slamStrength * 3.0);
+          // Eser: DUVAR KIRICI — duvar/sütun çarpma hasarı ×1.6
+          const slamMult = this.save.relics.includes('wallbreaker') ? 1.6 : 1;
+          const slamDmg = Math.round(slamStrength * 3.0 * slamMult);
           this.dealDamageToEnemy(e, slamDmg, new THREE.Vector3(t.x, t.y, t.z));
           e.stunTimer = Math.max(e.stunTimer, 1.15);
           this.sound.playWallSlam(slamStrength / 8);
@@ -3635,6 +3813,19 @@ export class HexwrathEngine {
         this.scene.remove(r.mesh);
         (r.mesh.material as THREE.Material).dispose();
         this.rings.splice(i, 1);
+      }
+    }
+
+    for (let i = this.scorches.length - 1; i >= 0; i--) {
+      const s = this.scorches[i];
+      s.life -= dt;
+      const k = Math.max(0, s.life / s.maxLife);
+      s.mat.opacity = 0.85 * Math.min(1, k * 2.2);
+      s.mesh.scale.setScalar(s.baseScale * (0.7 + 0.3 * (1 - k)));
+      if (s.life <= 0) {
+        this.scene.remove(s.mesh);
+        s.mat.dispose();
+        this.scorches.splice(i, 1);
       }
     }
 
@@ -3929,9 +4120,28 @@ export class HexwrathEngine {
       projectiles: this.projectiles.length,
       leftCd: r2(this.leftCd),
       rightCd: r2(this.rightCd),
+      fogMult: this.fogMult(),
+      scorches: this.scorches.length,
+      corpses: this.enemies.filter((e) => e.dead).length,
     };
   }
 
+  /** Test için: sahnede duran cesetler (ölü düşmanlar) ve kalan süreleri. */
+  debugGetCorpses(): Array<Record<string, unknown>> {
+    return this.enemies
+      .filter((e) => e.dead)
+      .map((e) => {
+        const t = e.torso.body.translation();
+        return {
+          kind: e.archetype,
+          timer: r2(e.deadTimer),
+          exploded: e.exploded,
+          x: r2(t.x),
+          y: r2(t.y),
+          z: r2(t.z),
+        };
+      });
+  }
   debugGrantRelic(id: string): void {
     if (!this.save.relics.includes(id)) this.save.relics.push(id);
   }

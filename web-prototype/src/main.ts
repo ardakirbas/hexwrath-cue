@@ -61,6 +61,10 @@ const RELIC_LABELS: Record<string, string> = {
   hourglass: 'KUM SAATİ',
   leech: 'KAN DİKİŞİ',
   emberHeart: 'KOR KALP',
+  thorns: 'DİKENLİ ZIRH',
+  emberPurse: 'KOR KESESİ',
+  wallbreaker: 'DUVAR KIRICI',
+  vortexheart: 'BURGAÇ KALBİ',
 };
 const DEAL_LABELS: Record<string, string> = {
   blood: 'KAN BEDELİ',
@@ -69,6 +73,8 @@ const DEAL_LABELS: Record<string, string> = {
   haste: 'KAYNAYAN KAN',
   wheel: 'KIRIK DAİRE',
   oath: 'AVCI YEMİNİ',
+  fog: 'KÖR NÖBET',
+  mend: 'ÇÜRÜK KEMİKLER',
 };
 const bannerText = document.getElementById('banner-text')!;
 const damageFlash = document.getElementById('damage-flash')!;

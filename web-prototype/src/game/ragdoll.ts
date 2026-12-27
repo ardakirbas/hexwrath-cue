@@ -1,6 +1,10 @@
 import * as THREE from 'three';
 import type RAPIER_NS from '@dimforge/rapier3d-compat';
-
+// Ceset renkleri (kömür) ve bomber'ın sönmekte olan kor ışıltısı için paylaşılan renkler
+const CORPSE_BASE_COLOR = new THREE.Color(0x18161e);
+const CORPSE_CORE_COLOR = new THREE.Color(0x3a3540);
+const BOMBER_EMBER_BASE_COLOR = new THREE.Color(0x4a1d10);
+const BOMBER_EMBER_CORE_COLOR = new THREE.Color(0xff7a1a);
 export type EnemyArchetype = 'runner' | 'brute' | 'caster' | 'bomber' | 'shielder' | 'warden';
 export type WardenPattern = 'none' | 'slam' | 'charge' | 'orb';
 
@@ -683,6 +687,24 @@ export function syncRagdollVisuals(enemy: RagdollEnemy, cameraPos: THREE.Vector3
     enemy.plateMat.emissiveIntensity = 0;
     enemy.hpBarBg.visible = false;
     if (enemy.shieldMesh) enemy.shieldMesh.visible = false;
+    // Bomber cesedi: patlamadan hemen sonra anında kömür olmaz; kor ışıltısı birkaç saniyede söner
+    if (enemy.archetype === 'bomber' && enemy.exploded) {
+      const heat = Math.max(0, Math.min(1, (enemy.deadTimer - 3.3) / 1.3));
+      enemy.baseMat.color.copy(CORPSE_BASE_COLOR).lerp(BOMBER_EMBER_BASE_COLOR, heat * 0.9);
+      enemy.coreMat.color.copy(CORPSE_CORE_COLOR).lerp(BOMBER_EMBER_CORE_COLOR, heat);
+    }
+    // Son 0.9 saniye: ceset zemine gömülür ve hafifçe küçülür; iz bırakmadan, pop olmadan kaybolur
+    const SINK_TIME = 0.9;
+    if (enemy.deadTimer < SINK_TIME) {
+      const k = Math.max(0, enemy.deadTimer / SINK_TIME);
+      const depth = (1 - k) * 0.95;
+      const shrink = 0.74 + 0.26 * k;
+      for (const part of enemy.parts) {
+        part.mesh.position.y -= depth;
+        part.mesh.scale.setScalar(shrink);
+      }
+      enemy.shadowMesh.scale.multiplyScalar(shrink);
+    }
     return;
   }
 

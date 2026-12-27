@@ -2,23 +2,67 @@ import type { EssenceId, SpellFormId } from './data';
 
 /**
  * Harici ses dosyası gerektirmeyen prosedürel Web Audio API motoru.
- * Kıyamet Güllesi için ağır bass gümleme, Sessiz Mızrak için cam/kristal çıtlaması,
- * Parry için metalik çan ve duvar çarpması için tok taş sesi üretir.
+ *
+ * Tüm sesler tek bir "master" veri yolundan geçer (hafif kompresörlü). Bu sayede
+ * "boğuk sessizlik" gibi efektler için dünya bir anlığına kısılabilir (duck).
+ * İmza sesler:
+ *  - Kıyamet Güllesi (Ateş + Ağır Küre): göğsü titreten düşük frekanslı patlama.
+ *  - Sessiz Mızrak (Buz + İnce Mızrak): dünya nefesini tutar (boğuk sessizlik), isabet cam kırılması.
  */
 export class SoundEngine {
+  private static readonly NOMINAL = 0.9;
   private ctx: AudioContext | null = null;
   private noiseBuffer: AudioBuffer | null = null;
+  private master: GainNode | null = null;
+  private duckUntil = 0;
 
   unlock(): void {
     if (!this.ctx) {
       const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtx) return;
       this.ctx = new AudioCtx();
+      this.master = this.ctx.createGain();
+      this.master.gain.value = SoundEngine.NOMINAL;
+      const comp = this.ctx.createDynamicsCompressor();
+      comp.threshold.value = -14;
+      comp.knee.value = 18;
+      comp.ratio.value = 5;
+      comp.attack.value = 0.004;
+      comp.release.value = 0.18;
+      this.master.connect(comp).connect(this.ctx.destination);
       this.createNoiseBuffer();
     }
     if (this.ctx.state === 'suspended') {
       void this.ctx.resume();
     }
+  }
+
+  /** Test ve hata ayıklama için: master veri yolu düğümü. */
+  getMasterGain(): GainNode | null {
+    return this.master;
+  }
+  getContext(): AudioContext | null {
+    return this.ctx;
+  }
+  /** Şu anda boğuk sessizlik (duck) penceresi açık mı? */
+  isDucking(): boolean {
+    return !!this.ctx && this.ctx.currentTime < this.duckUntil;
+  }
+
+  private out(): AudioNode {
+    return this.master ?? (this.ctx as AudioContext).destination;
+  }
+
+  /** Dünyanın sesini bir an kıs: boğuk sessizlik / nefes tutma efekti. */
+  private duck(depth = 0.14, hold = 0.24): void {
+    if (!this.ctx || !this.master) return;
+    const now = this.ctx.currentTime;
+    const g = this.master.gain;
+    g.cancelScheduledValues(now);
+    g.setValueAtTime(Math.max(0.02, g.value), now);
+    g.linearRampToValueAtTime(Math.max(0.03, depth), now + 0.02);
+    this.duckUntil = now + hold;
+    g.setTargetAtTime(SoundEngine.NOMINAL, now + hold, 0.09);
   }
 
   private createNoiseBuffer(): void {
@@ -32,51 +76,68 @@ export class SoundEngine {
     this.noiseBuffer = buffer;
   }
 
+  // ─────────────────────────── BÜYÜ FIRLATMA ───────────────────────────
+
   playCast(essence: EssenceId, form: SpellFormId): void {
     if (!this.ctx || this.ctx.state !== 'running') return;
+
+    // İmza çiftleri: form + öz birlikte kendi kimliğini taşır
+    if (essence === 'frost' && form === 'thinSpear') {
+      this.playSilentSpearCast();
+      return;
+    }
+    if (essence === 'fire' && form === 'heavyOrb') {
+      this.playApocalypseOrbCast();
+      return;
+    }
+
+    // Form artikülasyonu: her form kendi hareketini duyurur
+    switch (form) {
+      case 'heavyOrb':
+        this.playHeavyOrbCast();
+        break;
+      case 'thinSpear':
+        this.playThinSpearCast();
+        break;
+      case 'shockwave':
+        this.playShockwaveCast();
+        break;
+      case 'cleaveScythe':
+        this.playScytheCast();
+        break;
+      case 'totem':
+        this.playTotemCast();
+        break;
+      case 'heavyFist':
+        this.playSubThump(130, 38, 0.22, 0.28);
+        this.playFilteredNoise(600, 0.12, 0.18);
+        break;
+      case 'vortex':
+        this.playVortexCast();
+        break;
+      case 'chain':
+        this.playChainCast();
+        break;
+      case 'groundSlam':
+        this.playGroundSlam();
+        break;
+      case 'flail':
+        this.playFlailSwing();
+        break;
+    }
+
+    // Öz katmanı: aynı form, farklı öz → farklı renk
+    this.playEssenceCast(essence, 0.55);
+  }
+
+  /** Öz rengini veren fırlatma katmanı (form sesinin üstüne biner). */
+  private playEssenceCast(essence: EssenceId, vol = 1): void {
+    if (!this.ctx) return;
     const now = this.ctx.currentTime;
 
-    if (essence === 'frost' && form === 'thinSpear') {
-      // Sessiz, keskin kristal çıtlaması
-      const osc = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(1400, now);
-      osc.frequency.exponentialRampToValueAtTime(340, now + 0.14);
-      gain.gain.setValueAtTime(0.09, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
-      osc.connect(gain).connect(this.ctx.destination);
-      osc.start(now);
-      osc.stop(now + 0.17);
-      return;
-    }
-
-    if (form === 'heavyFist') {
-      this.playSubThump(130, 38, 0.22, 0.28);
-      this.playFilteredNoise(600, 0.12, 0.18);
-      return;
-    }
-
-    if (form === 'vortex') {
-      this.playVortexCast();
-      return;
-    }
-    if (form === 'chain') {
-      this.playChainCast();
-      return;
-    }
-    if (form === 'groundSlam') {
-      this.playGroundSlam();
-      return;
-    }
-    if (form === 'flail') {
-      this.playFlailSwing();
-      return;
-    }
-
     if (essence === 'fire') {
-      this.playSubThump(165, 34, 0.34, 0.32);
-      this.playFilteredNoise(420, 0.26, 0.2);
+      this.playSubThump(165, 34, 0.34, 0.32 * vol);
+      this.playFilteredNoise(420, 0.26, 0.2 * vol);
       return;
     }
 
@@ -89,9 +150,9 @@ export class SoundEngine {
       const filter = this.ctx.createBiquadFilter();
       filter.type = 'lowpass';
       filter.frequency.setValueAtTime(520, now);
-      gain.gain.setValueAtTime(0.14, now);
+      gain.gain.setValueAtTime(0.14 * vol, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
-      osc.connect(filter).connect(gain).connect(this.ctx.destination);
+      osc.connect(filter).connect(gain).connect(this.out());
       osc.start(now);
       osc.stop(now + 0.31);
       return;
@@ -99,31 +160,192 @@ export class SoundEngine {
 
     if (essence === 'light') {
       // Kutsal çan: parlak, temiz bir armonik
-      this.blip('sine', 1046, 1568, 0.32, 0.11);
-      this.blip('triangle', 784, 1175, 0.26, 0.07, 0.02);
-      this.playFilteredNoise(3200, 0.1, 0.05);
+      this.blip('sine', 1046, 1568, 0.32, 0.11 * vol);
+      this.blip('triangle', 784, 1175, 0.26, 0.07 * vol, 0.02);
+      this.playFilteredNoise(3200, 0.1, 0.05 * vol);
       return;
     }
 
     if (essence === 'stone') {
       // Tok taş darbe: kısa gümleme + çakıl hışırtısı
-      this.playSubThump(150, 44, 0.26, 0.3);
-      this.playFilteredNoise(340, 0.18, 0.2);
+      this.playSubThump(150, 44, 0.26, 0.3 * vol);
+      this.playFilteredNoise(340, 0.18, 0.2 * vol);
       return;
     }
 
     if (essence === 'lightning') {
       // Şimşek çakması: hızlı, cızırtılı testere düşüşü
-      this.blip('sawtooth', 2400, 380, 0.14, 0.09);
-      this.blip('square', 1500, 620, 0.09, 0.05, 0.03);
-      this.playFilteredNoise(4200, 0.12, 0.12);
+      this.blip('sawtooth', 2400, 380, 0.14, 0.09 * vol);
+      this.blip('square', 1500, 620, 0.09, 0.05 * vol, 0.03);
+      this.playFilteredNoise(4200, 0.12, 0.12 * vol);
       return;
     }
 
-    // Default frost/other
-    this.playSubThump(260, 80, 0.2, 0.16);
-    this.playFilteredNoise(1800, 0.12, 0.08);
+    // Buz ve diğerleri: ince kristal tık
+    this.playSubThump(260, 80, 0.2, 0.16 * vol);
+    this.playFilteredNoise(1800, 0.12, 0.08 * vol);
+    this.blip('triangle', 1900, 1400, 0.08, 0.05 * vol);
   }
+
+  // ─────────────────────── FORM ARTİKÜLASYONLARI ───────────────────────
+
+  /** Ağır Küre: tok, ağır bir fırlatma "vınlaması". */
+  private playHeavyOrbCast(): void {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(140, now);
+    osc.frequency.exponentialRampToValueAtTime(52, now + 0.3);
+    gain.gain.setValueAtTime(0.3, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+    osc.connect(gain).connect(this.out());
+    osc.start(now);
+    osc.stop(now + 0.38);
+    this.playFilteredNoise(520, 0.22, 0.16);
+    this.blip('triangle', 320, 140, 0.24, 0.06, 0.01);
+  }
+
+  /** İnce Mızrak: keskin, ince bir "vınn" — mızrak hava yarar. */
+  private playThinSpearCast(): void {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(2400, now);
+    osc.frequency.exponentialRampToValueAtTime(900, now + 0.14);
+    gain.gain.setValueAtTime(0.07, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+    osc.connect(gain).connect(this.out());
+    osc.start(now);
+    osc.stop(now + 0.17);
+    this.playFilteredNoise(2600, 0.1, 0.07);
+  }
+
+  /** Şok Dalgası: genişleyen, alçak bir "vuuş". */
+  private playShockwaveCast(): void {
+    if (!this.ctx) return;
+    this.playSubThump(170, 46, 0.34, 0.26);
+    this.playFilteredNoise(480, 0.34, 0.2);
+    this.blip('sine', 420, 120, 0.3, 0.05, 0.02);
+  }
+
+  /** Orakl Biçme: metalik tırpanın geniş süpürme sesi. */
+  private playScytheCast(): void {
+    if (!this.ctx || !this.noiseBuffer) return;
+    const now = this.ctx.currentTime;
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.Q.value = 1.4;
+    filter.frequency.setValueAtTime(600, now);
+    filter.frequency.exponentialRampToValueAtTime(2600, now + 0.12);
+    filter.frequency.exponentialRampToValueAtTime(500, now + 0.26);
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.2, now + 0.08);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+    src.connect(filter).connect(gain).connect(this.out());
+    src.start(now);
+    src.stop(now + 0.3);
+    this.blip('triangle', 1700, 900, 0.14, 0.04, 0.04);
+  }
+
+  /** Totem: yere saplanan ağır bir direk + alçak, kalıcı bir uğultu. */
+  private playTotemCast(): void {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    this.playSubThump(120, 36, 0.3, 0.34);
+    this.playFilteredNoise(360, 0.2, 0.18);
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(98, now + 0.05);
+    osc.frequency.linearRampToValueAtTime(92, now + 0.5);
+    gain.gain.setValueAtTime(0.001, now + 0.05);
+    gain.gain.linearRampToValueAtTime(0.12, now + 0.12);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
+    osc.connect(gain).connect(this.out());
+    osc.start(now + 0.05);
+    osc.stop(now + 0.57);
+  }
+
+  // ────────────────────────── İMZA ÇİFTLERİ ──────────────────────────
+
+  /** KIYAMET GÜLLESİ (Ateş + Ağır Küre) fırlatma: felaketin yaklaşan uğultusu. */
+  playApocalypseOrbCast(): void {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(96, now);
+    osc.frequency.exponentialRampToValueAtTime(42, now + 0.5);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.44, now + 0.08);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.62);
+    osc.connect(gain).connect(this.out());
+    osc.start(now);
+    osc.stop(now + 0.64);
+    this.blip('sawtooth', 150, 50, 0.46, 0.14, 0.01);
+    this.playFilteredNoise(250, 0.5, 0.24);
+    this.blip('sine', 620, 170, 0.26, 0.05, 0.03);
+  }
+
+  /** KIYAMET GÜLLESİ isabet: göğsü titreten, yere oturan düşük frekans patlama. */
+  playApocalypseOrbHit(strength = 1): void {
+    if (!this.ctx) return;
+    const s = Math.min(1.4, Math.max(0.6, strength));
+    this.playSubThump(88, 17, 0.85, 0.62 * s);
+    this.playSubThump(150, 30, 0.42, 0.34 * s);
+    this.playFilteredNoise(170, 0.7, 0.36 * s);
+    this.playFilteredNoise(900, 0.3, 0.12 * s);
+    this.blip('sawtooth', 60, 22, 0.6, 0.2 * s);
+    this.blip('sine', 1200, 240, 0.18, 0.05 * s);
+  }
+
+  /** SESSİZ MIYZRAK fırlatma: dünya bir an nefesini tutar — boğuk sessizlik. */
+  playSilentSpearCast(): void {
+    if (!this.ctx) return;
+    this.duck(0.1, 0.26);
+    this.playSubThump(72, 40, 0.2, 0.18);
+    this.blip('sine', 3600, 5200, 0.1, 0.025);
+    this.playFilteredNoise(700, 0.12, 0.05);
+  }
+
+  /** SESSİZ MIYZRAK isabet: sessizlik çatlar, cam paramparça olur. */
+  playSilentSpearHit(strength = 1): void {
+    if (!this.ctx) return;
+    const s = Math.min(1.4, Math.max(0.6, strength));
+    this.playShards(7, s);
+    this.playFilteredNoise(6200, 0.1, 0.16 * s, 'highpass');
+    this.playSubThump(160, 48, 0.16, 0.16 * s);
+  }
+
+  /** Cam kırılması: rastgele yükseklikte, kısa, birbirine binen cam parçaları. */
+  private playShards(count: number, strength = 1): void {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    const now = this.ctx.currentTime;
+    for (let i = 0; i < count; i++) {
+      const f = 2200 + Math.random() * 3400;
+      const t = now + i * (0.012 + Math.random() * 0.02);
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = i % 2 === 0 ? 'triangle' : 'sine';
+      osc.frequency.setValueAtTime(f, t);
+      osc.frequency.exponentialRampToValueAtTime(f * (0.72 + Math.random() * 0.2), t + 0.14);
+      gain.gain.setValueAtTime((0.075 * strength) / (1 + i * 0.18), t);
+      gain.gain.exponentialRampToValueAtTime(0.0008, t + 0.16);
+      osc.connect(gain).connect(this.out());
+      osc.start(t);
+      osc.stop(t + 0.18);
+    }
+  }
+
+  // ─────────────────────────── TEMEL VURUŞLAR ───────────────────────────
 
   playImpact(strength = 1): void {
     if (!this.ctx || this.ctx.state !== 'running') return;
@@ -152,7 +374,7 @@ export class SoundEngine {
     osc.frequency.exponentialRampToValueAtTime(160, now + 0.26);
     gain.gain.setValueAtTime(0.08, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
-    osc.connect(gain).connect(this.ctx.destination);
+    osc.connect(gain).connect(this.out());
     osc.start(now);
     osc.stop(now + 0.29);
   }
@@ -170,7 +392,7 @@ export class SoundEngine {
       osc.frequency.exponentialRampToValueAtTime(f * 0.92, now + 0.42);
       gain.gain.setValueAtTime(0.11 / (i + 1), now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
-      osc.connect(gain).connect(this.ctx.destination);
+      osc.connect(gain).connect(this.out());
       osc.start(now);
       osc.stop(now + 0.46);
     });
@@ -205,7 +427,7 @@ export class SoundEngine {
       osc.frequency.setValueAtTime(f, now + i * 0.08);
       gain.gain.setValueAtTime(0.09, now + i * 0.08);
       gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.08 + 0.7);
-      osc.connect(gain).connect(this.ctx.destination);
+      osc.connect(gain).connect(this.out());
       osc.start(now + i * 0.08);
       osc.stop(now + i * 0.08 + 0.72);
     });
@@ -233,7 +455,7 @@ export class SoundEngine {
       osc.frequency.exponentialRampToValueAtTime(f * 0.55, now + i * 0.03 + 0.22);
       gain.gain.setValueAtTime(0.09 / (i + 1), now + i * 0.03);
       gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.03 + 0.24);
-      osc.connect(gain).connect(this.ctx.destination);
+      osc.connect(gain).connect(this.out());
       osc.start(now + i * 0.03);
       osc.stop(now + i * 0.03 + 0.26);
     });
@@ -254,7 +476,7 @@ export class SoundEngine {
     gain.gain.setValueAtTime(0.001, now);
     gain.gain.linearRampToValueAtTime(0.08, now + 0.2);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.75);
-    osc.connect(gain).connect(this.ctx.destination);
+    osc.connect(gain).connect(this.out());
     osc.start(now);
     osc.stop(now + 0.78);
   }
@@ -272,7 +494,7 @@ export class SoundEngine {
       gain.gain.setValueAtTime(0.001, now + i * 0.09);
       gain.gain.linearRampToValueAtTime(0.075, now + i * 0.09 + 0.04);
       gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.09 + 0.6);
-      osc.connect(gain).connect(this.ctx.destination);
+      osc.connect(gain).connect(this.out());
       osc.start(now + i * 0.09);
       osc.stop(now + i * 0.09 + 0.62);
     });
@@ -289,15 +511,26 @@ export class SoundEngine {
     osc.frequency.exponentialRampToValueAtTime(1320, now + 0.08);
     gain.gain.setValueAtTime(0.06, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
-    osc.connect(gain).connect(this.ctx.destination);
+    osc.connect(gain).connect(this.out());
     osc.start(now);
     osc.stop(now + 0.16);
   }
 
-  /** Öze göre isabet sesi: her özün kendine has rengi vardır. */
-  playEssenceHit(essence: EssenceId, strength = 1): void {
+  /** Öze göre isabet sesi: her özün kendine has rengi vardır; form isabete kendi dokunuşunu ekler. */
+  playEssenceHit(essence: EssenceId, strength = 1, form?: SpellFormId): void {
     if (!this.ctx || this.ctx.state !== 'running') return;
     const s = Math.min(1.5, Math.max(0.5, strength));
+
+    // İmza çiftleri isabette de kendi sesini taşır
+    if (essence === 'fire' && form === 'heavyOrb') {
+      this.playApocalypseOrbHit(s);
+      return;
+    }
+    if (essence === 'frost' && form === 'thinSpear') {
+      this.playSilentSpearHit(s);
+      return;
+    }
+
     switch (essence) {
       case 'fire':
         this.playFilteredNoise(900, 0.2, 0.16 * s);
@@ -328,6 +561,16 @@ export class SoundEngine {
         this.playFilteredNoise(1200, 0.1, 0.08 * s);
         break;
     }
+
+    // Form isabet katmanı
+    if (form === 'vortex') this.playVortexTick();
+    else if (form === 'chain') this.playChainHit();
+    else if (form === 'flail') {
+      this.blip('triangle', 1300, 700, 0.1, 0.05 * s);
+      this.blip('square', 2100, 1400, 0.06, 0.035 * s, 0.01);
+    } else if (form === 'groundSlam') this.playSubThump(80, 24, 0.3, 0.22 * s);
+    else if (form === 'heavyOrb') this.playSubThump(90, 26, 0.36, 0.3 * s);
+    else if (form === 'heavyFist') this.playSubThump(120, 36, 0.16, 0.16 * s);
   }
 
   /** Düşman öldürme: kısa yükselen "kırılma" + bas tokası. */
@@ -419,7 +662,7 @@ export class SoundEngine {
     gain.gain.setValueAtTime(0.001, now);
     gain.gain.linearRampToValueAtTime(0.15, now + 0.08);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
-    osc.connect(gain).connect(this.ctx.destination);
+    osc.connect(gain).connect(this.out());
     osc.start(now);
     osc.stop(now + 0.57);
     this.blip('triangle', 520, 260, 0.36, 0.05, 0.02);
@@ -486,6 +729,14 @@ export class SoundEngine {
     this.blip('square', 2600, 1200, 0.05, 0.05, 0.05);
     this.playSubThump(130, 44, 0.16, 0.2);
   }
+  /** Dikenli Zırh eseri: bloklanan darbenin metalik "geri teperek" sesi. */
+  playThorns(): void {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    this.blip('square', 2200, 900, 0.05, 0.06);
+    this.blip('triangle', 1400, 800, 0.12, 0.06, 0.01);
+    this.playFilteredNoise(3600, 0.08, 0.08);
+    this.playSubThump(160, 60, 0.1, 0.12);
+  }
   /** Duran Kum Saati eseri: zamanın yavaşladığı an. */
   playTimeSlow(): void {
     if (!this.ctx || this.ctx.state !== 'running') return;
@@ -498,7 +749,7 @@ export class SoundEngine {
     gain.gain.setValueAtTime(0.001, now);
     gain.gain.linearRampToValueAtTime(0.14, now + 0.05);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.9);
-    osc.connect(gain).connect(this.ctx.destination);
+    osc.connect(gain).connect(this.out());
     osc.start(now);
     osc.stop(now + 0.92);
     this.blip('triangle', 660, 165, 0.7, 0.05, 0.03);
@@ -509,6 +760,7 @@ export class SoundEngine {
     this.blip('sine', 520, 780, 0.14, 0.06);
     this.blip('sine', 780, 1040, 0.12, 0.04, 0.08);
   }
+
   private blip(
     type: OscillatorType,
     startFreq: number,
@@ -526,7 +778,7 @@ export class SoundEngine {
     if (endFreq !== startFreq) osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), t0 + duration);
     gain.gain.setValueAtTime(volume, t0);
     gain.gain.exponentialRampToValueAtTime(0.001, t0 + duration);
-    osc.connect(gain).connect(this.ctx.destination);
+    osc.connect(gain).connect(this.out());
     osc.start(t0);
     osc.stop(t0 + duration + 0.02);
   }
@@ -541,24 +793,24 @@ export class SoundEngine {
     osc.frequency.exponentialRampToValueAtTime(Math.max(18, endFreq), now + duration);
     gain.gain.setValueAtTime(volume, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
-    osc.connect(gain).connect(this.ctx.destination);
+    osc.connect(gain).connect(this.out());
     osc.start(now);
     osc.stop(now + duration + 0.02);
   }
 
-  private playFilteredNoise(cutoff: number, duration: number, volume: number): void {
+  private playFilteredNoise(cutoff: number, duration: number, volume: number, type: BiquadFilterType = 'lowpass'): void {
     if (!this.ctx || !this.noiseBuffer) return;
     const now = this.ctx.currentTime;
     const src = this.ctx.createBufferSource();
     src.buffer = this.noiseBuffer;
     const filter = this.ctx.createBiquadFilter();
-    filter.type = 'lowpass';
+    filter.type = type;
     filter.frequency.setValueAtTime(cutoff, now);
-    filter.frequency.exponentialRampToValueAtTime(Math.max(80, cutoff * 0.2), now + duration);
+    if (type === 'lowpass') filter.frequency.exponentialRampToValueAtTime(Math.max(80, cutoff * 0.2), now + duration);
     const gain = this.ctx.createGain();
     gain.gain.setValueAtTime(volume, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
-    src.connect(filter).connect(gain).connect(this.ctx.destination);
+    src.connect(filter).connect(gain).connect(this.out());
     src.start(now);
     src.stop(now + duration + 0.02);
   }
