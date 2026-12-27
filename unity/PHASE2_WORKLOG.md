@@ -118,3 +118,14 @@ Amaç: web prototipinin çok ötesine geçmek — görsel dil, his, ses imzalar�
 - Kaideler: koyu taş gövde + sıcak kapak, seçilince ince altın halka (iç koyu disk) + ışık; Bedel turuncu, Boss altın ikon rengi; yeni anlaşma ikonları (stoneoath/twinseal/greed).
 - Vuruş hissi: aşılanmış ağır vuruşun turuncu yayı 0.04 m / %60 opak / 0.12 sn; düşman can barı ekranın üst %14 şeridinde dünya uzayında aşağı kaydırılıyor; uçan silaha kor izi (TrailRenderer).
 - Test: EditMode 30/30, PlayMode 41/41. Linux build 272,743,312 bayt. Görseller: 26–31.
+
+## 28 Aralık 00:20 — §15a silah kuralları + kayıtlı sesler (commit 4)
+- Kör Pala: serinin 3. vuruşu hasar ×1,0, savurma +%20 (ağır vuruş bayrağı korunur).
+- Paslı Pala: taban hasar 8 (Kör Pala ×0,80); Öz Yükü +1,5/vuruş (kesirli birikim: 2 vuruş = 3 yük).
+- Savaş Baltası: bekleme ×1,4; kalkan tek vuruşta kırılır; Öz Yükü +2.
+- Kırık Mızrak: menzil 3,2 m; ilk hedef %100, hattın gerisindeki en çok 2 düşmana %60.
+- Zincirli Topuz: 360°; her savurmada %30 kendine savrulma (0,25 m geri).
+- Kemik Orak: 120° yay (yarım açı 60°); 4 hasar/sn kanatma 3 sn (Aşılama Kemik 6 sn; EnemyRagdoll.SetBleed).
+- Taş Çekiç: ağır vuruş 2,5 m yarıçap, merkeze 1,2 m içindekiler 1,2 sn sarsma; bekleme ×1,6.
+- Ses: ambiyans adları *_loop, ses 0.40; boss müziği music_boss_loop (0.55) + Enraged'da music_boss_phase2_loop katmanı; ölüm/zafer sting'leri; silaha özel savurma/isabet kayıtları (Sfx.PlayNamed).
+- PlayMode 41/41. Linux build 273,348,008 bayt.

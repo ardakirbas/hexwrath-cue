@@ -29,7 +29,9 @@ namespace Hexwrath.Magic
         public float heavyMult;     // ağır vuruş hasar çarpanı
         public float heavyForce;    // ağır vuruş savurma hızı
         public float heavySwing;    // ağır savurma süresi
-        public int chargePerHit;    // vuruş başına Öz Yükü (baltada 2)
+        public float chargePerHit;  // vuruş başına Öz Yükü (Paslı Pala 1.5, Savaş Baltası 2)
+        public float cooldownMult = 1f; // vuruş beklemesi çarpanı (Savaş Baltası ×1.4, Taş Çekiç ×1.6)
+        public float selfKnockChance;   // Zincirli Topuz: her savurmada kendine savrulma olasılığı
         public bool shieldBreak;    // kalkanı tek vuruşta kırar
         public bool groundSlam;     // ağır vuruş çevreyi savurur (Taş Çekiç)
         public bool bleed;          // her vuruş kanatma (Kemik Orak)
@@ -58,23 +60,23 @@ namespace Hexwrath.Magic
                 damage = 10f, swingTime = 0.20f, comboGap = 0.26f, range = 2.5f, arcDeg = 56f, force = 9f,
                 heavyMult = 1.9f, heavyForce = 15f, heavySwing = 0.42f, chargePerHit = 1, priceKor = 0, tint = Hex("#c9a36a") },
             new WeaponDef { id = WeaponId.PasliPala, key = "pala", nameTr = "Paslı Pala", descTr = "Hızlı · 3 geniş kesik · düşük hasar · en hızlı şarj",
-                damage = 11f, swingTime = 0.17f, comboGap = 0.21f, range = 2.7f, arcDeg = 70f, force = 9f,
-                heavyMult = 1.8f, heavyForce = 14f, heavySwing = 0.36f, chargePerHit = 1, priceKor = 4, tint = Hex("#c08a5a") },
+                damage = 8f, swingTime = 0.17f, comboGap = 0.21f, range = 2.7f, arcDeg = 70f, force = 9f,
+                heavyMult = 1.8f, heavyForce = 14f, heavySwing = 0.36f, chargePerHit = 1.5f, priceKor = 4, tint = Hex("#c08a5a") },
             new WeaponDef { id = WeaponId.SavasBaltasi, key = "battleaxe", nameTr = "Savaş Baltası", descTr = "Yavaş ağır · kalkanı tek vuruşta kırar · sarsar · çift Öz Yükü",
                 damage = 21f, swingTime = 0.40f, comboGap = 0.52f, range = 2.8f, arcDeg = 62f, force = 17f,
-                heavyMult = 2.2f, heavyForce = 26f, heavySwing = 0.62f, chargePerHit = 2, shieldBreak = true, priceKor = 8, tint = Hex("#b9a48c") },
+                heavyMult = 2.2f, heavyForce = 26f, heavySwing = 0.62f, chargePerHit = 2, cooldownMult = 1.4f, shieldBreak = true, priceKor = 8, tint = Hex("#b9a48c") },
             new WeaponDef { id = WeaponId.KirikMizrak, key = "spear", nameTr = "Kırık Mızrak", descTr = "Orta itiş · hatta %60 geçiş · uzun menzil",
-                damage = 14f, swingTime = 0.24f, comboGap = 0.30f, range = 4.3f, arcDeg = 22f, force = 11f,
+                damage = 14f, swingTime = 0.24f, comboGap = 0.30f, range = 3.2f, arcDeg = 22f, force = 11f,
                 heavyMult = 2.0f, heavyForce = 17f, heavySwing = 0.46f, chargePerHit = 1, passThrough = 0.6f, priceKor = 5, tint = Hex("#a89a7e") },
             new WeaponDef { id = WeaponId.ZincirliTopuz, key = "flail", nameTr = "Zincirli Topuz", descTr = "Dönen saldırı · çevresindeki herkesi vurur · domino",
                 damage = 12f, swingTime = 0.30f, comboGap = 0.40f, range = 3.0f, arcDeg = 180f, force = 20f,
-                heavyMult = 2.0f, heavyForce = 22f, heavySwing = 0.52f, chargePerHit = 1, priceKor = 6, tint = Hex("#9c8f80") },
+                heavyMult = 2.0f, heavyForce = 22f, heavySwing = 0.52f, chargePerHit = 1, selfKnockChance = 0.3f, priceKor = 7, tint = Hex("#9c8f80") },
             new WeaponDef { id = WeaponId.KemikOrak, key = "sickle", nameTr = "Kemik Orak", descTr = "Orta hilal · kanatma · geniş yay",
-                damage = 13f, swingTime = 0.24f, comboGap = 0.32f, range = 3.0f, arcDeg = 86f, force = 10f,
-                heavyMult = 1.9f, heavyForce = 15f, heavySwing = 0.46f, chargePerHit = 1, bleed = true, priceKor = 6, tint = Hex("#d8cfba") },
+                damage = 13f, swingTime = 0.24f, comboGap = 0.32f, range = 3.0f, arcDeg = 60f, force = 10f,
+                heavyMult = 1.9f, heavyForce = 15f, heavySwing = 0.46f, chargePerHit = 1, bleed = true, priceKor = 8, tint = Hex("#d8cfba") },
             new WeaponDef { id = WeaponId.TasCekic, key = "hammer", nameTr = "Taş Çekiç", descTr = "En ağır · ağır vuruş yere çakar · çevreyi savurur",
                 damage = 24f, swingTime = 0.48f, comboGap = 0.62f, range = 2.6f, arcDeg = 60f, force = 22f,
-                heavyMult = 2.2f, heavyForce = 30f, heavySwing = 0.70f, chargePerHit = 2, shieldBreak = true, groundSlam = true, priceKor = 10, tint = Hex("#8f8a86") },
+                heavyMult = 2.2f, heavyForce = 30f, heavySwing = 0.70f, chargePerHit = 2, cooldownMult = 1.6f, shieldBreak = true, groundSlam = true, priceKor = 10, tint = Hex("#8f8a86") },
         };
 
         public static WeaponDef Get(WeaponId id)

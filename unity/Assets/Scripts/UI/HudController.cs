@@ -412,6 +412,8 @@ namespace Hexwrath.UI
             if (rooms == null || RunEndRoot == null) return;
             var s = rooms.GetRunEndSummary();
             bool victory = s.Victory;
+            // Ölüm / zafer jingle'ı (dosya adıyla, 0.70)
+            Hexwrath.Audio.Sfx.PlayNamed(victory ? "sting_victory" : "sting_death", 0.70f);
             Color defeatCol = UiTheme.Hex("#e04945");
             if (endGlow != null) endGlow.color = victory ? UiTheme.A(UiTheme.Gold, 0.22f) : UiTheme.A(defeatCol, 0.24f);
             if (runEndEyebrow != null) runEndEyebrow.text = UiTheme.SpacedWide(s.Eyebrow);

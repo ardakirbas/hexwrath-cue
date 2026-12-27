@@ -98,6 +98,91 @@ namespace Hexwrath.Audio
             Play(id, volume, pitch);
         }
 
+        // ── Dosya adıyla çalma (düşman imza sesleri, kayıtlı varyantlar; yeni SfxId gerekmez) ──
+        static readonly System.Collections.Generic.Dictionary<string, AudioClip> namedCache = new System.Collections.Generic.Dictionary<string, AudioClip>();
+        public static AudioClip Named(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return null;
+            if (namedCache.TryGetValue(name, out var c) && c != null) return c;
+            c = Resources.Load<AudioClip>("Audio/" + name);
+            namedCache[name] = c;
+            return c;
+        }
+        public static void PlayNamed(string name, float volume = 1f, float pitch = 1f)
+        {
+            if (Muted) return;
+            var clip = Named(name);
+            if (clip == null) return;
+            var s = Ensure();
+            s.PlayClip(clip, volume, pitch);
+        }
+        /// <summary>Rastgele varyant: name_1..name_count arasından rastgele (ör. enemy_death_alt_1/2).</summary>
+        public static void PlayNamedVariant(string baseName, int count, float volume = 1f, float pitch = 1f)
+        {
+            int i = Random.Range(1, count + 1);
+            PlayNamed(baseName + "_" + i, volume, pitch);
+        }
+
+        // ── Müzik kanalları (boss: music_boss_loop + 2. faz music_boss_phase2_loop) ──
+        static AudioSource musicA, musicB;
+        static string musicNameA, musicNameB;
+        static float musicVolA, musicVolB;
+        static AudioSource MakeMusicSource(Sfx s)
+        {
+            var m = s.gameObject.AddComponent<AudioSource>();
+            m.playOnAwake = false;
+            m.loop = true;
+            m.spatialBlend = 0f;
+            m.volume = 0f;
+            return m;
+        }
+        /// <summary>Tek kanallı döngü müziği başlatır (ör. boss: "music_boss_loop", 0.55).</summary>
+        public static void PlayMusic(string name, float volume = 0.55f)
+        {
+            var s = Ensure();
+            if (musicA == null) musicA = MakeMusicSource(s);
+            if (musicNameA == name && musicA.isPlaying) { musicVolA = volume; return; }
+            var clip = Named(name);
+            musicNameA = name; musicVolA = volume;
+            if (clip == null) { musicA.Stop(); return; }
+            musicA.clip = clip;
+            musicA.Play();
+        }
+        /// <summary>İkinci katman: çalan müziğe örnek-hassas hizalı başlar (2. faz katmanı, aynı ses).</summary>
+        public static void PlayMusicLayer(string name, float volume = 0.55f)
+        {
+            var s = Ensure();
+            if (musicB == null) musicB = MakeMusicSource(s);
+            if (musicNameB == name && musicB.isPlaying) { musicVolB = volume; return; }
+            var clip = Named(name);
+            musicNameB = name; musicVolB = volume;
+            if (clip == null) { musicB.Stop(); return; }
+            musicB.clip = clip;
+            double when = AudioSettings.dspTime + 0.05;
+            if (musicA != null && musicA.isPlaying) { musicB.PlayScheduled(when); }
+            else musicB.Play();
+        }
+        public static void StopMusic()
+        {
+            if (musicA != null && musicA.isPlaying) musicA.Stop();
+            if (musicB != null && musicB.isPlaying) musicB.Stop();
+            musicNameA = null; musicNameB = null;
+        }
+        public static bool BossMusicPlaying => musicA != null && musicA.isPlaying;
+        /// <summary>Boss durumuna göre müziği yönetir: canlıysa ana döngü, Enraged ise 2. faz katmanı; ölünce susar.</summary>
+        public static void SyncBossMusic(bool bossAlive, bool enraged)
+        {
+            if (bossAlive)
+            {
+                if (!BossMusicPlaying) PlayMusic("music_boss_loop", 0.55f);
+                if (enraged && (musicB == null || !musicB.isPlaying)) PlayMusicLayer("music_boss_phase2_loop", 0.55f);
+            }
+            else if (BossMusicPlaying || (musicB != null && musicB.isPlaying))
+            {
+                StopMusic();
+            }
+        }
+
         /// <summary>
         /// Kısa süreli "duck": diğer tüm seslerin ses seviyesini bir anlığına kısar (Sessiz Mızrak imzası).
         /// amount = kısma çarpanı (0.1 = %10'a iner), dur = saniye. Yeni başlayan ses de kısılmış seviyeden girer.
@@ -132,6 +217,9 @@ namespace Hexwrath.Audio
                 if (voices[i] != null && voices[i].isPlaying)
                     voices[i].volume = Mathf.Clamp01(baseVolume[i] * MasterVolume * FxVolume * level);
             }
+            float mute = Muted ? 0f : 1f;
+            if (musicA != null) musicA.volume = Mathf.Clamp01(musicVolA * MasterVolume * mute);
+            if (musicB != null) musicB.volume = Mathf.Clamp01(musicVolB * MasterVolume * mute);
         }
 
         float duckLevel;

@@ -36,6 +36,8 @@ namespace Hexwrath.Gameplay
         bool weaponSwingHeavy;
         int weaponSwingStep;
         bool weaponSwingHitDone;
+        bool weaponSwingFinisher; // kombo 3. vuruşu (Kör Pala: hasar ×1.0, savurma +%20)
+        float chargeAccum;      // kesirli Öz Yükü birikimi (Paslı Pala 1.5/vuruş)
         float weaponGap;        // sonraki vuruşa kadar
         int weaponComboStep;    // 0,1,2
         float weaponComboTimer; // kombo penceresi
@@ -78,6 +80,7 @@ namespace Hexwrath.Gameplay
             weaponGap = 0f;
             weaponComboStep = 0;
             weaponComboTimer = 0f;
+            chargeAccum = 0f;
             pendingCuts.Clear();
             CancelWeaponFlight();
         }
@@ -168,9 +171,9 @@ namespace Hexwrath.Gameplay
             if (!WeaponEquipped || WeaponFlying || weaponSwinging || weaponGap > 0f) return false;
             int step = weaponComboTimer > 0f ? weaponComboStep : 0;
             bool heavy = step >= 2;     // Kör Pala 3. vuruşu her zaman ağır vuruş sayılır (§F5)
-            StartWeaponSwing(heavy, step);
+            StartWeaponSwing(heavy, step, step >= 2);
             weaponComboStep = (step + 1) % 3;
-            weaponComboTimer = WeaponDef.comboGap + 0.55f;
+            weaponComboTimer = WeaponDef.comboGap * WeaponDef.cooldownMult + 0.55f;
             return true;
         }
 
@@ -184,16 +187,18 @@ namespace Hexwrath.Gameplay
             return true;
         }
 
-        void StartWeaponSwing(bool heavy, int step)
+        void StartWeaponSwing(bool heavy, int step, bool finisher = false)
         {
             var def = WeaponDef;
             weaponSwinging = true;
             weaponSwingT = 0f;
-            weaponSwingDur = heavy ? def.heavySwing : def.swingTime;
+            // §15a: bekleme çarpanı (Savaş Baltası ×1.4, Taş Çekiç ×1.6) savurma süresine de yansır
+            weaponSwingDur = (heavy ? def.heavySwing : def.swingTime) * def.cooldownMult;
             weaponSwingHeavy = heavy;
             weaponSwingStep = step;
+            weaponSwingFinisher = finisher;
             weaponSwingHitDone = false;
-            Sfx.Play(SfxId.WeaponSwing, heavy ? 0.8f : 0.65f, heavy ? 0.86f : 1f);
+            PlayWeaponSfx(false, heavy);
             if (Player != null && Player.Rig != null) Player.Rig.WeaponSwing(heavy, step);
             Player?.Recoil(false);
         }
@@ -215,7 +220,7 @@ namespace Hexwrath.Gameplay
                 if (weaponSwingT >= weaponSwingDur)
                 {
                     weaponSwinging = false;
-                    weaponGap = Mathf.Max(0.05f, WeaponDef.comboGap - weaponSwingDur * 0.5f);
+                    weaponGap = Mathf.Max(0.05f, WeaponDef.comboGap * WeaponDef.cooldownMult - weaponSwingDur * 0.5f);
                 }
             }
             UpdatePendingCuts(dt);
@@ -253,13 +258,59 @@ namespace Hexwrath.Gameplay
             CraftedSpell hitSpell = new CraftedSpell(LeftSpell.essence, LeftSpell.form, sealCarry ? LeftSpell.seal : SpellSealType.None);
             float baseDmg = WeaponHitDamage(heavy);
             float force = (heavy ? def.heavyForce : def.force) * RunMods.ForceMult;
+            // §15a Kör Pala: serinin 3. vuruşu → hasar ×1,0, savurma +%20
+            if (weaponSwingFinisher && def.id == WeaponId.KorPala)
+            {
+                baseDmg = WeaponHitDamage(false);
+                force = def.force * 1.2f * RunMods.ForceMult;
+            }
             if (sealCarry && LeftSpell.seal == SpellSealType.HeavyMass) force *= 1.4f;
 
             bool anyHit = false;
             EnemyRagdoll first = null;
             var enemies = Bootstrap.Enemies;
             float cosArc = Mathf.Cos(def.arcDeg * Mathf.Deg2Rad);
-            for (int i = enemies.Count - 1; i >= 0; i--)
+            if (def.passThrough > 0f)
+            {
+                // §15a Kırık Mızrak: ilk hedef %100; hattın gerisindeki en çok 2 düşmana %60
+                EnemyRagdoll nearest = null; float nearestProj = float.MaxValue;
+                for (int i = 0; i < enemies.Count; i++)
+                {
+                    var e = enemies[i];
+                    if (e == null || e.Dead) continue;
+                    Vector3 to = e.TorsoPosition - origin;
+                    Vector3 flat = new Vector3(to.x, 0f, to.z);
+                    if (flat.magnitude - e.BodyRadius > def.range) continue;
+                    if (flat.sqrMagnitude > 0.0001f && Vector3.Dot(dir, flat.normalized) < cosArc) continue;
+                    float proj = Vector3.Dot(flat, dir);
+                    if (proj < nearestProj) { nearestProj = proj; nearest = e; }
+                }
+                if (nearest != null)
+                {
+                    anyHit = true; first = nearest;
+                    ApplyWeaponDamage(nearest, hitSpell, baseDmg, dir, force, heavy, sealCarry, def);
+                    var extras = new List<EnemyRagdoll>();
+                    for (int i = 0; i < enemies.Count; i++)
+                    {
+                        var e = enemies[i];
+                        if (e == null || e.Dead || e == nearest) continue;
+                        Vector3 to = e.TorsoPosition - origin;
+                        Vector3 flat = new Vector3(to.x, 0f, to.z);
+                        float proj = Vector3.Dot(flat, dir);
+                        if (proj <= nearestProj + 0.15f) continue;
+                        if (proj - e.BodyRadius > def.range) continue;
+                        float perp = (flat - dir * proj).magnitude;
+                        if (perp > 1.0f + e.BodyRadius) continue;
+                        extras.Add(e);
+                    }
+                    extras.Sort((x, y) => Vector3.Dot(x.TorsoPosition - origin, dir).CompareTo(Vector3.Dot(y.TorsoPosition - origin, dir)));
+                    for (int i = 0; i < extras.Count && i < 2; i++)
+                    {
+                        ApplyWeaponDamage(extras[i], hitSpell, baseDmg * def.passThrough, dir, force * 0.7f, heavy, false, def);
+                    }
+                }
+            }
+            else for (int i = enemies.Count - 1; i >= 0; i--)
             {
                 var e = enemies[i];
                 if (e == null || e.Dead) continue;
@@ -271,7 +322,12 @@ namespace Hexwrath.Gameplay
                 anyHit = true;
                 if (first == null) first = e;
                 ApplyWeaponDamage(e, hitSpell, baseDmg, dir, force, heavy, sealCarry, def);
-                if (def.bleed) e.SetMark(StatusMark.Bleed, 3f);
+                // §15a Kemik Orak: 4 hasar/sn kanatma, 3 sn (Aşılama Kemik ile 6 sn)
+                if (def.bleed)
+                {
+                    float secs = (WeaponInfusion > 0 && LeftSpell.essence == EssenceType.Bone) ? 6f : 3f;
+                    e.SetBleed(4f, secs);
+                }
                 if (def.shieldBreak && e.ShieldMax > 0f && !e.ShieldBroken)
                 {
                     e.ShieldHp = 0f;
@@ -281,23 +337,36 @@ namespace Hexwrath.Gameplay
                     Bootstrap.DoFloatText(e.AimPoint + Vector3.up * 0.35f, "KALKAN KIRILDI", new Color(1f, 0.85f, 0.49f));
                 }
             }
+            // §15a Zincirli Topuz: her savurmada %30 kendine savrulma (0,25 m geri)
+            if (def.selfKnockChance > 0f && Player != null && Random.value < def.selfKnockChance)
+            {
+                Player.AddImpulse(-dir * 1.6f);
+                Sfx.Play(SfxId.Impact, 0.35f, 0.7f);
+            }
 
-            // Taş Çekiç ağır vuruş: yere çakar, çevredeki herkesi savurur
+            // §15a Taş Çekiç ağır vuruş: 2,5 m yarıçap; merkeze 1,2 m içindekiler 1,2 sn sarsılır
             if (heavy && def.groundSlam)
             {
+                const float slamRadius = 2.5f;
+                const float stunRadius = 1.2f;
+                const float stunTime = 1.2f;
+                Vector3 center = origin + dir * 1.2f;
+                center.y = Player.transform.position.y;
                 Bootstrap.DoShake(0.6f);
                 Sfx.Play(SfxId.CastSlam, 0.9f);
                 if (Palette != null)
                 {
-                    RingVfx.Spawn(Palette.FxGlow, origin + dir * 1.2f - Vector3.up * 0.9f, new Color(1f, 0.8f, 0.5f), 0.5f, 4.4f, 0.3f, Vector3.up, 0.18f);
+                    RingVfx.Spawn(Palette.FxGlow, center + Vector3.up * 0.1f, new Color(1f, 0.8f, 0.5f), 0.5f, slamRadius * 1.15f, 0.3f, Vector3.up, 0.18f);
                 }
                 for (int i = enemies.Count - 1; i >= 0; i--)
                 {
                     var e = enemies[i];
-                    if (e == null || e.Dead || e == first) continue;
-                    Vector3 to = e.TorsoPosition - origin;
+                    if (e == null || e.Dead) continue;
+                    Vector3 to = e.TorsoPosition - center;
                     to.y = 0f;
-                    if (to.magnitude - e.BodyRadius > 4.2f) continue;
+                    float d = to.magnitude - e.BodyRadius;
+                    if (d <= stunRadius) e.ExtendStun(stunTime);
+                    if (e == first || d > slamRadius) continue;
                     Vector3 away = to.sqrMagnitude > 0.001f ? to.normalized : dir;
                     ApplyWeaponDamage(e, hitSpell, baseDmg * 0.6f, away, def.heavyForce * 0.85f * RunMods.ForceMult, heavy, false, def);
                 }
@@ -333,18 +402,24 @@ namespace Hexwrath.Gameplay
                 }
             }
 
-            // Öz Yükü: vuruş başına +1 (baltada +2); ağır vuruş iki katı
-            if (anyHit)
+            // §15a Öz Yükü: vuruş başına def.chargePerHit (Paslı Pala 1.5, Savaş Baltası 2); ağır vuruş iki katı.
+            // Kesirli birikim: 1.5 + 1.5 = 3 yük (2 vuruş). Katman kapalıysa birikmez.
+            if (anyHit && RunMods.HasLayer(WeaponData.LayerEssenceCharge))
             {
-                int gain = def.chargePerHit;
-                AddEssenceCharge(heavy ? gain * 2 : gain);
+                chargeAccum += def.chargePerHit * (heavy ? 2f : 1f);
+                int whole = Mathf.FloorToInt(chargeAccum + 0.0001f);
+                if (whole > 0)
+                {
+                    chargeAccum -= whole;
+                    AddEssenceCharge(whole);
+                }
             }
 
             if (anyHit)
             {
                 GameFeel.HitStop(heavy ? 0.09f : 0.035f);
                 Bootstrap.DoShake(heavy ? 0.42f : 0.16f);
-                Sfx.Play(heavy ? SfxId.WeaponHeavy : SfxId.Impact, heavy ? 0.9f : 0.6f);
+                PlayWeaponSfx(true, heavy);
                 if (Palette != null && Player != null)
                 {
                     Color col = SpellData.GetEssence(LeftSpell.essence).color;
@@ -352,6 +427,39 @@ namespace Hexwrath.Gameplay
                     ArcVfx.Spawn(Palette.FxGlow, origin, dir, def.range * 0.62f, def.arcDeg >= 179f ? 360f : def.arcDeg, col, 0.12f, 0.04f, 0.6f);
                 }
             }
+        }
+
+        /// <summary>Silaha özel kayıtlı sesler (Resources/Audio): savurma ve isabet varyantları.</summary>
+        void PlayWeaponSfx(bool hit, bool heavy)
+        {
+            string key = WeaponDef.key;
+            if (!hit)
+            {
+                switch (key)
+                {
+                    case "battleaxe": Sfx.PlayNamed("weapon_axe_swing_1", heavy ? 0.85f : 0.7f, heavy ? 0.9f : 1f); return;
+                    case "spear": Sfx.PlayNamed("weapon_spear_thrust_1", heavy ? 0.85f : 0.68f, heavy ? 0.92f : 1.04f); return;
+                    case "flail": Sfx.PlayNamed("weapon_flail_swing_1", heavy ? 0.85f : 0.68f, heavy ? 0.9f : 1f); return;
+                    case "hammer": Sfx.PlayNamed("weapon_hammer_swing_1", heavy ? 0.9f : 0.7f, heavy ? 0.86f : 0.98f); return;
+                    case "sickle": Sfx.Play(SfxId.WeaponSwing, 0.7f, 1.14f); return;
+                    case "pala": Sfx.Play(SfxId.WeaponSwing, 0.68f, 1.08f); return;
+                }
+                Sfx.Play(SfxId.WeaponSwing, heavy ? 0.8f : 0.65f, heavy ? 0.86f : 1f);
+                return;
+            }
+            float v = heavy ? 0.9f : 0.62f;
+            switch (key)
+            {
+                case "hammer":
+                    if (heavy) { Sfx.PlayNamed("weapon_hammer_slam_1", 0.95f); return; }
+                    Sfx.PlayNamed("weapon_hit_heavy_1", 0.8f, 0.9f); return;
+                case "battleaxe": Sfx.PlayNamed("weapon_hit_heavy_1", v, 0.88f); return;
+                case "spear": Sfx.PlayNamed("weapon_pierce_hit_1", v, heavy ? 0.9f : 1f); return;
+                case "flail": Sfx.PlayNamed("weapon_hit_heavy_1", v, 1.05f); return;
+                case "sickle": Sfx.PlayNamed("weapon_sickle_hit_1", v, 1f); return;
+                case "pala": Sfx.PlayNamed("weapon_rust_hit_1", v, heavy ? 0.92f : 1.05f); return;
+            }
+            Sfx.Play(heavy ? SfxId.WeaponHeavy : SfxId.Impact, v);
         }
 
         /// <summary>Tek düşmana silah hasarı: aşılama varsa öz etkileriyle (SpellCombat), yoksa ham vuruş.</summary>

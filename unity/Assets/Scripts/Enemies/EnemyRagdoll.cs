@@ -101,6 +101,7 @@ namespace Hexwrath.Enemies
         readonly float[] marks = new float[MarkCount];
         public const float BurnDps = 5.5f;
         public const float BleedDps = 4.5f;
+        float bleedDps = BleedDps;
         public const float AcidDps = 3.5f;
 
         // Test / telemetri
@@ -117,7 +118,9 @@ namespace Hexwrath.Enemies
 
         public float GetMark(StatusMark m) => marks[(int)m];
         public bool HasMark(StatusMark m) => marks[(int)m] > 0f;
-        public void SetMark(StatusMark m, float seconds) { if (seconds > marks[(int)m]) marks[(int)m] = seconds; }
+        public void SetMark(StatusMark m, float seconds) { if (m == StatusMark.Bleed) bleedDps = BleedDps; if (seconds > marks[(int)m]) marks[(int)m] = seconds; }
+        /// <summary>Kanatma: kaynağa göre saniyede hasar (Kemik Orak 4/sn) ve süre (3 sn, Aşılama Kemik 6 sn).</summary>
+        public void SetBleed(float dps, float seconds) { SetMark(StatusMark.Bleed, seconds); bleedDps = dps; }
         public void ClearMark(StatusMark m) { marks[(int)m] = 0f; }
 
         public int ActiveMarkCount
@@ -191,7 +194,7 @@ namespace Hexwrath.Enemies
             if (dt <= 0f) return;
             float dot = 0f;
             if (marks[(int)StatusMark.Burn] > 0f) dot += BurnDps * dt;
-            if (marks[(int)StatusMark.Bleed] > 0f) dot += BleedDps * dt;
+            if (marks[(int)StatusMark.Bleed] > 0f) dot += bleedDps * dt;
             if (marks[(int)StatusMark.Acid] > 0f) dot += AcidDps * dt;
             for (int i = 0; i < MarkCount; i++)
             {

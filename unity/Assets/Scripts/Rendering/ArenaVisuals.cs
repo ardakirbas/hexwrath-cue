@@ -662,7 +662,7 @@ namespace Hexwrath.Rendering
         }
 
         Material runeCircleMat;
-        static readonly string[] AmbienceNames = { "amb_cathedral", "amb_crypt", "amb_belltower", "amb_bonebridges", "amb_acid", "amb_time" };
+        static readonly string[] AmbienceNames = { "amb_cathedral_loop", "amb_crypt_loop", "amb_belltower_loop", "amb_bonebridges_loop", "amb_acid_loop", "amb_time_loop" };
 
         void UpdateAmbience()
         {
@@ -674,10 +674,10 @@ namespace Hexwrath.Rendering
                 ambience.playOnAwake = false;
                 ambience.loop = true;
                 ambience.spatialBlend = 0f;
-                ambience.volume = 0.34f;
+                ambience.volume = 0.40f;
             }
             // AMBİYANS sürgüsü + SESSİZ anahtarı (duraklatma menüsü) canlı uygulanır
-            ambience.volume = 0.34f * Hexwrath.Audio.Sfx.AmbienceVolume * (Hexwrath.Audio.Sfx.Muted ? 0f : 1f);
+            ambience.volume = 0.40f * Hexwrath.Audio.Sfx.AmbienceVolume * (Hexwrath.Audio.Sfx.Muted ? 0f : 1f);
             string want = AmbienceNames[((themeIndex % AmbienceNames.Length) + AmbienceNames.Length) % AmbienceNames.Length];
             if (want == ambienceName && ambience.isPlaying) return;
             var clip = GameArt.Clip(want);
@@ -706,6 +706,18 @@ namespace Hexwrath.Rendering
 
         void LateUpdate()
         {
+            // Boss müziği: canlıysa ana döngü, Enraged ise 2. faz katmanı; boss ölünce susar
+            var boot = Phase1Bootstrap.Instance;
+            bool bossAlive = false, bossEnraged = false;
+            if (boot != null && boot.Enemies != null)
+            {
+                for (int i = 0; i < boot.Enemies.Count; i++)
+                {
+                    var e = boot.Enemies[i];
+                    if (e != null && !e.Dead && e.IsBoss) { bossAlive = true; bossEnraged = e.Enraged; break; }
+                }
+            }
+            Hexwrath.Audio.Sfx.SyncBossMusic(bossAlive, bossEnraged);
             float t = Time.unscaledTime;
             if (runeAdditiveMat != null)
             {
