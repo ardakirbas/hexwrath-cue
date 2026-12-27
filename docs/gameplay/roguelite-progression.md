@@ -8,15 +8,21 @@ Kaynak: Arda'nın 22:56 mesajları. Amaç: roguelite'ın "zayıf başla, ilerley
 
 | El | Başlangıçta | Ne yok |
 |---|---|---|
-| Sol el | **Kıvılcım**: Ateş + Ağır Gülle (tek, sade büyü) | Mühür yok |
+| Sol el | **Saf Ateş**: form yok, mühür yok — özün ham hâli düz bir küre (top) atar (taban hasar 10, düz uçuş, patlama yok) | Form yok, mühür yok |
 | Sağ el | **Kör Pala**: ham yakın dövüş silahı (3'lü seri vuruş, taban hasar 10) | Öz aşılama yok, mühür taşıma yok, Öz Yükü yok, fırlatma yok — dört katman da oyulmamış |
 
 - **Açık öz: 1 (Ateş).** Diğer 11 öz run içinde bulunur (sunak/pedestal) ya da hub'da oyulur.
-- **Açık form: 2 (Ağır Gülle, İnce Mızrak).** Diğer 8 form run içinde bulunur (pedestal, forge, sunak).
-- **Açık mühür: 0.** 6 mühür run içinde bulunur.
+**Arda'nın 23:00 kararı (son hâl): her run rastgele bir "başlangıç çekilişi" ile açılır — 2 rastgele öz, 2 rastgele form, 2 rastgele mühür.** Yani oyuncu ilk run'da da tamamen çıplak kalmaz, ama elinde ne olduğunu run açılınca görür ve her run farklı başlar. Çekiliş run başına bir kez, aynı tohumla aynı sonucu verir.
+
+- **Açık öz: 2 (rastgele).** Örneğin Ateş + Kemik. Diğer 10 öz run içinde bulunur (sunak/pedestal) ya da hub'da oyulur.
+- **Açık form: 2 (rastgele).** Örneğin Ağır Gülle + İnce Mızrak. Diğer 8 form run içinde bulunur (pedestal, forge, sunak).
+- **Açık mühür: 2 (rastgele).** Örneğin Ağır Kütle + Sekme. Diğer 4 mühür run içinde bulunur.
+- **Sol el:** çekilişten gelen 1 öz + 1 form + 1 mühür (ilk run'da "Kıvılcım" gibi tek sade büyü; ikinci öz, form ve mühür craft çemberinde alternatif olarak durur). Sağ el: Kör Pala.
+- Form ya da mühür eklenmemişse öz saf hâlde, düz bir küre (top) olarak atılır — bu her zaman yedek davranış olarak kalır (Arda: "özün saf hali düz küre, top atsın").
 - **Eser/anlaşma:** 0 (zaten böyle).
 - **Silah rafı:** yalnız Kör Pala açık. Diğer 5 silah (Paslı Pala, Savaş Baltası, Kırık Mızrak, Zincirli Topuz, Kemik Orak, Taş Çekiç) kırıkla ya da run içi pedestalden açılır.
-- İlk run'ın ilk odaları bilerek "sade" hissettirir: tek büyü, ham pala, tek öz. Craft çemberi ilk açıldığında 12 özün 11'i "KİLİTLİ", formların 8'i kilitli, mühürlerin hepsi kilitli görünür — oyuncu neyi bulacağını görür.
+- İlk run'ın ilk odaları "sade" hissettirir: 2 öz, 2 form, 2 mühür, ham pala. Craft çemberi ilk açıldığında 12 özün 10'u, 10 formun 8'i, 6 mührün 4'ü "KİLİTLİ" görünür — oyuncu neyi bulacağını görür. Yeni bir form ya da mühür bulunduğunda sol el büyüsü ilk kez "biçim" kazanır; bu an run'ın en açılış anıdır.
+- Craft çemberindeki "FORM" ve "MÜHÜR" yuvaları kilitli seçenekler için boş taş yuva olarak durur ("kilitli — run'da bulunur"); form seçilmemişse sol el kartı "SAF ÖZ" yazar.
 
 ## B. Kalıcı ilerleme: Kor Kırığı ve Hub (Daireyi Sen Çiz)
 
@@ -48,7 +54,9 @@ Kaynak: Arda'nın 22:56 mesajları. Amaç: roguelite'ın "zayıf başla, ilerley
 
 ## C. Roguelite'ı baskınlaştıran diğer fikirler (öneri havuzu — Arda seçerse spec'e girer)
 
-1. **Kor İzi (önceki run'dan hatıra):** Öldüğün odada bir "kor izi" kalır. Sonraki run'da o kata gelince, o odada bir pedestal olur; alırsan önceki run'daki en iyi eserinin bir kopyasını geri kazanırsın. (Hades'in hatırası / Souls'un kan lekesi gibi, ama ödül.)
+Arda'nın 23:00 kararı: **1 hariç hepsi onaylı** (2, 3, 4, 5, 6, 7). 1 (Kor İzi) "çok güçlü olur" diye alınmadı.
+
+1. ~~**Kor İzi**~~ — ALINMADI (çok güçlü).
 2. **Hasarsız oda:** Bir savaş odasını hiç can kaybetmeden bitirirsen +1 altın rün ve %20 Kor Kırığı şansı. Risk–ödül: canını korumak için ağır vuruştan kaçınmak zorunda kalırsın.
 3. **Boss sonrası üçlü seçim:** Boss'u devirince üç pedestal açılır: bir eser, bir mühür/form, bir "kırık kesesi". Hangisini alırsan diğer ikisi söner.
 4. **Başlangıç armağanı:** Her run başında hub'da 3 küçük armağandan birini seçersin (ör. +10 can, 1 ekstra altın rün, bir ücretsiz forge). Oymalar armağan havuzunu büyütür.
@@ -57,3 +65,4 @@ Kaynak: Arda'nın 22:56 mesajları. Amaç: roguelite'ın "zayıf başla, ilerley
 7. **Günlük Tohum:** Aynı seed ile herkes aynı haritayı oynar; kendi en iyi katını kırmaya çalışırsın. (Sunucu yok, cihazda tohum gösterilir.)
 
 Öncelik önerisi (Ordis): 1, 2, 3 ve 5 — en çok "bir daha oynayayım" hissi verenler bunlar ve mevcut sistemlerin üstüne kolay oturur.
+Uygulama sırası önerisi: 2 (hasarsız oda) → 3 (boss sonrası üçlü pedestal) → 4 (başlangıç armağanı) → 6 (kanlı dal) → 5 (Döngü içerikleri) → 7 (günlük tohum).
