@@ -97,7 +97,8 @@ namespace Hexwrath.Enemies
                         EnemyRagdoll target = NearestEnemy(boot, pos);
                         Vector3 dir = target != null ? (target.AimPoint - pos).normalized : -Velocity.normalized;
                         Velocity = dir * 32f;
-                        Damage = 65f;
+                        // §18d: donmuş (Saat Kadranı sonrası) Zaman Hükümdarı'na yansıyan mermi 80, diğerleri 65
+                        Damage = (target != null && target.IsBoss && target.FrozenWeak) ? 80f : 65f;
                         Reflected = true;
                         Knockback = 9f;
                         life = 3f;
@@ -118,7 +119,9 @@ namespace Hexwrath.Enemies
                     if ((e.TorsoPosition - pos).magnitude < Radius + e.BodyRadius + 0.25f)
                     {
                         e.ApplyRawDamage(Damage);
-                        e.ExtendStun(1.5f);
+                        // §18h-3: yansıyan mermi de zayıflık açar (boss 2,5 sn ×1,4 zırhsız); boss ayrıca sersemlemez
+                        e.SetWeakness(2.5f, 1.4f, true, 1f, 0.7f);
+                        if (!e.IsBoss) e.ExtendStun(1.5f);
                         e.ApplyKnockback(Velocity.normalized, 10f, 3f, 1.2f);
                         Sfx.PlayAt(SfxId.Impact, pos, 0.8f, 1.1f);
                         Destroy(gameObject);

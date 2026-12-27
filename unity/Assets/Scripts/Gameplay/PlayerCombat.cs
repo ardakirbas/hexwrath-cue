@@ -479,14 +479,15 @@ namespace Hexwrath.Gameplay
         // ── Hasar ──────────────────────────────────────────────────────────────────
 
         /// <summary>Düşman vuruşu. Blok açıksa: parry penceresindeyse saldırıyı yansıtır, değilse hasar %25'e iner.</summary>
-        public void ReceiveEnemyAttack(float dmg, Vector3 attackerPos, EnemyRagdoll attacker, float knockback = 0f)
+        public void ReceiveEnemyAttack(float dmg, Vector3 attackerPos, EnemyRagdoll attacker, float knockback = 0f, bool parryable = true)
         {
             if (Hp <= 0f) return;
             Vector3 toAttacker = attackerPos - Player.transform.position;
             toAttacker.y = 0f;
             Vector3 dirToAttacker = toAttacker.sqrMagnitude > 0.0001f ? toAttacker.normalized : Player.Forward;
 
-            if (blocking && parryWindow > 0f)
+            // §18h-3: bosslarda Hücum ve Emme parry edilmez (parryable=false); Slam / Kül Halkası / mermiler edilir
+            if (parryable && blocking && parryWindow > 0f)
             {
                 // PARRY: hasar yok, saldırgan 2.4 sn ragdoll + 24 hasar + geri savrulur
                 parryWindow = 0f;
@@ -495,7 +496,14 @@ namespace Hexwrath.Gameplay
                 if (attacker != null && !attacker.Dead)
                 {
                     attacker.TakeHit(ParryDamage, -dirToAttacker, ParryForce, attacker.AimPoint);
-                    attacker.ExtendStun(2.4f);
+                    // §18h-3: boss parry → 2,5 sn zayıflık (hasar ×1,4, zırh sayılmaz, %30 yavaş);
+                    // Hükümdar'da geri sarma 1 sn kilitlenir; Kül Halkası (hamle 4) 1,5 sn, diğerleri 2,4 sn sersemletir.
+                    if (attacker.IsBoss)
+                    {
+                        attacker.SetWeakness(2.5f, 1.4f, true, 1f, 0.7f);
+                        if (attacker.Boss == BossKind.Sovereign) attacker.AI?.LockRewind(1f);
+                    }
+                    attacker.ExtendStun(attacker.IsBoss && attacker.AI != null && attacker.AI.CurrentAttack == 4 ? 1.5f : 2.4f);
                     // Duran Kum Saati eseri: parry düşmanı 1.8 sn boyunca %60 yavaşlatır
                     if (RunMods.HasRelic("hourglass"))
                     {

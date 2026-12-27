@@ -100,6 +100,9 @@ namespace Hexwrath.Gameplay
                 case "kinds":
                     yield return KindShots();
                     break;
+                case "boss":
+                    yield return BossShots();
+                    break;
                 default:
                     yield return BasicShots();
                     break;
@@ -335,6 +338,82 @@ namespace Hexwrath.Gameplay
             yield return new WaitForSecondsRealtime(0.8f);
             Shot("kinds_3_elites.png");
             Debug.Log("[Hexwrath] AutoShot kinds done. enemies=" + boot.Enemies.Count);
+        }
+        /// <summary>§18: üç boss — 1. faz, 2. faz geçişi (banner) ve imza hamlelerinin VFX'i.</summary>
+        IEnumerator BossShots()
+        {
+            PrepareShowcase();
+            yield return null;
+            int[] floors = { 1, 5, 6 };
+            string[] tags = { "warden", "colossus", "sovereign" };
+            BossKind[] kinds = { BossKind.Warden, BossKind.Colossus, BossKind.Sovereign };
+            for (int i = 0; i < 3; i++)
+            {
+                boot.ClearEnemies();
+                if (boot.Arena != null) { boot.Arena.ApplyTheme(floors[i]); boot.Arena.SetBossArena(true, boot.Arena.CurrentTheme); }
+                if (boot.Player != null) { boot.Player.Teleport(new Vector3(0f, 0.1f, 7.4f), 180f); boot.Player.Pitch = 6f; }
+                var boss = EnemyRagdoll.CreateBoss(boot.Palette, kinds[i], new Vector3(0f, 0.05f, -3.4f), -1f);
+                if (boss == null) continue;
+                boot.Enemies.Add(boss);
+                if (boss.AI != null) boss.AI.enabled = false;
+                yield return new WaitForSecondsRealtime(1.0f);
+                Shot("boss_" + (i + 1) + "_" + tags[i] + "_phase1.png");
+                // 2. fazı tetikle: zırhı yok sayan hasarla canı %50'nin altına indir, YZ'yi bir an aç
+                boss.SetWeakness(2f, 1f, true);
+                boss.ApplyRawDamage(boss.Hp * 0.56f);
+                if (boss.AI != null) boss.AI.enabled = true;
+                yield return new WaitForSecondsRealtime(0.45f);
+                Shot("boss_" + (i + 1) + "_" + tags[i] + "_phase2.png");
+                yield return new WaitForSecondsRealtime(1.9f);
+                if (boss.AI != null) boss.AI.enabled = false;
+                if (boss != null) boss.DesiredVelocity = Vector3.zero;
+                Vector3 bp = boss.TorsoPosition;
+                Vector3 fp = new Vector3(bp.x, 0.07f, bp.z + 2.2f);
+                // imza hamleleri
+                if (kinds[i] == BossKind.Warden)
+                {
+                    BossFx.AshRain(boot.Player.transform.position);
+                    yield return new WaitForSecondsRealtime(0.35f);
+                    Shot("boss_1_warden_ash_telegraph.png");
+                    yield return new WaitForSecondsRealtime(0.75f);
+                    BossFx.RingWave(boss, bp, 0.6f, 6f, 0.5f, 18f);
+                    yield return new WaitForSecondsRealtime(0.2f);
+                    Shot("boss_1_warden_ash_ring.png");
+                    yield return new WaitForSecondsRealtime(0.6f);
+                    Shot("boss_1_warden_burn.png");
+                }
+                else if (kinds[i] == BossKind.Colossus)
+                {
+                    BossFx.AcidPool(fp);
+                    BossFx.AcidPool(new Vector3(fp.x - 3.2f, 0.07f, fp.z + 0.4f));
+                    BossFx.AcidPool(new Vector3(fp.x + 3.2f, 0.07f, fp.z - 0.2f));
+                    yield return new WaitForSecondsRealtime(0.5f);
+                    Shot("boss_2_colossus_acid_pools.png");
+                    boss.SetWeakness(2f, 1.6f, true);
+                    yield return new WaitForSecondsRealtime(0.5f);
+                    Shot("boss_2_colossus_core_open.png");
+                }
+                else
+                {
+                    BossFx.TimeZone(fp);
+                    yield return new WaitForSecondsRealtime(0.45f);
+                    Shot("boss_3_sovereign_time_zone.png");
+                    for (int k = 0; k < 6; k++)
+                    {
+                        Vector3 dir = Quaternion.Euler(0f, k * 60f, 0f) * Vector3.forward;
+                        Vector3 p = bp + dir * 1.2f; p.y = 1.1f;
+                        EnemyProjectile.Spawn(p, dir, 12f, 0.36f, 0f, BossFx.TimeCol, 5f);
+                    }
+                    yield return new WaitForSecondsRealtime(0.25f);
+                    Shot("boss_3_sovereign_clock_hands.png");
+                    boss.SetWeakness(1.8f, 1.4f, true, 1f, 1f, true);
+                    boss.ExtendStun(1.8f);
+                    yield return new WaitForSecondsRealtime(0.5f);
+                    Shot("boss_3_sovereign_frozen.png");
+                }
+                yield return new WaitForSecondsRealtime(0.4f);
+            }
+            Debug.Log("[Hexwrath] AutoShot boss done.");
         }
         IEnumerator CraftShots()
         {

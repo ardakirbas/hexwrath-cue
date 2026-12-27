@@ -161,7 +161,8 @@ namespace Hexwrath.Gameplay
             float dt = Time.deltaTime;
             if (dt <= 0f) return;
 
-            float speed = MoveSpeed * Hexwrath.Core.RunMods.MoveMult * (IsBlocking ? BlockSpeedMult : 1f);
+            // §18d: Zaman Alanı içinde oyuncu %35 yavaşlar
+            float speed = MoveSpeed * Hexwrath.Core.RunMods.MoveMult * (IsBlocking ? BlockSpeedMult : 1f) * Hexwrath.Enemies.BossFx.PlayerSlowAt(transform.position);
             Quaternion yawRot = Quaternion.Euler(0f, Yaw, 0f);
             Vector3 wish = yawRot * new Vector3(MoveInput.x, 0f, MoveInput.y);
             if (wish.sqrMagnitude > 1f) wish.Normalize();
@@ -210,6 +211,15 @@ namespace Hexwrath.Gameplay
         void LateUpdate()
         {
             if (Cam != null) Cam.fieldOfView = baseFov + fovPunch;
+        }
+        /// <summary>§18c Emme: oyuncuyu bir noktaya doğru sabit hızla çeker (duvar/kapı kontrolü CharacterController'da).</summary>
+        public void PullToward(Vector3 point, float speed, float dt)
+        {
+            if (Controller == null || !Controller.enabled) return;
+            Vector3 d = point - transform.position;
+            d.y = 0f;
+            if (d.magnitude < 0.4f) return;
+            Controller.Move(d.normalized * (speed * dt));
         }
     }
 }

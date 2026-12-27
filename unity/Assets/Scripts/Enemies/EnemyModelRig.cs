@@ -138,16 +138,21 @@ namespace Hexwrath.Enemies
             return b;
         }
 
-        /// <summary>§17a-5 recolor: bazalt gövde + bronz kenar + tek rün emission (öz rengi, 0,3–0,5 yoğunluk).</summary>
+        /// <summary>
+        /// §19b #1 recolor: model+materyal tablosu (docs/models/recolor-table.md) hedef rengi ve rün emission'ını verir;
+        /// tablo dışı (KayKit GLB) modellerde kaynak tonundan bazalt/bronz türetilir. Renkler sRGB hex → Linear (URP Lit).
+        /// </summary>
         void Recolor(KindDef def)
         {
             var lit = Shader.Find("Universal Render Pipeline/Lit");
+            if (lit == null) lit = Shader.Find("Universal Render Pipeline/Simple Lit");
             if (lit == null) lit = Shader.Find("Standard");
-            if (lit == null) { Debug.Log("[Hexwrath] Recolor: lit shader NULL"); return; }
+            if (lit == null) { Debug.Log("[Hexwrath] Recolor: lit shader NULL model=" + def.model); return; }
             var rs = GetComponentsInChildren<Renderer>(true);
             var done = new Dictionary<Material, Material>();
             Color body = def.body, armor = def.armor, rune = def.rune;
-            int idx = 0;
+            int idx = 0, hit = 0, miss = 0;
+            string first = "-";
             foreach (var r in rs)
             {
                 if (r == null) continue;
@@ -157,41 +162,66 @@ namespace Hexwrath.Enemies
                     var src = mats[i];
                     if (src == null) continue;
                     if (done.TryGetValue(src, out var cached)) { mats[i] = cached; continue; }
-                    // Kaynak materyalden yalnız albedo dokusunu ve ton çarpanını al; gerisini bazalt/bronz/rün reçetesiyle kur
+                    // Kaynak doku (varsa) korunur; tablo modellerinde doku yok
                     Texture tex = null;
                     string[] texProps = { "_BaseMap", "baseColorTexture", "_MainTex", "_BaseColorMap" };
                     for (int t = 0; t < texProps.Length && tex == null; t++)
                         if (src.HasProperty(texProps[t])) tex = src.GetTexture(texProps[t]);
-                    Color sc = Color.white;
-                    if (src.HasProperty("_BaseColor")) sc = src.GetColor("_BaseColor");
-                    else if (src.HasProperty("baseColorFactor")) sc = src.GetColor("baseColorFactor");
-                    else if (src.HasProperty("_Color")) sc = src.GetColor("_Color");
-                    // Dokuyu koru, bazalt tonuna çek (koyu, hafif morumsu-kül) + sıcak bronz payı
-                    float lum = sc.grayscale;
-                    float tone = 0.62f + 0.26f * lum;
-                    Color c = new Color(0.105f * tone + 0.008f, 0.088f * tone + 0.006f, 0.105f * tone + 0.008f, 1f);
+                    Color c; Color emis = Color.black; float ek = 0f; string tag;
+                    if (RecolorTable.TryGet(def.model, src.name, out var te))
+                    {
+                        // §19b #1: tablo rengi DÜZ renktir — FBX'in gömülü dokusu (mor hayalet, turkuaz mantar) karıştırmasın
+                        c = te.baseColor.linear;
+                        tex = null;
+                        emis = te.emission; ek = te.emissionK;
+                        tag = "T"; hit++;
+                    }
+                    else
+                    {
+                        Color sc = Color.white;
+                        if (src.HasProperty("_BaseColor")) sc = src.GetColor("_BaseColor");
+                        else if (src.HasProperty("baseColorFactor")) sc = src.GetColor("baseColorFactor");
+                        else if (src.HasProperty("_Color")) sc = src.GetColor("_Color");
+                        float lum = Mathf.Clamp01(sc.grayscale);
+                        // §19b #1: KayKit GLB'nin pastel palet dokusu karanlık temaya uymuyor → doku atılır, düz palet rengi
+                        tex = null;
+                        string nm = src.name.ToLowerInvariant();
+                        bool glowMat = nm.Contains("glow") || nm.Contains("eye") || nm.Contains("emissive");
+                        if (glowMat)
+                        {
+                            c = new Color(0.02f, 0.015f, 0.02f, 1f);
+                            emis = rune; ek = 0.45f;
+                        }
+                        else
+                        {
+                            Color b = def.useBodyColor ? def.body : Color.Lerp(def.body, def.armor, (idx % 2 == 0) ? 0.25f : 0.62f);
+                            // Tür ayrımı: rün tonundan hafif bir renk katkısı (koşucu camgöbeği, büyücü moru...) ama düz/karanlık kalır
+                            if (!def.useBodyColor) b = Color.Lerp(b, def.rune, idx % 2 == 0 ? 0.16f : 0.07f);
+                            c = b.linear * (0.72f + 0.28f * lum); c.a = 1f;
+                        }
+                        tag = "S"; miss++;
+                    }
                     var m = new Material(lit);
                     m.name = src.name + "_Hex";
                     if (tex != null && m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", tex);
                     if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c);
-                    if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.2f);
-                    if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", 0.2f);
-                    if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0.1f);
+                    if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", ek > 0f ? 0.28f : 0.18f);
+                    if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", ek > 0f ? 0.28f : 0.18f);
+                    if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0f);
                     if (m.HasProperty("_EmissionColor"))
                     {
-                        m.EnableKeyword("_EMISSION");
-                        // Tek rün: ilk materyal belirgin öz parıltısı, kalanlar çok soluk (gövdenin tamamı parlamaz)
-                        float k = idx == 0 ? 0.11f : 0.025f;
-                        m.SetColor("_EmissionColor", rune * k);
+                        if (ek > 0f) { m.EnableKeyword("_EMISSION"); m.SetColor("_EmissionColor", emis * ek); }
+                        else { m.DisableKeyword("_EMISSION"); m.SetColor("_EmissionColor", Color.black); }
                     }
+                    if (idx == 0) first = "#" + ColorUtility.ToHtmlStringRGB(c) + "(" + tag + ")";
                     done[src] = m;
                     mats[i] = m;
                     idx++;
                 }
                 r.sharedMaterials = mats;
             }
+            Debug.Log("[Hexwrath] Recolor model=" + def.model + " mats=" + idx + " tablo=" + hit + " sezgi=" + miss + " ilk=" + first);
         }
-
         string Resolve(string wanted, string[] alts)
         {
             if (!string.IsNullOrEmpty(wanted) && clips.TryGetValue(wanted, out var c)) return wanted;
@@ -290,6 +320,7 @@ namespace Hexwrath.Enemies
             if (owner == null) return;
             var torso = owner.Torso;
             if (torso == null) return;
+            // §19b #1 geçici doğrulama: 1,2 sn sonra ilk renderer'ın gerçek materyali ne?
             // Saldırı animasyonu bittiyse yürüyüş/idle'a dön
             if (!dead && oneShot && Time.time >= oneShotEnd)
             {

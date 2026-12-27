@@ -27,7 +27,10 @@ namespace Hexwrath.Enemies
         MoldMother = 18,    // Küf Anası (Brute, çağırma + spor, elit rol)
         ChainCaptain = 19,  // Zincir Yüzbaşısı (Shielder, bağ, elit rol)
         SilentAssassin = 20,// Sessiz Suikastçı (Runner, ışınlanma, elit rol)
-        Mushnub = 21         // Küf Anası'nın çağırdığı küçük mantar
+        Mushnub = 21,        // Küf Anası'nın çağırdığı küçük mantar
+        Warden = 30,         // §18 boss: Kül Muhafızı (kat 1–4)
+        Colossus = 31,       // §18 boss: Asit Kolosu (kat 5)
+        Sovereign = 32       // §18 boss: Zaman Hükümdarı (kat 6)
     }
 
     [Flags]
@@ -49,7 +52,8 @@ namespace Hexwrath.Enemies
         SporeRing = 1 << 12,      // spor bulutu çemberi (Küf Anası)
         ChainBind = 1 << 13,      // %50 canda koşucu bağlar (Yüzbaşı)
         AcidCloud = 1 << 14,      // ölünce asit bulutu (Mushnub)
-        NoEliteAffix = 1 << 15    // rastgele sıfat almaz (Patlayıcı yasak vb. tür kuralı için ayrı)
+        NoEliteAffix = 1 << 15,   // rastgele sıfat almaz (Patlayıcı yasak vb. tür kuralı için ayrı)
+        Boss = 1 << 16            // §18 boss türü (KindForBoss tablosundan gelir)
     }
 
     /// <summary>Tek türün bütün sayıları ve görsel/anim/ses bağlantıları (§17 satırı).</summary>
@@ -84,7 +88,10 @@ namespace Hexwrath.Enemies
         public float knockbackResist = 1f;
         public float shieldHp;      // Shielder: kalkan canı
         public bool spawnable = true;
-
+        // §18 boss alanları
+        public BossKind boss;            // bu tür bir boss ise hangisi
+        public bool useBodyColor;        // recolor gövde rengini def.body'den alsın
+        public float emissionK = 0.34f;  // ilk materyalin rün emission yoğunluğu (§19b #2: 0,30–0,45)
         public bool Has(KindFlags f) => (flags & f) != 0;
     }
 
@@ -283,7 +290,29 @@ namespace Hexwrath.Enemies
                 model = "Mushnub", idleAnim = "Idle", walkAnim = "Walk", attackAnim = "Bite_Front", deathAnim = "Death",
                 rune = Acid, body = Panel2, armor = BronzeLight, spawnable = false, shards = 0 });
 
+            // ── §18 boss türleri (KindFlags.Boss; spawnable değil — RunManager.CreateBoss kullanır)
+            Add(new KindDef { kind = EnemyKind.Warden, nameTr = "Kül Muhafızı", archetype = EnemyArchetype.Brute, flags = KindFlags.Boss,
+                hp = 360, damage = 20, speed = 1.9f, range = 5.2f, windup = 0.90f, cooldown = 1.55f, height = 3.2f,
+                model = "Demon", idleAnim = "Flying_Idle", walkAnim = "Fast_Flying", attackAnim = "Punch", deathAnim = "Death",
+                rune = Fire, body = new Color32(0x2c, 0x20, 0x24, 255), armor = Bronze, boss = BossKind.Warden, useBodyColor = true, emissionK = 0.42f,
+                spawnable = false, shards = 0, knockbackResist = 0.3f });
+            Add(new KindDef { kind = EnemyKind.Colossus, nameTr = "Asit Kolosu", archetype = EnemyArchetype.Brute, flags = KindFlags.Boss,
+                hp = 480, damage = 24, speed = 1.9f, range = 5.2f, windup = 0.96f, cooldown = 1.55f, height = 3.6f,
+                model = "Goleling_Evolved", idleAnim = "Flying_Idle", walkAnim = "Fast_Flying", attackAnim = "Headbutt", deathAnim = "Death",
+                rune = Acid, body = Panel2, armor = BronzeLight, boss = BossKind.Colossus, useBodyColor = true, emissionK = 0.42f,
+                spawnable = false, shards = 0, knockbackResist = 0.3f });
+            Add(new KindDef { kind = EnemyKind.Sovereign, nameTr = "Zaman Hükümdarı", archetype = EnemyArchetype.Caster, flags = KindFlags.Boss,
+                hp = 430, damage = 20, speed = 1.9f, range = 5.2f, windup = 0.88f, cooldown = 1.55f, height = 3.0f,
+                model = "Monkroose", idleAnim = "Idle", walkAnim = "Walk", attackAnim = "Weapon", deathAnim = "Death",
+                rune = Time, body = new Color32(0x14, 0x10, 0x18, 255), armor = BronzeLight, boss = BossKind.Sovereign, useBodyColor = true, emissionK = 0.42f,
+                spawnable = false, shards = 0, knockbackResist = 0.3f });
             return t;
+        }
+
+        /// <summary>§18: boss türü → KindDef (Warden/Colossus/Sovereign).</summary>
+        public static KindDef KindForBoss(BossKind b)
+        {
+            return b == BossKind.Colossus ? Get(EnemyKind.Colossus) : b == BossKind.Sovereign ? Get(EnemyKind.Sovereign) : Get(EnemyKind.Warden);
         }
     }
 }

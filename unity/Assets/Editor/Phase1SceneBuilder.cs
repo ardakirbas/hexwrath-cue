@@ -93,7 +93,8 @@ namespace Hexwrath.EditorTools
             palette.fx = Emissive("Greybox_Fx", Color.white, Color.white * 2.2f);
             palette.vfxAdditive = ParticleAdditive("Greybox_VfxAdditive");
             palette.hpBarBg = Emissive("Greybox_HpBarBg", new Color(0.06f, 0.05f, 0.08f), Color.black);
-            palette.hpBarFill = Emissive("Greybox_HpBarFill", new Color(0.85f, 0.25f, 0.22f), new Color(0.5f, 0.05f, 0.05f));
+            // §19b #5: can barı dolgusu palet hpHigh #e04945, düşük emission (0,45/0,07/0,06)
+            palette.hpBarFill = Emissive("Greybox_HpBarFill", new Color(0.878f, 0.286f, 0.271f), new Color(0.45f, 0.07f, 0.06f));
 
             palette.essenceMaterials = new Material[12];
             for (int i = 0; i < 12; i++)
@@ -277,6 +278,16 @@ namespace Hexwrath.EditorTools
                 return;
             }
             EnsureDir("Builds/Android");
+            // Disk dostu IL2CPP (denetim 19 disk notu): boyut odaklı kod üretimi + orta kırpma + Release derleyici.
+            // 48 GB diski olan sunucuda arm64 libil2cpp.so'nun bağlama (link) çıktısı sığsın diye .so küçültülür.
+            PlayerSettings.SetIl2CppCompilerConfiguration(NamedBuildTarget.Android, Il2CppCompilerConfiguration.Release);
+            PlayerSettings.SetIl2CppCodeGeneration(NamedBuildTarget.Android, Il2CppCodeGeneration.OptimizeSize);
+            PlayerSettings.SetManagedStrippingLevel(NamedBuildTarget.Android, ManagedStrippingLevel.Medium);
+            // 28 Ara 01:45 disk kararı: IL2CPP arm64 bağlama çıktısı (libil2cpp.so ≈2.3 GB + .dbg/.sym kopyaları)
+            // 48 GB'lık sunucuda deneme 1–2'de diske sığmadı. Mono arka ucu Android'de ARM64 desteklemiyor
+            // ("Target architecture not specified"), bu yüzden IL2CPP + ARM64 kalıyor; disk önce temizlenir.
+            PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
+            PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
             var opts = new BuildPlayerOptions
             {
                 scenes = new[] { ScenePath },

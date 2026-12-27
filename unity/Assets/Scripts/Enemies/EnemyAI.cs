@@ -20,6 +20,8 @@ namespace Hexwrath.Enemies
         public enum AiState { Chase, Windup, Recover, Charge }
         public AiState State { get; private set; }
         public int AttackCount { get; private set; }
+        public bool IsCharging => State == AiState.Charge;
+        public int CurrentAttack => bossAttack;
 
         EnemyRagdoll ragdoll;
         PlayerController player;
@@ -33,10 +35,26 @@ namespace Hexwrath.Enemies
         float attackCooldown;
         float windupTimer;
         bool slamWarned;
+        bool ashWarned, ringWarned, embeWarned, clockWarned;
         float recoveryTimer;
 
         // Boss
-        int bossAttack;          // 0 = sarsıntı, 1 = hücum, 2 = mermi
+        int bossAttack;          // 0 = sarsıntı, 1 = hücum, 2 = mermi, 3 = Kül Yağmuru, 4 = Kül Halkası, 5 = Emme, 6 = Saat Kadranı
+        // §18 ikinci faz / zayıflık / geri sarma
+        bool phase2Played;
+        float phaseLock;
+        float ashRainTimer = 8f;
+        float ringCd;
+        float embeCd;
+        float clockCd;
+        float rewindCd;
+        readonly float[] hitStamp = new float[4];
+        int hitIdx;
+        readonly float[] hT = new float[8];
+        readonly float[] hHp = new float[8];
+        readonly Vector3[] hPos = new Vector3[8];
+        int hHead;
+        float hSampleTimer;
         float chargeTimer;
         float chargeSpeed;
         Vector3 chargeDir;
@@ -108,6 +126,22 @@ namespace Hexwrath.Enemies
             float dt = Time.deltaTime;
             if (dt <= 0f) return;
 
+            // §18e: ikinci faz geçişi (Hp < %50) + 1,8 sn kısa duruş
+            if (ragdoll.IsBoss)
+            {
+                UpdateBossPhase(dt);
+                if (phaseLock > 0f)
+                {
+                    phaseLock -= dt;
+                    ragdoll.DesiredVelocity = Vector3.zero;
+                    State = AiState.Chase;
+                    windupTimer = 0f;
+                    chargeTimer = 0f;
+                    ragdoll.SetTelegraph(0f);
+                    return;
+                }
+            }
+
             // Sersem / ragdoll: saldırı iptal, bekle
             if (ragdoll.StunTimer > 0f)
             {
@@ -124,11 +158,30 @@ namespace Hexwrath.Enemies
                 ragdoll.StandHeight = Mathf.MoveTowards(ragdoll.StandHeight, def.flightAlt, dt * 2.6f);
             if (State == AiState.Windup && prevState != AiState.Windup && !string.IsNullOrEmpty(def.sfx) && !channeling)
                 Sfx.PlayNamed(def.sfx, 0.72f);
+            if (State == AiState.Windup && prevState != AiState.Windup && ragdoll.IsBoss)
+            {
+                // §18 telegraf sesleri: hamleye göre (boss_ash_guard_shield_1 / boss_colossus_windup_1 / boss_time_lord_cast_1 ...)
+                string bs = null; float bv = 0.8f, bp = 1f;
+                switch (bossAttack)
+                {
+                    case 0: bs = ragdoll.Boss == BossKind.Warden ? "boss_ash_guard_shield_1" : ragdoll.Boss == BossKind.Colossus ? "boss_colossus_windup_1" : "boss_time_lord_cast_1"; break;
+                    case 1: bs = ragdoll.Boss == BossKind.Warden ? "boss_ash_guard_charge_1" : ragdoll.Boss == BossKind.Colossus ? "boss_colossus_windup_1" : "boss_time_lord_cast_1"; break;
+                    case 3: bs = "enemy_spit_1"; bp = 0.85f; break;
+                    case 4: bs = "boss_ash_ring_1"; bv = 0.9f; break;
+                    case 5: bs = "boss_colossus_windup_1"; bp = 0.85f; break;
+                    case 6: bs = "boss_time_lord_cast_1"; bp = 1.15f; break;
+                }
+                if (bs != null) Sfx.PlayNamed(bs, bv, bp);
+            }
             prevState = State;
 
             if (attackCooldown > 0f) attackCooldown -= dt;
             if (chargeCd > 0f) chargeCd -= dt;
             if (blinkCd > 0f) blinkCd -= dt;
+            if (ashRainTimer > 0f) ashRainTimer -= dt;
+            if (ringCd > 0f) ringCd -= dt;
+            if (embeCd > 0f) embeCd -= dt;
+            if (clockCd > 0f) clockCd -= dt;
 
             Vector3 torsoPos = ragdoll.TorsoPosition;
             Vector3 toPlayer = player.transform.position - torsoPos;
@@ -173,6 +226,36 @@ namespace Hexwrath.Enemies
                         TelegraphRing.Spawn(wpal.FxGlow, wp, wc, wr, windupTimer + 0.02f, 0.24f);
                     }
                 }
+                // §18: yeni boss hamlelerinin uyarıları (bir kez bayrakla)
+                if (ragdoll.IsBoss)
+                {
+                    var wp2 = Phase1Bootstrap.Instance != null ? Phase1Bootstrap.Instance.Palette : null;
+                    Vector3 fp = new Vector3(torsoPos.x, 0.07f, torsoPos.z);
+                    if (bossAttack == 3 && !ashWarned)
+                    {
+                        ashWarned = true;
+                        BossFx.AshRain(player.transform.position);
+                    }
+                    else if (bossAttack == 4 && !ringWarned)
+                    {
+                        ringWarned = true;
+                        if (wp2 != null) TelegraphRing.Spawn(wp2.FxGlow, fp, BossFx.BossHigh, 6f, windupTimer + 0.02f, 0.24f);
+                    }
+                    else if (bossAttack == 5)
+                    {
+                        if (!embeWarned)
+                        {
+                            embeWarned = true;
+                            if (wp2 != null) TelegraphRing.Spawn(wp2.FxGlow, fp, BossFx.AcidCol, 7.6f, windupTimer + 0.02f, 0.26f);
+                        }
+                        player.PullToward(torsoPos, 2.5f, dt);
+                    }
+                    else if (bossAttack == 6 && !clockWarned)
+                    {
+                        clockWarned = true;
+                        if (wp2 != null) TelegraphRing.Spawn(wp2.FxGlow, fp, BossFx.TimeCol, 5f, windupTimer + 0.02f, 0.22f);
+                    }
+                }
                 if (windupTimer <= 0f)
                 {
                     fuseStarted = false;
@@ -196,7 +279,7 @@ namespace Hexwrath.Enemies
                     chargeHit = true;
                     AttackCount++;
                     float dmg = ChargeDamage();
-                    combat?.ReceiveEnemyAttack(dmg, torsoPos, ragdoll, 13f);
+                    combat?.ReceiveEnemyAttack(dmg, torsoPos, ragdoll, 13f, false);
                     Phase1Bootstrap.Shake(0.4f);
                 }
                 if (chargeTimer <= 0f)
@@ -452,18 +535,22 @@ namespace Hexwrath.Enemies
             var boot = Phase1Bootstrap.Instance;
             float speed = (ragdoll.Enraged ? 2.6f : 1.9f) * (ragdoll.Boss == BossKind.Colossus ? 0.78f : 1f) * ragdoll.SlowMult * RunMods.EnemySpeedMult;
 
-            // Zaman Hükümdarı: öfkelenince uzaktan ışınlanır
-            if (ragdoll.Boss == BossKind.Sovereign && ragdoll.Enraged && dist > 11f && blinkCd <= 0f)
+            // Zaman Hükümdarı: öfkelenince / ikinci fazda uzaktan ışınlanır (§18d: faz 2'de daha sık, 8 m üstü)
+            if (ragdoll.Boss == BossKind.Sovereign && (ragdoll.Enraged || ragdoll.Phase2) && dist > (ragdoll.Phase2 ? 8f : 11f) && blinkCd <= 0f)
             {
-                blinkCd = 6f;
+                blinkCd = ragdoll.Phase2 ? 4f : 6f;
                 Vector3 from = player.transform.position - dirToPlayer * 7.5f;
                 from.x = Mathf.Clamp(from.x, -11f, 11f);
                 from.z = Mathf.Clamp(from.z, -11f, 11f);
                 from.y = ragdoll.StandHeight;
-                if (ragdoll.Torso != null) ragdoll.Torso.position = from;
+                ragdoll.TeleportTo(from);
+                Sfx.PlayNamed("boss_time_lord_blink_1", 0.85f);
+                KindFx.RunDelayed(0.09f, () => { if (ragdoll != null && !ragdoll.Dead) Sfx.PlayNamed("boss_time_lord_blink_1", 0.6f, 1.1f); });
                 Sfx.PlayAt(SfxId.TimeSlow, from, 0.8f);
                 Phase1Bootstrap.Shake(0.3f);
                 if (boot != null && boot.Palette != null) RingVfx.Spawn(boot.Palette.FxGlow, new Vector3(from.x, 0.2f, from.z), new Color(0.7f, 0.5f, 1f), 0.4f, 3.2f, 0.35f, Vector3.up, 0.14f);
+                // §18d: her ışınlandığı yerde Zaman Alanı (r 3 m, 5 sn, oyuncu %35 yavaş)
+                if (ragdoll.Phase2) BossFx.TimeZone(new Vector3(from.x, 0.07f, from.z));
                 return;
             }
 
@@ -488,9 +575,29 @@ namespace Hexwrath.Enemies
                 float roll = Random.value;
                 if (dist <= 5.2f)
                 {
-                    bossAttack = 0;
-                    windupTime = ragdoll.Boss == BossKind.Colossus ? 0.96f : ragdoll.Boss == BossKind.Sovereign ? 0.88f : 0.90f;
-                    if (ragdoll.Enraged) windupTime *= 0.78f;
+                    if (ragdoll.Boss == BossKind.Warden && ragdoll.Phase2 && ringCd <= 0f && roll < 0.35f)
+                    {
+                        // Kül Halkası: yakın mesafede genişleyen şok halkası
+                        bossAttack = 4; ringCd = 6f; windupTime = 0.5f;
+                    }
+                    else
+                    {
+                        bossAttack = 0;
+                        windupTime = ragdoll.Boss == BossKind.Colossus ? 0.96f : ragdoll.Boss == BossKind.Sovereign ? 0.88f : 0.90f;
+                        if (ragdoll.Enraged) windupTime *= 0.78f;
+                    }
+                }
+                else if (ragdoll.Boss == BossKind.Warden && ragdoll.Phase2 && ashRainTimer <= 0f)
+                {
+                    bossAttack = 3; ashRainTimer = 8f; windupTime = 0.90f;      // Kül Yağmuru (8 sn'de 1)
+                }
+                else if (ragdoll.Boss == BossKind.Colossus && ragdoll.Phase2 && embeCd <= 0f && dist < 12f && roll < 0.4f)
+                {
+                    bossAttack = 5; embeCd = 9f; windupTime = 1.2f;              // Emme → geniş slam
+                }
+                else if (ragdoll.Boss == BossKind.Sovereign && ragdoll.Phase2 && clockCd <= 0f && roll < 0.45f)
+                {
+                    bossAttack = 6; clockCd = 10f; windupTime = 0.5f;            // Saat Kadranı
                 }
                 else if (ragdoll.Boss == BossKind.Sovereign && roll < 0.45f)
                 {
@@ -503,9 +610,10 @@ namespace Hexwrath.Enemies
                 else
                 {
                     bossAttack = 1;
-                    windupTime = ragdoll.Boss == BossKind.Colossus ? 0.82f : ragdoll.Boss == BossKind.Sovereign ? 0.70f : 0.72f;
+                    windupTime = ragdoll.Boss == BossKind.Colossus ? 0.82f : ragdoll.Boss == BossKind.Sovereign ? 0.70f : (ragdoll.Phase2 ? 0.62f : 0.72f);
                     if (ragdoll.Enraged) windupTime *= 0.8f;
                 }
+                slamWarned = ashWarned = ringWarned = embeWarned = clockWarned = false;
                 State = AiState.Windup;
                 return;
             }
@@ -517,7 +625,8 @@ namespace Hexwrath.Enemies
 
         float ChargeDamage()
         {
-            float d = ragdoll.Boss == BossKind.Colossus ? 20f : 16f;
+            // §18b: Kül Muhafızı faz 2'de hücum 16 → 20; Kolos 20; Hükümdar 16; öfke ×1,3
+            float d = ragdoll.Boss == BossKind.Colossus ? 20f : ragdoll.Boss == BossKind.Sovereign ? 16f : (ragdoll.Phase2 ? 20f : 16f);
             return ragdoll.Enraged ? d * 1.3f : d;
         }
 
@@ -546,6 +655,14 @@ namespace Hexwrath.Enemies
                 Sfx.PlayAt(SfxId.BossSlam, slamPoint, 0.95f);
                 if (dist < radius + 0.3f) combat?.ReceiveEnemyAttack(slamDmg, torsoPos, ragdoll, 9f);
                 attackCooldown = ragdoll.Enraged ? 1.15f : 1.55f;
+                // §18c: Asit Kolosu faz 2'de her slam yerinde Asit Havuzu (r 2,2 m, 8 sn, saniyede 5);
+                // slam sonrası 2,0 sn göğüs çekirdeği açık (hasar ×1,6, zırh sayılmaz) ve havuzlar söner.
+                if (ragdoll.Boss == BossKind.Colossus && ragdoll.Phase2 && !ragdoll.Dead)
+                {
+                    BossFx.AcidPool(slamPoint);
+                    ragdoll.SetWeakness(2.0f, 1.6f, true);
+                    BossFx.ExtinguishAcidPools();
+                }
                 return;
             }
             if (bossAttack == 1)
@@ -559,6 +676,76 @@ namespace Hexwrath.Enemies
                 Sfx.PlayAt(SfxId.BossRoar, torsoPos, 0.7f, 1.15f);
                 return;
             }
+            if (bossAttack == 3)
+            {
+                // §18b Kül Yağmuru: oyuncunun çevresine 5 yanma dairesi (r 1,8 m, 14 hasar, 3 sn alev izi);
+                // sonrası 1,6 sn zırh hasara açık (zırh hasarı ×1,5; parry penceresi daha büyükse o geçer).
+                AttackCount++;
+                BossFx.AshRain(player.transform.position);
+                ragdoll.SetWeakness(1.6f, 1f, false, 1.5f);
+                attackCooldown = ragdoll.Enraged ? 1.15f : 1.55f;
+                return;
+            }
+            if (bossAttack == 4)
+            {
+                // §18b Kül Halkası: ayağından dışa 0,6 → 6 m, 0,5 sn'de genişler; 18 hasar, parry → 1,5 sn sersem.
+                AttackCount++;
+                BossFx.RingWave(ragdoll, torsoPos, 0.6f, 6f, 0.5f, 18f);
+                Sfx.PlayNamed("boss_ash_ring_1", 0.9f);
+                Sfx.PlayNamed("elite_roar_1", 0.6f);
+                attackCooldown = ragdoll.Enraged ? 1.15f : 1.35f;
+                return;
+            }
+            if (bossAttack == 5)
+            {
+                // §18c Emme: 1,2 sn çekim sonrası r 7,6 m geniş slam (32 hasar, parry edilmez) → 2,0 sn çekirdek açık.
+                AttackCount++;
+                Vector3 mp = new Vector3(torsoPos.x, 0.07f, torsoPos.z);
+                var mpl = Phase1Bootstrap.Instance != null ? Phase1Bootstrap.Instance.Palette : null;
+                if (mpl != null)
+                {
+                    RingVfx.Spawn(mpl.FxGlow, mp, BossFx.AcidCol, 0.6f, 7.6f, 0.38f, Vector3.up, 0.24f);
+                    FlashLightVfx.Spawn(mp + Vector3.up * 0.6f, BossFx.AcidCol, 16f, 9f, 0.25f);
+                }
+                Phase1Bootstrap.Shake(0.65f);
+                Sfx.PlayAt(SfxId.BossSlam, torsoPos, 0.95f, 0.9f);
+                if (dist < 7.9f) combat?.ReceiveEnemyAttack(32f, torsoPos, ragdoll, 11f, false);
+                attackCooldown = ragdoll.Enraged ? 1.15f : 1.6f;
+                if (!ragdoll.Dead)
+                {
+                    ragdoll.SetWeakness(2.0f, 1.6f, true);
+                    BossFx.ExtinguishAcidPools();
+                }
+                return;
+            }
+            if (bossAttack == 6)
+            {
+                // §18d Saat Kadranı: 12, 2, 4, 6, 8, 10 yönlerine 0,15 sn arayla 6 zaman oku (14 hasar, 12 m/s, r 0,36);
+                // ardından 1,8 sn taş gibi donar: hasar ×1,4, yansıyan mermi 80.
+                AttackCount++;
+                Vector3 o6 = torsoPos;
+                for (int i = 0; i < 6; i++)
+                {
+                    int idx = i;
+                    KindFx.RunDelayed(idx * 0.15f, () =>
+                    {
+                        if (ragdoll == null || ragdoll.Dead) return;
+                        Vector3 dir = Quaternion.Euler(0f, idx * 60f, 0f) * Vector3.forward;
+                        Vector3 p = o6 + dir * 1.2f;
+                        p.y = 1.1f;
+                        EnemyProjectile.Spawn(p, dir, 12f, 0.36f, 14f, BossFx.TimeCol, 5f);
+                    });
+                }
+                Sfx.PlayNamed("boss_time_lord_cast_1", 0.9f, 1.15f);
+                KindFx.RunDelayed(1.05f, () =>
+                {
+                    if (ragdoll == null || ragdoll.Dead) return;
+                    ragdoll.SetWeakness(1.8f, 1.4f, true, 1f, 1f, true);
+                    ragdoll.ExtendStun(1.8f);
+                });
+                attackCooldown = ragdoll.Enraged ? 1.15f : 1.6f;
+                return;
+            }
             // Mermi barajı / orblar
             AttackCount++;
             int count; float dmg; float spd; float radiusP; float spread;
@@ -568,7 +755,7 @@ namespace Hexwrath.Enemies
             }
             else if (ragdoll.Boss == BossKind.Sovereign && pendingBarrage)
             {
-                count = 5; dmg = 14f; spd = 12f; radiusP = 0.36f; spread = 0.19f;
+                count = ragdoll.Phase2 ? 6 : 5; dmg = 14f; spd = 12f; radiusP = 0.36f; spread = 0.19f;   // §18d faz 2: 5 → 6 mermi
             }
             else
             {
@@ -587,6 +774,104 @@ namespace Hexwrath.Enemies
             Sfx.PlayAt(SfxId.CastOrb, torsoPos, 0.8f, 0.7f);
             attackCooldown = pendingBarrage ? 1.35f : 1.6f;
             pendingBarrage = false;
+        }
+
+        // ── §18: ikinci faz, geri sarma, duvar çarpması ─────────────────────────────
+
+        /// <summary>Faz 2 geçişi (Hp < %50, bir kez): 1,8 sn duruş, banner, boss_phase2_1, müzik katmanı, halka + flaş.</summary>
+        void UpdateBossPhase(float dt)
+        {
+            if (rewindCd > 0f) rewindCd -= dt;
+            // Geri sarma geçmişi: 0,1 sn aralıkla 8 örnek (≈0,8 sn pencere)
+            hSampleTimer -= dt;
+            if (hSampleTimer <= 0f)
+            {
+                hSampleTimer = 0.1f;
+                hT[hHead] = Time.time;
+                hHp[hHead] = ragdoll.Hp;
+                hPos[hHead] = ragdoll.TorsoPosition;
+                hHead = (hHead + 1) % hT.Length;
+            }
+            if (phase2Played || ragdoll.Hp >= ragdoll.MaxHp * 0.5f) return;
+            phase2Played = true;
+            ragdoll.Phase2 = true;
+            phaseLock = 1.8f;
+            State = AiState.Recover;
+            recoveryTimer = 1.8f;
+            slamWarned = ashWarned = ringWarned = embeWarned = clockWarned = true;
+            var boot = Phase1Bootstrap.Instance;
+            if (boot != null)
+            {
+                boot.Hud?.ShowBanner(ragdoll.DisplayName + " İKİNCİ FAZA GEÇTİ", 1.8f);
+                boot.DoShake(0.4f);
+                if (boot.Palette != null)
+                {
+                    Vector3 p = ragdoll.TorsoPosition; p.y = 0.08f;
+                    RingVfx.Spawn(boot.Palette.FxGlow, p, BossFx.BossHigh, 0.4f, 4.2f, 0.6f, Vector3.up, 0.26f);
+                    FlashLightVfx.Spawn(p + Vector3.up * 0.8f, BossFx.BossHigh, 16f, 10f, 0.35f);
+                }
+            }
+            Sfx.PlayNamed("boss_phase2_1", 0.95f);
+            Sfx.SyncBossMusic(true, true);
+        }
+
+        /// <summary>§18h-2: boss duvara/pilona hücumla çarptı → kısa toparlanma (sersemletme EnemyRagdoll tarafında 1,9 sn).</summary>
+        public void OnBossWallCrash()
+        {
+            if (ragdoll == null || ragdoll.Dead) return;
+            State = AiState.Recover;
+            recoveryTimer = 0.6f;
+            chargeTimer = 0f;
+            chargeHit = true;
+            attackCooldown = Mathf.Max(attackCooldown, 1.35f);
+            chargeCd = 1.3f;
+            windupTimer = 0f;
+            ragdoll.SetTelegraph(0f);
+        }
+
+        /// <summary>§18d: parry, Zaman Hükümdarı'nın geri sarmasını 1 sn kilitler.</summary>
+        public void LockRewind(float seconds)
+        {
+            rewindCd = Mathf.Max(rewindCd, seconds);
+        }
+
+        /// <summary>§18d Geri Sarma: 1 sn içinde 2 vuruş → 0,6–1 sn öncesine döner, canın %8'ini geri alır (8 sn'de 1).</summary>
+        public void NotifyBossHit()
+        {
+            if (ragdoll == null || ragdoll.Dead || ragdoll.Boss != BossKind.Sovereign) return;
+            float now = Time.time;
+            hitStamp[hitIdx] = now;
+            hitIdx = (hitIdx + 1) % hitStamp.Length;
+            int hits = 0;
+            for (int i = 0; i < hitStamp.Length; i++) if (now - hitStamp[i] <= 1.0f) hits++;
+            if (hits < 2 || rewindCd > 0f) return;
+            // 0,55–1,05 sn öncesine ait en eski örnek
+            float best = -1f; int bi = -1;
+            for (int i = 0; i < hT.Length; i++)
+            {
+                float age = now - hT[i];
+                if (age < 0.55f || age > 1.05f) continue;
+                if (age > best) { best = age; bi = i; }
+            }
+            if (bi < 0) return;
+            rewindCd = 8f;
+            float hp = Mathf.Min(ragdoll.MaxHp, Mathf.Max(ragdoll.Hp, hHp[bi]) + 0.08f * ragdoll.MaxHp);
+            Vector3 pos = hPos[bi];
+            ragdoll.TeleportTo(pos);
+            ragdoll.RestoreHp(hp);
+            Sfx.PlayNamed("corruption_rise_1", 0.9f);
+            Sfx.PlayNamed("boss_rewind_1", 0.9f);
+            var boot = Phase1Bootstrap.Instance;
+            if (boot != null)
+            {
+                boot.Hud?.ShowBanner("ZAMAN GERİ SARILDI!", 1.0f);
+                boot.DoShake(0.25f);
+                if (boot.Palette != null)
+                {
+                    Vector3 p = new Vector3(pos.x, 0.08f, pos.z);
+                    RingVfx.Spawn(boot.Palette.FxGlow, p, BossFx.TimeCol, 0.4f, 3.0f, 0.4f, Vector3.up, 0.2f);
+                }
+            }
         }
 
         Vector3 Separation(Vector3 pos)

@@ -283,6 +283,8 @@ namespace Hexwrath.Gameplay
             if (arena != null)
             {
                 arena.ApplyTheme(Floor);
+                // §18g: boss odasında zemin mührü (boss_seal_broken) + biyom kemeri
+                arena.SetBossArena(room.kind == RoomKind.Boss, arena.CurrentTheme);
                 arena.SetAltarVisible(false);
                 arena.ResetAllDoors();
                 arena.ConfigureDoors(Map, room);
@@ -457,13 +459,13 @@ namespace Hexwrath.Gameplay
         void SpawnBoss()
         {
             var kind = BossKindForFloor(Floor);
-            var arch = kind == BossKind.Sovereign ? EnemyArchetype.Caster : EnemyArchetype.Brute;
             float baseHp = kind == BossKind.Colossus ? 480f : kind == BossKind.Sovereign ? 430f : 360f;
             float scale = 1f + 0.1f * (Floor - 1) + Loop * (kind == BossKind.Warden ? 0.30f : 0.25f);
             float loopHp = 1f + 0.25f * Mathf.Max(0, Loop);
             float hp = Mathf.Round(Mathf.Round(baseHp * scale) * loopHp);
             var pos = new Vector3(0f, 0.05f, -5.5f);
-            var e = EnemyRagdoll.Create(Boot.Palette, arch, pos, kind, hp);
+            // §18: bosslar zırh parçaları + model + ikinci faz ile doğar (EnemyRagdoll.CreateBoss)
+            var e = EnemyRagdoll.CreateBoss(Boot.Palette, kind, pos, hp);
             if (e != null)
             {
                 Boot.Enemies.Add(e);

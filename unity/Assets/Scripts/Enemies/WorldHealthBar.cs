@@ -18,6 +18,8 @@ namespace Hexwrath.Enemies
         float height = 0.11f;
         float lastRatio = -1f;
         bool hidden;
+        Transform weak;
+        bool weakOn;
 
         public static WorldHealthBar Create(Transform parent, GreyboxPalette palette, float width, float height)
         {
@@ -49,7 +51,34 @@ namespace Hexwrath.Enemies
             if (palette != null) fR.sharedMaterial = palette.hpBarFill;
             fR.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             bar.fill = f.transform;
+
+            // §18h-3: zayıflık penceresi göstergesi — can barının altında ince altın çizgi (#ffd97d)
+            var wk = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            wk.name = "WeakLine";
+            Object.Destroy(wk.GetComponent<Collider>());
+            wk.transform.SetParent(root.transform, false);
+            wk.transform.localRotation = Quaternion.identity;
+            wk.transform.localPosition = new Vector3(0f, -height * 0.72f, -0.01f);
+            wk.transform.localScale = new Vector3(width * 0.92f, height * 0.16f, 1f);
+            var wkR = wk.GetComponent<MeshRenderer>();
+            Material wkMat = new Material(palette != null && palette.hpBarFill != null ? palette.hpBarFill : wkR.sharedMaterial);
+            wkMat.name = "WeakLineMat";
+            Color gold = new Color(1f, 0.85f, 0.49f);
+            if (wkMat.HasProperty("_BaseColor")) wkMat.SetColor("_BaseColor", gold);
+            if (wkMat.HasProperty("_EmissionColor")) { wkMat.EnableKeyword("_EMISSION"); wkMat.SetColor("_EmissionColor", gold * 1.25f); }
+            wkR.sharedMaterial = wkMat;
+            wkR.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            wk.SetActive(false);
+            bar.weak = wk.transform;
             return bar;
+        }
+
+        /// <summary>Zayıflık penceresi (parry / çekirdek açık / donmuş) açıkken altın çizgiyi gösterir.</summary>
+        public void SetWeak(bool on)
+        {
+            if (weak == null || weakOn == on) return;
+            weakOn = on;
+            if (weak.gameObject.activeSelf != on) weak.gameObject.SetActive(on);
         }
 
         public void SetVisible(bool visible)

@@ -267,6 +267,62 @@ namespace Hexwrath.Rendering
 
         readonly List<MeshRenderer> runeStrips = new List<MeshRenderer>();
 
+        // ── §18g: boss odası giydirmesi ──────────────────────────────────────────
+        static readonly string[] ArchNames = { "arch_cathedral_rose", "arch_crypt_niche", "arch_belltower_clock", "arch_bonebridges_ribs", "arch_acidpit_pipe", "arch_timefracture_gear" };
+        Material bossSealMat;
+        Material bossArchMat;
+        Transform bossArchQuad;
+        bool bossArenaOn;
+
+        /// <summary>Boss odası: zemin çemberi boss_seal_broken.png olur (17,5 m), kuzey duvarına biyom kemeri eklenir.</summary>
+        public void SetBossArena(bool on, int themeIdx)
+        {
+            bossArenaOn = on;
+            Renderer floorCircle = null;
+            for (int i = 0; i < runeStrips.Count; i++)
+                if (runeStrips[i] != null && runeStrips[i].gameObject.name == "RuneCircle_Floor") { floorCircle = runeStrips[i]; break; }
+            if (!on)
+            {
+                if (bossArchQuad != null) { Destroy(bossArchQuad.gameObject); bossArchQuad = null; }
+                if (floorCircle != null)
+                {
+                    floorCircle.transform.localScale = new Vector3(15f, 15f, 1f);
+                    if (runeCircleMat != null) floorCircle.sharedMaterial = runeCircleMat;
+                }
+                return;
+            }
+            Texture2D seal = Resources.Load<Texture2D>("Art/Env/BossFloor/boss_seal_broken");
+            if (seal != null && runeCircleMat != null && floorCircle != null)
+            {
+                if (bossSealMat == null) { bossSealMat = new Material(runeCircleMat); bossSealMat.name = "BossSealMat"; }
+                bossSealMat.SetTexture("_BaseMap", seal);
+                floorCircle.sharedMaterial = bossSealMat;
+                floorCircle.transform.localScale = new Vector3(17.5f, 17.5f, 1f);
+            }
+            if (bossArchQuad == null && runeAdditiveMat != null)
+            {
+                int ti = ((themeIdx % ArchNames.Length) + ArchNames.Length) % ArchNames.Length;
+                Texture2D arch = Resources.Load<Texture2D>("Art/Env/Arch/" + ArchNames[ti]);
+                if (arch != null)
+                {
+                    var go = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                    go.name = "BossArch";
+                    var col = go.GetComponent<Collider>(); if (col != null) Destroy(col);
+                    go.transform.SetParent(arena.Root, false);
+                    go.transform.position = new Vector3(0f, 4.6f, ArenaBuilder.HalfSize - 0.06f);
+                    go.transform.rotation = Quaternion.identity;
+                    go.transform.localScale = new Vector3(3.2f, 3.2f, 1f);
+                    if (bossArchMat == null) { bossArchMat = new Material(runeAdditiveMat); bossArchMat.name = "BossArchMat"; }
+                    bossArchMat.SetTexture("_BaseMap", arch);
+                    var mr = go.GetComponent<MeshRenderer>();
+                    mr.sharedMaterial = bossArchMat;
+                    mr.shadowCastingMode = ShadowCastingMode.Off;
+                    mr.receiveShadows = false;
+                    bossArchQuad = go.transform;
+                }
+            }
+        }
+
         // ── Mangal haleleri (eklemeli billboard) + ışık referansları ───────────────
 
         void BuildBrazierHalos()
@@ -714,7 +770,7 @@ namespace Hexwrath.Rendering
                 for (int i = 0; i < boot.Enemies.Count; i++)
                 {
                     var e = boot.Enemies[i];
-                    if (e != null && !e.Dead && e.IsBoss) { bossAlive = true; bossEnraged = e.Enraged; break; }
+                    if (e != null && !e.Dead && e.IsBoss) { bossAlive = true; bossEnraged = e.Enraged || e.Phase2; break; }
                 }
             }
             // Çember (hub) açıkken amb_hub_loop çalar; boss müziği senkronu onu susturmasın
@@ -729,6 +785,12 @@ namespace Hexwrath.Rendering
             {
                 float pulse = 0.95f + 0.24f * Mathf.Sin(t * 1.3f + 1.2f) + 0.06f * Mathf.Sin(t * 5.1f);
                 runeCircleMat.SetColor("_BaseColor", new Color(theme.rune.r, theme.rune.g, theme.rune.b, 1f) * pulse);
+            }
+            // §18g: boss mührü rün rengiyle nabız atar (0,55 + 0,25×pulse); öfke/faz 2'de 1,3 kat
+            if (bossArenaOn && bossSealMat != null)
+            {
+                float bpulse = 0.55f + 0.25f * Mathf.Sin(t * 2.0f);
+                bossSealMat.SetColor("_BaseColor", new Color(theme.rune.r, theme.rune.g, theme.rune.b, 1f) * (bpulse * (bossEnraged ? 1.3f : 1.0f)));
             }
             for (int i = 0; i < runeBands.Count; i++)
             {

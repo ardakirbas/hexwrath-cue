@@ -1,6 +1,8 @@
+using System.Collections.Generic;
 using System;
 using Hexwrath.Audio;
 using Hexwrath.Gameplay;
+using Hexwrath.Spells;
 using UnityEngine;
 
 namespace Hexwrath.Enemies
@@ -90,7 +92,30 @@ namespace Hexwrath.Enemies
         /// <summary>Elit düşman (expansion-spec §2): öldürülünce +1 Kor Kırığı.</summary>
         public bool IsElite;
         public BossKind Boss { get; private set; }
-        public bool Enraged => IsBoss && Hp < MaxHp * 0.5f;
+        /// <summary>§18e: ikinci faz (can %50 altı) — bir kez açılır, öfkeden bağımsızdır.</summary>
+        public bool Phase2;
+        /// <summary>§18a/18h-1: boss zırh parçası (göğüs, miğfer, omuzlar, Kolos'ta dizler).</summary>
+        public class BossArmorPart
+        {
+            public string name; public float hp, max; public bool broken;
+            public GameObject visual; public Vector3 offset, size; public Vector3 worldPos; public Quaternion worldRot;
+        }
+        public readonly List<BossArmorPart> ArmorParts = new List<BossArmorPart>();
+        /// <summary>Kırılmamış zırh parçası sayısı.</summary>
+        public int ArmorAlive { get { int n = 0; for (int i = 0; i < ArmorParts.Count; i++) if (!ArmorParts[i].broken) n++; return n; } }
+        /// <summary>Kalan toplam zırh canı.</summary>
+        public float ArmorHp { get { float s = 0f; for (int i = 0; i < ArmorParts.Count; i++) if (!ArmorParts[i].broken) s += ArmorParts[i].hp; return s; } }
+        public string DisplayName = "";
+        bool furyOpened;
+        // §18h-3 zayıflık penceresi (parry): dmg ×WeakMult, zırh yok sayılır, %30 yavaş
+        public float WeakTimer { get; private set; }
+        public float WeakMult = 1f;
+        public float WeakArmorMult = 1f;
+        public float WeakSlow = 1f;
+        public bool WeakNoArmor;
+        public bool FrozenWeak;
+        /// <summary>§18h-1/5: öfke = tüm zırh kırıldı (zırhsız eski boss: can %50). İkinci fazdan bağımsız, birlikte olabilir.</summary>
+        public bool Enraged => IsBoss && (ArmorParts.Count > 0 ? ArmorAlive == 0 : Hp < MaxHp * 0.5f);
 
         // ── Kalkan (Shielder) ─────────────────────────────────────────────────────
         public float ShieldHp;
@@ -171,6 +196,7 @@ namespace Hexwrath.Enemies
                 if (marks[(int)StatusMark.Time] > 0f) s = Mathf.Min(s, 0.5f);
                 if (marks[(int)StatusMark.Stone] > 0f) s = Mathf.Min(s, 0.85f);
                 if (ExtraSlowTimer > 0f) s = Mathf.Min(s, ExtraSlowFactor);
+                if (WeakTimer > 0f) s = Mathf.Min(s, WeakSlow);
                 return s;
             }
         }
@@ -205,7 +231,7 @@ namespace Hexwrath.Enemies
         public float ApplyRawDamage(float rawAmount)
         {
             if (Dead || rawAmount <= 0f) return 0f;
-            float dmg = rawAmount * ArmorDamageMult;
+            float dmg = rawAmount * ArmorDamageMult * (WeakTimer > 0f ? WeakMult : 1f);
             Hp -= dmg;
             if (Hp <= 0f)
             {
@@ -690,6 +716,11 @@ namespace Hexwrath.Enemies
 
         void Update()
         {
+            if (WeakTimer > 0f)
+            {
+                WeakTimer -= Time.deltaTime;
+                if (WeakTimer <= 0f) { WeakTimer = 0f; WeakMult = 1f; WeakArmorMult = 1f; WeakSlow = 1f; WeakNoArmor = false; FrozenWeak = false; }
+            }
             // Kor çekirdeği: saldırı telegraph'ı + sersemleme soluklaşması
             if (Core != null)
             {
@@ -715,6 +746,7 @@ namespace Hexwrath.Enemies
         void LateUpdate()
         {
             UpdateFlash();
+            UpdateArmorVisuals();
             if (HealthBar == null || Dead) return;
             var cam = Phase1Bootstrap.MainCamera;
             if (cam == null) return;
@@ -726,6 +758,7 @@ namespace Hexwrath.Enemies
                 eliteCrown.position = TorsoPosition + Vector3.up * (lift + 0.04f);
             }
             HealthBar.Face(TorsoPosition + Vector3.up * (lift + (IsElite ? 0.38f : 0f)), cam.transform);
+            HealthBar.SetWeak(WeakTimer > 0f);
         }
 
         void UpdateHealthBar()
@@ -757,6 +790,7 @@ namespace Hexwrath.Enemies
         public void TakeHit(float damage, Vector3 dir, float forceSpeed, Vector3 hitPoint, float wallSlamMult = 1f)
         {
             if (Dead) return;
+            if (IsBoss) { TakeBossHit(damage, dir, forceSpeed, hitPoint); return; }
 
             // Kalkanlı sıfatı: 60 can rün kalkanı tüm hasarı emer (parry anında kırılır)
             if (WardHp > 0f)
@@ -979,6 +1013,7 @@ namespace Hexwrath.Enemies
             if (coreRenderer != null) coreRenderer.enabled = false;
             if (ModelRig != null && Def != null) ModelRig.PlayDeath(Def.deathAnim);
             if (HealthBar != null) HealthBar.SetVisible(false);
+            DestroyArmorVisuals();
             if (AI != null) AI.enabled = false;
             Sfx.PlayNamed("enemy_death_alt_" + (IsBoss ? 2 : UnityEngine.Random.Range(1, 3)), IsBoss ? 1f : 0.72f, IsBoss ? 0.7f : 1f);
             // H5: zemine kül lekesi (ash_stain_1..3)
@@ -1007,6 +1042,32 @@ namespace Hexwrath.Enemies
         public void HandlePartCollision(Rigidbody rb, Collision c)
         {
             if (Dead || SlamCooldown > 0f) return;
+            if (IsBoss)
+            {
+                // §18h-2: boss yalnız duvara hücumla çarparsa sersemler (1,9 sn); zırh hasarı ×1,5
+                if (AI == null || !AI.IsCharging) return;
+                var wsurf = c.collider.GetComponentInParent<ArenaSurface>();
+                if (wsurf == null || !wsurf.IsWallOrPillar) return;
+                float wImpact = c.relativeVelocity.magnitude;
+                if (wImpact < 5f) return;
+                float wStr = Mathf.Min(18f, wImpact) * SlamMassFactor;
+                SlamCooldown = 0.5f;
+                SlamDamageMult = 1f;
+                Vector3 wPoint = c.contactCount > 0 ? c.GetContact(0).point : rb.position;
+                LastSlamDamage = Mathf.Round(wStr * 3f);
+                SlamCount++;
+                if (Phase1Bootstrap.Instance != null) Phase1Bootstrap.Instance.OnWallSlam(this, LastSlamDamage, wPoint, wStr);
+                ExtendStun(1.9f);
+                float armorDmg = Mathf.Round(wStr * 2.5f) * 1.5f;
+                if (ArmorAlive > 0) DamageArmor(armorDmg);
+                else { Hp -= armorDmg; if (Hp <= 0f) { Hp = 0f; Die(Vector3.zero, 0f); } UpdateHealthBar(); }
+                Vector3 wdir = rb.linearVelocity.sqrMagnitude > 0.01f ? -rb.linearVelocity.normalized : Vector3.forward;
+                HitSparkFx.Spark(wPoint, wdir, Gold, true, false);
+                Sfx.PlayNamed("enemy_shield_break_1", 0.9f);
+                Phase1Bootstrap.Shake(0.5f);
+                if (AI != null) AI.OnBossWallCrash();
+                return;
+            }
             var surf = c.collider.GetComponentInParent<ArenaSurface>();
             if (surf == null || !surf.IsWallOrPillar) return;
             float impact = c.relativeVelocity.magnitude;
@@ -1030,6 +1091,213 @@ namespace Hexwrath.Enemies
                 Hp = 0f;
                 Die(Vector3.zero, 0f);
             }
+            UpdateHealthBar();
+        }
+
+        // §18 kıvılcım renkleri (HitFeedback.Gold / Ink ile aynı; UiTheme'e bağımlı olmasın)
+        static readonly Color Gold = new Color(1f, 0.851f, 0.490f, 1f);
+        static readonly Color Ink = new Color(0.941f, 0.914f, 0.867f, 1f);
+        // ── §18: boss kurulumu, zırh, zayıflık, öfke ────────────────────────────────
+        static Material bossArmorMat;
+        static Material BossArmorMat(Color armor)
+        {
+            if (bossArmorMat == null)
+            {
+                var sh = Shader.Find("Universal Render Pipeline/Lit");
+                if (sh == null) sh = Shader.Find("Standard");
+                bossArmorMat = new Material(sh);
+                bossArmorMat.name = "BossArmorMat";
+            }
+            if (bossArmorMat.HasProperty("_BaseColor")) bossArmorMat.SetColor("_BaseColor", armor.linear);
+            if (bossArmorMat.HasProperty("_Metallic")) bossArmorMat.SetFloat("_Metallic", 0.7f);
+            if (bossArmorMat.HasProperty("_Smoothness")) bossArmorMat.SetFloat("_Smoothness", 0.4f);
+            if (bossArmorMat.HasProperty("_EmissionColor")) { bossArmorMat.EnableKeyword("_EMISSION"); bossArmorMat.SetColor("_EmissionColor", armor * 0.12f); }
+            return bossArmorMat;
+        }
+        /// <summary>§18: boss yarat — tür tablosundan gövde + model + zırh parçaları.</summary>
+        public static EnemyRagdoll CreateBoss(GreyboxPalette palette, BossKind boss, Vector3 pos, float hp)
+        {
+            var def = EnemyKinds.KindForBoss(boss);
+            var er = CreateKind(palette, def.kind, pos);
+            er.PromoteBoss(boss, hp > 0f ? hp : def.hp);
+            er.DisplayName = def.nameTr;
+            er.KnockbackResist = Mathf.Min(er.KnockbackResist, 0.3f);
+            er.SlamMassFactor *= 0.8f;
+            er.BuildBossArmor();
+            return er;
+        }
+        /// <summary>§18a: bronz zırh küpleri (göğüs, miğfer, omuzlar; Kolos'ta dizler). Parçalar gövdeye göre konumlanır.</summary>
+        void BuildBossArmor()
+        {
+            ArmorParts.Clear();
+            if (!IsBoss || Def == null) return;
+            float[] hps = BossArmorTable.Hp(Boss);
+            string[] names = BossArmorTable.Names(Boss);
+            float[][] offs, sizes;
+            if (Boss == BossKind.Colossus)
+            {
+                offs = new[] { new[] { 0f, 0.12f, 0.06f }, new[] { 0f, 0.32f, 0f }, new[] { -0.17f, 0.20f, 0f }, new[] { 0.17f, 0.20f, 0f }, new[] { -0.075f, -0.30f, 0.01f }, new[] { 0.075f, -0.30f, 0.01f } };
+                sizes = new[] { new[] { 0.20f, 0.15f, 0.13f }, new[] { 0.13f, 0.11f, 0.13f }, new[] { 0.10f, 0.08f, 0.11f }, new[] { 0.10f, 0.08f, 0.11f }, new[] { 0.085f, 0.11f, 0.10f }, new[] { 0.085f, 0.11f, 0.10f } };
+            }
+            else
+            {
+                offs = new[] { new[] { 0f, 0.12f, 0.06f }, new[] { 0f, 0.32f, 0f }, new[] { -0.17f, 0.20f, 0f }, new[] { 0.17f, 0.20f, 0f } };
+                sizes = new[] { new[] { 0.20f, 0.15f, 0.13f }, new[] { 0.13f, 0.11f, 0.13f }, new[] { 0.10f, 0.08f, 0.11f }, new[] { 0.10f, 0.08f, 0.11f } };
+            }
+            var mat = BossArmorMat(Def.armor);
+            for (int i = 0; i < hps.Length; i++)
+            {
+                var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                go.name = "BossArmor_" + (i < names.Length ? names[i] : i.ToString());
+                var col = go.GetComponent<Collider>(); if (col != null) Destroy(col);
+                var mr = go.GetComponent<MeshRenderer>();
+                mr.sharedMaterial = mat;
+                mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+                var part = new BossArmorPart
+                {
+                    name = i < names.Length ? names[i] : ("Parça " + (i + 1)),
+                    hp = hps[i], max = hps[i], visual = go,
+                    offset = new Vector3(offs[i][0], offs[i][1], offs[i][2]),
+                    size = new Vector3(sizes[i][0], sizes[i][1], sizes[i][2]),
+                };
+                ArmorParts.Add(part);
+            }
+            UpdateArmorVisuals();
+        }
+        void UpdateArmorVisuals()
+        {
+            if (ArmorParts.Count == 0) return;
+            Transform torso = Torso != null ? Torso.transform : transform;
+            float h = Mathf.Max(0.4f, Def != null ? Def.height : 2f);
+            for (int i = 0; i < ArmorParts.Count; i++)
+            {
+                var part = ArmorParts[i];
+                if (part.broken || part.visual == null) continue;
+                part.worldPos = torso.position + torso.rotation * (part.offset * h);
+                part.worldRot = torso.rotation;
+                part.visual.transform.position = part.worldPos;
+                part.visual.transform.rotation = part.worldRot;
+                part.visual.transform.localScale = part.size * h;
+            }
+        }
+        void DestroyArmorVisuals()
+        {
+            for (int i = 0; i < ArmorParts.Count; i++)
+            {
+                var part = ArmorParts[i];
+                if (part.visual != null && !part.broken) Destroy(part.visual);
+                part.visual = null;
+            }
+        }
+        /// <summary>§18h-1: zırh hasarı sırayla parçalara işler (göğüs → miğfer → omuzlar → dizler); parça kırılınca fizikle düşer.</summary>
+        public void DamageArmor(float amount)
+        {
+            float left = amount;
+            for (int i = 0; i < ArmorParts.Count && left > 0f; i++)
+            {
+                var part = ArmorParts[i];
+                if (part.broken) continue;
+                float take = Mathf.Min(part.hp, left);
+                part.hp -= take; left -= take;
+                if (part.hp <= 0.001f) BreakArmorPart(part);
+            }
+            if (ArmorParts.Count > 0 && ArmorAlive == 0 && !furyOpened) OpenFury();
+        }
+        void BreakArmorPart(BossArmorPart part)
+        {
+            part.broken = true;
+            var go = part.visual;
+            if (go != null)
+            {
+                Vector3 pos = go.transform.position; Quaternion rot = go.transform.rotation; Vector3 sc = go.transform.localScale;
+                go.transform.SetParent(null, true);
+                go.transform.position = pos; go.transform.rotation = rot; go.transform.localScale = sc;
+                go.AddComponent<BoxCollider>();
+                var rb = go.AddComponent<Rigidbody>();
+                rb.mass = 3f;
+                Vector3 away = pos - TorsoPosition; away.y = 0f;
+                if (away.sqrMagnitude < 0.01f) away = Vector3.forward;
+                rb.linearVelocity = away.normalized * 4.5f + Vector3.up * 3.2f;
+                rb.angularVelocity = UnityEngine.Random.insideUnitSphere * 6f;
+                Destroy(go, 6f);
+                part.visual = null;
+            }
+            Sfx.PlayNamed("enemy_shield_break_1", 0.9f);
+            Vector3 outDir = part.worldPos - TorsoPosition;
+            HitSparkFx.Spark(part.worldPos, outDir.sqrMagnitude > 0.001f ? outDir.normalized : Vector3.up, Gold, true, false);
+            if (Phase1Bootstrap.Instance != null && Phase1Bootstrap.Instance.Palette != null)
+                SpellEffects.SpawnDebris(Phase1Bootstrap.Instance.Palette, part.worldPos, 6, 3.5f, 0.08f, 0.2f);
+        }
+        /// <summary>§18h-5: tüm zırh kırıldı → öfke (Enraged). 1,2 sn sersemleme, ekran sarsıntısı, duyuru.</summary>
+        void OpenFury()
+        {
+            furyOpened = true;
+            ExtendStun(1.2f);
+            Sfx.PlayNamed("elite_roar_1", 0.85f, 0.8f);
+            var boot = Phase1Bootstrap.Instance;
+            if (boot == null) return;
+            boot.Hud?.ShowBanner((string.IsNullOrEmpty(DisplayName) ? "MUHAFIZ" : DisplayName) + " ÖFKELENDİ!", 1.6f);
+            boot.DoShake(0.35f);
+            if (boot.Palette != null)
+            {
+                Vector3 tp = new Vector3(TorsoPosition.x, 0.1f, TorsoPosition.z);
+                RingVfx.Spawn(boot.Palette.FxGlow, tp, BossFx.BossHigh, 0.4f, 4.2f, 0.5f, Vector3.up, 0.2f);
+                FlashLightVfx.Spawn(TorsoPosition, BossFx.BossHigh, 14f, 9f, 0.3f);
+            }
+        }
+        /// <summary>§18h-3: zayıflık penceresi. Daha güçlü pencere kazanır; süre uzatılmaz.</summary>
+        public void SetWeakness(float seconds, float dmgMult, bool bypassArmor, float armorMult = 1f, float slow = 1f, bool frozen = false)
+        {
+            if (Dead) return;
+            if (WeakTimer > 0f && WeakMult >= dmgMult) return;
+            WeakTimer = seconds;
+            WeakMult = dmgMult;
+            WeakNoArmor = bypassArmor;
+            WeakArmorMult = armorMult;
+            WeakSlow = slow;
+            FrozenWeak = frozen;
+        }
+        /// <summary>§18h-1/2: boss hasarı — zırh canlıyken %75 zırh / %25 can; zayıflıkta çarpan + zırh yok sayılır; sersemleme yok.</summary>
+        void TakeBossHit(float damage, Vector3 dir, float forceSpeed, Vector3 hitPoint)
+        {
+            float mult = WeakTimer > 0f ? WeakMult : 1f;
+            float dmg = damage * ArmorDamageMult * mult;
+            LastHitDamage = dmg;
+            HitCount++;
+            if (WeakTimer > 0f && WeakNoArmor)
+            {
+                Hp -= dmg;
+            }
+            else if (ArmorAlive > 0)
+            {
+                float hpPart = dmg * 0.25f;
+                float armorPart = dmg * 0.75f * (HasMark(StatusMark.Acid) ? 1.25f : 1f) * (WeakTimer > 0f ? WeakArmorMult : 1f);
+                Hp -= hpPart;
+                DamageArmor(armorPart);
+            }
+            else Hp -= dmg;
+            if (Hp <= 0f)
+            {
+                Hp = 0f;
+                HitSparkFx.Spark(hitPoint, dir, Gold, true, true);
+                GameFeel.HitStop(0.04f);
+                Sfx.PlayNamed("essence_full_1", 0.5f);
+                Die(dir, forceSpeed);
+                return;
+            }
+            // Boss sersemlemez; yalnız hafif geri itilir (§18h-4 KnockbackResist ≤ 0,35)
+            ApplyKnockback(dir, Mathf.Min(forceSpeed * KnockbackResist, 4.5f), 0.5f, 0.5f);
+            bool heavy = dmg >= 20f || WeakTimer > 0f;
+            HitSparkFx.Spark(hitPoint, dir, heavy ? Gold : Ink, heavy, false);
+            TriggerFlash(0.08f);
+            if (AI != null) AI.NotifyBossHit();
+            UpdateHealthBar();
+        }
+        /// <summary>§18d Geri Sarma: canı verilen değere geri yükler (1..MaxHp).</summary>
+        public void RestoreHp(float hp)
+        {
+            if (Dead) return;
+            Hp = Mathf.Clamp(hp, 1f, MaxHp);
             UpdateHealthBar();
         }
 
@@ -1059,6 +1327,7 @@ namespace Hexwrath.Enemies
         {
             MaxHp = def.hp;
             Hp = MaxHp;
+            if (def.Has(KindFlags.Boss)) { IsBoss = true; Boss = def.boss; DisplayName = def.nameTr; }
             KnockbackResist = def.knockbackResist;
             ArmorDamageMult = def.armorDamageMult;
             float h = Mathf.Max(0.4f, def.height);

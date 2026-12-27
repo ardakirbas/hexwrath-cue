@@ -977,7 +977,13 @@ namespace Hexwrath.Tests
             foreach (var e in boot.Enemies) if (e != null && e.IsBoss) boss = e;
             Assert.IsNotNull(boss, "boss bulunamadı");
             boot.Rooms.AutoAdvance = true; // boss ölümü ödül kaidelerini yalnız otomatik akışta açar
-            boss.TakeHit(boss.Hp + 500f, Vector3.forward, 4f, boss.TorsoPosition, 1f);
+            // §18h-1: zırh canlıyken gelen hasarın %75'i zırha, %25'i cana gider
+            float hp0 = boss.Hp, armor0 = boss.ArmorHp;
+            boss.TakeHit(40f, Vector3.forward, 2f, boss.TorsoPosition, 1f);
+            Assert.AreEqual(hp0 - 10f, boss.Hp, 0.6f, "boss canına %25 yansır");
+            Assert.AreEqual(armor0 - 30f, boss.ArmorHp, 0.6f, "zırh %75 soğurur");
+            // Öldürücü darbe zırhı yok sayan ham hasarla verilir (zırh kırılana dek boss ölmez)
+            boss.ApplyRawDamage(boss.Hp + 500f);
             yield return new WaitForSecondsRealtime(1.6f);
             boot.Rooms.AutoAdvance = false;
             Assert.IsTrue(boot.Rooms.ChoiceOpen, "boss ödül kaideleri açılmalı");
