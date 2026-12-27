@@ -111,3 +111,13 @@ Risk: disk (5.4 GB boş) ve Android derleme süresi. 04:00 civarı bir ara APK d
 
 ### C) Yeni ses isteği (Syntax üretecek)
 - boss_ash_ring_1 (1,2 sn genişleyen kül halkası), boss_rewind_1 (ters rün / geri sarma), arbalest_aim_1 (1,1 sn nişan çizgisi gerilimi), crystal_chain_1 (Kırağı zinciri).
+
+## F. Dördüncü tur — Ordis ana fikirleri (23:31) — düşük iş, cila zamanı
+
+1. **Kat kartı.** Her kata girişte (veya o katın ilk odasında) ekranın üstünde 1,5 sn sönüp açılan tek satır: "KAT 2 · MAHZEN — pas ve kırmızı çatlak". Biyom adı + tek kelimelik his. Neden: her kat başka bir yer gibi başlar; Dead Cells dersi. İş: düşük (HUD metni + fade).
+2. **Boss levhası.** Boss odasına girince 1 sn altın çerçeveli isim + unvan: "KÜL MUHAFIZI — İlk Muhafız", can çubuğu soldan dolarken; müzik/ses `elite_roar_1` 0.7. Neden: boss'u bir karakter yapar. İş: düşük.
+3. **Oda temizlendi anı.** Son düşman ölünce 0,25 sn yavaşlama + kapıların açıldığı `door_open_1` (0.95) + açılan kapı ikonlarının altın nabız atması. Neden: oda bitti hissi ve nereye gideceğin anında belli. İş: düşük.
+4. **Düşman belirmesi.** Düşmanlar spawn'da 0,6 sn karanlıktan mor dumanla belirir (`hit_spark_sheet` satır 3). Neden: aniden bitmesin, sahneye girsin. İş: düşük.
+5. **3. vuruş ağır vuruş sayılsın.** Kör Pala'nın 3'lü serisinin son vuruşu her zaman ağır vuruş kuralıyla çalışsın (Mühür Taşıma, Öz Yükü +1, `weapon_hit_heavy_1`). Neden: kombo tamamlamayı ödüllendirir, mühür katmanına değer katar. İş: düşük.
+6. **Koşu özeti satırı.** Ölüm/zafer ekranında "Bu koşuda en çok hasarı: Ateş · Ağır Gülle (312)" — büyü başına hasar sayacı. Neden: oyuncu neyin işe yaradığını görür, "şu sefer şunla" der. İş: düşük-orta (hasar sayacı).
+7. **Kor Kırığı sayacı animasyonu.** Ölüm ekranında kırıklar 0'dan tek tek artar (tık sesi `kor_ember_pickup_1` 1.1 pitch) ve ÇEMBER butonu altın nabız atar. Neden: kazanma hissi ekranda görülür. İş: düşük (Kor Kırığı sistemi gelince).
