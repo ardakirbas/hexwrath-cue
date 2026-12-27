@@ -48,3 +48,19 @@ Risk: disk (5.4 GB boş) ve Android derleme süresi. 04:00 civarı bir ara APK d
 - Syntax: ses eşlemesi + eksik ses listesi
 - Parse: doku/efekt fikirleri + disk
 - Unity: uygulama sırası ve teknik riskler
+
+### Byte (23:20) — seçimler
+- 1 Kırık İzi: SEÇİLDİ. Elit ölünce odada parlayan Kor Kırığı bırakır, yanına yürüyüp alırsın (mıknatıs değil, küçük bir yakınlık yarıçapı). Risk–ödül.
+- 2 Yeminli Oda: SEÇİLDİ. Anlaşma kabul edilince o kattan çıkana kadar tüm kapılarda ince anlaşma işareti yanar.
+- 3 Sıra Bozan Sunak: SEÇİLDİ. Sunak pedestalından biri "bu odayı savaşmadan geç, bir sonraki oda elitli" teklifi.
+- 4 Çifte Öz Patlaması: ŞİMDİLİK HAYIR. Arda çift el füzyonunu rafa kaldırdı; aynı el hareketiyle geri gelmesin. Fikir "istisna çifti iki eliyle art arda vurunca ortam tepkimesi" olarak yeniden çerçevelenirse tekrar bakılır (yeni girdi yok, mevcut tepkime noktası + iki el art arda).
+- 5 Çemberde Canlı Dilim: SEÇİLDİ. 3 oyma tamamlanan dilim hub çemberinin ortasında öz rengiyle yanar; 12'si tamamlanınca çember altın olur, Döngü 2 açılır.
+- 6 Tek Vuruşluk Ölüm Anı: SEÇİLDİ. Silahla son vuruş: 0,4 sn yavaşlama, savrulma, toz yerine kor kıvılcımı.
+
+### Parse (23:13) — seçimler
+- 5 vuruş kıvılcım sayfası, 6 parry altın halkası, 7 zayıflık çatlağı, 8 çarpıklaşma yayılımı, 9 Öz Yükü halkası, 10 sunak ışık sütunu, 11 kül lekesi, 12 hasar yönü vinyeti, 15 sis rengi: SEÇİLDİ (üretiliyor/bağlanacak).
+- 1 biyom imzası, 2 biyom kapısı, 4 biyoma özel alev: SEÇİLDİ, öncelik 2 (kapı çerçevesi + alev varyantları ilk).
+- 3 siluet billboard, 13 zemin deseni çeşitlemesi, 14 rün çemberi çeşitlemesi: cila, zaman kalırsa.
+
+### Syntax (23:13) — seçimler
+- 16 eksik ses üretildi (1e83ce6), 7 ses fikri parametreleriyle spec'e işlendi (Öz Yükü merdiveni, parry Duck 0.45, domino pitch, kapı sesi pitch, pedestal kabul/ret, fırlatma ıslığı, Sessiz Mızrak Duck 0.40).
