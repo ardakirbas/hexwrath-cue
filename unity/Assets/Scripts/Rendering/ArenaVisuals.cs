@@ -163,13 +163,14 @@ namespace Hexwrath.Rendering
                 if (r == null) continue;
                 string n = r.gameObject.name;
                 // Sunak ve portal kendi materyallerini korur
-                if (n.StartsWith("Altar") || n.StartsWith("PortalGlow") || n.StartsWith("RitualRing")) continue;
+                if (n.StartsWith("Altar") || n.StartsWith("PortalGlow")) continue;
 
                 Kind kind;
                 Material baseMat;
                 Vector3 sc = r.transform.lossyScale;
                 Vector2 tiling;
                 if (n == "Floor") { kind = Kind.Floor; baseMat = palette.floor; tiling = new Vector2(sc.x / 5f, sc.z / 5f); }
+                else if (n.StartsWith("RitualRing")) { kind = Kind.Floor; baseMat = palette.floor; tiling = new Vector2(2.4f, 2.4f); }
                 else if (n == "Ceiling") { kind = Kind.Ceiling; baseMat = palette.ceiling; tiling = new Vector2(sc.x / 6f, sc.z / 6f); }
                 else if (n.StartsWith("WallBand")) { kind = Kind.Trim; baseMat = palette.trim; tiling = new Vector2(Mathf.Max(sc.x, sc.z) / 2.4f, 0.6f); }
                 else if (n.StartsWith("Wall_")) { kind = Kind.Wall; baseMat = palette.wall; tiling = new Vector2(Mathf.Max(sc.x, sc.z) / 4.6f, sc.y / 4.6f); }
@@ -493,16 +494,20 @@ namespace Hexwrath.Rendering
                     }
                     case Kind.Floor:
                     {
+                        // Zemin loş tutulur (GDD: "loş, sisli, güçlü siluet"): kaide zeminden bir tık daha koyu.
+                        bool isDais = s.r != null && s.r.gameObject.name.StartsWith("RitualRing");
+                        float bright = isDais ? 0.40f : 0.58f;
+                        float smooth = isDais ? 0.14f : 0.2f;
                         Texture2D themed = GameArt.ThemeFloor(themeIndex);
                         if (themed != null)
                         {
                             SetTex(s.m, themed, s.tiling);
-                            SetTint(s.m, Tinted(Color.white, 0.74f), 0f, 0.3f);
+                            SetTint(s.m, Tinted(Color.white, bright), 0f, smooth);
                         }
                         else
                         {
                             SetTex(s.m, GameArt.Floor ?? ProceduralTextures.StoneFloor(themeIndex, theme.stone * 0.92f, theme.mortar), s.tiling);
-                            SetTint(s.m, Tinted(theme.stone, 2.0f), 0f, 0.26f);
+                            SetTint(s.m, Tinted(theme.stone, 2.0f * (bright / 0.74f)), 0f, smooth);
                         }
                         break;
                     }
@@ -550,7 +555,7 @@ namespace Hexwrath.Rendering
                             SetTex(s.m, GameArt.RuneH, Vector2.one);
                             SetEmissionMap(s.m, GameArt.RuneH);
                             SetTint(s.m, new Color(0.16f, 0.14f, 0.16f, 1f), 0f, 0.3f);
-                            SetEmission(s.m, theme.rune * 1.9f);
+                            SetEmission(s.m, theme.rune * 2.4f);
                         }
                         else
                         {
@@ -709,13 +714,13 @@ namespace Hexwrath.Rendering
             }
             if (runeCircleMat != null)
             {
-                float pulse = 0.66f + 0.2f * Mathf.Sin(t * 1.3f + 1.2f) + 0.05f * Mathf.Sin(t * 5.1f);
+                float pulse = 0.95f + 0.24f * Mathf.Sin(t * 1.3f + 1.2f) + 0.06f * Mathf.Sin(t * 5.1f);
                 runeCircleMat.SetColor("_BaseColor", new Color(theme.rune.r, theme.rune.g, theme.rune.b, 1f) * pulse);
             }
             for (int i = 0; i < runeBands.Count; i++)
             {
                 if (runeBands[i] == null) continue;
-                float pulse = 2.8f + 0.9f * Mathf.Sin(t * 2.0f + i * 0.7f);
+                float pulse = 3.4f + 1.0f * Mathf.Sin(t * 2.0f + i * 0.7f);
                 runeBandMaterials[i].SetColor("_EmissionColor", theme.rune * pulse);
             }
             for (int i = 0; i < brazierLights.Count; i++)

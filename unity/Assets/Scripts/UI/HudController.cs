@@ -47,6 +47,8 @@ namespace Hexwrath.UI
         Image hitmarker;
         Image hpFill;
         RectTransform hpFillRect;
+        Image hpShine;
+        Image hpEdge;
         float bannerTimer;
         float bannerDuration;
         float hitmarkerPulse;
@@ -106,13 +108,24 @@ namespace Hexwrath.UI
             var hpPanel = UiTheme.Frame(root, "HpPanel", 28f, 62f, 440f, 92f);
             UiTheme.TLT(hpPanel, "CanLabel", 20f, 10f, 160f, 24f, UiTheme.SpacedWide("CAN"), 15, UiTheme.BronzeLight, true, TextAnchor.UpperLeft);
             HpText = UiTheme.TLT(hpPanel, "HpText", 216f, 8f, 204f, 28f, "100 / 100", 21, UiTheme.Ink, true, TextAnchor.UpperRight);
-            var hpBg = UiTheme.TL(hpPanel, "HpBarBg", 20f, 50f, 400f, 22f, UiTheme.A(UiTheme.Bronze, 0.3f), UiTheme.Round(11));
-            hpFill = UiTheme.TL(hpBg.transform, "HpFill", 2f, 2f, 396f, 18f, UiTheme.Red, UiTheme.Round(9));
+            // CAN barı: bronz çerçeveli taş oluk + koyu iç yuva + kor kırmızısı dolgu, üstünde ince parlama,
+            // %25'lik rün çentikleri ve dolgunun ucunda altın kıvılcım.
+            var hpBg = UiTheme.TL(hpPanel, "HpBarBg", 20f, 50f, 400f, 24f, UiTheme.A(UiTheme.Bronze, 0.9f), UiTheme.Round(5));
+            var hpInset = UiTheme.TL(hpBg.transform, "HpInset", 2f, 2f, 396f, 20f, UiTheme.A(UiTheme.BgDeep, 0.94f), UiTheme.Round(4));
+            hpFill = UiTheme.TL(hpInset.transform, "HpFill", 0f, 0f, 396f, 20f, new Color(0.78f, 0.17f, 0.18f), UiTheme.Round(3));
             hpFill.type = Image.Type.Filled;
             hpFill.fillMethod = Image.FillMethod.Horizontal;
             hpFill.fillOrigin = (int)Image.OriginHorizontal.Left;
             hpFill.fillAmount = 1f;
             hpFillRect = hpFill.rectTransform;
+            hpShine = UiTheme.TL(hpInset.transform, "HpShine", 0f, 0f, 396f, 7f, new Color(1f, 0.78f, 0.66f, 0.26f), UiTheme.Round(3));
+            hpShine.type = Image.Type.Filled;
+            hpShine.fillMethod = Image.FillMethod.Horizontal;
+            hpShine.fillOrigin = (int)Image.OriginHorizontal.Left;
+            hpShine.fillAmount = 1f;
+            for (int i = 1; i <= 3; i++)
+                UiTheme.TL(hpInset.transform, "HpTick" + i, 396f * i / 4f - 1f, 0f, 2f, 20f, UiTheme.A(UiTheme.BgDeep, 0.7f));
+            hpEdge = UiTheme.TL(hpInset.transform, "HpEdge", 0f, 0f, 3f, 20f, UiTheme.A(UiTheme.Gold, 0.9f));
 
             var korPill = UiTheme.Frame(root, "KorPill", 28f, 160f, 360f, 42f, false, UiTheme.Panel, UiTheme.A(UiTheme.Bronze, 0.7f));
             EmberText = UiTheme.CT(korPill, "EmberText", 180f, 21f, 344f, 36f, "◆ KOR 0 · ESER 0", 20, UiTheme.Gold, true);
@@ -127,11 +140,11 @@ namespace Hexwrath.UI
             hitmarker = UiFactory.MakeImage("Hitmarker", root, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(34f, 34f),
                 new Color(1f, 0.95f, 0.6f, 0f), UiFactory.Circle, false);
 
-            // El büyüsü etiketleri (düğmelerin hemen altında)
-            LeftHandLabel = UiFactory.MakeText("LeftHandLabel", root, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0.5f), new Vector2(-455f, 96f), new Vector2(300f, 40f),
-                "", 20, new Color(0.92f, 0.9f, 1f, 0.92f), TextAnchor.MiddleCenter, true);
-            RightHandLabel = UiFactory.MakeText("RightHandLabel", root, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0.5f), new Vector2(-215f, 96f), new Vector2(300f, 40f),
-                "", 20, new Color(0.92f, 0.9f, 1f, 0.92f), TextAnchor.MiddleCenter, true);
+            // El büyüsü etiketleri: her biri kendi mühür taşının (228 px) altına sığar; iki etiket çakışmaz.
+            LeftHandLabel = UiFactory.MakeText("LeftHandLabel", root, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0.5f), new Vector2(-455f, 86f), new Vector2(226f, 36f),
+                "", 16, new Color(0.95f, 0.92f, 0.86f, 0.95f), TextAnchor.MiddleCenter, true);
+            RightHandLabel = UiFactory.MakeText("RightHandLabel", root, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0.5f), new Vector2(-215f, 86f), new Vector2(226f, 36f),
+                "", 16, new Color(0.95f, 0.92f, 0.86f, 0.95f), TextAnchor.MiddleCenter, true);
 
             // Bağlamsal ipucu: taş + bronz çerçeveli ince pil (yazı boşken gizlenir)
             var promptPill = UiTheme.BottomCenterFrame(root, "PromptPill", 46f, 700f, 46f, UiTheme.Panel, UiTheme.A(UiTheme.Bronze, 0.8f));
@@ -433,7 +446,15 @@ namespace Hexwrath.UI
             if (hpFill != null)
             {
                 hpFill.fillAmount = shownHpRatio;
-                hpFill.color = Color.Lerp(new Color(0.9f, 0.22f, 0.24f), new Color(0.95f, 0.62f, 0.2f), Mathf.Clamp01(1f - ratio * 1.6f));
+                hpFill.color = Color.Lerp(new Color(0.78f, 0.17f, 0.18f), new Color(0.95f, 0.6f, 0.2f), Mathf.Clamp01(1f - ratio * 1.6f));
+            }
+            if (hpShine != null) hpShine.fillAmount = shownHpRatio;
+            if (hpEdge != null)
+            {
+                hpEdge.rectTransform.anchoredPosition = new Vector2(Mathf.Clamp(396f * shownHpRatio - 1.5f, 0f, 393f), 0f);
+                var ec = hpEdge.color;
+                ec.a = shownHpRatio > 0.02f ? 0.9f : 0f;
+                hpEdge.color = ec;
             }
             if (HpText != null) HpText.text = Mathf.CeilToInt(Mathf.Max(0f, combat.Hp)) + " / " + Mathf.RoundToInt(combat.MaxHp);
 
@@ -466,14 +487,26 @@ namespace Hexwrath.UI
             if (controls.LeftHandImage != null)
             {
                 var c = controls.LeftHandImage.color;
-                c.a = Mathf.Lerp(0.82f, 0.3f, lcd);
+                c.a = Mathf.Lerp(TouchControls.HandGlowAlpha, 0.12f, lcd);
                 controls.LeftHandImage.color = c;
             }
             if (controls.RightHandImage != null)
             {
                 var c = controls.RightHandImage.color;
-                c.a = Mathf.Lerp(0.82f, 0.3f, rcd);
+                c.a = Mathf.Lerp(TouchControls.HandGlowAlpha, 0.12f, rcd);
                 controls.RightHandImage.color = c;
+            }
+            if (controls.LeftAura != null)
+            {
+                var c = controls.LeftAura.color;
+                c.a = Mathf.Lerp(TouchControls.HandAuraAlpha, 0.08f, lcd);
+                controls.LeftAura.color = c;
+            }
+            if (controls.RightAura != null)
+            {
+                var c = controls.RightAura.color;
+                c.a = Mathf.Lerp(TouchControls.HandAuraAlpha, 0.08f, rcd);
+                controls.RightAura.color = c;
             }
 
             // El etiketleri: [ÖZ] · [FORM] · [MÜHÜR]

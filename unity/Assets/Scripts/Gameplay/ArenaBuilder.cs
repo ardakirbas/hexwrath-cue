@@ -182,16 +182,22 @@ namespace Hexwrath.Gameplay
                 MakeBox("PillarCap_" + i, new Vector3(pp.x, WallHeight - 0.35f, pp.y), new Vector3(2.05f, 0.45f, 2.05f), p.trim, ArenaSurfaceKind.Pillar, 1.25f, false);
             }
 
-            // Merkez ritüel halkası (çarpışmasız dekor)
+            // Merkez ritüel kaidesi: koyu taş disk (çarpışmasız dekor). Eskiden bronzdan yapılmıştı ve
+            // mangal ışığında kocaman parlak turuncu bir leke gibi görünüyordu; artık zemin dokusunu
+            // daha koyu tonla alan bir kaide, parlaklık üzerindeki rün çemberinden gelir (ArenaVisuals).
             var ring = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             ring.name = "RitualRing";
             ring.transform.SetParent(Root, false);
             ring.transform.position = new Vector3(0f, 0.012f, 0f);
-            ring.transform.localScale = new Vector3(11f, 0.01f, 11f);
+            ring.transform.localScale = new Vector3(10.6f, 0.012f, 10.6f);
             var rc = ring.GetComponent<Collider>();
             if (rc != null) Destroy(rc);
             var rmr = ring.GetComponent<MeshRenderer>();
-            if (rmr != null && p.trim != null) rmr.sharedMaterial = p.trim;
+            if (rmr != null)
+            {
+                rmr.sharedMaterial = p.floor;
+                rmr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
 
             // Duvarlarda yatay trim kuşak (derinlik hissi)
             MakeBox("WallBand_North", new Vector3(0f, 4.2f, hs - 0.03f), new Vector3(hs * 2f, 0.22f, 0.08f), p.trim, ArenaSurfaceKind.Wall, 1f, false);
@@ -199,8 +205,9 @@ namespace Hexwrath.Gameplay
             MakeBox("WallBand_East", new Vector3(hs - 0.03f, 4.2f, 0f), new Vector3(0.08f, 0.22f, hs * 2f), p.trim, ArenaSurfaceKind.Wall, 1f, false);
             MakeBox("WallBand_West", new Vector3(-hs + 0.03f, 4.2f, 0f), new Vector3(0.08f, 0.22f, hs * 2f), p.trim, ArenaSurfaceKind.Wall, 1f, false);
 
-            // Sütun dibi ocakları: kor ışığı (gölgesiz point light — mobil için ucuz)
-            Color brazierColor = new Color(1f, 0.58f, 0.22f);
+            // Sütun dibi ocakları: kor ışığı (gölgesiz point light — mobil için ucuz).
+            // Işık havuzları küçük tutulur: zemin loş kalır, rünler ve düşman siperleri öne çıkar.
+            Color brazierColor = new Color(1f, 0.56f, 0.24f);
             for (int i = 0; i < PillarPositions.Length; i++)
             {
                 Vector2 pp = PillarPositions[i];
@@ -213,8 +220,8 @@ namespace Hexwrath.Gameplay
                 var l = lgo.AddComponent<Light>();
                 l.type = LightType.Point;
                 l.color = brazierColor;
-                l.intensity = 22f;
-                l.range = 13f;
+                l.intensity = 10f;
+                l.range = 8.5f;
                 l.shadows = LightShadows.None;
             }
 
@@ -273,8 +280,8 @@ namespace Hexwrath.Gameplay
             var l = lgo.AddComponent<Light>();
             l.type = LightType.Point;
             l.color = new Color(1f, 0.86f, 0.5f);
-            l.intensity = 16f;
-            l.range = 10f;
+            l.intensity = 9f;
+            l.range = 7f;
             l.shadows = LightShadows.None;
 
             rootGo.SetActive(false);

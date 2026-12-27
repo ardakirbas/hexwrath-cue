@@ -293,6 +293,33 @@ namespace Hexwrath.Enemies
         float HeightKp = 12f;
         float MoveAccel = 10f;
 
+        // Yüz siperi materyali: çekirdek materyalinin daha parlak bir kopyası (çekirdek başına bir kez üretilir).
+        // Karanlık arenada düşmanın yönü uzaktan okunsun diye emisyon ~1.9 katına çıkarılır.
+        static readonly System.Collections.Generic.Dictionary<Material, Material> visorMats = new System.Collections.Generic.Dictionary<Material, Material>();
+        static Material VisorMaterial(Material coreMat)
+        {
+            if (coreMat == null) return null;
+            if (visorMats.TryGetValue(coreMat, out var m) && m != null) return m;
+            m = new Material(coreMat);
+            m.name = coreMat.name + "_Visor";
+            // Çekirdek emisyonu zaten doygun (ör. 2.6); onu katlamak yerine tonu koruyup parlaklığı sabitleriz:
+            // böylece siper beyaza patlamaz, koşucu camgöbeği / dev turuncu olarak okunur.
+            Color e = m.HasProperty("_EmissionColor") ? m.GetColor("_EmissionColor") : Color.white;
+            float mx = Mathf.Max(e.r, Mathf.Max(e.g, e.b));
+            if (mx > 0.001f)
+            {
+                var hue = new Color(e.r / mx, e.g / mx, e.b / mx, 1f);
+                if (m.HasProperty("_EmissionColor"))
+                {
+                    m.EnableKeyword("_EMISSION");
+                    m.SetColor("_EmissionColor", hue * 1.45f);
+                }
+                if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", hue * 0.3f);
+            }
+            visorMats[coreMat] = m;
+            return m;
+        }
+
         void BuildBody(GreyboxPalette p, Vector3 origin)
         {
             float s = Scale;
@@ -404,7 +431,7 @@ namespace Hexwrath.Enemies
             var visorRenderer = visor.GetComponent<MeshRenderer>();
             if (visorRenderer != null)
             {
-                visorRenderer.sharedMaterial = coreMat;
+                visorRenderer.sharedMaterial = VisorMaterial(coreMat);
                 visorRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             }
             // Kaş zırhı: siperin üstünde bronz bant (ağırlarda daha kalın).
