@@ -116,6 +116,15 @@ namespace Hexwrath.Audio
             var s = Ensure();
             s.PlayClip(clip, volume, pitch);
         }
+        /// <summary>Duck'tan etkilenmeyen ses (ör. mükemmel parry çınlaması: tüm sesler boğulurken o öne çıkar).</summary>
+        public static void PlayNamedUnducked(string name, float volume = 1f, float pitch = 1f)
+        {
+            if (Muted) return;
+            var clip = Named(name);
+            if (clip == null) return;
+            var s = Ensure();
+            s.PlayClip(clip, volume, pitch, true);
+        }
         /// <summary>Rastgele varyant: name_1..name_count arasından rastgele (ör. enemy_death_alt_1/2).</summary>
         public static void PlayNamedVariant(string baseName, int count, float volume = 1f, float pitch = 1f)
         {
@@ -215,7 +224,7 @@ namespace Hexwrath.Audio
             for (int i = 0; i < voices.Length; i++)
             {
                 if (voices[i] != null && voices[i].isPlaying)
-                    voices[i].volume = Mathf.Clamp01(baseVolume[i] * MasterVolume * FxVolume * level);
+                    voices[i].volume = Mathf.Clamp01(baseVolume[i] * MasterVolume * FxVolume * (i == unduckedVoice ? 1f : level));
             }
             float mute = Muted ? 0f : 1f;
             if (musicA != null) musicA.volume = Mathf.Clamp01(musicVolA * MasterVolume * mute);
@@ -223,18 +232,28 @@ namespace Hexwrath.Audio
         }
 
         float duckLevel;
+        int unduckedVoice = -1;
 
-        void PlayClip(AudioClip clip, float volume, float pitch)
+        void PlayClip(AudioClip clip, float volume, float pitch, bool unducked = false)
         {
             if (voices == null || voices.Length == 0) return;
             int idx = next;
             next = (next + 1) % voices.Length;
+            if (unduckedVoice == idx) unduckedVoice = -1;
             var src = voices[idx];
             src.Stop();
             src.clip = clip;
-            src.pitch = Mathf.Clamp(pitch, 0.5f, 2f);
+            // §6c: yavaş çekimde ses tonu hafif düşer (pitch ×0,9); duck'sız özel sesler ham perdeyle çalar
+            float slowPitch = unducked ? 1f : Hexwrath.Gameplay.GameFeel.SlowPitch;
+            src.pitch = Mathf.Clamp(pitch * slowPitch, 0.5f, 2f);
             baseVolume[idx] = Mathf.Clamp01(volume);
-            float level = duckTimer > 0f ? Mathf.Lerp(1f, duckLevel > 0f ? duckLevel : duckFactor, 0.5f) : 1f;
+            float level = 1f;
+            if (!unducked)
+            {
+                level = duckTimer > 0f ? Mathf.Lerp(1f, duckLevel > 0f ? duckLevel : duckFactor, 0.5f) : 1f;
+                unduckedVoice = -1;
+            }
+            else unduckedVoice = idx;
             src.volume = Mathf.Clamp01(volume * MasterVolume * FxVolume * level);
             src.Play();
         }

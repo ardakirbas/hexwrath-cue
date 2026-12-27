@@ -107,6 +107,9 @@ namespace Hexwrath.Gameplay
                 case "tut":
                     yield return TutShots();
                     break;
+                case "parry":
+                    yield return ParryShots();
+                    break;
                 default:
                     yield return BasicShots();
                     break;
@@ -656,6 +659,29 @@ namespace Hexwrath.Gameplay
             Shot("tut_5_cleared.png");
             Debug.Log("[Hexwrath] TUT cleared=" + boot.Rooms.RoomCleared + " embersGain=" + (boot.Rooms.Embers - embersBefore) + " active=" + boot.Rooms.TutorialRoomActive + " suppress=" + boot.Combat.EssenceChargeSuppressed);
             Debug.Log("[Hexwrath] AutoShot tut done.");
+        }
+
+        IEnumerator ParryShots()
+        {
+            // §6c / B2: parry yavaş çekimi — YANKI!, altın halka, mükemmel parry çınlaması
+            PrepareShowcase();
+            if (boot.Arena != null) boot.Arena.ApplyTheme(1);
+            yield return new WaitForSecondsRealtime(0.4f);
+            var e = boot.SpawnEnemy(EnemyArchetype.Runner, new Vector3(0f, 0.05f, 5.4f));
+            yield return new WaitForSecondsRealtime(0.35f);
+            boot.Combat.TriggerDefenseDown();
+            boot.Combat.ReceiveEnemyAttack(18f, e != null ? e.TorsoPosition : new Vector3(0f, 1f, 5.4f), e, 4f);
+            yield return new WaitForSecondsRealtime(0.11f);
+            Shot("parry_1_perfect.png");
+            Debug.Log("[Hexwrath] PARRY perfect=" + boot.Combat.LastParryPerfect + " perfectCount=" + boot.Combat.PerfectParryCount + " slow=" + GameFeel.InSlowMo + " ts=" + Time.timeScale.ToString("0.00"));
+            yield return new WaitForSecondsRealtime(0.16f);
+            Shot("parry_2_slow.png");
+            Debug.Log("[Hexwrath] PARRY slow ts=" + Time.timeScale.ToString("0.00") + " inSlow=" + GameFeel.InSlowMo);
+            yield return new WaitForSecondsRealtime(0.42f);
+            Shot("parry_3_after.png");
+            Debug.Log("[Hexwrath] PARRY after ts=" + Time.timeScale.ToString("0.00") + " inSlow=" + GameFeel.InSlowMo + " weak=" + (e != null ? e.WeakTimer.ToString("0.00") : "-"));
+            boot.Combat.TriggerDefenseUp();
+            Debug.Log("[Hexwrath] AutoShot parry done.");
         }
 
         IEnumerator EndShots()

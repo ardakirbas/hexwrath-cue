@@ -73,6 +73,9 @@ namespace Hexwrath.Gameplay
         public int CastCount { get; private set; }
         public int HitCounter { get; internal set; }
         public int ParryCount { get; private set; }
+        /// <summary>§6c / B2: parry penceresinin ilk yarısında yakalanan "mükemmel parry" sayısı.</summary>
+        public int PerfectParryCount { get; private set; }
+        public bool LastParryPerfect { get; private set; }
         public int BashCount { get; private set; }
         public float BashCooldown01 => Mathf.Clamp01(bashCd / BashCooldown);
 
@@ -489,9 +492,13 @@ namespace Hexwrath.Gameplay
             // §18h-3: bosslarda Hücum ve Emme parry edilmez (parryable=false); Slam / Kül Halkası / mermiler edilir
             if (parryable && blocking && parryWindow > 0f)
             {
+                // §6c / B2: pencerenin ilk yarısında yakalanan parry "mükemmel" sayılır
+                bool perfect = parryWindow > ParryWindow * 0.5f;
+                LastParryPerfect = perfect;
                 // PARRY: hasar yok, saldırgan 2.4 sn ragdoll + 24 hasar + geri savrulur
                 parryWindow = 0f;
                 ParryCount++;
+                if (perfect) PerfectParryCount++;
                 OnWeaponParry();
                 if (attacker != null && !attacker.Dead)
                 {
@@ -502,6 +509,11 @@ namespace Hexwrath.Gameplay
                     {
                         attacker.SetWeakness(2.5f, 1.4f, true, 1f, 0.7f);
                         if (attacker.Boss == BossKind.Sovereign) attacker.AI?.LockRewind(1f);
+                    }
+                    else
+                    {
+                        // §6c: parry edilen düşmanda zayıflık penceresi — normal 2,5 sn, elit 1,5 sn
+                        attacker.SetWeakness(attacker.IsElite ? 1.5f : 2.5f, 1.4f, true, 1f, 0.7f);
                     }
                     attacker.ExtendStun(attacker.IsBoss && attacker.AI != null && attacker.AI.CurrentAttack == 4 ? 1.5f : 2.4f);
                     // Duran Kum Saati eseri: parry düşmanı 1.8 sn boyunca %60 yavaşlatır
@@ -522,8 +534,15 @@ namespace Hexwrath.Gameplay
                 GameFeel.HitStop(0.085f);
                 Bootstrap?.DoShake(0.36f);
                 Bootstrap?.Hud?.ShowBanner("YANKI!", 0.9f);
-                Bootstrap?.DoFloatText(parryPos + Vector3.up * 0.4f, "PARRY", new Color(1f, 0.85f, 0.49f));
                 Sfx.Play(SfxId.Parry, 0.9f);
+                // §6c: başarılı parry → 0,45 sn gerçek zamanlı yavaş çekim (1 → 0,35 → 1)
+                GameFeel.ParrySlow();
+                // B2 mükemmel parry: tüm sesler boğulur, yalnız altın çınlama öne çıkar
+                if (perfect)
+                {
+                    Sfx.Duck(0.25f, 0.45f);
+                    Sfx.PlayNamedUnducked("parry_perfect_1", 0.9f, 1.0f);
+                }
                 return;
             }
 
@@ -558,8 +577,11 @@ namespace Hexwrath.Gameplay
         public bool TryParryProjectile(Vector3 at)
         {
             if (Hp <= 0f || !blocking || parryWindow <= 0f) return false;
+            bool perfect = parryWindow > ParryWindow * 0.5f;
+            LastParryPerfect = perfect;
             parryWindow = 0f;
             ParryCount++;
+            if (perfect) PerfectParryCount++;
             OnWeaponParry();
             Vector3 parryPos = Player.EyePosition + Player.Forward * 1.2f;
             if (Palette != null)
@@ -571,6 +593,12 @@ namespace Hexwrath.Gameplay
             Bootstrap?.DoShake(0.32f);
             Bootstrap?.Hud?.ShowBanner("YANSITMA!", 0.8f);
             Sfx.Play(SfxId.Parry, 0.9f);
+            GameFeel.ParrySlow();
+            if (perfect)
+            {
+                Sfx.Duck(0.25f, 0.45f);
+                Sfx.PlayNamedUnducked("parry_perfect_1", 0.9f, 1.0f);
+            }
             if (RunMods.HasRelic("echoBell")) ResetCooldowns();
             return true;
         }

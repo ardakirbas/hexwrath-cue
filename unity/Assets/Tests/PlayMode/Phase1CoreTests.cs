@@ -44,6 +44,7 @@ namespace Hexwrath.Tests
         {
             Time.timeScale = 1f;
             GameFeel.Paused = false;
+            GameFeel.ResetTempo();
             RunSaveSystem.Clear();
             MetaProgress.ResetAll(false);   // Kalıcı Çember ilerlemesi (ocak katmanları, silahlar) testlere sızmasın
             SceneManager.LoadScene("Phase1Arena", LoadSceneMode.Single);
@@ -73,6 +74,7 @@ namespace Hexwrath.Tests
         public IEnumerator TearDown()
         {
             Time.timeScale = 1f;
+            GameFeel.ResetTempo();
             if (boot != null)
             {
                 boot.SetAutoWaves(false);
@@ -431,6 +433,47 @@ namespace Hexwrath.Tests
             Assert.AreEqual(ehp - PlayerCombat.ParryDamage, e.Hp, 0.01f, "parry yansıtma hasarı");
             Assert.Greater(e.StunTimer, 2f, "parry düşmanı uzun sersemletmeli");
             combat.TriggerDefenseUp();
+        }
+
+        // §6c / B2: başarılı parry → 0,45 sn gerçek zamanlı yavaş çekim; pencerenin ilk yarısı "mükemmel parry"
+        [UnityTest]
+        public IEnumerator Parry_TriggersSlowMo_AndPerfectFlag()
+        {
+            var e = SpawnDummy(EnemyArchetype.Runner, new Vector3(0f, 0.05f, 7.5f));
+            yield return new WaitForSecondsRealtime(0.4f);
+
+            // 1) Geç parry (pencere ~0,13 sn kaldı) → yavaş çekim var, mükemmel değil
+            combat.TriggerDefenseDown();
+            yield return new WaitForSecondsRealtime(0.19f);
+            Assert.IsTrue(combat.IsParryWindow, "pencere hâlâ açık olmalı");
+            combat.ReceiveEnemyAttack(20f, e.TorsoPosition, e, 4f);
+            Assert.AreEqual(1, combat.ParryCount);
+            Assert.IsFalse(combat.LastParryPerfect, "geç parry mükemmel sayılmamalı");
+            Assert.AreEqual(0, combat.PerfectParryCount);
+            Assert.IsTrue(GameFeel.InSlowMo, "parry yavaş çekimi başlamalı");
+            Assert.AreEqual(2.5f, e.WeakTimer, 0.6f, "parry edilen düşmanda 2,5 sn zayıflık penceresi");
+            combat.TriggerDefenseUp();
+
+            // Hitstop (0,085 sn) bittikten sonra dünya 0,35 hızda
+            yield return new WaitForSecondsRealtime(0.14f);
+            Assert.AreEqual(GameFeel.SlowScale, Time.timeScale, 0.03f, "yavaş çekim 0,35 hızda olmalı");
+
+            // 0,45 sn gerçek zaman sonunda normale döner
+            yield return new WaitForSecondsRealtime(0.42f);
+            Assert.IsFalse(GameFeel.InSlowMo, "yavaş çekim 0,45 sn'de bitmeli");
+            Assert.AreEqual(1f, Time.timeScale, 0.01f, "zaman ölçeği 1'e dönmeli");
+
+            // 2) Anında parry (pencere dolu) → mükemmel parry
+            combat.TriggerDefenseDown();
+            Assert.IsTrue(combat.IsParryWindow);
+            combat.ReceiveEnemyAttack(20f, e.TorsoPosition, e, 4f);
+            Assert.AreEqual(2, combat.ParryCount);
+            Assert.IsTrue(combat.LastParryPerfect, "pencere başındaki parry mükemmel olmalı");
+            Assert.AreEqual(1, combat.PerfectParryCount);
+            Assert.IsTrue(GameFeel.InSlowMo, "mükemmel parry de yavaş çekim başlatır");
+            combat.TriggerDefenseUp();
+            GameFeel.ResetTempo();
+            yield return null;
         }
 
         [UnityTest]

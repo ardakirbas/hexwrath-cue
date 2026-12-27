@@ -31,6 +31,7 @@ namespace Hexwrath.Gameplay
         /// <summary>Dört yönün kapıları: 0 kuzey, 1 doğu, 2 güney, 3 batı.</summary>
         public readonly GateController[] Gates = new GateController[4];
         public readonly GameObject[] DoorGlows = new GameObject[4];
+        Material portalGlowMat;
         public readonly GameObject[] DoorSigns = new GameObject[4];
         readonly MeshRenderer[] doorSignRenderers = new MeshRenderer[4];
         readonly Material[] doorSignMats = new Material[4];
@@ -332,8 +333,24 @@ namespace Hexwrath.Gameplay
             MakeBox("GateFrame_" + name + "_L", frameC - tanDir * (GateHalfWidth + 0.16f) + Vector3.up * (GateHeight * 0.5f), Size(tanDir, 0.32f, GateHeight + 0.34f, 0.34f), p.trim, ArenaSurfaceKind.Wall, 1f, false);
             MakeBox("GateFrame_" + name + "_R", frameC + tanDir * (GateHalfWidth + 0.16f) + Vector3.up * (GateHeight * 0.5f), Size(tanDir, 0.32f, GateHeight + 0.34f, 0.34f), p.trim, ArenaSurfaceKind.Wall, 1f, false);
             MakeBox("GateFrame_" + name + "_Top", frameC + Vector3.up * (GateHeight + 0.17f), Size(tanDir, GateHalfWidth * 2f + 0.64f, 0.34f, 0.34f), p.trim, ArenaSurfaceKind.Wall, 1f, false);
-            // Portal parıltısı (kapı açılınca yanar)
+            // Portal parıltısı (kapı açılınca yanar) — beyaz patlama yerine sıcak altın/kor tonu
             var glow = MakeBox("PortalGlow" + tag, center - outDir * 0.48f + Vector3.up * (GateHeight * 0.5f), Size(tanDir, GateHalfWidth * 2f - 0.3f, GateHeight - 0.3f, 0.06f), p.fx, ArenaSurfaceKind.Wall, 1f, false);
+            var glowRenderer = glow.GetComponent<Renderer>();
+            if (glowRenderer != null && p.fx != null)
+            {
+                if (portalGlowMat == null)
+                {
+                    portalGlowMat = new Material(p.fx);
+                    portalGlowMat.name = "PortalGlowMat";
+                    if (portalGlowMat.HasProperty("_BaseColor")) portalGlowMat.SetColor("_BaseColor", new Color(0.20f, 0.12f, 0.05f, 1f));
+                    if (portalGlowMat.HasProperty("_EmissionColor"))
+                    {
+                        portalGlowMat.EnableKeyword("_EMISSION");
+                        portalGlowMat.SetColor("_EmissionColor", new Color(1f, 0.64f, 0.26f) * 1.05f);
+                    }
+                }
+                glowRenderer.sharedMaterial = portalGlowMat;
+            }
             glow.SetActive(false);
             DoorGlows[s] = glow;
             // Hedef oda rün işareti (kapının üstünde, odaya bakar; dört yön için ayrı dönüş)

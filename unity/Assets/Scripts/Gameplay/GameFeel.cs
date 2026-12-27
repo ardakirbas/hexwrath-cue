@@ -12,6 +12,14 @@ namespace Hexwrath.Gameplay
         float hitstopDuration;
         const float HitstopScale = 0.05f;
 
+        // §6c Parry yavaş çekimi: 0,45 sn gerçek zaman, 1 → 0,35 → 1 (giriş 0,05 sn, çıkış 0,15 sn)
+        public const float SlowScale = 0.35f;
+        public const float SlowEntry = 0.05f;
+        public const float SlowExit = 0.15f;
+        public const float SlowDuration = 0.45f;
+        float slowTimer;
+        float slowDuration = SlowDuration;
+
         public static GameFeel Ensure()
         {
             if (Instance != null) return Instance;
@@ -46,7 +54,26 @@ namespace Hexwrath.Gameplay
             }
         }
 
+        /// <summary>§6c Başarılı parry sonrası dünya yavaş çekimi. Üst üste binmez; son çağrı geçerlidir.</summary>
+        public static void ParrySlow(float duration = SlowDuration)
+        {
+            var inst = Ensure();
+            inst.slowDuration = Mathf.Max(0.1f, duration);
+            inst.slowTimer = inst.slowDuration;
+        }
+
+        /// <summary>Test / sahne sıfırlama: bekleyen hitstop ve yavaş çekimi iptal eder.</summary>
+        public static void ResetTempo()
+        {
+            if (Instance == null) return;
+            Instance.hitstopTimer = 0f;
+            Instance.slowTimer = 0f;
+        }
+
         public static bool InHitStop => Instance != null && Instance.hitstopTimer > 0f;
+        public static bool InSlowMo => Instance != null && Instance.slowTimer > 0f;
+        /// <summary>Yavaş çekimde ses tonu hafif düşer (§6c: pitch 0,9).</summary>
+        public static float SlowPitch => InSlowMo && !InHitStop ? 0.9f : 1f;
 
         void Update()
         {
@@ -57,15 +84,18 @@ namespace Hexwrath.Gameplay
                 if (Time.timeScale != 0f) Time.timeScale = 0f;
                 return;
             }
-            if (hitstopTimer > 0f)
+            float udt = Time.unscaledDeltaTime;
+            if (hitstopTimer > 0f) hitstopTimer = Mathf.Max(0f, hitstopTimer - udt);
+            if (slowTimer > 0f) slowTimer = Mathf.Max(0f, slowTimer - udt);
+            float target = 1f;
+            if (hitstopTimer > 0f) target = HitstopScale;
+            else if (slowTimer > 0f)
             {
-                hitstopTimer -= Time.unscaledDeltaTime;
-                Time.timeScale = hitstopTimer > 0f ? HitstopScale : 1f;
+                float elapsed = slowDuration - slowTimer;
+                float k = Mathf.Clamp01(elapsed / SlowEntry) * Mathf.Clamp01(slowTimer / SlowExit);
+                target = Mathf.Lerp(1f, SlowScale, k);
             }
-            else if (Time.timeScale != 1f && !Paused)
-            {
-                Time.timeScale = 1f;
-            }
+            if (Mathf.Abs(Time.timeScale - target) > 0.0001f) Time.timeScale = target;
         }
 
         public static bool Paused;
