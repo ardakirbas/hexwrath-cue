@@ -87,7 +87,7 @@ namespace Hexwrath.Gameplay
             float udt = Time.unscaledDeltaTime;
             if (hitstopTimer > 0f) hitstopTimer = Mathf.Max(0f, hitstopTimer - udt);
             if (slowTimer > 0f) slowTimer = Mathf.Max(0f, slowTimer - udt);
-            float target = 1f;
+            float target = DebugTimeScale;   // yalnızca -hexshot yakalaması için (normalde 1)
             if (hitstopTimer > 0f) target = HitstopScale;
             else if (slowTimer > 0f)
             {
@@ -99,6 +99,8 @@ namespace Hexwrath.Gameplay
         }
 
         public static bool Paused;
+        /// <summary>Otomatik ekran görüntüsü (-hexshot) için hedef zaman ölçeği; oyun içinde daima 1.</summary>
+        public static float DebugTimeScale = 1f;
     }
 
     /// <summary>Kamera sarsıntısı — CameraPivot üzerinde çalışır, LateUpdate'te taban dönüşün üstüne biner.</summary>

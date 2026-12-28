@@ -97,6 +97,9 @@ namespace Hexwrath.Gameplay
                 case "weapon":
                     yield return WeaponShots();
                     break;
+                case "hands":
+                    yield return HandsShots();
+                    break;
                 case "hub":
                     yield return HubShots();
                     break;
@@ -792,6 +795,100 @@ namespace Hexwrath.Gameplay
             Shot("weapon_6_infused_heavy.png");
             yield return new WaitForSecondsRealtime(0.5f);
             Debug.Log("[Hexwrath] AutoShot weapon done. equipped=" + boot.Combat.WeaponEquipped + " inf=" + boot.Combat.WeaponInfusion + " layers=" + RunMods.WeaponLayers);
+        }
+
+        /// <summary>
+        /// Eller pozu cilası (kare 123+): kare 102/103 ile aynı kadraj — bekleme, Slash1/Slash2 poz ızgarası,
+        /// blok, yürüme, gerçek dokunuş (0,11 sn), gerçek ağır vuruş (0,18 sn) ve sol büyü kontrol karesi.
+        /// </summary>
+        IEnumerator HandsShots()
+        {
+            boot.Rooms.StartNewRun();
+            boot.SetAutoWaves(false);
+            boot.ClearEnemies();
+            if (boot.Arena != null) boot.Arena.ApplyTheme(1);
+            yield return new WaitForSecondsRealtime(0.5f);
+            if (boot.Player != null)
+            {
+                boot.Player.Teleport(new Vector3(0f, 0.1f, -0.7f), 0f);
+                boot.Player.Pitch = -4f;
+            }
+            var brute = boot.SpawnEnemy(EnemyArchetype.Brute, new Vector3(0f, 0.05f, 1.2f));
+            if (brute != null && brute.AI != null) brute.AI.enabled = false;
+            yield return new WaitForSecondsRealtime(0.55f);
+            var hm = boot.Player != null && boot.Player.Rig != null ? boot.Player.Rig.GetComponentInChildren<HandsModel>(true) : null;
+            Debug.Log("[Hexwrath] AutoShot hands: model=" + (hm != null ? hm.PoseInfo() : "yok") + " equipped=" + (boot.Combat != null && boot.Combat.WeaponEquipped));
+            Shot("hands_1_idle.png");
+            yield return new WaitForSecondsRealtime(0.25f);
+            if (hm != null)
+            {
+                float[] norms = { 0.1f, 0.2f, 0.3f, 0.4f, 0.5f, 0.6f, 0.7f, 0.8f, 0.9f };
+                for (int i = 0; i < norms.Length; i++)
+                {
+                    hm.DebugPose("Sword_Slash1", norms[i], false);
+                    yield return new WaitForSecondsRealtime(0.22f);
+                    Shot("hands_slash1_" + Mathf.RoundToInt(norms[i] * 100f) + ".png");
+                    yield return new WaitForSecondsRealtime(0.12f);
+                }
+                for (int i = 0; i < norms.Length; i++)
+                {
+                    hm.DebugPose("Sword_Slash1", norms[i], true);   // ağır vuruş artık aynı kontrol edilmiş Slash1 yayı
+                    yield return new WaitForSecondsRealtime(0.22f);
+                    Shot("hands_slash2_" + Mathf.RoundToInt(norms[i] * 100f) + ".png");
+                    yield return new WaitForSecondsRealtime(0.12f);
+                }
+                hm.DebugPose("Sword_Block", 0.7f, false, true);
+                yield return new WaitForSecondsRealtime(0.22f);
+                Shot("hands_block.png");
+                yield return new WaitForSecondsRealtime(0.12f);
+                hm.DebugPose("Sword_Walk", 0.3f, false, false, 1f);
+                yield return new WaitForSecondsRealtime(0.22f);
+                Shot("hands_walk.png");
+                yield return new WaitForSecondsRealtime(0.12f);
+                hm.DebugClear();
+            }
+            yield return new WaitForSecondsRealtime(0.45f);
+            // Yazılım render'da kare süresi ~0,15 sn: savurma 0,24 sn'de bitiyor, faz tek karede ~0,6 atlıyor.
+            // Bu yüzden yakalama sırasında zamanı 0,2× yavaşlatıp fazı hedefte (kare 103 fazı ~0,46) yakalıyoruz.
+            GameFeel.DebugTimeScale = 0.2f;
+            if (boot.Combat != null) boot.Combat.WeaponTap();
+            yield return WaitSwing01(0.40f, 80);
+            Debug.Log("[Hexwrath] AutoShot hands tap: swing01=" + (boot.Combat != null ? boot.Combat.WeaponSwing01 : -9f).ToString("0.00"));
+            Shot("hands_2_tap.png");
+            GameFeel.DebugTimeScale = 1f;
+            yield return new WaitForSecondsRealtime(0.7f);
+            GameFeel.DebugTimeScale = 0.2f;
+            if (boot.Combat != null) boot.Combat.WeaponHeavy();
+            yield return WaitSwing01(0.40f, 80);
+            Debug.Log("[Hexwrath] AutoShot hands heavy: swing01=" + (boot.Combat != null ? boot.Combat.WeaponSwing01 : -9f).ToString("0.00") + " heavy=" + (boot.Combat != null && boot.Combat.WeaponSwingHeavy));
+            Shot("hands_3_heavy.png");
+            GameFeel.DebugTimeScale = 1f;
+            yield return new WaitForSecondsRealtime(0.8f);
+            if (hm != null)
+            {
+                hm.DebugPose("Sword_Slash1", 0.95f, true);      // ağır savurmanın son fazı (iz + eğik pala), deterministik
+                yield return new WaitForSecondsRealtime(0.22f);
+                Shot("hands_4_heavy_late.png");
+                yield return new WaitForSecondsRealtime(0.12f);
+                hm.DebugClear();
+            }
+            yield return new WaitForSecondsRealtime(0.45f);
+            if (boot.Combat != null) boot.Combat.CastHand(HandSide.Left);
+            yield return new WaitForSecondsRealtime(0.13f);
+            Shot("hands_5_left_cast.png");
+            yield return new WaitForSecondsRealtime(0.5f);
+            Debug.Log("[Hexwrath] AutoShot hands done. " + (hm != null ? hm.PoseInfo() : "model yok"));
+        }
+
+        /// <summary>Savurma fazı hedefe ulaşana kadar (en çok maxFrames kare) bekler; böylece kare 103 ile aynı faz yakalanır.</summary>
+        IEnumerator WaitSwing01(float target, int maxFrames)
+        {
+            for (int i = 0; i < maxFrames; i++)
+            {
+                float s = boot.Combat != null ? boot.Combat.WeaponSwing01 : -1f;
+                if (s >= target || s < 0f) yield break;
+                yield return null;
+            }
         }
 
         /// <summary>Çember (hub) + Kor Kırığı akışı: ölüm → kırık satırı → ÇEMBER → O1 yağmur → O6/O5 → oyamalı örnek → satın alma damgası.</summary>

@@ -429,7 +429,15 @@ namespace Hexwrath.Gameplay
                 {
                     Color col = SpellData.GetEssence(LeftSpell.essence).color;
                     // Byte §13c-12: ince, kısa ömürlü, %60 opak yay (0.04 m şerit, 0.12 sn)
-                    ArcVfx.Spawn(Palette.FxGlow, origin, dir, def.range * 0.62f, def.arcDeg >= 179f ? 360f : def.arcDeg, col, 0.12f, 0.04f, 0.6f);
+                    // Kare 123+: ağır vuruşta yay daha geniş, daha kalın ve daha uzun ömürlü (iz vurgusu)
+                    if (heavy)
+                    {
+                        float heavyArc = def.arcDeg >= 179f ? 360f : Mathf.Min(200f, def.arcDeg + 22f);
+                        ArcVfx.Spawn(Palette.FxGlow, origin, dir, def.range * 0.82f, heavyArc, col, 0.24f, 0.085f, 0.85f);
+                        ArcVfx.Spawn(Palette.FxGlow, origin, dir, def.range * 0.55f, heavyArc, Color.Lerp(col, Color.white, 0.35f), 0.16f, 0.05f, 0.7f);
+                    }
+                    else
+                        ArcVfx.Spawn(Palette.FxGlow, origin, dir, def.range * 0.62f, def.arcDeg >= 179f ? 360f : def.arcDeg, col, 0.12f, 0.04f, 0.6f);
                 }
             }
         }
