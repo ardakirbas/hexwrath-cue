@@ -5,15 +5,19 @@ Sürüm: `30d43f5` (Linux player, 1280×720). Kod satırları bu commit'e göre.
 
 ## 0. Hedef karnesi (ölçülebilir)
 
-| Ölçü | Bugün | Hedef |
-|---|---|---|
-| Oyun içi kare medyan parlaklığı (0–255) | 3–5 | 14–22 |
-| %koyu piksel (lum < 12) | %62–70 | ≤ %35 |
-| p90 parlaklık | 42–67 | ≥ 95 |
-| Düşman gövdesi ↔ zemin kontrastı (WCAG) | 1,09:1 | ≥ 2,0:1 |
-| Boss karesinde kırmızı baskın piksel | %70 | ≤ %20 |
-| Kapı içi blok tek renk mi? | evet (#c68945 düz) | en az 3 ton + hareket |
-| HUD yazı tabanı (1280) | 9–11 px | ≥ 12 px (gövde), 22+ başlık |
+> **Güncelleme 22:02 (Arda):** "Bizim oyun aşırı grimdark, o kadar fark yok, bir tık kısabiliriz." Yani parlaklık ve doygunluk Ziggurat 2'ye yaklaşır, grimdark yalnız ton ve palet olarak kalır. Ziggurat 2'nin 21 resmi karesinin ölçümü (Byte `3118a1a`): medyan **59,9**, p90 **112,6**, koyu piksel **%0,8**, kare başına doygun renk **3**. Aşağıdaki "ilk aşama" Dalga 1'in eşiği, "nihai" Ziggurat 2 seviyesidir.
+
+| Ölçü | Bugün (30d43f5) | İlk aşama (Dalga 1) | Nihai hedef (Ziggurat 2 seviyesi, grimdark tonu) |
+|---|---|---|---|
+| Oyun içi kare medyan parlaklığı (0–255) | 3–5 | 14–22 | 45–60 |
+| %koyu piksel (lum < 12) | %60–72 | ≤ %35 | ≤ %8 |
+| p90 parlaklık | 36–62 | ≥ 95 | ≥ 110 |
+| Düşman gövdesi ↔ zemin kontrastı (WCAG) | 1,0–1,15:1 | ≥ 2,0:1 | ≥ 2,5:1 |
+| Boss karesinde kırmızı baskın piksel | %55–70 | ≤ %20 | ≤ %15 |
+| Kare başına doygun renk sayısı | 1–2 (tek ton) | ≤ 2 | 2–3, dengeli (Ziggurat: 3) |
+| Sol el / pala parlaklığı | (24,10,6) / (15–37,1–19,2–13) | ≥ (110,86,68) / (120,95,70) | ≥ (150,120,95) / (150,115,80) |
+| Kapı içi blok tek renk mi? | evet (#c68945 düz) | ≥ 3 ton + hareket | ≥ 3 ton + hareket |
+| HUD yazı tabanı (1280) | 9–11 px | ≥ 12 px (gövde), 22+ başlık | aynı |
 
 ## 1. Kök neden: neden her şey siyah
 
