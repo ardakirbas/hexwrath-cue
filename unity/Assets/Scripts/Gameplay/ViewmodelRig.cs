@@ -46,6 +46,8 @@ namespace Hexwrath.Gameplay
         public const int ViewLayer = 8;
 
         Hand left, right;
+        HandsModel model;
+        bool useModel;
         GreyboxPalette palette;
         float lastYaw, lastPitch;
         float breath;
@@ -57,6 +59,16 @@ namespace Hexwrath.Gameplay
         {
             palette = pal;
             if (pal == null) return;
+            // Model C (Arms.fbx + Steel_Shortsword): varsa prosedürel kutu eller yedek olarak kurulmaz
+            model = HandsModel.Attach(transform, pal);
+            if (model != null && model.Ready)
+            {
+                useModel = true;
+                left = new Hand { left = true, side = -1f, castT = -1f, bashT = -1f, swingT = -1f };
+                right = new Hand { left = false, side = 1f, castT = -1f, bashT = -1f, swingT = -1f };
+                built = true;
+                return;
+            }
             left = BuildHand(true);
             right = BuildHand(false);
             built = true;
@@ -393,22 +405,22 @@ namespace Hexwrath.Gameplay
             if (speed01 > 0.05f) bobPhase += dt * (5.5f + 5.0f * speed01);
             breath = Mathf.Sin(Time.unscaledTime * 1.7f) * 0.006f;
 
+            if (useModel)
+            {
+                TickTimers(left, dt, udt, blocking, 0f);
+                TickTimers(right, dt, udt, blocking, 1.9f);
+                bool weapon = combat != null && combat.WeaponEquipped && !combat.WeaponFlying;
+                float swing01 = right.swingT >= 0f ? Mathf.Clamp01(right.swingT / Mathf.Max(0.05f, right.swingDur)) : -1f;
+                model.Tick(weapon, blocking, speed01, left.castT, left.castDur, swing01, right.swingDur, right.swingHeavy, swayX, swayY, breath);
+                return;
+            }
             AnimateHand(left, combat, dt, udt, speed01, blocking, 0f);
             AnimateHand(right, combat, dt, udt, speed01, blocking, 1.9f);
         }
 
-        void AnimateHand(Hand h, PlayerCombat combat, float dt, float udt, float speed01, bool blocking, float phase)
+        /// <summary>Atış / savurma / blok / sarsıntı zamanlayıcıları (hem model hem prosedürel el için ortak).</summary>
+        void TickTimers(Hand h, float dt, float udt, bool blocking, float phase)
         {
-            float s = h.side;
-            bool weapon = !h.left && combat != null && combat.WeaponEquipped && !combat.WeaponFlying;
-            if (h.weaponRoot != null && h.weaponRoot.gameObject.activeSelf != weapon) h.weaponRoot.gameObject.SetActive(weapon);
-            if (h.orb != null) h.orb.gameObject.SetActive(!weapon);
-            // Silah modunda sağ el büyüsünü bırakır: avuç küresi gibi sırt rünleri de sönük kalır (SS 71: mint-beyaz şerit)
-            if (h.runes != null)
-                for (int i = 0; i < h.runes.Length; i++)
-                    if (h.runes[i] != null && h.runes[i].gameObject.activeSelf == weapon) h.runes[i].gameObject.SetActive(!weapon);
-
-            // Zamanlayıcılar
             if (h.castT >= 0f)
             {
                 h.castT += dt / h.castDur;
@@ -430,6 +442,21 @@ namespace Hexwrath.Gameplay
             h.spread = Mathf.Max(0f, h.spread - udt * 4.5f);
             h.glow = Mathf.MoveTowards(h.glow, 0.55f + 0.12f * Mathf.Sin(Time.unscaledTime * 2.4f + phase), udt * 2.5f);
             h.orbPulse = Mathf.Lerp(h.orbPulse, 1f, 1f - Mathf.Exp(-10f * udt));
+        }
+
+        void AnimateHand(Hand h, PlayerCombat combat, float dt, float udt, float speed01, bool blocking, float phase)
+        {
+            float s = h.side;
+            bool weapon = !h.left && combat != null && combat.WeaponEquipped && !combat.WeaponFlying;
+            if (h.weaponRoot != null && h.weaponRoot.gameObject.activeSelf != weapon) h.weaponRoot.gameObject.SetActive(weapon);
+            if (h.orb != null) h.orb.gameObject.SetActive(!weapon);
+            // Silah modunda sağ el büyüsünü bırakır: avuç küresi gibi sırt rünleri de sönük kalır (SS 71: mint-beyaz şerit)
+            if (h.runes != null)
+                for (int i = 0; i < h.runes.Length; i++)
+                    if (h.runes[i] != null && h.runes[i].gameObject.activeSelf == weapon) h.runes[i].gameObject.SetActive(!weapon);
+
+            // Zamanlayıcılar
+            TickTimers(h, dt, udt, blocking, phase);
 
             // Taban poz: nefes + yürüme + bakış gecikmesi
             Vector3 pos = h.restPos;
