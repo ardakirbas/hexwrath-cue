@@ -227,6 +227,12 @@ namespace Hexwrath.Enemies
                                 if (!def.useBodyColor) b = Color.Lerp(b, def.rune, idx % 2 == 0 ? 0.16f : 0.07f);
                             }
                             c = b.linear * (0.72f + 0.28f * lum); c.a = 1f;
+                            // §21d #12: Kırağı Kristali gri-kahve kalıyordu (#8a9a8a) → palet `frost` tonu
+                            if (def.kind == EnemyKind.FrostCrystal)
+                            {
+                                c = Color.Lerp(Hex("#123039"), Hex("#5ef2ff"), 0.58f).linear;
+                                emis = Hex("#5ef2ff"); ek = 0.26f; sm = 0.46f; metal = 0.12f;
+                            }
                         }
                         tag = "S"; miss++;
                     }

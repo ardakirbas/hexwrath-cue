@@ -664,7 +664,13 @@ namespace Hexwrath.Gameplay
             hub.OpenHub(false);
             yield return new WaitForSecondsRealtime(0.35f);
             Shot("hub_5_rack_first_open.png");
-            yield return new WaitForSecondsRealtime(1.6f);
+            // O2 nabız doğrulaması: aynı durumda 0,2 sn arayla üç kare (OY düğmesi %100→%106, 1,2 sn dönem)
+            for (int pi = 0; pi < 3; pi++)
+            {
+                yield return new WaitForSecondsRealtime(0.2f);
+                Shot("hub_5b_pulse" + pi + ".png");
+            }
+            yield return new WaitForSecondsRealtime(0.4f);
             hub.BeginHold(0);
             yield return new WaitForSecondsRealtime(0.9f);
             Debug.Log("[Hexwrath] AutoShot hub hold: " + hub.DebugHold);
