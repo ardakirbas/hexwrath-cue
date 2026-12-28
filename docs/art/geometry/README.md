@@ -1,83 +1,118 @@
-# Ortam geometrisi — KayKit Dungeon Remastered 1.0 incelemesi
-
-**Tarih:** 28.12.2026 · **Kim:** Parse · **Durum:** araştırma; paket repoya **indirilmedi** (yalnız seçki görseli `kaykit_selection.png`, 237 KB).
+# Ortam geometrisi — KayKit Dungeon Remastered 1.0 + prosedürel oyma kiti
+**Tarih:** 28.12.2026 · **Kim:** Parse · **Durum:** paket repoda, atlas Hexwrath paletine boyandı, oyma kiti üretildi, Unity klasörleri hazır (`unity/Assets/ArtGenerated/Models/{KayKit,Carved}`).
 
 ## 1. Paket ve lisans
-
 | | |
 |---|---|
 | Ad | KayKit : Dungeon Remastered (1.0), Kay Lousberg |
-| Lisans | **CC0 1.0** — kişisel, eğitim, ticari serbest; atıf zorunlu değil ("crediting Kay Lousberg … not mandatory") |
-| Kaynak | GitHub `KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0` (main.zip 6,3 MB; açık 18 MB) · itch.io `kaylousberg.itch.io/kaykit-dungeon-remastered` (Free 1.1 · 29 MB; Extra 3,97 $ · Source 5,97 $) |
-| İçerik (GitHub zip) | 203 GLB (`gltf/*.gltf.glb`), 208 OBJ+MTL (`obj/`), tek atlas `dungeon_texture.png` 1024² RGBA. FBX yok (itch Free paketinde olabilir, GitHub'da doğrulanamadı). |
-| Üçgen | Toplam 88.722, parça başına ort. 437, en yüksek 3.499 (`table_long_decorated_C`). Duvar 494, kemerli duvar 724, çatlak duvar 2.010, sütun 136 / 761. |
-| Malzeme | Tek materyal (`texture`), metallic 0, roughness 0,45. Doku foto detay değil: 8×8 renk paleti (128 px hücre) + düz gradyanlar. |
-| Modül | Duvar **4 × 4 × 1 m**, zemin döşemesi 4 × 0,15 × 4 m, sütun 1,5 × 4 × 1,5 m. |
+| Lisans | **CC0 1.0** — kişisel, eğitim, ticari serbest; atıf zorunlu değil (metin: `kaykit/LICENSE.txt`) |
+| Kaynak | GitHub `KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0` (`main.zip` 6,3 MB) · itch.io `kaylousberg.itch.io/kaykit-dungeon-remastered` |
+| İçerik (GitHub zip) | 203 GLB, 208 OBJ+MTL, tek atlas `dungeon_texture.png` 1024² RGBA (8×8 hücre, 128 px). **FBX yok**; Unity'de glTF importer olmadığından seçili OBJ'ler kullanılıyor. |
+| Üçgen | Tüm paket 88.722, parça başına ort. 437; duvar 494, kemerli duvar 724, çatlak duvar ~2.000. |
+| Malzeme | Tek materyal (`texture`), metallic 0, roughness 0,45. Doku foto detay değil: 8×8 renk paleti + düz gradyan. |
+| Modül | Duvar **4 × 4 × 1 m** (x −2..2, y 0..4, z ±0,5; ön yüz **+z**), zemin döşemesi 4 × 0,15 × 4 m, sütun 1,5 × 4 × 1,5 m. |
 
 ## 2. Duvar gerçekten kabartmalı mı — ölçüm
-
-`wall.obj` z düzlemleri (m): gövde ±0,5 (1 m kalınlık, iki yönlü) · ana yüz +0,239 · tuğla kabartmaları +0,266 / +0,33 · süpürgelik +0,25..+0,35 · üst silme +0,35 / +0,429.
-
-Yani bloklar **8–9 cm gerçek çıkıntı**, silme ve pilastır 12–25 cm. Ziggurat karelerinde ölçtüğümüz blok ritmi (0,35–0,5 m yükseklik, 0,8–1,6 m genişlik, 3,5–5,5 m'de) ile 4 m'lik bir duvarda 8–10 sıra tuğla kabartması üst üste biniyor. **Bu paketin en değerli yanı bu.**
+`wall.obj` z düzlemleri (m): gövde ±0,5 (1 m kalınlık, iki yönlü) · ana yüz +0,239 · tuğla kabartmaları +0,266 / +0,33 · süpürgelik +0,25..+0,35 · üst silme +0,35 / +0,429. Bloklar **8–9 cm gerçek çıkıntı**, silme ve pilastır 12–25 cm. Bu paketin en değerli yanı bu: düz kutu duvar değil, gerçek geometrik derinlik.
 
 ## 3. Stil uyumu — dürüst değerlendirme
-
-| Kriter | KayKit | Ziggurat 2 (karelerden) | Verdict |
+| Kriter | KayKit (orijinal) | Ziggurat 2 (karelerden) | Sonuç |
 |---|---|---|---|
 | Derinlik | ✔ Gerçek kabartma, silme, sütun, merdiven, moloz | ✔ Aynı mantık + daha zengin silüet | **İyi** |
-| Silüet | Düz, prizmatik; yuvarlak/organik form yok | Kemer, niş, sfenks, kırık taş, sarmaşık | Orta — kemer/niş/pilastır eklenmeli |
-| Yüzey | Düz renk atlas, gradyan; taş tanesi/gölge yok | Boyanmış taş, kir, yosun, çatlak | Zayıf — **bizim tema albedo+normal'i şart** |
-| Renk | Parlak, canlı, "karton" (turuncu ahşap, kırmızı sancak, mavi-gri taş) | Sıcak/soğuk tek odak, doygun ışık, az doygun taş | **Atlas yeniden renklendirilmeli** |
-| Orantı | Kalın, chibi'ye yakın (fıçı 1,8 m, sandık 1,7 m) | Gerçekçi mimari | Ölçek 0,8–1,0 ile oynanmalı |
+| Silüet | Düz, prizmatik; yuvarlak/organik form yok | Kemer, niş, sfenks, kırık taş, sarmaşık | Orta — oyma kiti ekliyor (bölüm 7) |
+| Yüzey | Düz renk atlas, gradyan; taş tanesi yok | Boyanmış taş, kir, yosun, çatlak | Zayıf — **bizim tema albedo+normal'i şart** (zemin/büyük yüzey) |
+| Renk | Parlak, canlı "karton" (turuncu ahşap, kırmızı sancak, mavi-gri taş) | Sıcak/soğuk tek odak, az doygun taş | **Atlas boyandı** (bölüm 5) |
+| Orantı | Kalın, chibi'ye yakın (fıçı 1,8 m, sandık 1,6 m) | Gerçekçi mimari | Ölçek 0,85–1,0 ile oynanmalı |
+Özet: paket "Ziggurat'ın yerine geçecek hazır set" değil; **kabartma ve modülerlik iskeleti**. Boya katmanı ve silüet oymalar bizden geldi.
 
-Özet: paket "Ziggurat'ın yerine geçecek hazır set" değil; **kabartma ve modülerlik iskeleti**. Boya katmanı bizden gelecek.
+## 4. Seçki — 86 parça
+`kaykit/`: 86 `.obj` + 86 `.mtl` + `dungeon_texture_original.png` + `LICENSE.txt` (**3,7 MB**). Görseller: `kaykit_selection.png` (orijinal atlas, 26 parça — ilk inceleme) ve `kaykit_selection_themed.png` (temalı atlas, 24 parça).
 
-## 4. Seçki — bizim karelerde neyi yakalar
-
-Görsel: `kaykit_selection.png` (26 parça, kendi rasterizer'ımla GLB'den çizildi; orijinal render değil).
-
-| Ziggurat karesi (gördüğüm) | KayKit karşılığı | Yorum |
+| Grup | Adet | Parçalar |
 |---|---|---|
-| S12 avlu: kabartmalı taş blok duvar, pilastır, mazgal | `wall`, `wall_pillar`, `wall_corner`, `wall_half`, `wall_endcap` | **En güçlü eşleşme.** 4 m modül + 8 cm kabartma doğrudan kareyi taşır. |
-| S12 Gotik sivri kemerli niş / pencere | `wall_window_closed` (dikdörtgen), `wall_arched` (yuvarlak kemer) | Sivri kemer yok; `wall_arched` yuvarlak kemer → sert gotik için köşe yeniden kesilmeli. |
-| S20 katedral nefi: sütun, kemerli portal, basamak | `pillar`, `pillar_decorated`, `wall_doorway`, `stairs`, `column` | Sütun tek bloklu; başlık/küpeşte bantsız (bizim bronz bant sonradan eklenir). |
-| S20 zemin: büyük bevel'lı döşemeler, derin derz | `floor_tile_large`, `floor_tile_small_broken_A`, `floor_tile_large_rocks` | Döşeme çok yüzeysel (188 üçgen); derz gölgesi normal haritasına kalıyor. |
-| S13 sıva altından çıkan tuğla, ahşap karkas | Yok (duvar çatlak varyantı `wall_cracked` yalnız sarmaşık) | **Eksik.** Prosedürel "sıva+tuğla+ahşap karkas" duvar ayrı üretilmeli. |
-| S05 buzul çıkıntıları, kaya yığını | `rubble_large`, `rubble_half` (kaya/taş yığını) | Buz için yok; kaya yığını buz mağarasında bazalt kırığı olarak iş görür. |
-| S05/S17 sarkan zincir, buhurdan | `keyring_hanging` (asma halka) | Zincir/buhurdan yok; küçük prop olarak bizde zaten var (silüet billboard'ları). |
-| S12/S13 sancak, fener | `banner_patternA_red`, `torch_mounted` | Var; sancak deseni bizim kızıl sancağa atlas hücresiyle uyar. |
-| S05/S13 fıçı, sandık, kasa | `barrel_large`, `chest`, `crates_stacked`, `box_large`, `trunk_large_A`, `table_long` | Var; prop olarak kullanılabilir. |
-| S21 sarmaşık, ot | `wall_cracked` üstündeki yaprak adaları | Çok az; sarmaşık ayrı bir prop olarak kalmalı. |
+| Duvar | 21 | `wall`, `wall_arched`, `wall_pillar`, `wall_corner`, `wall_corner_small`, `wall_corner_gated`, `wall_Tsplit`, `wall_half`, `wall_half_endcap`, `wall_endcap`, `wall_sloped`, `wall_broken`, `wall_cracked`, `wall_gated`, `wall_doorway`, `wall_doorway_sides`, `wall_doorway_door`, `wall_window_closed`, `wall_window_open`, `wall_archedwindow_open` |
+| Sütun / bariyer | 7 | `pillar`, `pillar_decorated`, `column`, `barrier`, `barrier_column`, `barrier_corner`, `barrier_half` |
+| Merdiven | 6 | `stairs`, `stairs_wide`, `stairs_narrow`, `stairs_walled`, `stairs_wall_left`, `stairs_wall_right` |
+| Zemin | 18 | `floor_tile_large`, `floor_tile_large_rocks`, `floor_tile_big_grate`, `floor_tile_big_spikes`, `floor_tile_small`, `_broken_A`, `_broken_B`, `_corner`, `_decorated`, `_weeds_A`, `floor_wood_large`, `floor_wood_large_dark`, `floor_wood_small`, `floor_dirt_large`, `floor_dirt_large_rocky`, `floor_foundation_front`, `_corner`, `_allsides` |
+| Prop | 34 | `barrel_large`, `barrel_small`, `barrel_small_stack`, `keg`, `chest`, `chest_gold`, `chest_lid`, `crates_stacked`, `box_large`, `box_small`, `box_stacked`, `trunk_large_A`, `trunk_medium_A`, `torch`, `torch_mounted`, `torch_lit`, `candle_lit`, `candle_triple`, `banner_patternA_red`, `banner_shield_red`, `keyring_hanging`, `sword_shield`, `sword_shield_broken`, `rubble_large`, `rubble_half`, `table_long`, `table_medium`, `shelf_large`, `shelf_small`, `spikes`, `coin_stack_small`, `bottle_A_brown`, `chair`, `stool`, `bed_frame` |
 
-**Bizim kareleri yakalama oranı:** mimari kabuğun ~%70'i (duvar, pilastır, sütun, basamak, kapı boşluğu, moloz, döşeme, temel prop'lar); sıva-altı-tuğla, sivri kemer, buz, zincir/buhurdan, sarmaşık **yok**.
+Ziggurat karesi → KayKit eşleşmesi: kabartmalı duvar+pilastır `wall`/`wall_pillar`/`wall_corner` ✔ · yuvarlak kemer `wall_arched` (sivri gotik için oyma `arch_pointed_gothic`) · portal `wall_doorway` + `wall_doorway_door` · mazgal `wall_gated` · basamak `stairs`/`stairs_walled` · sütun `pillar` (+ oyma kaide/başlık) · asma halka `keyring_hanging` · sancak `banner_*` · sıva-altı-tuğla / buz / zincir / sarmaşık **yok** → oyma kiti.
 
-## 5. Unity'ye maliyet ve import yolu
+## 5. Temalı atlas — `kaykit_atlas_themed.png` (1024², aynı UV)
+`tools/make_kaykit_atlas.py` her hücreyi koyu→açık rampayla yeniden boyar (hücre içi dikey gradyan korunur), taş/ahşap/bronz/kemik hücrelerine düşük frekanslı leke + ince grain ekler. Önce/sonra: `kaykit_atlas_before_after.png`.
 
-- **Engel:** projede glTF importer yok (`Packages/manifest.json`'da gltf/glTFast yok). Unity `.glb`'yi doğrudan açmaz. Bu makinede Blender da yok.
-- **Yol 1 (önerilen, ek paket yok):** `obj/` klasörünü kullan. Unity OBJ'yi yerel import eder; `dungeon_texture.png` + MTL ile gelir. 52 parçalık seçki 2,26 MB (GLB), tüm OBJ seti 8,8 MB. Import ayarı: mesh compression açık, Read/Write kapalı, materyal 1 adet (Standard/URP Lit), collider'lar primitif kutu (duvar 4×4×1).
-- **Yol 2:** `com.unity.cloud.gltfast` paketi eklenip GLB doğrudan alınır (mobilde de çalışır); sürüm Unity sürümüne bağlı, kendi başına denenmeli.
-- **Çizim yükü:** tüm set tek atlas + tek materyal → parça başına 1 draw call; 20 duvar + 10 prop'luk oda ≈ 30 çağrı, statik batch/GPU instancing ile 2–3'e iner. 52 parça toplamı ≈ 25–30 bin üçgen (mobil için sorun değil).
-- **Runtime prosedürel inşa (`ArenaBuilder`):** mesh'ler `Resources/` altında prefab ya da OBJ olarak durur, oda kurulurken `Instantiate`/`MeshFilter` ile yerleştirilir. Prefab + primitif collider en ucuz yol; runtime OBJ parse etmek gereksiz.
-- **Gölge:** duvar modülleri iki yönlü (ön/arka) olduğundan iç odada arka yüz gereksiz → tek yönlü kopya ya da backface culling ile yarıya iner.
+| | Medyan Y | Ortalama Y | p5 | p95 | Doygunluk |
+|---|---|---|---|---|---|
+| Önce (KayKit orijinal) | 136 | 136 | 45 | 230 | 0,37 |
+| Sonra (Hexwrath paleti) | 74 | 78 | 25 | 149 | 0,35 |
 
-## 6. Palet uyarlama — atlas hücrelerini yeniden renklendirme
-
-Tüm parçalar aynı 1024² atlasın 8×8 hücresine UV'li; hücre içi düz renk + gradyan. **Atlası bizim palete yeniden boyamak** en doğru yol (materyal tint'i tek renk olduğundan ahşap/taş/metal ayrımını bozar).
-
-| Öğe | KayKit hücresi (8×8 grid, sütun, satır) | KayKit rengi | Hexwrath hedefi |
+| Öğe | Hücre (satır, sütun) | Sonra (ton) | Hedef |
 |---|---|---|---|
-| Taş açık | (0,0) / (0,1) | #95a2a7 / #545b5f | biyom taş tonu (tema paleti, ör. cathedral #706266) |
-| Taş koyu | (1,0) / (1,1) | #444b4f / #6a7378 | taş tonu ×0,75 |
-| Ahşap | (4,0) / (4,1) | #a7654b / #8b4a37 | eski meşe **#4a3526** / gölgesi #2f2218 |
-| Metal | (1,0)…(1,1) demir hücreleri | #a0a5ab aralığı | demir **#2a2320** |
-| Altın / tunç | (6,0) / (6,1) | #db7134 / #9f492a | bronz açık **#d8b184** / koyu #a47c53 |
-| Sancak kırmızı | (2,4) / (2,5) | #bf1863 / … | yırtık kızıl **#6e1f22** |
-| Bitki | (0,4) / (0,5) | #40af8d / #30978d | yosun **#4a5a2a** / #33401f |
+| Taş açık | (0,1) | `#5b6c7b` | soğuk az doygun taş ~#5a6a78 ✔ |
+| Taş orta / koyu | (1,1) / (1,0) | `#404e5f` / `#26313f` | gölge ~#2a3644 ✔ |
+| Ahşap / koyu | (0,4) / (1,4) | `#483225` / `#38271c` | #4a3526 ✔ |
+| Demir koyu | (1,3) | `#13100f` | #2a2320 (daha koyu, pas hücreleriyle dengeli) |
+| Sancak açık / koyu | (4,3) / (5,3) | `#6e2022` / `#53171a` | #6e1f22 ✔ |
+| Patina | (3,5) | `#3b6b5c` | #4f8f7a (gölgede) ✔ |
+| Kemik | (7,0) | `#736959` | #8a7f6c (gölgede) ✔ |
+| Bronz açık / koyu | (4,7) / (5,7) | `#a48867` / `#7a6048` | sıcak ışıkta turuncuya kaçmasın diye ilk turdan az doygunlaştırıldı |
+| Buz | (4,6) | `#91b3cc` | soğuk buz mavisi |
 
-Tam hücre haritası incelerken çıkarıldı (`kaykit_uvcells.json`, geçici; repoda yok). Uygulama: `dungeon_texture.png` üzerinde 128 px'lik hücreler palet tablosuyla dönüştürülür (kontrast korunarak), `_MainTex` olarak tek atlas kalır. Bu, 6 biyom için 6 atlas kopyası ya da tek atlas + duvar hücrelerine biyom tonu enjekte eden shader demek; ilk aşamada 1 nötr atlas (kül tonu) + per-biyom tint yeterli.
+Notlar: hücreler 8×8; satır 0 en üstte, OBJ `vt` v'si yukarı → satır = 1 − v. Biyom başına ton farkı için ikinci atlas kopyası yerine materyal `_BaseColor` tint'i ya da hücre bazlı shader önerilir; şu an tek nötr atlas.
 
-## 7. Öneri (kısa)
+## 6. Unity entegrasyonu
+### 6.1 Klasörler
+| Klasör | İçerik | Boyut |
+|---|---|---|
+| `unity/Assets/ArtGenerated/Models/KayKit/` | 86 `.obj` + 86 `.mtl` (+ Unity'nin ürettiği `.meta`'lar), `dungeon_texture.png` (temalı atlas) + `.meta` (guid `f5ba1d0f2a1ebcee49d8b8dbdf81ef45`, sRGB, mipmap, aniso 4, wrap repeat), `KayKit_Themed.mat` + `.meta` (guid `463e33f92b01fe6846aa691e4ef7ecc3`) | 4,8 MB |
+| `unity/Assets/ArtGenerated/Models/Carved/` | 18 `.obj` + `kaykit_themed.mtl`, `kaykit_atlas_themed.png` + `.meta` (guid `324add282dad9f3eafc176835092bf46`), `Carved_Themed.mat` + `.meta` (guid `421087839ddc176f1ea175eca30f3642`) | 1,9 MB |
+| `Models/_raw/` (gitignore) | Orijinal FBX/GLB/atlas — dokunulmadı, yedek | — |
 
-1. Önce **duvar + pilastır + sütun + basamak + moloz** (15–20 parça) alınır; atlas kül paletine boyanır; tema albedo+normal'imiz zemin ve büyük yüzeylerde kalır.
-2. KayKit duvar modülleri **4 m genişlik, 4 m yükseklik**; bizim oda duvarları 4–13 m → modül yüksekliği 9,5–13 m'ye ölçeklenir (blok yüksekliği 0,4 → 0,5–0,65 m olur, kabul).
-3. Eksikler (sıva-altı-tuğla, sivri kemer, buz) için prosedürel blok mesh'i: `ArenaBuilder` duvarını düz kutu yerine **blok ızgarası** (0,5 m yükseklik × 1 m genişlik, ±4 cm derinlik farkı, harçta 2 cm girinti) ile üretmek KayKit'e bağımlılığı azaltır. İkisi birlikte: KayKit prop/sütun/kemer, prosedürel duvar kabuğu.
+### 6.2 Materyal
+- `KayKit_Themed.mat` / `Carved_Themed.mat`: **URP Lit**, `_BaseMap` + `_MainTex` = kendi atlas guid'i, `_BaseColor` beyaz (tint buradan), `_Smoothness` 0,22, `_Metallic` 0, GPU instancing açık. Shader guid `933532a4fcc9baf4fa0491de14d08ed7` (Greybox_Floor.mat şablonu).
+- MTL'ler `newmtl texture` tek materyal, `map_Kd dungeon_texture.png` (KayKit) / `kaykit_atlas_themed.png` (Carved) → Unity OBJ'yi import edince gömülü materyal aynı klasördeki atlası bulur. İstenen yol: OBJ'lerin materyalini (ModelImporter → Materials → Extract/Remap) **`KayKit_Themed.mat`**'a ya da `Carved_Themed.mat`'a eşle; böylece tek materyal + instancing çalışır.
+- Renk/parlaklık ayarı kodda `_BaseColor` ile: duvar 0,95–1,0; zemin 0,9; tavan/gölge 0,45–0,6 (örnek oda köşesindeki tint'ler `tools/make_previews.py` içinde).
+
+### 6.3 Kullanım kuralları (Unity tarafı)
+1. OBJ import → `Mesh`. Her parça için bir prefab + **basit kutu collider** (duvar 4×1×4, sütun 1,5×4×1,5, prop kendi sınır kutusu). MeshCollider'a gerek yok.
+2. Duvar modülü **4 × 4 × 1 m**, iki yönlü (ön +z, arka −z). Odanın içine bakan yüzü +z olacak şekilde yerleştir; arka yüz görünmüyorsa tek yönlü kopya (yarısı üçgen) yeterli.
+3. Tavan 9,5–13 m: duvar modülünü dikey **2,4–3,2× ölçekle** (blok yüksekliği 0,4 → 0,5–0,65 m, kabul) ya da `wall` + üstüne ikinci sıra. Yatayda 4 m ızgarayla döşe; köşelerde `wall_corner` / `wall_Tsplit`.
+4. Prop ölçeği 0,85–1,0 (fıçı 1,8 m → 1,55–1,7 m). Meşale ışığı: `torch_mounted` önüne ~2,7 m yükseklikte sıcak nokta ışığı (`#FF8C42` ~1,0, menzil 8 m).
+5. Sütun: `Carved/column_plinth` (0,55 m) + `KayKit/pillar` (4 m, dikey 0,72) + `Carved/column_capital` (0,62 m) = 4,05 m; başlık altı 1,5 m olduğundan kaide/başlık 0,86–0,9 ölçekle pillar'ın 1,5 m gövdesine oturur.
+6. Statik batch + GPU instancing; 86 OBJ aynı atlası paylaştığı için tek draw call'da batchlenebilir.
+
+## 7. Prosedürel oyma kiti — `carved/out/` (18 parça, 5.030 üçgen)
+KayKit'te olmayan silüetler: sivri gotik geçiş/niş, korniş, friz, sütun başlığı/kaidesi, korkuluk, heykel kaidesi, kırık blok/moloz, buz, zincir, sarmaşık. **KayKit atlasının hücrelerini kullanır** → aynı 1024² atlasa UV'li, tek materyal. Parça başına ≤ 860 üçgen (hedef ≤ 3k idi), 4 m modüle oturur. Tablo, ölçüler, kullanım yerleri ve üretim komutu: [`carved/README.md`](carved/README.md). Önizleme: `carved/preview_carved.png`.
+
+Yeniden üretim: `cd docs/art/geometry/tools && python3 make_carved.py` (hepsi) ya da `--only arch_rib,ivy`. Çıktı `carved/out/`'a yazılır; Unity kopyasına almak için `cp carved/out/*.obj carved/out/*.mtl ../../../../unity/Assets/ArtGenerated/Models/Carved/`.
+
+## 8. Örnek oda köşesi — `sample_room_corner.png` (1280×720)
+`tools/make_previews.py room` ile çizildi (yazılımsal rasterizer; Unity render'i değil, hedef kompozisyon). Sahnede: 3 duvar + tavan (KayKit `floor_tile_large` ters, tint 0,42), arka duvar `wall` + `wall_pillar`, sağ duvarda oyma `arch_pointed_gothic` ile sivri geçiş (arkasında mavi ışıklı koridor), sütun (plinth + pillar + capital), `cornice`, `relief_frieze_rune`, `niche_pointed`, `ivy` ×2, `chain`, `rubble_pile`, `broken_block`, `statue_plinth` + kırık blok, `torch_mounted`, `banner_patternA_red`, `barrel_large/small`, `chest`, `floor_tile_large` zemin.
+
+Işık: ortam (0,095; 0,09; 0,125) · sıcak ana yön ışığı `#FFDBBD` ×0,92 · soğuk dolgu `#6679C7` ×0,42 · sis 0,018 · üç nokta ışığı: arka duvar meşalesi (1,0; 0,55; 0,26) ×4,6 / 8 m, koridor soğuk ışığı (0,42; 0,56; 0,95) ×9 / 8,5 m, sol duvar ikinci meşale ×3,2 / 7,5 m.
+
+| Kare | Medyan Y | p90 | Koyu (Y<12) | Doygunluk |
+|---|---|---|---|---|
+| **Önce** (`sample_room_corner_before.png`): orijinal canlı atlas, oyma yok, eski koyu ışık (ortam 0,045, ana 0,7, meşale 5) | 88,8 | 155,9 | %2,5 | 0,29 |
+| **Sonra** (`sample_room_corner.png`): temalı atlas + oyma kiti + sıcak/soğuk ışık | 91,4 | 142,5 | %1,1 | 0,20 |
+
+Hedef (ziggurat2-target.md): medyan 40–55, p90 ≥ 110, koyu ≤ %8–10, S 0,45–0,55 — bu hedef **oyun içi kare** (post-process, vinyet, bloom, ışık kalibrasyonu Unity'de) içindir; buradaki render yalnız albedo+ışık ilişkisini gösterir. Albedo medyanı 74 iken ışıkla kare medyanı 91 çıkıyor: Unity'de duvar tint'i ~0,55–0,7 + ortam 0,06–0,09 + meşale nokta ışıklarıyla kare medyanı 50 civarına inmeli; doygunluk düşük (0,20) olduğundan sıcak meşale/soğuk dolgu kontrastı doygunluğu oyun içinde yükseltecek. Yan yana: `sample_room_corner_before_after.png`.
+
+## 9. Eksikler / sıradaki (öncelik sırasıyla)
+1. **Duvar çeşitlemesi**: sıva+tuğla karışık yüzey, ahşap karkas (kirişli) duvar — KayKit'te yok; oyma kitine 2–3 parça.
+2. **Kapı kanadı / parmaklık**: KayKit `wall_doorway_door` tek tip; oymalı demir kapı, asma köprü zinciri.
+3. **Ahşap kiriş / çatı makası** ve **tavan tonozu** (rib vault) — katedral nefi için.
+4. **Heykeller**: kaide var, heykel yok (siluet billboard'lar env'de var; 3D düşük poligon heykel sonraki tur).
+5. **Basamak + korkuluk kombinasyonu**, sunak masası, buhurdan, şamdan (KayKit `candle_triple` var).
+6. **Mezar taşı / lahit**, büyük kafes (KayKit `keyring_hanging` var).
+7. Biyom başına atlas tint'i / ikinci atlas (kül, buz, asit, zaman varyantları) — tek nötr atlasla başlandı.
+8. Normal haritası: KayKit atlasına Sobel normal üretmek düşük öncelik; taş dokusunu asıl tema albedo+normal'i taşıyor.
+
+## 10. Araçlar (`tools/`)
+| Dosya | İş |
+|---|---|
+| `make_kaykit_atlas.py` | Atlası palete boyar → `kaykit_atlas_themed.png`, `kaykit_atlas_before_after.png`; `--unity-dir` ile Unity klasörüne de yazar (sonra `dungeon_texture.png`'ye kopyala) |
+| `meshlib.py` | Mesh sınıfı (tri/quad/box/prism/transform/save), atlas hücre sabitleri, UV yardımcıları |
+| `make_carved.py` | 18 oyma parçasını üretir → `carved/out/*.obj` + `kaykit_themed.mtl` |
+| `render_obj.py` | Küçük OBJ rasterizer: `load_obj`, `render(scene, eye, target, W, H, fov, light)`, `trs`, `luma_stats` |
+| `make_previews.py` | `sheet` (KayKit temalı seçki) · `carved` (oyma sayfası) · `room` (örnek oda öncesi/sonrası) · `all` |
