@@ -110,7 +110,7 @@ Bugün: Model C bağlı (9 klip: Fists_Idle/Block, Sword_Idle/Walk/Slash1/Slash2
 | F2 | Zaman bölgesi düz mor #a670ba, ekranın yarısı; yanında yeşil asit #6aae00 | Alfa 0,50 → 0,26; düz renk yerine dönen dişli çizgi dokusu (prosedürel, 6 kollu), kenar halkası #d9b8ff; oda değişince temizle. Asit: `AcidCol` (0,56,0,94,0,17) → #6f9a2e, alfa 0,45, 40 px kenar yumuşatma; asit yalnız AcidPit biyomunda. | Mor alan altındaki zemin ve düşman seçilir; Zaman odasında yeşil piksel 0 |
 | F3 | Emissive tavanı yok: rün 2,4× (`ArenaVisuals.cs:636`), boss kemeri taban rengi 9× (`:331`), bloom 1,05 | Bütçe: rün 1,7×, kemer 4×, pedestal 1,2×; göz/rün 0,45 → 0,35. L6 ile birlikte. | En parlak 10 piksel dışında lum > 220 piksel < %0,5 |
 | F4 | Hasar sayısı tan plaka (#fec67e) üstünde ink — 1,28:1 (Parse 79) | Plaka kaldırılır (kodda yok, sprite/outline kaynaklı); sayı `ink` #f0e9dd, ağır vuruşta `gold`, arkasına 2 px mürekkep gölge. | Kontrast ≥ 7:1 |
-| F5 | `boss_3` karesinde mor bölge + yeşil havuz + turuncu rün üst üste | Aynı karede en fazla 2 doygun renk: boss bölgesi aktifken zemin rünleri %40 kısılır. | Karede doygun renk sayısı ≤ 2 |
+| F5 | `boss_3` karesinde mor bölge + yeşil havuz + turuncu rün üst üste | Aynı karede en fazla 2 doygun renk: boss bölgesi aktifken zemin rünleri %40 kısılır. | Dalga 1: ≤ 2; nihai: 2–3 dengeli (30° hue dilimi ≥ %0,8, S ≥ 0,5, V ≥ 0,30 — `ziggurat2-target.md`) |
 
 ---
 
@@ -150,5 +150,6 @@ V3 (7 silah görseli) → M6/M7/M8/M9 (boss siluetleri, windup, ölçek, uçanla
 1. `xvfb-run` + `-hexshot /tmp/kabul -hexmode combat|kinds|boss|hands|craft|hub`, 0 istisna.
 2. Python (PIL), 160×90 örnek: medyan lum, p90, lum < 12 yüzdesi, kırmızı baskın piksel yüzdesi, hedef bölge ortalamaları (el, pala, düşman gövdesi, zemin, kapı).
 3. Tablo `docs/reviews/` içinde bir sonraki rapora eklenir; aynı kare adları kullanılır (`combat_1_approach`, `kinds_4_lineup`, `boss_1_warden_ash_ring`, `hands_1_idle`).
+4. Tanımlar `docs/art/ziggurat2-target.md` §"Ölçülebilir hedefler" ile aynıdır: Y′ = Rec.709 lum (sRGB 0–255 ölçeği), doygunluk = HSV S ortalama, renk ailesi = 30° hue dilimi ≥ %0,8 pay, gövde–zemin kontrastı = WCAG göreli luminans oranı. Betik: `docs/reviews/byte_visual_metrics.py`.
 
 *Ordis — 28 Aralık 2026*
