@@ -1,6 +1,6 @@
 # Ses kapsam denetimi — hangi WAV kodda bağlı, hangisi boşta
 
-**Güncel tarama: 28 Aralık 2026, 03:45 — main `9041725`** (§19b düşman görselleri + ses bağlamaları; 53 C# dosyası).
+**Güncel tarama: 28 Aralık 2026, 03:56 — main `3d89220`** (T6 Arbaletçi nişan çizgisi; 53 C# dosyası). Bağlama sayıları 03:45 taramasıyla aynı; 9041725'ten sonra tek satır kayması: `sting_death`/`sting_victory` HudController.cs 457 → 482. `arbalest_aim_1` çağrısı 3d89220'de EnemyAI.cs:445'te aynen duruyor.
 **83 WAV → 82'si kodda bağlı, 1'i kodda hiç geçmiyor (`enemy_shade_fade_1`, arşiv), kodda adı geçip diskte olmayan 0.**
 İlerleme sırası: 02:00 (main `0a1683c`) 86 WAV / 70 / 16 → 6 ölü `amb_*` silindi (`e287ff3`), `music_combat_loop` eklendi (`96eab8b`), `weapon_infuse_1` + `weak_open_1` eklendi (`3a122d3`).
 02:41 (`017d69c`): Koşucu telegrafı `enemy_runner_telegraph_1` bağlandı (`EnemyKinds.cs:217`, `EnemyAI.cs` `def.sfx` 0.72).
@@ -93,7 +93,7 @@
 | music_boss_loop | Sfx.cs:215 (`SyncBossMusic`); Sfx.cs:151 (`PlayMusic`) | Boss savaşı ritim yatağı |
 | music_boss_phase2_loop | Sfx.cs:216 (`PlayMusicLayer`) | Boss 2. faz öfke katmanı |
 | music_combat_loop | RunManager.cs:327 (`PlayMusic("music_combat_loop", 0.6f, 0.6f)`); çıkış `Sfx.FadeOutMusic(1.2f)` (Sfx.cs:177) | **YENİ BAĞLANDI (9041725)**: savaş odasına girince 0,6 sn fade-in; temizlenmiş/özel odada 1,2 sn fade-out; boss odası hariç (`SyncBossMusic`) |
-| sting_death / sting_victory | HudController.cs:457 (0.70) | Run sonu ölüm / zafer tınısı |
+| sting_death / sting_victory | HudController.cs:482 (0.70) | Run sonu ölüm / zafer tınısı |
 | ui_hub_open_1 | HubScreen.cs:531 | Çember'e giriş |
 | ui_click_1 | HubScreen.cs:541, 555, 716, 718 | Genel tık / yağmur kaydırma / silah seçimi |
 | ui_tab_1 | HubScreen.cs:664; MenuScreens.cs:187 | Sekme geçişi |
