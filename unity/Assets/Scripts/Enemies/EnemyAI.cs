@@ -207,7 +207,8 @@ namespace Hexwrath.Enemies
 
             if (State == AiState.Windup)
             {
-                windupTimer -= dt;
+                // §21 Zaman imzası: saldırı hazırlığı WindupScale kadar uzar (1,25 = %25)
+                windupTimer -= dt / Mathf.Max(1f, ragdoll.WindupScale);
                 ragdoll.DesiredVelocity = Vector3.zero;
                 // Bombacı fünye yanarken durmaz, koşmaya devam eder
                 if (ragdoll.Archetype == EnemyArchetype.Bomber)
@@ -271,6 +272,7 @@ namespace Hexwrath.Enemies
                 if (windupTimer <= 0f)
                 {
                     fuseStarted = false;
+                    ragdoll.WindupScale = 1f;
                     ResolveAttack(dirToPlayer, dist);
                     if (ragdoll.Dead) return;
                     State = AiState.Recover;

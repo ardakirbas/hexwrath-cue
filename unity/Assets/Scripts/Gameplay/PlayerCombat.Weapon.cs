@@ -244,7 +244,7 @@ namespace Hexwrath.Gameplay
                 if (c.enemy == null || c.enemy.Dead) continue;
                 Sfx.Play(SfxId.EchoPulse, 0.6f, 1.15f);
                 if (Palette != null) RingVfx.Spawn(Palette.FxGlow, c.enemy.TorsoPosition, new Color(0.85f, 0.72f, 1f), 0.3f, 1.6f, 0.22f, Vector3.up, 0.1f);
-                SpellCombat.ApplyHit(this, c.enemy, c.spell, c.dmg, c.dir, c.force, false, false, 1f);
+                SpellCombat.ApplyHit(this, c.enemy, c.spell, c.dmg, c.dir, c.force, false, false, 1f, false);
             }
         }
 
@@ -387,7 +387,7 @@ namespace Hexwrath.Gameplay
                         if (second != null)
                         {
                             Vector3 d2 = second.TorsoPosition - first.TorsoPosition; d2.y = 0f;
-                            SpellCombat.ApplyHit(this, second, hitSpell, baseDmg * 0.5f, d2.sqrMagnitude > 0.001f ? d2.normalized : dir, force * 0.6f, false, false, 1f);
+                            SpellCombat.ApplyHit(this, second, hitSpell, baseDmg * 0.5f, d2.sqrMagnitude > 0.001f ? d2.normalized : dir, force * 0.6f, false, false, 1f, false);
                         }
                         break;
                     case SpellSealType.EchoDelay:
@@ -473,7 +473,7 @@ namespace Hexwrath.Gameplay
             if (WeaponInfusion > 0)
             {
                 // Aşılama: sol öz hasar türü (yanma/buz/zincir/kan/...) SpellCombat.ApplyHit üzerinden işlenir.
-                SpellCombat.ApplyHit(this, e, hitSpell, baseDmg, dir, force, sealCarry, false, 1f);
+                SpellCombat.ApplyHit(this, e, hitSpell, baseDmg, dir, force, sealCarry, false, 1f, false);   // §21: silah aşılaması kendi kurallarını kullanır, form imzası yok
             }
             else
             {

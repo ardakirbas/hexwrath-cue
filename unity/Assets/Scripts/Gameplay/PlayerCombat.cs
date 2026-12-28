@@ -485,6 +485,12 @@ namespace Hexwrath.Gameplay
         public void ReceiveEnemyAttack(float dmg, Vector3 attackerPos, EnemyRagdoll attacker, float knockback = 0f, bool parryable = true)
         {
             if (Hp <= 0f) return;
+            // §21 Işık imzası: kör edilmiş düşman %40 ıskalar
+            if (attacker != null && attacker.BlindUntil > Time.time && Random.value < 0.4f)
+            {
+                Bootstrap?.DoFloatText(attacker.TorsoPosition + Vector3.up * 0.9f, "ISKA", new Color(1f, 0.92f, 0.7f));
+                return;
+            }
             Vector3 toAttacker = attackerPos - Player.transform.position;
             toAttacker.y = 0f;
             Vector3 dirToAttacker = toAttacker.sqrMagnitude > 0.0001f ? toAttacker.normalized : Player.Forward;

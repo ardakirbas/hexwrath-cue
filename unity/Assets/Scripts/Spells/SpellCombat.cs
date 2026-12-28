@@ -16,7 +16,7 @@ namespace Hexwrath.Spells
     {
         public static ExceptionReactionType LastReaction { get; private set; }
         public static int ReactionCount { get; private set; }
-        public static int ChainZapCount { get; private set; }
+        public static int ChainZapCount { get; internal set; }
         public static int LastExceptionKills { get; private set; }
 
         public static void ResetTelemetry()
@@ -45,7 +45,7 @@ namespace Hexwrath.Spells
             return c;
         }
         public static float ApplyHit(PlayerCombat owner, EnemyRagdoll enemy, CraftedSpell spell, float damage, Vector3 dir, float force,
-            bool allowChain = true, bool fromProjectile = false, float wallSlamMult = -1f)
+            bool allowChain = true, bool fromProjectile = false, float wallSlamMult = -1f, bool signature = true)
         {
             if (enemy == null || enemy.Dead) return 0f;
             var boot = owner != null ? owner.Bootstrap : Phase1Bootstrap.Instance;
@@ -155,7 +155,8 @@ namespace Hexwrath.Spells
             float dmg = damage * mult * formPower;
             float slamMult = wallSlamMult >= 0f ? wallSlamMult : (spell.seal == SpellSealType.HeavyMass ? 1.4f : 1f);
 
-            enemy.TakeHit(dmg, dir, force * fMult, enemy.AimPoint, slamMult);
+            float pierce = EssenceSignature.ArmorPierce(es, spell.form);   // §21 Boşluk: zırhın %50'sini (melee %75) deler
+            enemy.TakeHit(dmg, dir, force * fMult, enemy.AimPoint, slamMult, pierce);
             if (owner != null)
             {
                 owner.HitCounter++;
@@ -173,6 +174,9 @@ namespace Hexwrath.Spells
                 if (enemy.HasMark(StatusMark.Time)) enemy.ExtendStun(0.35f);
             }
 
+            // 3b) §21 öz imzası (12 özün kimlik davranışı; form gücü/alanı forma göre)
+            if (signature && !enemy.Dead) EssenceSignature.Apply(owner, spell, enemy, dmg, dir, force * fMult, slamMult);
+
             // 4) Zincirleme mührü: vuruş sonrası hâlâ yaşıyorsa yakındaki 2 düşmana bağlanır
             if (allowChain && spell.seal == SpellSealType.LinkChain && !enemy.Dead)
             {
@@ -188,57 +192,7 @@ namespace Hexwrath.Spells
                 ExecuteReaction(owner, reaction, enemy.TorsoPosition);
             }
 
-            // 7) Öz zincirleri (ilk vuruşta; sıçrayan hasarlar zincirlemez)
-            if (allowChain && !enemy.Dead)
-            {
-                Vector3 origin = enemy.TorsoPosition + Vector3.up * 0.2f;
-                if (es == EssenceType.Lightning)
-                {
-                    EnemyRagdoll next = NearestOther(boot, enemy, 6.5f, null);
-                    if (next != null)
-                    {
-                        Vector3 to = next.TorsoPosition - enemy.TorsoPosition;
-                        to.y = 0f;
-                        ChainZapCount++;
-                        if (palette != null) BeamVfx.Spawn(palette.FxGlow, origin, next.AimPoint, col, 0.1f, 0.18f);
-                        Sfx.Play(SfxId.ChainZap, 0.6f);
-                        ApplyHit(owner, next, spell, damage * 0.35f, to.sqrMagnitude > 0.001f ? to.normalized : dir, force * 0.4f, false);
-                    }
-                }
-                else if (es == EssenceType.Wind)
-                {
-                    if (boot != null)
-                    {
-                        var enemies = boot.Enemies;
-                        for (int i = enemies.Count - 1; i >= 0; i--)
-                        {
-                            var e = enemies[i];
-                            if (e == null || e.Dead || e == enemy) continue;
-                            Vector3 to = e.TorsoPosition - enemy.TorsoPosition;
-                            to.y = 0f;
-                            if (to.magnitude - e.BodyRadius > 4.5f) continue;
-                            e.ApplyKnockback(to.sqrMagnitude > 0.001f ? to.normalized : dir, 7f, 1.4f, 0.6f);
-                            e.ExtendStun(0.4f);
-                        }
-                    }
-                }
-                else if (es == EssenceType.Water)
-                {
-                    if (boot != null)
-                    {
-                        var enemies = boot.Enemies;
-                        for (int i = enemies.Count - 1; i >= 0; i--)
-                        {
-                            var e = enemies[i];
-                            if (e == null || e.Dead || e == enemy) continue;
-                            Vector3 to = e.TorsoPosition - enemy.TorsoPosition;
-                            to.y = 0f;
-                            if (to.magnitude - e.BodyRadius > 3.2f) continue;
-                            ApplyHit(owner, e, spell, damage * 0.4f, to.sqrMagnitude > 0.001f ? to.normalized : dir, force * 0.5f, false);
-                        }
-                    }
-                }
-            }
+            // 7) Öz zincirleri artık §21 imza katmanında (EssenceSignature): Yıldırım 3 m'ye %40, Rüzgar itme, Su ıslatma.
 
             return dmg;
         }

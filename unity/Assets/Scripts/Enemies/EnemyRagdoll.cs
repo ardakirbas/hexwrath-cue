@@ -160,9 +160,24 @@ namespace Hexwrath.Enemies
         public const int MarkCount = 12;
         readonly float[] marks = new float[MarkCount];
         public const float BurnDps = 5.5f;
-        public const float BleedDps = 4.5f;
+        public const float BleedDps = 4.0f;   // §21: Kanama 4/sn
         float bleedDps = BleedDps;
         public const float AcidDps = 3.5f;
+        // ── §21 öz imzası durumları ────────────────────────────────────────────────
+        public float FrozenUntil;        // Buz: 3. sayımda 1,5 sn donma (hız 0, hasar ×1,1, ağır vuruşta ×1,5 ve kırılır)
+        public float BlindUntil;         // Işık: %40 ıskalama
+        public float ArmorErodeUntil;    // Asit: zırh −%25 (süre bitince eski hâl)
+        public float ArmorErodeFactor = 0.25f;
+        public float WindupScale = 1f;   // Zaman: saldırı hazırlığı ×1,25 (hazırlık bitince 1'e döner)
+        public bool BurnBurst;           // Ateş: yanarken ölen düşman 2 m kor patlaması bırakır
+        public float BurnBurstDamage = 10f;
+        public float BurnBurstRadius = 2f;
+        public int FreezeCount;          // Buz sayacı (0..3)
+        public float FreezeCountUntil;
+        public int SigKey;               // §21 tavan kuralı: son uygulanan imza (form×16+öz) ve zamanı
+        public float SigTime = -10f;
+        public bool IsFrozen => FrozenUntil > Time.time;
+        public bool IsBlind => BlindUntil > Time.time;
 
         // Test / telemetri
         public float LastHitDamage { get; private set; }
@@ -198,10 +213,11 @@ namespace Hexwrath.Enemies
         {
             get
             {
+                if (FrozenUntil > Time.time) return 0f;
                 float s = 1f;
-                if (marks[(int)StatusMark.Frost] > 0f) s = Mathf.Min(s, 0.5f);
+                if (marks[(int)StatusMark.Frost] > 0f) s = Mathf.Min(s, 0.65f);   // §21 Buz: %35 yavaş
                 if (marks[(int)StatusMark.Wet] > 0f) s = Mathf.Min(s, 0.8f);
-                if (marks[(int)StatusMark.Time] > 0f) s = Mathf.Min(s, 0.5f);
+                if (marks[(int)StatusMark.Time] > 0f) s = Mathf.Min(s, 0.6f);    // §21 Zaman: %40 yavaş
                 if (marks[(int)StatusMark.Stone] > 0f) s = Mathf.Min(s, 0.85f);
                 if (ExtraSlowTimer > 0f) s = Mathf.Min(s, ExtraSlowFactor);
                 if (WeakTimer > 0f) s = Mathf.Min(s, WeakSlow);
@@ -235,11 +251,19 @@ namespace Hexwrath.Enemies
             gameObject.name = kind == BossKind.Colossus ? "Enemy_Boss_AsitKolosu" : kind == BossKind.Sovereign ? "Enemy_Boss_ZamanHukumdari" : "Enemy_Boss_Muhafiz";
         }
 
+        /// <summary>§21: etkin zırh çarpanı — Asit erimesi (−%25) ve Boşluk delmesi (%50) uygulanır.</summary>
+        public float EffectiveArmor(float pierce = 0f)
+        {
+            float a = ArmorDamageMult;
+            if (ArmorErodeUntil > Time.time) a = 1f - (1f - a) * (1f - ArmorErodeFactor);
+            if (pierce > 0f) a = 1f - (1f - a) * (1f - Mathf.Clamp01(pierce));
+            return a;
+        }
         /// <summary>Zırhı uygulayan, savurma/sersemletme yapmayan ham hasar (zincir paylaşımı, yankı darbesi, istisnalar).</summary>
         public float ApplyRawDamage(float rawAmount)
         {
             if (Dead || rawAmount <= 0f) return 0f;
-            float dmg = rawAmount * ArmorDamageMult * (WeakTimer > 0f ? WeakMult : 1f);
+            float dmg = rawAmount * EffectiveArmor() * (WeakTimer > 0f ? WeakMult : 1f);
             Hp -= dmg;
             if (Hp <= 0f)
             {
@@ -941,7 +965,7 @@ namespace Hexwrath.Enemies
 
         // ── Hasar & ragdoll ────────────────────────────────────────────────────────
 
-        public void TakeHit(float damage, Vector3 dir, float forceSpeed, Vector3 hitPoint, float wallSlamMult = 1f)
+        public void TakeHit(float damage, Vector3 dir, float forceSpeed, Vector3 hitPoint, float wallSlamMult = 1f, float armorPierce = 0f)
         {
             if (Dead) return;
             if (IsBoss) { TakeBossHit(damage, dir, forceSpeed, hitPoint); return; }
@@ -975,7 +999,7 @@ namespace Hexwrath.Enemies
                 float frontDot = toAttacker.sqrMagnitude > 0.0001f ? Vector3.Dot(fwd, toAttacker.normalized) : 1f;
                 if (frontDot > 0.3f)
                 {
-                    float hpDmg = Mathf.Round(damage * ArmorDamageMult * 0.2f);
+                    float hpDmg = Mathf.Round(damage * EffectiveArmor(armorPierce) * 0.2f);
                     float shDmg = Mathf.Round(damage * 0.75f * (HasMark(StatusMark.Acid) ? 1.5f : 1f));
                     ShieldHp -= shDmg;
                     LastHitDamage = hpDmg;
@@ -1006,7 +1030,14 @@ namespace Hexwrath.Enemies
                 }
             }
 
-            float dmg = damage * ArmorDamageMult;
+            float dmg = damage * EffectiveArmor(armorPierce);
+            // §21 Buz: donmuş hedef hasar ×1,1 alır; ağır vuruş ×1,5 verir ve donmayı kırar
+            if (FrozenUntil > Time.time)
+            {
+                dmg *= 1.1f;
+                bool heavyNow = forceSpeed >= 15f || dmg >= 20f || wallSlamMult > 1f;
+                if (heavyNow) { dmg *= 1.5f; FrozenUntil = 0f; Sfx.PlayNamed("enemy_shield_break_1", 0.5f, 1.35f); }
+            }
             LastHitDamage = dmg;
             HitCount++;
             SlamDamageMult = wallSlamMult;
@@ -1185,6 +1216,12 @@ namespace Hexwrath.Enemies
                 if (Kind == EnemyKind.RuneBarrel) KindFx.RuneBarrelExplode(this);
                 else if (Kind == EnemyKind.FrostCrystal) KindFx.FrostCrystalExplode(this);
                 else EnemyAI.BomberExplode(this, 0.7f);
+            }
+            // §21 Ateş imzası: yanarken ölen düşman 2 m kor patlaması (10 hasar + çevredekilere yanma)
+            if (BurnBurst && marks[(int)StatusMark.Burn] > 0f)
+            {
+                BurnBurst = false;
+                KindFx.EmberBurst(TorsoPosition, BurnBurstRadius, BurnBurstDamage);
             }
             // Tür ölüm etkileri: Mushnub asit bulutu, Patlayıcı sıfatı gecikmeli patlama
             if (Def != null && Def.Has(KindFlags.AcidCloud)) KindFx.AcidCloud(TorsoPosition, 2f, 3f, 6f);
@@ -1426,7 +1463,7 @@ namespace Hexwrath.Enemies
         void TakeBossHit(float damage, Vector3 dir, float forceSpeed, Vector3 hitPoint)
         {
             float mult = WeakTimer > 0f ? WeakMult : 1f;
-            float dmg = damage * ArmorDamageMult * mult;
+            float dmg = damage * EffectiveArmor() * mult;
             LastHitDamage = dmg;
             HitCount++;
             if (WeakTimer > 0f && WeakNoArmor)

@@ -1469,5 +1469,103 @@ namespace Hexwrath.Tests
             Assert.AreEqual(1, RunMods.UnlockedSeals.Count, "kilitli mühür açılmalı");
             Assert.IsFalse(SpellData.IsRealSeal(RunMods.UnlockedSeals[0]) && RunMods.UnlockedSeals[0] == SpellSealType.None, "None açılmaz");
         }
+    
+        // ------------------------------------------------------------------ §21 öz imzaları
+
+        static CraftedSpell S(EssenceType es, SpellFormType form = SpellFormType.HeavyOrb) => new CraftedSpell(es, form, SpellSealType.None);
+
+        [UnityTest]
+        public IEnumerator Signature_Frost_ThreeHitsFreeze_AndHeavyBreaks()
+        {
+            var e = SpawnDummy(EnemyArchetype.Brute, new Vector3(0f, 0.1f, 4f));
+            e.ScaleHp(8f);
+            yield return null;
+            var sp = S(EssenceType.Frost);
+            SpellCombat.ApplyHit(combat, e, sp, 1f, Vector3.forward, 1f);
+            Assert.AreEqual(1, e.FreezeCount, "1. Buz vuruşu sayaç 1");
+            Assert.IsFalse(e.IsFrozen);
+            yield return new WaitForSecondsRealtime(0.08f);
+            SpellCombat.ApplyHit(combat, e, sp, 1f, Vector3.forward, 1f);
+            Assert.AreEqual(2, e.FreezeCount, "2. Buz vuruşu sayaç 2");
+            Assert.IsFalse(e.IsFrozen);
+            yield return new WaitForSecondsRealtime(0.08f);
+            SpellCombat.ApplyHit(combat, e, sp, 1f, Vector3.forward, 1f);
+            Assert.IsTrue(e.IsFrozen, "3. Buz vuruşu 1,5 sn dondurmalı");
+            Assert.AreEqual(0f, e.SlowMult, 0.001f, "donmuş hedefin hızı 0");
+            yield return new WaitForSecondsRealtime(0.08f);
+            float hp = e.Hp;
+            SpellCombat.ApplyHit(combat, e, sp, 2f, Vector3.forward, 20f);   // ağır vuruş (force 20) donmayı kırar
+            Assert.IsFalse(e.IsFrozen, "ağır vuruş donmayı kırmalı");
+            Assert.Less(e.Hp, hp);
+        }
+
+        [UnityTest]
+        public IEnumerator Signature_AcidErodesArmor_AndRestoresAfterTimer()
+        {
+            var e = SpawnDummy(EnemyArchetype.Brute, new Vector3(0f, 0.1f, 4f));
+            e.ScaleHp(8f);
+            yield return null;
+            float before = e.EffectiveArmor();
+            SpellCombat.ApplyHit(combat, e, S(EssenceType.Acid), 1f, Vector3.forward, 1f);
+            float eroded = e.EffectiveArmor();
+            Assert.Greater(eroded, before, "Asit zırhı eritmeli: zırh hasar çarpanı 0,72 → 0,79 (daha çok hasar)");
+            Assert.AreEqual(1f - (1f - before) * 0.75f, eroded, 0.001f, "Asit zırh −%25");
+            e.ArmorErodeUntil = 0f;   // süre bitince eski hâl
+            Assert.AreEqual(before, e.EffectiveArmor(), 0.001f, "süre bitince zırh eski hâline döner");
+        }
+
+        [UnityTest]
+        public IEnumerator Signature_BloodLifesteal_AndVoidPiercesArmor()
+        {
+            combat.Hp = 50f;
+            var e1 = SpawnDummy(EnemyArchetype.Brute, new Vector3(0f, 0.1f, 4f));
+            var e2 = SpawnDummy(EnemyArchetype.Brute, new Vector3(6f, 0.1f, 4f));
+            e1.ScaleHp(8f); e2.ScaleHp(8f);
+            yield return null;
+            SpellCombat.ApplyHit(combat, e1, S(EssenceType.Blood), 40f, Vector3.forward, 1f);
+            Assert.Greater(combat.Hp, 50f, "Kan imzası hasarın %15'ini can olarak döndürmeli");
+            Assert.AreEqual(EnemyRagdoll.BleedDps, 4.0f, 0.001f, "Kanama 4/sn");
+            float hp1 = e1.Hp, hp2 = e2.Hp;
+            SpellCombat.ApplyHit(combat, e1, S(EssenceType.Void), 10f, Vector3.forward, 1f);
+            SpellCombat.ApplyHit(combat, e2, S(EssenceType.Fire), 10f, Vector3.forward, 1f);
+            float voidLoss = hp1 - e1.Hp, fireLoss = hp2 - e2.Hp;
+            Assert.Greater(voidLoss, fireLoss, "Boşluk zırhın yarısını delmeli → daha çok hasar");
+        }
+
+        [UnityTest]
+        public IEnumerator Signature_FireBurningDeath_BurstsToNeighbor()
+        {
+            var a = SpawnDummy(EnemyArchetype.Brute, new Vector3(0f, 0.1f, 4f));
+            var b = SpawnDummy(EnemyArchetype.Brute, new Vector3(2.15f, 0.1f, 4f));
+            a.ScaleHp(8f); b.ScaleHp(8f);
+            yield return null;
+            SpellCombat.ApplyHit(combat, a, S(EssenceType.Fire), 1f, Vector3.forward, 1f);
+            Assert.IsTrue(a.BurnBurst, "Ateş imzası kor patlamasını işaretlemeli");
+            Assert.IsFalse(b.HasMark(StatusMark.Burn), "2 m uzaklıktaki komşu henüz yanmamış olmalı (alan 1,5 m)");
+            float hpB = b.Hp;
+            a.ApplyRawDamage(9999f);
+            yield return new WaitForSecondsRealtime(0.1f);
+            Assert.IsTrue(a.Dead, "hedef ölmeli");
+            Assert.Less(b.Hp, hpB, "yanarken ölen düşman 2 m kor patlaması bırakmalı");
+            Assert.IsTrue(b.HasMark(StatusMark.Burn), "kor patlaması komşuyu yakmalı");
+        }
+
+        [UnityTest]
+        public IEnumerator Signature_LightningChains_ThreeMeters_AndTimeExtendsWindup()
+        {
+            var a = SpawnDummy(EnemyArchetype.Brute, new Vector3(0f, 0.1f, 4f));
+            var b = SpawnDummy(EnemyArchetype.Brute, new Vector3(2.0f, 0.1f, 4f));
+            a.ScaleHp(8f); b.ScaleHp(8f);
+            yield return null;
+            float hpB = b.Hp;
+            SpellCombat.ApplyHit(combat, a, S(EssenceType.Lightning), 20f, Vector3.forward, 1f);
+            Assert.Less(b.Hp, hpB, "Yıldırım 3 m içindeki düşmana sıçramalı");
+            Assert.IsTrue(b.HasMark(StatusMark.Shock), "sıçrama Shock tazelemeli");
+            yield return new WaitForSecondsRealtime(0.08f);
+            SpellCombat.ApplyHit(combat, a, S(EssenceType.Time), 1f, Vector3.forward, 1f);
+            Assert.Greater(a.WindupScale, 1.2f, "Zaman imzası saldırı hazırlığını uzatmalı");
+            Assert.Greater(a.ExtraSlowTimer, 0f, "Zaman imzası kısa süreli yavaşlatma vermeli");
+        }
+
     }
 }

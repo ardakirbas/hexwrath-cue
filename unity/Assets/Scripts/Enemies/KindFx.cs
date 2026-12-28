@@ -209,6 +209,31 @@ namespace Hexwrath.Enemies
             }
         }
 
+        // ── §21 Ateş: yanarken ölen düşmanın 2 m kor patlaması (10 hasar + çevredekilere yanma, oyuncuya hasar yok)
+        public static void EmberBurst(Vector3 center, float radius, float dmg)
+        {
+            var boot = Phase1Bootstrap.Instance;
+            Vector3 floor = new Vector3(center.x, 0.15f, center.z);
+            if (boot != null && boot.Palette != null)
+            {
+                RingVfx.Spawn(boot.Palette.FxGlow, floor, EmberCol, 0.45f, radius, 0.3f, Vector3.up, 0.2f);
+                FlashLightVfx.Spawn(center + Vector3.up * 0.3f, EmberCol, 10f, 6f, 0.18f);
+            }
+            Sfx.PlayNamed("enemy_explode_1", 0.5f, 1.3f);
+            if (boot == null) return;
+            for (int i = boot.Enemies.Count - 1; i >= 0; i--)
+            {
+                var e = boot.Enemies[i];
+                if (e == null || e.Dead) continue;
+                Vector3 d = e.TorsoPosition - center;
+                d.y = 0f;
+                if (d.magnitude > radius + e.BodyRadius) continue;
+                e.ApplyRawDamage(dmg);
+                if (e.Dead) continue;
+                e.SetMark(StatusMark.Burn, 3f);
+                e.BurnBurst = true;
+            }
+        }
         // ── Patlayıcı sıfatı ───────────────────────────────────────────────────────
         public static void VolatileBurst(EnemyRagdoll self)
         {
