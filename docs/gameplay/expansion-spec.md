@@ -1143,3 +1143,93 @@ Kural: T8 ile O2 aynı metni taşıdığı için biri gösterilince diğerinin b
 | Kırık hesabı | DİRİL kırıkları run sonu kazancından düşülür; ikinci ölümde `AwardRun` bir kez çalışır, mükerrer yazım olmaz (`runAwarded` bayrağı DİRİL'de sıfırlanmaz, yalnız kullanılan 5 kırık düşülür) | tek `AwardRun` |
 | Görsel | Buton 3'lü düzende ortada (YENİ RUN · DİRİL · ÇEMBER), `bronze` çerçeve; basınca 0,3 sn `gold` flaş + `ui_click_1` | — |
 | Ses | `corruption_rise_1` 0,7 (dirilme) + ekran 0,4 sn `ember` vinyet | — |
+
+---
+
+## 21. Öz mekanikleri — 12 öz kimliği ve öz × form (Byte 07:45, öneri — Ordis/Arda onayı)
+
+**Sorun:** Bugün `SpellCombat.cs:73–152` her öz için aynı şeyi yapıyor: vuruşta rengi uygula, kendi `StatusMark`'ını tazele, küçük bir çarpan ekle (Void +%20, Işık +%15, Shock +%10…). Ateş + Ağır Gülle ile Zaman + Ağır Gülle oyuncuya "aynı mermi, farklı renk" gibi geliyor.
+
+**Kural (öneri):** Her özün tek bir **imza davranışı** vardır; form bu davranışın *nerede ve kaça* uygulandığını değiştirir, davranışın kendisini değiştirmez. Uygulama noktası forma göre: menzilli (Ağır Gülle, İnce Mızrak) → isabet noktası/hat; alan (Şok Dalgası, Girdap) → alanın tamamı; yakın dövüş (Yumruk, Tırpan, Çekiç, Gürz) → vurulan + savrulma; totem → süreli alan (1 sn'de bir tetik); zincir → sıçrayan her hedefe.
+
+- Mevcut 6 istisna çifti (Ateş–Buz, Işık–Boşluk, Kan–Zaman, Kaya–Su, Yıldırım–Kemik, Rüzgar–Asit) ve tüm `StatusMark` süreleri aynen kalır; bu tablo onların üstüne "imza" katmanı ekler.
+- Silah öz aşılama değerleri (§6 / `mechanics-addendum.md:87`) aynen geçerli; aynı öz büyüde ve silahta aynı fikri savunur (Işık kör, Asit zırh eritir, Kan can çalar…).
+- Değerler kaba; hedef "ayırt edilebilir ve hissedilir", hassas denge sonra.
+
+### 21a. 12 özün kimliği ve imza davranışı
+
+| Öz | Kimlik (1 cümle) | İmza davranış (büyü) | Silahta aynı öz (değişmez) |
+|---|---|---|---|
+| Işık | Hedefi kör edip zayıf noktasını açan öz | Vurulan 1,5 sn kör (%40 isabet düşüşü); ışık işaretli hedefe gelen hasar +%15 | Kör eder (%40, 1,5 sn) |
+| Ateş | Yakıp ölümünde patlayan kor | Yanma 5,5/sn 3 sn (`BurnDps 5,5`); yanan düşman ölünce 2 m kor patlaması 10 hasar + çevredekilere yanma | Yakar (6/sn, 3 sn) |
+| Kaya | Sarsıp savuran ağır öz | Vuruş 0,5 sn sarsar, savurma ×1,4 (`SpellCombat.cs:148`); işaretli hedef %15 yavaş (`SlowMult 0,85`) | 0,5 sn sarsar |
+| Yıldırım | Kalabalığa sıçrayan öz | 3 m'deki düşmana %40 hasarla sıçrar, Shock tazeler; işaretliye +%10, ıslak hedefe +%15 | 3 m'ye %40 sıçrar |
+| Rüzgar | İtip duvara çarptıran öz | 2 m geri iter, savurma ×1,5 (`:150`); duvara çarpanda 6 hasar (domino) | Geri iter |
+| Su | Islatıp diğer özleri açan öz | Islatma 3,5 sn (`SlowMult 0,8`); ıslak + Yıldırım +%15, ıslak + Buz anında donma, ıslak savurma +%20 | Islatır (Buzla 1 sn donar) |
+| Kan | Çalan ve kanatan öz | Kanama 4/sn 4 sn; vuruş hasarının %15'i can olarak döner; Kan işareti + Kan hasarı ×1,25 | Kanama, %15 can çalma |
+| Asit | Zırhı eriten öz | Zırh −%25, 6 sn tazeleme (süre bitince eski hâle döner); zırh parçasına ×1,25, kalkana ×1,5, 3,5/sn asit (`AcidDps 3,5`) | Zırhı eritir (−%25) |
+| Kemik | Kanatan, kırığı açan öz | Kanama 4/sn 3 sn; yakın dövüş ve ağır vuruşlarda +%15 savurma; işaretli hedefe melee ×1,2 (`:131`) | Kanatır (4/sn) |
+| Boşluk | Zırhı yok sayıp içine çeken öz | Zırhın %50'sini deler; isabet noktasındaki 1,5 m'yi 0,4 sn çeker; işaretli hedefe +%20 | Zırhı %50 deler |
+| Buz | Yavaşlatıp donduran öz | %35 yavaşlatma 2,5 sn; aynı hedefe 3. vuruşta 1,5 sn donar (hız 0, hasar ×1,1 alır) | %30 yavaşlatır |
+| Zaman | Yavaş çekime alan öz | 1,2 sn %40 yavaşlatma; düşmanın saldırı hazırlığı %25 uzar; işaretliye +%10 | Hazırlığı %25 uzatır |
+
+**Donma kuralı (Buz):** Hedefte `Frost` işareti varken gelen Buz vuruşu sayacı +1 yapar (sayaç 1,5 sn içinde dolmazsa sıfırlanır); 3. sayımda hedef 1,5 sn donar, sayaç sıfırlanır. Islak hedefe Buz gelirse sayaç beklemeden dolar (mevcut "ıslak + Buz = 1 sn donma" kuralının büyü karşılığı). Donmuş hedefe ağır vuruş ×1,5 hasar verir ve donmayı kırar.
+
+### 21b. Öz × form tablosu (10 form × 12 öz, hücre = formun imzayı nasıl uyguladığı)
+
+| Form (menzil/alan) | Işık | Ateş | Kaya | Yıldırım | Rüzgar | Su | Kan | Asit | Kemik | Boşluk | Buz | Zaman |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| **Ağır Gülle** (isabet, 1,5 m) | 1,5 m kör alanı 1,5 sn | 1,5 m kor alanı, 5,5/sn 3 sn | isabet 0,5 sn sarsma, savurma ×1,4 | 3 m'ye %40 sıçrar, Shock | 1,5 m itme 2 m, savurma ×1,5 | 1,5 m ıslatma 3,5 sn | kanama 4/sn 4 sn, %15 can | zırh −%25 6 sn, 3,5/sn | kanama 4/sn 3 sn, savurma +%15 | zırh %50 deler, 1,5 m çeker | %35 yavaş 2,5 sn, 1 donma sayar | 1,5 m'de 1,2 sn %40 yavaş |
+| **İnce Mızrak** (hat, ilk 2 hedef) | hat üstü 2 hedef kör 1,5 sn | hat boyu 2 hedef yanar | ilk hedef 0,5 sn sarsma | hat üstü 2 hedef + 3 m sıçrama | hat üstü 2 hedefi iter | hat üstü 2 hedef ıslak | hat üstü 2 hedefe kanama | ilk 2 hedefin zırhı −%25 | hat üstü 2 hedefe kanama | zırh %50 deler, işaretliye +%20 | hat üstü 2 hedef yavaşlar | ilk 2 hedefe 1,2 sn yavaş |
+| **Şok Dalgası** (2,5 m alan) | 2,5 m alan kör 1,5 sn | 2,5 m alev alanı 3 sn | 2,5 m sarsma 0,5 sn | 2,5 m Shock + 2 sıçrama | 2,5 m iter, duvara 6 hasar | 2,5 m ıslak alan 3,5 sn | 2,5 m kanama, %15 can | 2,5 m zırh −%25 6 sn | 2,5 m kanama, melee ×1,2 | 2,5 m çekim 1,5 m, +%20 | 2,5 m yavaşlar, 1 donma sayar | 2,5 m'de 1 sn %50 yavaş |
+| **Ağır Yumruk** (tek hedef, melee) | vurulan kör 2 sn, +%15 | yanma + kor patlaması ×1,5 (15) | sarsma 0,8 sn, savurma ×1,6 | vurulan Shock, 3 m sıçrama %50 | itme 3 m, duvara 10 hasar | ıslak 4,5 sn, savurma +%20 | kanama 6/sn 4 sn, %20 can | zırh −%40 8 sn, kalkan ×1,5 | kanama 6/sn 4 sn, melee ×1,3 | zırh %75 deler, +%20 | %50 yavaş 3 sn, 2 donma sayar | 1,5 sn %50 yavaş, hazırlık %35 |
+| **Ruh Tırpanı** (2,2 m hilal, 3 hedef) | hilaldeki 3 hedef kör | hilal 3 hedefe yanma | hilal 3 hedef sarsma 0,5 sn | hilal Shock + 2 sıçrama | hilal 3 hedefi iter | hilal 3 hedef ıslak | hilal 3 hedefe kanama | hilal 3 hedef zırh −%25 | hilal 3 hedef kanama, +%15 | hilal zırh %50 deler, +%20 | hilal 3 hedef yavaşlar | hilal 3 hedefe 1,2 sn yavaş |
+| **Rün Totemi** (4 m, 5 sn, 1 sn'de bir) | 4 m ışık totemi, sürekli kör tazeler | 4 m kor totemi, 1 sn'de yanma | 4 m taş totemi, 1 sn sarsma | 4 m yıldırım totemi, 1 sn'de sıçrar | 4 m rüzgar totemi, 1 sn itme | 4 m su totemi, sürekli ıslatır | 4 m kan totemi, %10 can emer | 4 m asit totemi, zırh −%25 sürekli | 4 m kemik totemi, kanama tazeler | 4 m boşluk totemi, sürekli çeker | 4 m buz totemi, sürekli yavaşlatır | 4 m zaman totemi, 5 sn yavaş |
+| **Girdap Küresi** (2,5 m, 3 sn) | içindekiler sürekli kör tazeler | içindekiler 3 sn yanar | içindekiler %15 yavaş, savurma ×1,4 | içindekilere Shock, 3 m sıçrar | içindekileri iter, savurma ×1,5 | içindekiler sürekli ıslak | içindekiler kanar, %15 can | içindekiler zırh −%25 sürekli | içindekiler kanar, +%15 savurma | 2,5 m çekim güçlenir, +%20 | içindekiler %50 yavaş, donma sayar | içindekiler %40 yavaş sürekli |
+| **Zincir** (3 hedefe sıçrar) | 3 hedefe kör sıçrar | 3 hedefe sıçrar, her biri yanar | 3 hedefe sarsma 0,5 sn | 4 hedefe sıçrar (%40→%30→%25) | 3 hedefe itme sıçrar | 3 hedefe ıslatma sıçrar | 3 hedefe kanama, %15 can | 3 hedefe zırh −%25 | 3 hedefe kanama sıçrar | 3 hedefe zırh delme sıçrar | 3 hedefe yavaşlatma sıçrar | 3 hedefe yavaş çekim sıçrar |
+| **Yere Çakılan Çekiç** (2,5 m yer, melee) | 2,5 m yer alanı kör 1,5 sn | 2,5 m yer alanı yanar, kor ×1,3 | 2,5 m sarsma 1 sn, savurma ×1,6 | 2,5 m Shock + 3 sıçrama | 2,5 m itme, savurma ×1,7 | 2,5 m ıslak alan 3,5 sn | 2,5 m kanama, %20 can | 2,5 m zırh −%25, kalkan ×1,5 | 2,5 m kanama, melee ×1,3 | 2,5 m çekim, zırh %50 deler | 2,5 m yavaşlatma, donma sayar | 2,5 m'de 1,5 sn %50 yavaş |
+| **Zincirli Gürz** (2 m dönme, 2 hedef) | dönen hilal 2 hedef kör | dönen 2 m yanma, 2 hedef | 2 hedef sarsma 0,5 sn | 2 hedef Shock + 1 sıçrama | 2 hedefi iter, savurma ×1,5 | 2 hedef ıslak, savurma +%20 | 2 hedef kanar, %15 can | 2 hedef zırh −%25 6 sn | 2 hedef kanar, melee ×1,2 | 2 hedef zırh %50 deler, +%20 | 2 hedef yavaşlar, 1 donma sayar | 2 hedefe 1,2 sn yavaş çekim |
+
+Okuma notu: "×1,5", "1 donma sayar" gibi ifadeler formun imzayı kaç katına çıkardığını/kaç sayım eklediğini söyler. Bir hedefte aynı imza tazeleme yapar, üst üste birikmez (istisna: Buz donma sayacı, Ateş kor patlaması).
+
+### 21c. Denge notu ve uygulama sırası
+
+- **En güçlü 3 (öneri):** Totem + Zaman (4 m, 5 sn sürekli %40 yavaş — alan kilidi), Girdap + Asit (içindekiler sürekli zırh −%25 — boss kırıcı), Zincir + Yıldırım (4 hedefe sıçrama, kalabalık temizliği). Bunlar aynı run'da bulunursa güçlü hissettirmeli; tek başına her biri ortalama.
+- **Zayıf kalanlar:** Ağır Gülle + Işık (tek hedefe kör, alan yok), İnce Mızrak + Kemik (hat kanatma, düşük tavan). Bunlar "sıkıcı" değil "dar" olmalı: ikisine de formla açılan bir artı verildi (Gülle'de kör alanı 1,5 m, Mızrak'ta 2 hedefe kanama).
+- **Tavan kuralı:** Aynı hedefe aynı formun imzası 1 kez işler; Totem ve Girdap aynı anda sahnede en fazla 1'er adet. Donmuş hedefe yeni donma uygulanmaz, yalnız süre tazelenir.
+- **Uygulama sırası (Unity için öneri):**
+  1. `SpellCombat.cs:73–152` içinde tek bir `ApplyEssenceSignature(EssenceType oz, EnemyRagdoll hedef, float guc)` fonksiyonu — 12 `switch` dalı, tablo A'daki sayılar sabit. Vuruş, alan ve zincir aynı fonksiyonu `guc` çarpanıyla çağırır (menzilli 1,0; alan 0,6; melee 1,0–1,3; totem 0,5; zincir 0,8).
+  2. `SpellDataTables.cs` form tablosuna iki kolon: `signatureScale` (yukarıdaki güç) ve `maxTargets` (Mızrak 2, Tırpan 3, Zincir 4, Gürz 2).
+  3. `EnemyRagdoll.cs:199–204` `SlowMult` yanına `FrozenUntil` alanı (hız 0, hasar ×1,1, ağır vuruşta ×1,5 ve kırılır); `:161–164` DoT sabitleri tablo A ile aynı (`BurnDps 5,5`, `AcidDps 3,5`, `BleedDps 4,0`).
+  4. `SpellProjectile.cs` / `DelayedPulse.cs:90` çekim kuvvetini Boşluk için `1,5 m / 0,4 sn` yap.
+- **Görsel/ses:** Yeni dosya yok; §11'deki öz hissi tablosu (ses tonu, isabet VFX rengi, ekranda iz) aynen geçerli. Donma anı için `frost` tonlu `hit_spark` + 1 sn `SlowMult` görseli yeter; yeni VFX istenmez.
+
+---
+
+## 21d. Açık arayüz kusurları — tek liste (Byte 07:45, `final-acceptance.md` A/C/F + G/B kalanları)
+
+Durum: ✗ açık · ◐ kısmen / SS yok · ☐ doğrulanmadı. "SS" = `unity/Docs/overnight/` kare numarası. Öncelik sırası: oyuncunun ilk gördüğü ekranlar (hub → savaş → craft) önce.
+
+| # | Ekran | Ne (ölçüm) | Düzeltme (dosya:satır) | Durum |
+|---|---|---|---|---|
+| 1 | Savaş (hasar sayısı) | 79'da tan plaka #fec67e üstünde ink 1,28:1; kodda plaka yok (`HudController.cs:212–218`, `PlayerCombat.Weapon.cs:485`) | Hasar sayısı arka plansız `FloatText`; sıradan `ink` #f0e9dd, ağır/aşılanmış `gold` ya da öz rengi; gölge yalnız 1 px koyu | ✗ |
+| 2 | Boss arenası | 88: kemer bölgesi med #160002, parlak>90 yalnız 8 piksel — kemer görünmüyor | Kemer quad pos y 4,6→3,4, scale 3,2→4; `arch_boss_*` emission 0,15 (`ArenaVisuals.cs:302–330`) | ✗ |
+| 3 | Türler (Şövalye) | 89: Yüzbaşı gövde med #3b2213, bronz aksan 8 piksel — düz kahve | `RecolorTable.cs:84` Knight "3a2e27" bazalt + zırh aksanı "a47c53"; metalik 0,25 | ✗ |
+| 4 | Türler (Küf Anası) | 89: taç altı gövde med #0d0003, parlak>80 865 — gövde çizilmiyor | `RecolorTable.cs:98–100` gövde emission 0,06→0,15, "5e4c40"; Mushnub "4a3a30" bronz aksan `b58a55` | ✗ |
+| 5 | Türler (uçanlar) | 82/86: uçan tür figürleri karede yok (sıfat ek işareti ve fıçı tacı da havada) | B4: uçan türlere `Flying` yükseklik 1,2 m + kanat; B3: elit sıfatına ek ikon, fıçı tacını gövdeye indir | ✗ |
+| 6 | Craft paneli | SS yok: FORM·10 / MÜHÜR·6 etiketleri, YOK çipi nötr, kilitli çipler `locked` #4f485c + `muted` %55, silah kartı 4 katman + 28 px `weapon_*` ikonu, sayı biçimi "0,82 sn" virgül | `CraftWheelUi.cs` — C1–C5, C16; yeni kare al (1280×720 + 844×390) | ☐ |
+| 7 | Fırlatma | SS yok: silah uçarken ikon %25 opak, FİRLAT düğmesi 96 px sağ el düğmesinin 24 px üstü | `HudController.cs` / `TouchControls.cs` — C9, C10 | ☐ |
+| 8 | Savaş HUD | SS yok: düşman can barı ekran üst %14'te kırpılma; aşılanmış ağır yay (0,04 m, %60, 0,12 sn); H1 kıvılcım + H5 0,08 sn flaş karede | `HudController.cs` bar clamp; `PlayerCombat.Weapon.cs` yay; C11, C12, C14 | ☐ |
+| 9 | Hub (O4 yuvaları) | 87: 3. yuva ikonu silik, 17 px | `HubScreen.cs` ShardBox yuva ikonu 17→26 px, kilitli değilse `ink`, kilitliyse `muted` %55 | ◐ |
+| 10 | Hub (O2 / O5) | 75 statik kare; OY düğmesi nabzı ve basılı tut önizlemesi kareden ölçülemez | `HubScreen.cs` — OY 1,2 sn nabız (%100→%106), O5'te dilim önizlemesi; video/2 kare ile doğrula | ☐ |
+| 11 | Hub (mini harita) | 62/74: `map_secret` elması komşu savaş düğümüne biniyor (19 px); savaş düğümü X-kare değil | `MinimapUi` gizli oda düğümüne +0,12 radyal ofset, elmas 12→10 px; savaş düğümü çapraz kılıç (`map_combat.png`) | ✗ |
+| 12 | Palet (kalan tonlar) | 66 parry halkası tepe #c37700; 68 oyuncu hasar sayısı #fd4c46; Kırağı Kristali #8a9a8a; 81 göğüs rünü #feeab5 | `palette.json` karşılıkları: parry `gold`, hasar sayısı `ink`, kristal `frost`, göğüs rünü `gold`; `UiTheme.cs` sabitleri | ◐ |
+| 13 | Öz Yükü (C7) | Dolu Öz Yükü 3/3 karesi yok; öğreticide yuvalar gizli | 3 yuva her zaman: boş `locked` %70, dolu `gold`, 10 px (dar ekranda 8 px); `HudController.cs`; savaş karesi al | ◐ |
+| 14 | Öğretici (F10) | D4 O1 süresi kodda 0,8 sn, spec 2,5 sn | `Phase1Bootstrap.cs` TutSpawnAAt 0,8→2,5 sn (ya da spec'i 0,8'e çek — Ordis kararı) | ◐ |
+| 15 | Parry (G6 / G3) | 66: parry halkası amber #c37700; T6 nişan çizgisi yönü karede doğrulanmadı | Parry halkası `gold` `BossFx/ParryRing`; T6 nişan çizgisi `Arbalest` hedef yönüne (12c satır 13) | ◐ |
+| 16 | Yeni türler (F12) | K1'de yalnız eski 5 arketip; yeni türlerin kat bazlı çıkışı (%10–14) karede doğrulanmadı | `EnemySpawner` kat ≥ türün açılış katı; K2–K3 karesi ile doğrula | ☐ |
+| 17 | Kayıt uyumu (F13) | Eski `RunSave` ile açılışta çökme yok; `MetaProgress` sıfırken ilk run öğreticiyle başlıyor | `RunSave` sürüm alanı + eksik alan varsayılanı; `Phase1Bootstrap` ilk run kontrolü | ☐ |
+| 18 | Test sayısı (F14) | Sonraki commit'lerde (8296a42 sonrası) EditMode/PlayMode sayısı doğrulanmadı | Her commit'te worklog'daki sayıyı `final-acceptance.md` F14'e işle | ◐ |
+| 19 | APK (F15) | Release imzalı, paket adı `com.hexwrath...`, boyut 68,9 MB'tan sapma | Final APK'da `aapt dump badging` ile paket adı + boyut doğrula | ☐ |
+
+**Kapandı (07:45):** A4 sayaç pill taşması ✔ (87), A10 OYULDU/AÇIK kontrastı 9,79:1 ✔, A15 1280×800 + 844×390 taşma ✔ (75–76, 87), B2/B5/B8 ◐→☑ kısmen (89'da bar ve etiketler doğru, gövde ve aksan yukarıda #3–#4), C13 13b kalemleri ✔ (YENİ RUN savaşta yok, mini harita savaş düğümü kılıç, Development Build 80–89'da yok), C17 hasar sayısı ✗ (#1), C18 bar tonu ✔, F5 Development Build APK'da yok ✔, F6/F8/F10/F14 ◐, G10/G11/G14 ◐/☑.
