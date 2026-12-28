@@ -639,12 +639,12 @@ namespace Hexwrath.UI
                 rightPulseRing = UiFactory.MakeImage("TipPulseRing", hit.transform, c, c, c, Vector2.zero, Vector2.one * (D * 1.28f), UiTheme.A(UiTheme.Gold, 0.8f), UiTheme.RingSprite, false);
                 rightPulseRing.enabled = false;
                 rightChargeDots = new Image[3];
+                // §21d #13: 3 yuva her zaman görünür — boş = locked %70, dolu = altın; 10 px (dar ekranda 8 px)
+                float dotPx = (float)Screen.width / Mathf.Max(1, Screen.height) > 1.95f ? 8f : 10f;
                 for (int i = 0; i < 3; i++)
                 {
-                    // §13c: her zaman 3 yuva (10 px): boş = locked %70, dolu = altın
-                    rightChargeDots[i] = UiFactory.MakeImage("ChargeDot" + i, hit.transform, c, c, c, new Vector2((i - 1) * 22f, D * 0.33f), new Vector2(12f, 12f),
+                    rightChargeDots[i] = UiFactory.MakeImage("ChargeDot" + i, hit.transform, c, c, c, new Vector2((i - 1) * 22f, D * 0.33f), new Vector2(dotPx, dotPx),
                         UiTheme.A(UiTheme.Hex("#4f485c"), 0.70f), UiFactory.Circle, false);
-                    rightChargeDots[i].enabled = false;
                 }
             }
 
@@ -739,7 +739,7 @@ namespace Hexwrath.UI
         void RefreshChargeDots()
         {
             if (rightChargeDots == null) return;
-            bool show = combat != null && combat.WeaponEquipped && !combat.EssenceChargeSuppressed;   // §20a: öğreticide 3 nokta gizli
+            bool show = combat != null;   // §21d #13: 3 yuva her zaman (öğreticide de) görünür
             bool flying = show && combat.WeaponFlying;
             bool layer = show && RunMods.HasLayer(WeaponData.LayerEssenceCharge);
             for (int i = 0; i < rightChargeDots.Length; i++)

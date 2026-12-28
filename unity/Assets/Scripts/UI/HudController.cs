@@ -281,16 +281,33 @@ namespace Hexwrath.UI
                 int c = layerCount[r.layer];
                 pos[i] = new Vector2(r.layer, r.row - (c - 1) * 0.5f);
             }
+            // §21d #11: gizli oda elması komşu savaş düğümüne binmesin → düğümden radyal olarak dışarı it
+            Vector2 centroid = Vector2.zero; int cc = 0;
+            for (int i = 0; i < n; i++) { if (!map.rooms[i].IsSpecial) { centroid += pos[i]; cc++; } }
+            if (cc > 0) centroid /= cc;
             for (int i = 0; i < n; i++)
             {
                 var r = map.rooms[i];
                 if (!r.IsSpecial) continue;
-                if (r.prev != null && r.prev.Length > 0)
+                int pid = -1;
+                if (r.prev != null && r.prev.Length > 0) pid = r.prev[0];
+                if (pid >= 0)
                 {
-                    int pid = r.prev[0];
-                    pos[i] = pos[pid] + new Vector2(0.85f, 0.72f);
+                    Vector2 dir = pos[pid] - centroid;
+                    if (dir.sqrMagnitude < 0.0001f) dir = new Vector2(0.7f, -0.7f);
+                    pos[i] = pos[pid] + dir.normalized * 0.95f;
                 }
-                else pos[i] = new Vector2(r.layer, 0f);
+                else
+                {
+                    // prev yok: en derin (boss olmayan) odanın sağ-alt çaprazı — satırlar arası boşluğa düşer
+                    float best = float.MinValue;
+                    for (int j = 0; j < n; j++)
+                    {
+                        if (map.rooms[j].IsSpecial || map.rooms[j].kind == RoomKind.Boss) continue;
+                        if (pos[j].x > best) { best = pos[j].x; pid = j; }
+                    }
+                    pos[i] = pid >= 0 ? pos[pid] + new Vector2(0.72f, -0.80f) : new Vector2(r.layer, -0.8f);
+                }
             }
             float minX = float.MaxValue, maxX = float.MinValue, minY = float.MaxValue, maxY = float.MinValue;
             for (int i = 0; i < n; i++)
@@ -351,8 +368,8 @@ namespace Hexwrath.UI
                     if (!r.visited && !openNeighbor) { glyph = c; kc = c; }
                     else if (!r.visited) kc = UiTheme.A(kc, 0.8f);
                     if (isCur) kc = ink;
-                    UiTheme.C(minimapContent, "Node" + i, p.x, p.y, 44f, 44f, plate, UiTheme.DiamondSprite);
-                    UiTheme.C(minimapContent, "SpecDot" + i, p.x + 16f, p.y - 15f, 11f, 11f, kc, UiTheme.DiamondSprite);
+                    UiTheme.C(minimapContent, "Node" + i, p.x, p.y, 38f, 38f, isCur ? plate : UiTheme.A(plate, Mathf.Max(0.55f, plate.a)), UiTheme.DiamondSprite);
+                    UiTheme.C(minimapContent, "SpecDot" + i, p.x + 15f, p.y - 14f, 10f, 10f, kc, UiTheme.DiamondSprite);
                     glyph = kc;
                 }
                 else if (r.kind == RoomKind.Boss)

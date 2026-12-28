@@ -269,6 +269,29 @@ namespace Hexwrath.Enemies
                         else if (darkLift) { m.EnableKeyword("_EMISSION"); m.SetColor("_EmissionColor", c * (def.Has(KindFlags.Boss) ? 0.75f : 0.42f) + new Color(0.035f, 0.022f, 0.010f)); }
                         else { m.DisableKeyword("_EMISSION"); m.SetColor("_EmissionColor", Color.black); }
                     }
+                    // Parse yüzey dokuları (Resources/Art/Surfaces): gri çarpan × recolor rengi; UV'ler çalışma anında
+                    // nesne-uzayı üç düzlemli (baskın normal ekseni) üretilir — Quaternius/KayKit mesh'lerinde UV yok.
+                    var surf = SurfaceFor(def, role, c, ek);
+                    if (surf != null && m.HasProperty("_BaseMap"))
+                    {
+                        bool uvOk = EnsureSurfaceUV(r);
+                        m.SetTexture("_BaseMap", surf);
+                        if (m.HasProperty("_MainTex")) m.SetTexture("_MainTex", surf);
+                        // Düz öz-ışık (darkLift / ek) dokuyu eziyordu: ışıma da aynı dokuyla çarpmalı ki yüzey deseni görünsün
+                        if (ek > 0f || darkLift)
+                        {
+                            if (m.HasProperty("_EmissionMap"))
+                            {
+                                m.SetTexture("_EmissionMap", surf);
+                                if (m.HasProperty("_EmissionColor"))
+                                {
+                                    float k = ek > 0f ? ek : (def.Has(KindFlags.Boss) ? 0.95f : 0.62f);
+                                    m.SetColor("_EmissionColor", (ek > 0f ? emis.linear : c) * k);
+                                }
+                            }
+                        }
+                        if (idx < 2) Debug.Log("[Hexwrath] Surface " + def.model + " r=" + r.name + " role=" + role + " tex=" + surf.name + " uv=" + uvOk + " c=" + c.ToString("F3") + " dl=" + darkLift);
+                    }
                     if (idx == 0) first = "#" + ColorUtility.ToHtmlStringRGB(c) + "(" + tag + ")";
                     if (detail.Length < 400) detail += (role == "base" ? "" : role + ":") + src.name + "=#" + ColorUtility.ToHtmlStringRGB(c) + "(" + tag + ") ";
                     done[key] = m;
@@ -280,6 +303,71 @@ namespace Hexwrath.Enemies
             Debug.Log("[Hexwrath] Recolor model=" + def.model + " mats=" + idx + " tablo=" + hit + " sezgi=" + miss + " ilk=" + first + " | " + detail);
         }
         // §21d #3: yalnız Şövalye'de parça rolü; diğer modellerde "base" (eski tekilleştirme davranışı korunur)
+        // ── Yüzey dokuları (Parse, docs/art/surface-textures/README.md) ─────────────
+        static readonly Dictionary<string, Texture2D> surfCache = new Dictionary<string, Texture2D>();
+        static readonly Dictionary<Mesh, Mesh> uvCache = new Dictionary<Mesh, Mesh>();
+
+        static Texture2D Surf(string name)
+        {
+            if (surfCache.TryGetValue(name, out var t)) return t;
+            t = Resources.Load<Texture2D>("Art/Surfaces/" + name);
+            if (t != null) t.wrapMode = TextureWrapMode.Repeat;
+            surfCache[name] = t;
+            return t;
+        }
+
+        /// <summary>Modele ve parça rolüne göre yüzey dokusu: iskelet→kemik, mantar→mantar, bronz parça→zırh, gövde→bazalt.</summary>
+        static Texture2D SurfaceFor(KindDef def, string role, Color c, float ek)
+        {
+            if (ek > 0f) return null;                       // göz/rün parlamaları düz kalır
+            string mdl = (def.model ?? "").ToLowerInvariant();
+            if (mdl.StartsWith("skeleton")) return Surf("enemy_bone");
+            if (mdl == "mushroomking" || mdl == "mushnub") return Surf("enemy_mushroom");
+            if (role == "helmet" || role == "shield" || role == "blade") return Surf("enemy_armor");
+            // sıcak bronz tonlu aksanlar (r belirgin şekilde mavi/baskın): dövme zırh; kalan gövde bazalt
+            if (c.r > c.b * 1.25f && c.g > c.b * 1.05f) return Surf("enemy_armor");
+            return Surf("enemy_basalt");
+        }
+
+        /// <summary>Mesh kopyasına nesne-uzayı üç düzlemli UV yazar (baskın normal eksenine göre izdüşüm).</summary>
+        static bool EnsureSurfaceUV(Renderer r)
+        {
+            Mesh src = null;
+            if (r is SkinnedMeshRenderer smr) src = smr.sharedMesh;
+            else { var mf = r.GetComponent<MeshFilter>(); if (mf != null) src = mf.sharedMesh; }
+            if (src == null) return false;
+            if (src.name.EndsWith("_HexUV")) return true;
+            if (!uvCache.TryGetValue(src, out var baked))
+            {
+                if (!src.isReadable) { uvCache[src] = null; return false; }
+                var verts = src.vertices;
+                if (verts == null || verts.Length == 0) { uvCache[src] = null; return false; }
+                var norms = src.normals;
+                var b = src.bounds;
+                float maxDim = Mathf.Max(0.001f, Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z)));
+                float k = 2.6f / maxDim;                    // modelin en uzun kenarı boyunca ~2,6 doku tekrarı
+                var uv = new Vector2[verts.Length];
+                for (int i = 0; i < verts.Length; i++)
+                {
+                    Vector3 p = verts[i] * k;
+                    Vector3 n = (norms != null && norms.Length == verts.Length) ? norms[i] : Vector3.up;
+                    float ax = Mathf.Abs(n.x), ay = Mathf.Abs(n.y), az = Mathf.Abs(n.z);
+                    if (ax >= ay && ax >= az) uv[i] = new Vector2(p.z, p.y);
+                    else if (ay >= az) uv[i] = new Vector2(p.x, p.z);
+                    else uv[i] = new Vector2(p.x, p.y);
+                }
+                baked = Object.Instantiate(src);
+                baked.name = src.name + "_HexUV";
+                baked.uv = uv;
+                baked.RecalculateTangents();
+                uvCache[src] = baked;
+            }
+            if (baked == null) return false;
+            if (r is SkinnedMeshRenderer smr2) smr2.sharedMesh = baked;
+            else { var mf2 = r.GetComponent<MeshFilter>(); if (mf2 != null) mf2.sharedMesh = baked; }
+            return true;
+        }
+
         static string RoleFor(KindDef def, Renderer r)
         {
             if (def == null || def.model != "Knight") return "base";
