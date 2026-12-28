@@ -6,6 +6,8 @@
 
 **Doğrulanan gerçekler (16 dosyanın hepsi için):**
 
+**Sonradan eklenenler:** Sahnede elit olarak kullanılan iki KayKit GLB'si (`Knight`, `Rogue_Hooded`) bu tabloya §"KayKit modelleri" bölümünde eklendi; Küf Anası'nın şapkası ve önlüğü ile Zincir Yüzbaşısı'nın tonu SS 61–72 bulgularıyla koyulaştırıldı (Unity commit `7293484`). Bu dosya Unity'deki `RecolorTable.cs` ile birebir aynı değerleri taşır.
+
 - Doku yok (`Texture` nesnesi 0), vertex renk yok, `EmissiveFactor` her materyalde 0.
 - `DiffuseFactor` 0.8, `Shininess` 9.61 (parlak plastik görünüm buradan geliyor; Unity'de Smoothness düşürülür).
 - 72 materyal yuvası, 44 farklı materyal adı. `Goleling_Evolved` içindeki `Mouth` materyalinin hiç yüzü yok (0 üçgen), yok sayılır.
@@ -231,12 +233,38 @@ Not: Katalog "rün acid — gözler ve dil" diyor; dil (`Purple`) aynı rün ren
 | Materyal | O anki renk | Pay | Rol | Hedef (Base Color) | Emission |
 |---|---|---:|---|---|---|
 | `MushroomKing_Main` | #957e66 | 65.7% | Gövde: mantar sapı/gövdesi, kollar, bacaklar **+ ayağındaki küçük Mushroom mesh'inin sapı** | `panel` #141018 | — |
-| `MushroomKing_Secondary` | #25637e | 30.9% | Vurgu: dev şapka, kollardaki 12 diken **+ küçük Mushroom'un şapkası** | `bronze` #a47c53 | — |
-| `Orc_Main` | #687930 | 0.7% | Alt karın önündeki ince yeşil yaprak/önlük parçası (32 üçgen, z 0.42–0.86) | `bgDeep` #050406 | — |
+| `MushroomKing_Secondary` | #25637e | 30.9% | Vurgu: dev şapka, kollardaki 12 diken **+ küçük Mushroom'un şapkası** | koyu bronz #6b4a33 | — |
+| `Orc_Main` | #687930 | 0.7% | Alt karın önündeki ince yeşil yaprak/önlük parçası (32 üçgen, z 0.42–0.86) | `panel2` #1b1520 | — |
 | `Eye_White` | #818490 | 2.7% | İki göz küresi | `acid` #8ef02c | `acid` #8ef02c × 0.45 |
 | `Eye_Black` | #1b1b1e | 0.1% | İki göz yarığı | `bgDeep` #050406 | `acid` #8ef02c × 0.35 |
 
-Not: Modelde ayrı "asa" veya "şapka beneği" materyali yok. Şapka tek parça `MushroomKing_Secondary`; benek istemiyorsan şapka düz bronz kalır. FBX içinde ayrı bir `Mushroom` mesh'i var (ayakların dibinde, çağrılan Mushroom ile aynı iki materyali kullanır: `MushroomKing_Main` + `MushroomKing_Secondary`) — Unity'de iki mesh de aynı iki materyali paylaşır, ayrı işlem gerekmez.
+Not: Modelde ayrı "asa" veya "şapka beneği" materyali yok. Şapka tek parça `MushroomKing_Secondary`; benek istemiyorsan şapka düz koyu bronz kalır. FBX içinde ayrı bir `Mushroom` mesh'i var (ayakların dibinde, çağrılan Mushroom ile aynı iki materyali kullanır: `MushroomKing_Main` + `MushroomKing_Secondary`) — Unity'de iki mesh de aynı iki materyali paylaşır, ayrı işlem gerekmez.
+
+**Neden koyu ton (SS 61/71 bulgusu, Unity `7293484`):** Şapka `bronze` #a47c53 ile sahnedeki sıcak ışık altında tek renk bej-pembe bir kütleye dönüşüyordu (ölçüm #573530–#5c3832). Bu yüzden şapka `bronze` yerine koyu bronz **#6b4a33**'e çekildi; gövde `panel` #141018'de kaldı, `Orc_Main` önlüğü `bgDeep` yerine `panel2` #1b1520 oldu (tam siyah zeminde kaybolmasın diye). İkisi de bilinçli palet dışı koyu tonlardır; Mushnub (Yedek A) değişmedi, hâlâ `bronze` #a47c53.
+
+---
+
+## KayKit modelleri — tablo dışı iki elit (Unity `7293484`)
+
+Seçili 16 Quaternius FBX'inin dışında iki KayKit GLB'si elit olarak sahnede: Zincir Yüzbaşısı (`Knight`) ve Sessiz Suikastçı (`Rogue_Hooded`). İkisi de tek materyalli ve renkleri pastel bir doku haritasından gelir (`knight_texture.png`, `rogue_texture.png`; 1024², `metallicFactor 0`). Unity dokuyu atar (`tex = null`) ve düz palet rengi uygular; tek materyal olduğu için tüm gövde tek tondur, ayrı zırh/gövde ayrımı yoktur.
+
+Kaynak dokunun baskın tonları — Knight: nötr griler (#3c3c3c–#e4e4e4, ~%70) + az ten rengi (#b46c54); Rogue_Hooded: ten/kahve tonları (#b46c54, #9c543c, #843c24) + az gri ve yeşilimsi (#546c6c, #0c6c54). Aşağıdaki hedefler bu renklerin karanlık tema karşılığıdır, FBX renk çarpanı değildir.
+
+### 17. Knight — Zincir Yüzbaşısı (elit, Shielder) · rün `time` #e6b8ff · KayKit `KayKit_Adventurers/characters/Knight.glb`
+
+| Materyal | Kaynak | Pay | Rol | Hedef (Base Color) | Emission |
+|---|---|---:|---|---|---|
+| `knight_texture` | 1024² doku (gri zırh) | 100% | Tüm gövde: zırh, miğfer, pelerin, silah (tek materyal) | koyu bronz #5a3d2a | — |
+
+Not: Tek materyalle "bronz zırh + koyu gövde" ayrımı çıkmıyor; `bronze` #a47c53 sıcak ışıkta turuncu-kahve tek bir kütleye dönüştüğü için (SS 72 ölçümü #612e16) ton koyu bronz **#5a3d2a**'ya çekildi. Rün (göz/visor) emission'ı yoktur; elit işareti taç billboard'u ve rün VFX'i ile verilir.
+
+### 18. Rogue_Hooded — Sessiz Suikastçı (elit, Runner) · rün `void` #a65eff · KayKit `KayKit_Adventurers/characters/Rogue_Hooded.glb`
+
+| Materyal | Kaynak | Pay | Rol | Hedef (Base Color) | Emission |
+|---|---|---:|---|---|---|
+| `rogue_texture` | 1024² doku (ten/kahve + gri) | 100% | Tüm gövde: kapüşon, deri zırh, iki hançer (tek materyal) | koyu erik #3a2430 | `hpLow` #8c1f2b × 0.10 |
+
+Not: Kaynak dokunun ten/kahve tonları sıcak ışıkta bej-pembe kütleye dönmesin diye soğuk koyu erik **#3a2430** seçildi. Emission düşük tutuldu (0.10, kural 5'teki 0.20–0.45 aralığının altında): kapüşonun içi ve bıçak kenarı çok hafif kızarır, gövde parlamaz. Bu da bilinçli bir palet dışı koyu tondur.
 
 ---
 
@@ -317,8 +345,9 @@ Not: Wasp'ın `Black` materyali `Demon`'daki `Black` ile aynı adı taşır ama 
 | `Ghost_Main` | Ghost, Ghost Skull | Cübbe (Ghost) / kanat-kapüşon (Ghost Skull) | Hedef farklı: Ghost `bgDeep`, Ghost Skull `panel2`. Kopya gerekir. |
 | `Goleling_Main` | Goleling, GolelingEvo | Taş gövde | Hedef farklı: `stageCenter` (Goleling) / `panel2` (Evolved). Kopya gerekir. |
 | `Goleling_Secondary` | Goleling, GolelingEvo | Kanat zarı + plaka | İkisinde de `bronze` #a47c53. Paylaşılabilir. |
-| `Orc_Main` | Orc, Mushroom King | Deri gövde (Orc) / karın önlüğü (Mushroom King) | Hedef farklı: `stageCenter` / `bgDeep`. Kopya gerekir. |
-| `MushroomKing_Main`, `MushroomKing_Secondary` | Mushroom King (+ yedek Mushnub) | Sap + şapka | Hedefler farklı (King `panel`/`bronze`, Mushnub `panel2`/`bronze`). Kopya gerekir. |
+| `Orc_Main` | Orc, Mushroom King | Deri gövde (Orc) / karın önlüğü (Mushroom King) | Hedef farklı: `stageCenter` #2c2024 / `panel2` #1b1520. Kopya gerekir. |
+| `MushroomKing_Main`, `MushroomKing_Secondary` | Mushroom King (+ yedek Mushnub) | Sap + şapka | Hedefler farklı (King `panel` #141018 / koyu bronz #6b4a33, Mushnub `panel2` #1b1520 / `bronze` #a47c53). Kopya gerekir. |
+| `knight_texture`, `rogue_texture` | Knight, Rogue_Hooded (KayKit) | Tüm gövde (tek materyal) | Çakışma yok; her biri tek modelde. Kaynak doku atılır. |
 
 Tüm 50 FBX içinde aynı adı paylaşan diğer materyaller (seçili 16 dışındakiler bilgi amaçlı): `Black` (Demon, Wasp, Frog), `Wood` (Orc, Blue Demon), `Teeth` (Snake, Yeti, Mushnub_Evolved, Armabee_Evolved), `Tongue` (Orc, Yeti, Alien, Fish, Squidle, Armabee_Evolved, Mushnub_Evolved), `Yellow` (Snake, Wasp, Frog), `Red` (Snake, Frog), `Wings` (Glub, Glub_Evolved, Alpaking, Armabee…), `Green_Main` (GreenSpikyBlob, GreenBlob). `Material` / `Material.001` yalnız Spider'da.
 
@@ -344,6 +373,6 @@ Tüm 50 FBX içinde aynı adı paylaşan diğer materyaller (seçili 16 dışın
 - [ ] 16 model × tablo satırları uygulandı; `Goleling_Evolved/Mouth` atlandı.
 - [ ] Rün satırlarında (çoğunlukla `Eye_White` / `Eye_Black`) Emission açık, renk modelin rün rengi, yoğunluk 0.45 / 0.30–0.35.
 - [ ] Diğer tüm materyallerde Emission kapalı, Metallic 0, Smoothness 0.15–0.35.
-- [ ] Renkler `docs/ui-mockups/palette.json` dışına çıkmadı (gövde `panel`/`panel2`/`stageCenter`/`bgDeep`, vurgu `bronze`/`bronzeLight`, rün `essences.*`, diş `bone`, dil `hpLow`, ağız `bgDeep`).
+- [ ] Renkler `docs/ui-mockups/palette.json` dışına çıkmadı (gövde `panel`/`panel2`/`stageCenter`/`bgDeep`, vurgu `bronze`/`bronzeLight`, rün `essences.*`, diş `bone`, dil `hpLow`, ağız `bgDeep`). Bilinçli istisnalar: koyu bronz #6b4a33 (Küf Anası şapkası), #5a3d2a (Knight), koyu erik #3a2430 (Rogue_Hooded) — sıcak ışıkta açık tonların bej-pembe kütleye dönmesini önlemek için.
 - [ ] Doğru ikiz dosyalar kullanıldı (`Ninja/`, `Orc/`, `Demon-LnfIziKv4o/`, `Yeti-ceRHrn8HHE/`).
 - [ ] Sahne ışığı koyu ortamda denendi: gövde silueti okunuyor, tek parlak nokta rün.
