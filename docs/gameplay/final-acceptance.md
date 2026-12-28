@@ -134,3 +134,46 @@ Renkler `palette.json`: `gold` #ffd97d · `bronzeLight` #d8b184 · `bronze` #a47
 Not: SS 56–89 denetlendi (56–60: `c61e313`, 61–68: `a48870c`, 69: `3d89220`, 70–71: `e6be491`, 72–74: `7293484`, 75–78: 05:19 kareleri, 79: `0e96db3`, 80–83: `dca1ffc`, 84–86: `8016016`, 87–89: `8296a42` 06:32). 87–89 ile kapananlar: F6/A15/G14 hub 844×390 tam ekran + çakışma yok ✔ (87; `HubScreen.cs` TopSub 350, Goal 268, Sub 52) · A4 pill #2b1c0f ✔ · A10 OYULDU gold / #3c2d17 9,79:1 ✔ · G10 boss adı + sol hizalı dolgu/çizgi + meşale dikdörtgeni yok ✔ (88; `ArenaVisuals.cs` alev quadı) · B5 bar kalibresi ✔ (88/89). Önceki turlar: F5/A13 ✔ · A11 ✔ · F7 ✔ · B5/C18/G12 bar ✔ · G9 pala ✔ · G10 zayıflık çizgisi ✔ · F8 krem blok ✔ · A14/A5/A7 ✔ · G2/G7 ✔ · G5 asit ◐ · G6 ✔ · B3 taç ✔ · B9 ölçek ✔ · C6/C13/C19 kılıç/B6/B7/G1/G8/F11/F4 ✔.
 
 Açık ✗ (07:40): C17 79 hasar sayısı arkasında tan plaka #fec67e (1,28:1; 80–89'da yeni hasar karesi yok, kodda plaka yok `HudController.cs:212–218`) · G10 kemer hâlâ koyu/görünmüyor (`ArenaVisuals.cs:302–330`), boss figürü kapıda küçük · G11/B2/B8 89: Şövalye #3b2213 sıcak kahve, bronz aksan 8 piksel; Küf Anası gövdesi çizilmiyor (`RecolorTable.cs:84, 98–100`) · B3 sıfat ek işareti yok + fıçı tacı yüzüyor · B4 uçan tür figürleri yok · C19 gizli oda elması binmesi (62, 74) · G3 T6 nişan yönü · G6 parry halkası koyu amber #c37700 · D4 O1 süresi 0,8 sn · A6 O4 3. yuva ikonu silik (17 px) · F8 kalan notlar (66 halka, 68 oyuncu sayısı, kristal #8a9a8a, 81 göğüs rünü #feeab5). Kapananlar (06:21→07:40): F6/A15/G14 844×390 tam ekran + çakışma yok ✔ (87), A4 pill koyu ✔ (87), A10 OYULDU 9,79:1 ✔ (87), G10 boss barı ad + sol hizalı + meşale dikdörtgeni yok ✔ (88/89). Önceki: F5/A13 ✔, A11 ✔, F7 ✔, B5 ✔, C18 ✔, G9 ✔, F8 krem blok ✔. SS bekleyen ◐: dönen ok, C7 dolu Öz Yükü, A8 O2 nabız, A9 O5 önizleme, G5 asit kenarı, F12–F13, E1–E3 boss kaidesi. Kapsam dışı: `coverage-check.md` §4.
+
+---
+
+## Görsel hedef — Ziggurat 2 seviyesi (Byte · 28 Aralık 21:56)
+
+**Hedef:** Arda görsel faza geçti: ışık, atmosfer, model, doku, silah ve büyü VFX'leri Ziggurat 2 seviyesine; palet ve atmosferik ışık grimdark'a hafif kaydırılarak; düşmanlar bize özgü. Aşağıdaki ölçüler bu hedefin **kabul karnesidir**: her Unity build'inde aynı yöntemle ölçülür, önceki satırla farkı yazılır.
+**Kaynak:** `docs/art/visual-quality-plan.md` §0 (hedef sütunu) + §10 (ölçüm protokolü). `docs/art/ziggurat2-target.md` bu yazım sırasında repoda yok (21:56); geldiğinde hedef sütunu o dosyanın sayılarıyla güncellenecek. Şimdilik hedef = plan §0.
+**Ölçüm:** `docs/reviews/byte_visual_metrics.py` (PIL, 160×90 BOX örnek, lum = 0.2126R+0.7152G+0.0722B). Kareler: `30d43f5` Linux player, AutoShot 1280×720, bu oturumun `/tmp/bs_*` çıktıları. `--crop` hedef bölge ortalaması, `--door` kapı kutusu, `--contrast` WCAG 2.x oranı.
+
+### 0. Bugünkü ölçüm — `30d43f5` (değişiklik yok)
+
+| # | Ölçü | Bugün (ölçülen) | Hedef | Durum |
+|---|------|-----------------|-------|-------|
+| H1 | Oyun içi kare medyan parlaklığı (0–255) | **3,1–5,6** (combat_1 3,3 · kinds_4 5,6 · boss_1 3,3 · boss_3 2,5–3,6 · hands_1 3,4 · weapon_1 3,5 · hud_2 3,6 · r8_a 3,1) | 14–22 | ✗ |
+| H2 | p90 parlaklık | **36,4–61,6** (combat_1 47,3 · kinds_4 61,4 · boss_1 36,7 · hands_1 41,3 · r8_a 36,4) | ≥ 95 | ✗ |
+| H3 | %koyu piksel (lum < 12) | **%60,1–72,3** (combat_1 70,1 · kinds_4 60,1 · boss_1 72,3 · hands_1 66,8 · r8_a 72,3) | ≤ %35 | ✗ |
+| H4 | Düşman gövdesi ↔ zemin kontrastı (WCAG) | **1,00–1,15:1** (Mezar Muhafızı (40,22,16) / zemin (47,18,2) = 1,00; Yüzbaşı (25,2,2) / zemin = 1,15) | ≥ 2,0:1 | ✗ |
+| H5 | Boss karesinde kırmızı baskın piksel | **%55–57** (boss_1_warden_ash_ring %57,3 · boss_2_colossus_phase1 %55,0; boss_3 %0,7, boss_1_phase1 %1,2) | ≤ %20 | ✗ |
+| H6 | Kapı içi ton çeşitliliği | kinds_4 kapı kutusu (597,273–690,358): ort (38,13,6), lum 17,7, **std 35,8**, uniq16 44, aralık 0–184 — rölyefli, tek renk değil; `hexwrath_02_orb` kapısı (597,315–687,397): ort (30,4,2), lum 9,3, std 8,6, uniq16 19, aralık 0–83 — çok koyu; `combat_1` (560,240–700,330): ort (50,17,12), std 37,4, aralık 0–206 | ≥ 3 ton + hareket; 40×40 blok std ≥ 12 | ◐ Rölyef ✔, hareket yok ✗ |
+| H7 | Emissive tavanı (en parlak 10 piksel dışı, lum > 220) | Kare geneli **%0,25–0,41** (combat_2 0,406 · kinds_4 0,248 · hands_1 0,250 · boss_1 0,258) — büyük kısmı HUD (bar, yazı, mühür halkaları); dünya bölgesi (HUD dışı, y 120+, x<880): **%0,009–0,17** (kinds_4 0,009 · hands_1 0,009 · boss_1 0,034 · combat_1 0,172 — rün halkası) | < %0,5 | ◐ HUD payı hedefi zorluyor |
+| H8 | El parlaklığı (sol el) | `hands_5_left_cast` sol el bölgesi (310,280–400,420): **(24,10,6)**; `hands_1_idle` alt el bölgesi (935,690–1010,720): **(47,28,21)**; V1 hedefi ≥ (110,86,68) | ≥ (110,86,68) | ✗ |
+| H9 | Pala parlaklığı | `hands_1_idle` pala gövdesi (1085,330–1110,420): **(37,19,13)**; `weapon_1_hud` (1070,380–1130,520): **(31,15,9)**; `weapon_2_swing` (1050,330–1200,470): **(15,1,2)**; V2 hedefi ort. ≥ (120,95,70) | ≥ (120,95,70) | ✗ |
+| H10 | Kare başına doygun renk sayısı (S>0,5, V>0,30, 30°'lik ton kovası ≥ %0,8) | **1–2** (combat_1 1 — turuncu %4,1 · kinds_4 2 — turuncu %8,6, kırmızı %1,2 · boss_3_phase1 3 — yeşil %2,9, mor %1,9, kırmızı %1,0 · boss_3_time_zone 2) | ≤ 2 (F5); hedef "zengin ama kontrollü" = 2–3 | ◐ boss_3_phase1 ✗; diğerleri ✔ ama düşük çeşitlilik |
+| H11 | Duvar/zenin bölge medyanı | Duvar üst bandı: **med 3,2–5,7** (combat_1 4,8 · kinds_4 5,2 · boss_1 5,7 · hands_1 3,2); yakın zemin: **med 0,3–3,2** (boss_1 0,3 · combat_1 0,9 · kinds_4 2,9) | duvar 12 m'de sRGB ≥ 60; zemin merkezde ≥ 45 (L2) | ✗ |
+| H12 | Referans çizgisi: Ziggurat 2 ekran görüntüleri (21 adet, `docs/art/references/ziggurat2/steam_*.jpg`) | medyan **59,9** (p10 44,7 · p90 84,8) · p90 **112,6** · %koyu **0,8** · doygun renk medyan **3** (p10 2, p90 4) · >220 %0,4 | — (hedef değil, uzak çıta) | — |
+
+Not: H12 kendi hedefimizi (medyan 14–22) Ziggurat 2'nin ham parlaklığına (medyan ~60) çekmek yerine "karanlık ama okunur" bir orta noktada tuttuğumuzu gösteriyor: grimdark kimlik korunur, hedef plan §0'daki sayılardır. Plan §0'daki "düşman↔zemin 1,09:1" ile bugün ölçtüğüm 1,00–1,15 aynı bant; "kırmızı %70" ise bugünkü karelerde %55–57 (F1 dalgası henüz uygulanmamış).
+
+### 1. Dalga 1 sonrası ölçüm (build bekleniyor)
+
+Unity Dalga 1'i (L1–L6, F1, F3, U2–U6, F4) uygulayıp yeni Linux build verdiğinde aynı betikle ölçülür; satırlar H1–H11 için "önce → sonra" olarak buraya işlenir. Ölçülecek kare adları sabit: `combat_1_approach`, `kinds_4_lineup`, `boss_1_warden_phase1`, `boss_1_warden_ash_ring`, `boss_2_colossus_phase1`, `boss_3_sovereign_phase1`, `boss_3_sovereign_time_zone`, `hands_1_idle`, `hands_5_left_cast`, `weapon_1_hud`, `hud_2_hit_spark`.
+
+**Dalga 1 kabul eşiği (plan §9):** medyan 3–5 → **≥ 14**; %koyu %65 → **≤ %30**; kırmızı %70 → **≤ %15**; p90 ≥ 80 (H2 hedefi ≥ 95'e kademeli); kapı içi 40×40 blok std ≥ 12; dünya emissive >220 < %0,5.
+
+### 2. Bu turda düzeltilmesi gereken ölçüm gözlemleri
+
+1. **Karanlık ışıktan değil albedodan:** duvar bandı medyanı 3,2–5,7, zemin 0,3–3,2; plan §1'deki teşhis (doku albedosu 32–45/255) ölçümle uyumlu. L2 tint artışı tek başına H11'i kurtarmazsa T1 (doku yeniden üretimi) şart.
+2. **Düşman↔zemin kontrastı 1,00:** `kinds_4_lineup`'ta Mezar Muhafızı gövdesi (40,22,16) zeminden (47,18,2) neredeyse farksız; M1/M2 albedo düzeltmesi bu satırı 2,0:1'e taşımalı.
+3. **El ve pala hedeflerin çok altında:** sol el (24,10,6), pala (15,1,2)–(37,19,13); V1/V2 (viewmodel ışık katmanı + doku) Dalga 2'nin en görünür kazanımı olacak.
+4. **HUD emissive'i kare hedefini yiyor:** kare geneli >220 %0,25–0,41 iken dünya bölgesi %0,009–0,17; F3'ten sonra ölçümü ikiye ayır (kare geneli + HUD dışı) ve HUD için ayrı tavan koy (öneri: HUD dışı < %0,3, kare geneli < %0,6).
+5. **Kapı:** `kinds_4` kapısı artık rölyefli (uniq16 44) ama hareket yok; `hexwrath_02_orb` kapısı koyu (lum 9,3, uniq16 19) — aynı odanın iki karesinde farklı ışık; A1'de girdap + halka hareketi ve eşik ışığı gelince ikisi de tek seviyeye çekilmeli.
+6. **Doygun renk:** `boss_3_phase1` 3 kova (yeşil asit + mor bölge + kırmızı bar); F5/F2 sonrası ≤ 2'ye inmeli. `kinds_4`'te 2 kova ✔ ama turuncu tek başına %8,6 — çeşitlilik düşük, "zengin görünüm" için 2–3 farklı ton (öz renkleri, rün, alev) hedeflenmeli.
+7. **Kırmızı vinyet boss karelerini bastırıyor:** `boss_1_warden_ash_ring` %57,3 ve `boss_2_colossus_phase1` %55,0 — F1 tavanı 0,45→0,30 ve renk #8a1f14 sonrası ≤ %20 bekleniyor.
