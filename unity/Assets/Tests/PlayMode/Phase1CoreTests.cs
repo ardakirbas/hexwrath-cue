@@ -128,7 +128,10 @@ namespace Hexwrath.Tests
             Assert.IsNotNull(boot.Controls);
             Assert.IsNotNull(Phase1Bootstrap.MainCamera);
             Assert.IsTrue(RenderSettings.fog, "sis açık olmalı");
-            Assert.AreEqual(UnityEngine.Rendering.AmbientMode.Flat, RenderSettings.ambientMode);
+            // Işık reçetesi (Dalga 3): ortam Trilight (gök / ekvator / zemin) — eski Flat kaldırıldı
+            Assert.AreEqual(UnityEngine.Rendering.AmbientMode.Trilight, RenderSettings.ambientMode);
+            Assert.Greater(RenderSettings.ambientSkyColor.maxColorComponent, 0f, "gök ortamı");
+            Assert.Greater(RenderSettings.ambientGroundColor.maxColorComponent, 0f, "zemin ortamı");
             Assert.IsNotNull(GameObject.Find("EventSystem"), "EventSystem yok");
 
             yield return null;

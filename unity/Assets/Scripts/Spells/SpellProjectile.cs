@@ -87,7 +87,7 @@ namespace Hexwrath.Spells
                 go.transform.localScale = Vector3.one * (radius * 2f);
             else
             {
-                go.transform.localScale = new Vector3(radius * 2f, radius * 2f, radius * 6f);
+                go.transform.localScale = new Vector3(radius * 2f, radius * 2f, radius * 9f);   // VFX paketi: mızrak 6r → 9r (daha ince, daha uzun)
                 go.transform.rotation = Quaternion.LookRotation(velocity.normalized);
             }
 
@@ -130,26 +130,31 @@ namespace Hexwrath.Spells
             var l = lgo.AddComponent<Light>();
             l.type = LightType.Point;
             l.color = SpellData.GetEssence(spell.essence).emissive;
-            l.intensity = kind == ProjectileKind.Vortex ? 9f : (isOrb ? 7f : 6f);
-            l.range = kind == ProjectileKind.Vortex ? 7f : (isOrb ? 6.5f : 5.5f);
+            // VFX paketi §1: öz başına ışık şiddeti/menzili (5–9 / 4–6), burgaç ×1,3
+            l.intensity = SpellFxLibrary.LightIntensity(spell.essence) * (kind == ProjectileKind.Vortex ? 1.3f : 1f);
+            l.range = SpellFxLibrary.LightReach(spell.essence) * (kind == ProjectileKind.Vortex ? 1.2f : 1f);
             l.shadows = LightShadows.None;
 
             if (owner.Palette != null)
             {
                 // §21e: öz izi — eklemeli parlama, öz rengi→koyu öz ucu
-                SpellFxLibrary.AttachTrail(go, owner.Palette, spell.essence, radius * 1.6f, isOrb || kind == ProjectileKind.Vortex ? 0.22f : 0.14f);
+                SpellFxLibrary.AttachTrail(go, owner.Palette, spell.essence, radius * 2.1f, isOrb || kind == ProjectileKind.Vortex ? 0.22f : 0.30f);
                 // §21e: öz imza parçacıkları (Ateş kıvılcım, Buz kar tozu, Asit baloncuk, Kaya kırıntısı...)
                 SpellFxLibrary.AttachParticles(go, owner.Palette, spell.essence, radius, kind == ProjectileKind.Vortex ? 1.4f : 1f);
+                // VFX paketi Adım 2: gülle / girdap / zincir başına hale quad'ı (kameraya döner, 30°/sn)
+                if (isOrb || kind == ProjectileKind.Vortex || kind == ProjectileKind.Chain)
+                    SpellFxLibrary.AttachHalo(go.transform, owner.Palette, spell.essence, radius * 4.5f, 0.55f, 30f);
             }
             if (kind == ProjectileKind.Chain)
             {
                 var lr = go.AddComponent<LineRenderer>();
                 lr.positionCount = 2;
                 lr.useWorldSpace = true;
-                lr.widthMultiplier = 0.08f;
-                lr.material = owner.Palette != null ? SpellFxLibrary.GlowMaterial(owner.Palette, spell.essence) : null;
-                lr.startColor = SpellData.GetEssence(spell.essence).color;
-                lr.endColor = SpellData.GetEssence(spell.essence).color;
+                lr.widthMultiplier = 0.14f;
+                lr.material = owner.Palette != null ? SpellFxLibrary.TrailMaterial(owner.Palette, spell.essence) : null;
+                Color lc = SpellFxLibrary.CoreColor(spell.essence); lc.a = 0.9f;
+                lr.startColor = lc;
+                lr.endColor = lc;
                 lr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 lr.receiveShadows = false;
                 p.chainLine = lr;

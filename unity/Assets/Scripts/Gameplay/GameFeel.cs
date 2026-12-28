@@ -225,7 +225,7 @@ namespace Hexwrath.Gameplay
         Color color;
         int count = 48;
 
-        public static void Spawn(Material fxMaterial, Vector3 pos, Color color, float startRadius, float endRadius, float duration, Vector3 normal, float width = 0.14f)
+        public static void Spawn(Material fxMaterial, Vector3 pos, Color color, float startRadius, float endRadius, float duration, Vector3 normal, float width = 0.20f)
         {
             var go = new GameObject("RingVfx");
             go.transform.position = pos;

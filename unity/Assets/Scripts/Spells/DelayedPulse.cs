@@ -161,7 +161,8 @@ namespace Hexwrath.Spells
             {
                 RingVfx.Spawn(palette.FxGlow, pos + Vector3.up * 0.2f, col, 0.4f, radius, 0.38f, Vector3.up, 0.2f);
                 RingVfx.Spawn(palette.FxGlow, pos + Vector3.up * 1.0f, col, 0.3f, radius * 0.7f, 0.3f, Vector3.up, 0.12f);
-                FlashLightVfx.Spawn(pos + Vector3.up * 1.0f, SpellData.GetEssence(spell.essence).emissive, 30f, radius * 1.5f, 0.25f);
+                FlashLightVfx.Spawn(pos + Vector3.up * 1.0f, SpellData.GetEssence(spell.essence).emissive, 18f, radius * 1.5f, 0.22f);   // VFX paketi: 30 → 18
+                if (palette != null) SpellFxLibrary.SpawnBurst(palette, pos + Vector3.up * 0.4f, spell.essence, radius * 1.8f, 0.22f);
             }
             GameFeel.HitStop(0.06f);
             Phase1Bootstrap.Shake(0.4f);

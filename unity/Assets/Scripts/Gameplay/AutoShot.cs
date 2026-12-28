@@ -291,9 +291,9 @@ namespace Hexwrath.Gameplay
             {
                 if (boot.Arena != null) boot.Arena.ApplyTheme(t + 1);
                 boot.ClearEnemies();
-                boot.SpawnEnemy(EnemyArchetype.Runner, new Vector3(-2.6f, 0.05f, 0.6f));
-                boot.SpawnEnemy(EnemyArchetype.Brute, new Vector3(2.4f, 0.05f, -0.6f));
-                boot.SpawnEnemy(EnemyArchetype.Caster, new Vector3(0.2f, 0.05f, -3.4f));
+                boot.SpawnEnemyKind(EnemyKind.Runner, new Vector3(-2.6f, 0.05f, 0.6f));
+                boot.SpawnEnemyKind(EnemyKind.Brute, new Vector3(2.4f, 0.05f, -0.6f));
+                boot.SpawnEnemyKind(EnemyKind.Caster, new Vector3(0.2f, 0.05f, -3.4f));
                 yield return new WaitForSecondsRealtime(0.55f);
                 if (boot.Combat != null) boot.Combat.CastHand(HandSide.Right);
                 yield return new WaitForSecondsRealtime(0.30f);
@@ -308,8 +308,8 @@ namespace Hexwrath.Gameplay
             PrepareShowcase();
             if (boot.Arena != null) boot.Arena.ApplyTheme(1);
             yield return new WaitForSecondsRealtime(0.3f);
-            var brute = boot.SpawnEnemy(EnemyArchetype.Brute, new Vector3(0.6f, 0.05f, 1.8f));
-            var runner = boot.SpawnEnemy(EnemyArchetype.Runner, new Vector3(-2.4f, 0.05f, 2.4f));
+            var brute = boot.SpawnEnemyKind(EnemyKind.Brute, new Vector3(0.6f, 0.05f, 1.8f));
+            var runner = boot.SpawnEnemyKind(EnemyKind.Runner, new Vector3(-2.4f, 0.05f, 2.4f));
             yield return new WaitForSecondsRealtime(0.55f);
             Shot("combat_1_approach.png");
             yield return new WaitForSecondsRealtime(0.28f);
@@ -758,7 +758,7 @@ namespace Hexwrath.Gameplay
                 boot.Player.Teleport(new Vector3(0f, 0.1f, -0.7f), 0f);
                 boot.Player.Pitch = -4f;
             }
-            var brute = boot.SpawnEnemy(EnemyArchetype.Brute, new Vector3(0f, 0.05f, 1.2f));
+            var brute = boot.SpawnEnemyKind(EnemyKind.Brute, new Vector3(0f, 0.05f, 1.2f));
             if (brute != null && brute.AI != null) brute.AI.enabled = false;
             yield return new WaitForSecondsRealtime(0.55f);
             Shot("weapon_1_hud.png");
@@ -822,7 +822,7 @@ namespace Hexwrath.Gameplay
                 boot.Player.Teleport(new Vector3(0f, 0.1f, -0.7f), 0f);
                 boot.Player.Pitch = -4f;
             }
-            var brute = boot.SpawnEnemy(EnemyArchetype.Brute, new Vector3(0f, 0.05f, 1.2f));
+            var brute = boot.SpawnEnemyKind(EnemyKind.Brute, new Vector3(0f, 0.05f, 1.2f));
             if (brute != null && brute.AI != null) brute.AI.enabled = false;
             yield return new WaitForSecondsRealtime(0.55f);
             var hm = boot.Player != null && boot.Player.Rig != null ? boot.Player.Rig.GetComponentInChildren<HandsModel>(true) : null;
@@ -1039,7 +1039,7 @@ namespace Hexwrath.Gameplay
             PrepareShowcase();
             if (boot.Arena != null) boot.Arena.ApplyTheme(1);
             yield return new WaitForSecondsRealtime(0.4f);
-            var e = boot.SpawnEnemy(EnemyArchetype.Runner, new Vector3(0f, 0.05f, 5.4f));
+            var e = boot.SpawnEnemyKind(EnemyKind.Runner, new Vector3(0f, 0.05f, 5.4f));
             yield return new WaitForSecondsRealtime(0.35f);
             boot.Combat.TriggerDefenseDown();
             boot.Combat.ReceiveEnemyAttack(18f, e != null ? e.TorsoPosition : new Vector3(0f, 1f, 5.4f), e, 4f);
@@ -1180,7 +1180,7 @@ namespace Hexwrath.Gameplay
 
             // (1) Bar kırpma: Koşucu 5 m'de, kamera -25° aşağı → bar çapası vp.y ≈ 0,95 (ekran dışı);
             //     Face çubuğu ekranın üst %14 şeridinin altına (vp.y ≤ 0,86) indirir; gövde barın altında kalır.
-            var runner0 = boot.SpawnEnemy(EnemyArchetype.Runner, new Vector3(0f, 0.05f, 5.0f));
+            var runner0 = boot.SpawnEnemyKind(EnemyKind.Runner, new Vector3(0f, 0.05f, 5.0f));
             if (runner0 != null && runner0.AI != null) runner0.AI.enabled = false;
             if (boot.Player != null) { boot.Player.Teleport(new Vector3(0f, 0.1f, 0f), 0f); boot.Player.Pitch = 0f; }
             yield return new WaitForSecondsRealtime(0.6f);
@@ -1211,7 +1211,7 @@ namespace Hexwrath.Gameplay
 
             // (2) H1 kıvılcım + H5 flaş: hafif vuruş (mürekkep kıvılcımı, satır 0) — vuruştan ~0,03 sn sonra
             boot.ClearEnemies();
-            var runner = boot.SpawnEnemy(EnemyArchetype.Runner, new Vector3(0f, 0.05f, 2.7f));
+            var runner = boot.SpawnEnemyKind(EnemyKind.Runner, new Vector3(0f, 0.05f, 2.7f));
             if (runner != null && runner.AI != null) runner.AI.enabled = false;
             if (boot.Player != null) { boot.Player.Teleport(new Vector3(0f, 0.1f, 0f), 0f); boot.Player.Pitch = -3f; }
             yield return new WaitForSecondsRealtime(0.55f);
@@ -1236,7 +1236,7 @@ namespace Hexwrath.Gameplay
                 boot.Combat.UpgradeWeaponInfusion();
             }
             // Hedef hafif sağ çapraza konur: yay öne çizilir, sol yarısı boş kalır (yay gövdeyle kapanmaz)
-            var target = boot.SpawnEnemy(EnemyArchetype.Runner, new Vector3(0.8f, 0.05f, 2.0f));
+            var target = boot.SpawnEnemyKind(EnemyKind.Runner, new Vector3(0.8f, 0.05f, 2.0f));
             if (target != null && target.AI != null) target.AI.enabled = false;
             // Kamera hafif aşağı (Pitch +2): 1,15 m yükseklikteki yay ekranın alt kenarına yapışmaz, ortaya çıkar
             if (boot.Player != null) { boot.Player.Teleport(new Vector3(0f, 0.1f, 0f), 0f); boot.Player.Pitch = 2f; }

@@ -45,6 +45,9 @@ namespace Hexwrath.Spells
         // ── Gövde materyali ────────────────────────────────────────────────────────
         static readonly Dictionary<(GreyboxPalette, EssenceType), Material> bodyCache = new Dictionary<(GreyboxPalette, EssenceType), Material>();
         static readonly Dictionary<(GreyboxPalette, EssenceType), Material> glowCache = new Dictionary<(GreyboxPalette, EssenceType), Material>();
+        static readonly Dictionary<(GreyboxPalette, EssenceType), Material> trailCache = new Dictionary<(GreyboxPalette, EssenceType), Material>();
+        static readonly Dictionary<(GreyboxPalette, EssenceType), Material> burstCache = new Dictionary<(GreyboxPalette, EssenceType), Material>();
+        static readonly Dictionary<(GreyboxPalette, EssenceType), Material> moteCache = new Dictionary<(GreyboxPalette, EssenceType), Material>();
 
         /// <summary>Öz gövde materyali: paletin öz materyalinin kopyası + öz deseni (_BaseMap ve _EmissionMap) + öz ışıması.</summary>
         public static Material BodyMaterial(GreyboxPalette palette, EssenceType es)
@@ -75,22 +78,39 @@ namespace Hexwrath.Spells
         /// <summary>Desenin karanlık kısmı (kabuk, gölge) ışımayı yemesin diye öz başına ışıma çarpanı.</summary>
         static float EmissionMul(EssenceType es)
         {
+            // VFX paketi §1 (7d145bc): gövde ışıma çarpanı — eski 1,6–4,2 aralığından 1,6–3,2'ye çekildi (parlama tavanı)
             switch (es)
             {
-                case EssenceType.Fire: return 3.6f;      // çatlaklı kabuk: yalnız damarlar parlar
-                case EssenceType.Blood: return 2.4f;
-                case EssenceType.Acid: return 2.6f;
-                case EssenceType.Lightning: return 4.2f; // koyu gövde üstünde ince akım
-                case EssenceType.Void: return 4.0f;      // neredeyse siyah, ince mor hat
+                case EssenceType.Fire: return 3.0f;
+                case EssenceType.Blood: return 2.2f;
+                case EssenceType.Acid: return 2.4f;
+                case EssenceType.Lightning: return 3.2f;
+                case EssenceType.Void: return 3.0f;
                 case EssenceType.Bone: return 1.6f;
-                case EssenceType.Stone: return 2.0f;
-                case EssenceType.Frost: return 2.8f;
-                case EssenceType.Light: return 2.6f;
-                case EssenceType.Wind: return 2.2f;
-                case EssenceType.Water: return 2.4f;
+                case EssenceType.Stone: return 1.6f;
+                case EssenceType.Frost: return 2.6f;
+                case EssenceType.Light: return 2.2f;
+                case EssenceType.Wind: return 1.9f;
+                case EssenceType.Water: return 2.2f;
                 default: return 2.0f;                    // Time
             }
         }
+
+        // ── VFX paketi §1 ton tablosu (12 öz): çekirdek (core), kuyruk (edge), nokta ışık şiddet/menzil ──
+        static Color Hex(uint rgb)
+        {
+            return new Color(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f, 1f);
+        }
+        static readonly uint[] CoreHex = { 0xfff6d8, 0xffe0a8, 0xf0d2a8, 0xe8f8ff, 0xf0fff6, 0xd6ecff, 0xffb0a8, 0xf0ffc8, 0xfffaf0, 0xe8ccff, 0xf2fdff, 0xfbf0ff };
+        static readonly uint[] EdgeHex = { 0x7a4a12, 0x5a1406, 0x3a2616, 0x10386a, 0x1e5a42, 0x0a2a66, 0x3a0610, 0x1e4a08, 0x4a4236, 0x1a0630, 0x0a3a55, 0x3a1a55 };
+        static readonly float[] LightPower = { 7f, 8f, 5f, 9f, 5f, 6f, 6f, 6f, 5f, 7f, 7f, 6f };
+        static readonly float[] LightRange = { 5f, 5f, 4f, 6f, 4f, 5f, 4f, 4f, 4f, 4f, 5f, 5f };
+        static int Idx(EssenceType es) { int i = (int)es; return i < 0 || i > 11 ? 0 : i; }
+        public static Color CoreColor(EssenceType es) { return Hex(CoreHex[Idx(es)]); }
+        public static Color EdgeColor(EssenceType es) { return Hex(EdgeHex[Idx(es)]); }
+        /// <summary>VFX paketi §1: öz başına nokta ışık şiddeti / menzili (eski sabit 10–18 yerine 5–9).</summary>
+        public static float LightIntensity(EssenceType es) { return LightPower[Idx(es)]; }
+        public static float LightReach(EssenceType es) { return LightRange[Idx(es)]; }
 
         /// <summary>Eklemeli parlama materyali (iz, halka, kıvılcım): paletin eklemeli VFX materyalinin kopyası + öz rengi.</summary>
         public static Material GlowMaterial(GreyboxPalette palette, EssenceType es)
@@ -109,6 +129,54 @@ namespace Hexwrath.Spells
             return m;
         }
 
+        /// <summary>
+        /// VFX paketi (7d145bc) materyali: eklemeli VFX materyalinin kopyası + öz dokusu (ess_<id>_<kind>) + ton.
+        /// kind: "trail" (core, α 0,92) · "burst" (core; Boşluk'ta mid, α 0,55) · "mote" (core, α 0,9).
+        /// </summary>
+        static Material FxMaterial(GreyboxPalette palette, EssenceType es, string kind)
+        {
+            if (palette == null) return null;
+            var key = (palette, es);
+            var cache = kind == "trail" ? trailCache : (kind == "burst" ? burstCache : moteCache);
+            if (cache.TryGetValue(key, out var cached) && cached != null) return cached;
+            Material src = palette.vfxAdditive;
+            if (src == null) return null;
+            EssenceDef def = SpellData.GetEssence(es);
+            var m = new Material(src);
+            m.name = "SpellFx_" + es + "_" + kind;
+            Texture2D tex = GameArt.VfxTexture("ess_" + es.ToString().ToLowerInvariant() + "_" + kind);
+            if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", tex != null ? tex : ProceduralTextures.Spark());
+            Color c; float a;
+            if (kind == "trail") { c = CoreColor(es); a = 0.92f; }
+            else if (kind == "burst") { c = es == EssenceType.Void ? def.color : CoreColor(es); a = 0.55f; }
+            else { c = CoreColor(es); a = 0.9f; }
+            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", new Color(c.r, c.g, c.b, a));
+            cache[key] = m;
+            return m;
+        }
+        public static Material TrailMaterial(GreyboxPalette palette, EssenceType es) { return FxMaterial(palette, es, "trail"); }
+        public static Material BurstMaterial(GreyboxPalette palette, EssenceType es) { return FxMaterial(palette, es, "burst"); }
+        public static Material MoteMaterial(GreyboxPalette palette, EssenceType es) { return FxMaterial(palette, es, "mote"); }
+
+        /// <summary>Mermi halesi: gövdeyi saran, kameraya dönen eklemeli quad (burst dokusu, mid ton).</summary>
+        public static FxBillboard AttachHalo(Transform follow, GreyboxPalette palette, EssenceType es, float size, float alpha = 0.55f, float spinDeg = 30f)
+        {
+            if (palette == null || follow == null) return null;
+            EssenceDef def = SpellData.GetEssence(es);
+            Color c = es == EssenceType.Void ? def.color : Color.Lerp(def.color, CoreColor(es), 0.35f);
+            if (es == EssenceType.Light || es == EssenceType.Bone) alpha *= 0.72f;   // düşük ışımalı özler
+            return FxBillboard.Create(follow, follow.position, BurstMaterial(palette, es), c, alpha, size, spinDeg);
+        }
+
+        /// <summary>Patlama çakması: 0,6→1,0 ölçek, alfa → 0; yatay (flat) ise yerde halka gibi durur.</summary>
+        public static FxBillboard SpawnBurst(GreyboxPalette palette, Vector3 pos, EssenceType es, float size, float duration = 0.18f, bool flat = false, float alpha = 1f)
+        {
+            if (palette == null) return null;
+            EssenceDef def = SpellData.GetEssence(es);
+            Color c = es == EssenceType.Void ? def.color : CoreColor(es);
+            return FxBillboard.Create(null, pos, BurstMaterial(palette, es), c, alpha * 0.9f, size, 25f, flat, duration, 0.6f, 1f);
+        }
+
         // ── İz (trail) ─────────────────────────────────────────────────────────────
         /// <summary>Öz başına iz: başlangıç öz renginin açık tonu, son renk öze göre sönükleşir (Boşluk koyulaşır, Ateş kızıla kayar).</summary>
         public static TrailRenderer AttachTrail(GameObject go, GreyboxPalette palette, EssenceType es, float width, float time)
@@ -119,10 +187,12 @@ namespace Hexwrath.Spells
             trail.time = time;
             trail.startWidth = width;
             trail.endWidth = 0f;
-            trail.material = GlowMaterial(palette, es);
-            Color start = Color.Lerp(def.color, def.glow, 0.35f);
-            Color end = TrailEnd(es, def);
-            start.a = 0.9f;
+            trail.material = FxMaterial(palette, es, "trail");
+            // VFX paketi §1: baş core (α 0,92), son edge (α 0)
+            Color start = CoreColor(es);
+            Color end = EdgeColor(es);
+            start.a = 0.92f;
+            end.a = 0f;
             trail.startColor = start;
             trail.endColor = end;
             trail.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -166,13 +236,22 @@ namespace Hexwrath.Spells
             main.prewarm = true;
             main.startLifetime = new ParticleSystem.MinMaxCurve(st.lifeMin, st.lifeMax);
             main.startSpeed = new ParticleSystem.MinMaxCurve(st.speed * 0.4f, st.speed);
-            main.startSize = new ParticleSystem.MinMaxCurve(st.sizeMin, st.sizeMax);
-            main.startColor = new Color(def.glow.r, def.glow.g, def.glow.b, 0.9f);
+            main.startSize = new ParticleSystem.MinMaxCurve(st.sizeMin * 1.15f, st.sizeMax * 1.15f);
+            Color core = CoreColor(es);
+            main.startColor = new Color(core.r, core.g, core.b, 0.9f);
             main.simulationSpace = ParticleSystemSimulationSpace.World;
             main.maxParticles = 48;
             main.gravityModifier = st.gravity;
             var em = psys.emission;
             em.rateOverTime = st.rate * rateScale;
+            // VFX paketi: 2×2 hücreli mote atlası (hücre 0 kıvılcım · 1 damla · 2 halka · 3 küme)
+            var tsa = psys.textureSheetAnimation;
+            tsa.enabled = true;
+            tsa.mode = ParticleSystemAnimationMode.Grid;
+            tsa.numTilesX = 2; tsa.numTilesY = 2;
+            tsa.animation = ParticleSystemAnimationType.WholeSheet;
+            tsa.frameOverTime = new ParticleSystem.MinMaxCurve(0f, new AnimationCurve(new Keyframe(0f, 0f), new Keyframe(1f, 3f)));
+            tsa.startFrame = new ParticleSystem.MinMaxCurve(MoteCell(es));
             var shape = psys.shape;
             shape.enabled = true;
             shape.shapeType = ParticleSystemShapeType.Sphere;
@@ -188,11 +267,27 @@ namespace Hexwrath.Spells
             size.enabled = true;
             size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0.9f, 1f, 0.15f));
             var pr = pgo.GetComponent<ParticleSystemRenderer>();
-            pr.sharedMaterial = GlowMaterial(palette, es);
+            pr.sharedMaterial = FxMaterial(palette, es, "mote");
             pr.renderMode = ParticleSystemRenderMode.Billboard;
             pr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             pr.receiveShadows = false;
             return psys;
+        }
+
+        /// <summary>Mote atlası hücresi: 0 kıvılcım (Ateş, Işık, Yıldırım) · 1 damla (Su, Kan, Kaya, Kemik, Buz) · 2 halka (Asit, Rüzgar, Zaman) · 3 küme (Boşluk).</summary>
+        static float MoteCell(EssenceType es)
+        {
+            switch (es)
+            {
+                case EssenceType.Fire:
+                case EssenceType.Light:
+                case EssenceType.Lightning: return 0f;
+                case EssenceType.Acid:
+                case EssenceType.Wind:
+                case EssenceType.Time: return 2f;
+                case EssenceType.Void: return 3f;
+                default: return 1f;
+            }
         }
     }
 }

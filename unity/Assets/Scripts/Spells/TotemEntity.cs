@@ -75,7 +75,7 @@ namespace Hexwrath.Spells
             l.shadows = LightShadows.None;
 
             Active = t;
-            if (palette != null) RingVfx.Spawn(palette.FxGlow, new Vector3(pos.x, 0.12f, pos.z), t.color, 0.4f, 4.0f, 0.32f, Vector3.up, 0.16f);
+            if (palette != null) RingVfx.Spawn(palette.FxGlow, new Vector3(pos.x, 0.12f, pos.z), t.color, 0.4f, 4.0f, 0.32f, Vector3.up, 0.20f);
             return t;
         }
 
@@ -105,7 +105,7 @@ namespace Hexwrath.Spells
             bool pull = spell.seal == SpellSealType.GravityPull;
             Vector3 top = transform.position + Vector3.up * 2.5f;
 
-            if (palette != null) RingVfx.Spawn(palette.FxGlow, transform.position + Vector3.up * 0.2f, color, 0.6f, PulseRange, 0.34f, Vector3.up, 0.14f);
+            if (palette != null) RingVfx.Spawn(palette.FxGlow, transform.position + Vector3.up * 0.2f, color, 0.6f, PulseRange, 0.34f, Vector3.up, 0.18f);
 
             if (boot != null)
             {
