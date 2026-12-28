@@ -207,7 +207,7 @@ namespace Hexwrath.Gameplay
                 MakeBox("Brazier_" + i, pos, Vector3.one * 0.42f, p.brazier, ArenaSurfaceKind.Pillar, 1f, false);
                 var lgo = new GameObject("BrazierLight_" + i);
                 lgo.transform.SetParent(Root, false);
-                lgo.transform.position = pos + Vector3.up * 0.25f;
+                lgo.transform.position = pos + Vector3.up * 1.05f;   // Byte F8: ışık küpün 0,84 m üstünde (küpü kreme patlatmasın)
                 var l = lgo.AddComponent<Light>();
                 l.type = LightType.Point;
                 l.color = brazierColor;

@@ -335,5 +335,33 @@ namespace Hexwrath.EditorTools
                 if (Application.isBatchMode) EditorApplication.Exit(1);
             }
         }
+        /// <summary>Release Linux player: "Development Build" filigranı olmadan final kareleri almak için (Byte 05:47 notu).</summary>
+        [MenuItem("Hexwrath/Phase 1/Build Linux Release Player")]
+        public static void BuildLinuxRelease()
+        {
+            BuildAll();
+            if (!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Standalone, BuildTarget.StandaloneLinux64))
+            {
+                Debug.LogError("[Hexwrath] LINUX_BUILD_UNSUPPORTED");
+                if (Application.isBatchMode) EditorApplication.Exit(2);
+                return;
+            }
+            EnsureDir("Builds/Linux");
+            var opts = new BuildPlayerOptions
+            {
+                scenes = new[] { ScenePath },
+                locationPathName = LinuxPlayerPath,
+                target = BuildTarget.StandaloneLinux64,
+                options = BuildOptions.None,
+            };
+            var report = BuildPipeline.BuildPlayer(opts);
+            var s = report.summary;
+            Debug.Log("[Hexwrath] LINUX_RELEASE_RESULT " + s.result + " size=" + s.totalSize + " bytes errors=" + s.totalErrors + " warnings=" + s.totalWarnings + " time=" + s.totalTime);
+            if (s.result != BuildResult.Succeeded)
+            {
+                Debug.LogError("[Hexwrath] Linux release build failed: " + s.result);
+                if (Application.isBatchMode) EditorApplication.Exit(1);
+            }
+        }
     }
 }

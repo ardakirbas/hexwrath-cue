@@ -76,7 +76,7 @@ namespace Hexwrath.Enemies
             Object.Destroy(wk.GetComponent<Collider>());
             wk.transform.SetParent(root.transform, false);
             wk.transform.localRotation = Quaternion.identity;
-            wk.transform.localPosition = new Vector3(0f, -height * 0.72f, -0.01f);
+            wk.transform.localPosition = new Vector3(0f, -height * 0.34f, -0.02f);   // Byte G10: bar zemininin içinde (alt kenara 0,16h pay)
             wk.transform.localScale = new Vector3(width * 0.92f, height * 0.16f, 1f);
             var wkR = wk.GetComponent<MeshRenderer>();
             Material wkMat = new Material(palette != null && palette.hpBarFill != null ? palette.hpBarFill : wkR.sharedMaterial);

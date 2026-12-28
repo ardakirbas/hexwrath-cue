@@ -91,6 +91,8 @@ namespace Hexwrath.Gameplay
                 if (glove.HasProperty("_Metallic")) glove.SetFloat("_Metallic", 0.0f);
                 if (glove.HasProperty("_Smoothness")) glove.SetFloat("_Smoothness", 0.30f);
                 if (glove.HasProperty("_EmissionColor")) { glove.EnableKeyword("_EMISSION"); glove.SetColor("_EmissionColor", Color.black); }
+                // Parse SS 79 #2: el düz blok gibiydi → deri tanecik dokusu (gri çarpan)
+                if (glove.HasProperty("_BaseMap")) glove.SetTexture("_BaseMap", GrainTexture());
 
                 plate = new Material(srcMat);
                 plate.name = "ViewmodelPlate";
@@ -98,7 +100,13 @@ namespace Hexwrath.Gameplay
                 if (plate.HasProperty("_BaseColor")) plate.SetColor("_BaseColor", new Color(0.50f, 0.38f, 0.24f, 1f));
                 if (plate.HasProperty("_Metallic")) plate.SetFloat("_Metallic", 0.35f);
                 if (plate.HasProperty("_Smoothness")) plate.SetFloat("_Smoothness", 0.40f);
-                if (plate.HasProperty("_EmissionColor")) { plate.EnableKeyword("_EMISSION"); plate.SetColor("_EmissionColor", new Color(0.50f, 0.38f, 0.24f) * 0.28f); }
+                if (plate.HasProperty("_EmissionColor")) { plate.EnableKeyword("_EMISSION"); plate.SetColor("_EmissionColor", new Color(0.50f, 0.38f, 0.24f) * 0.18f); }
+                // Parse SS 79 #2: plakalar düz renkti → kenar koyulaşmalı dövme bronz dokusu (renk dokudan gelir)
+                if (plate.HasProperty("_BaseMap"))
+                {
+                    plate.SetTexture("_BaseMap", HammeredTexture());
+                    if (plate.HasProperty("_BaseColor")) plate.SetColor("_BaseColor", Color.white);
+                }
             }
 
             // Ön kol + bilek zırhı
@@ -181,14 +189,26 @@ namespace Hexwrath.Gameplay
             if (!isLeft)
             {
                 // Sağ el silahı: kabza + balçak + ağız (bronz plaka; kullanıcı silahı kuşanınca görünür).
+                // Parse SS 79 #2: pala ekranın ~%60'ını kaplayıp BLOK butonuna giriyordu → ölçek 0,78, daha ileri eğim,
+                // bıçak yüzeyine kenar koyulaşmalı çelik dokusu (parlak ağız + çentikler).
+                Material bladeMat = plate;
+                if (plate != null && plate.HasProperty("_BaseMap"))
+                {
+                    bladeMat = new Material(plate);
+                    bladeMat.name = "ViewmodelBlade";
+                    bladeMat.SetTexture("_BaseMap", BladeTexture());
+                    if (bladeMat.HasProperty("_BaseColor")) bladeMat.SetColor("_BaseColor", Color.white);
+                    if (bladeMat.HasProperty("_EmissionColor")) { bladeMat.EnableKeyword("_EMISSION"); bladeMat.SetColor("_EmissionColor", new Color(0.50f, 0.38f, 0.24f) * 0.12f); }
+                }
                 var w = new GameObject("WeaponView").transform;
                 w.SetParent(h.root, false);
-                w.localPosition = new Vector3(0f, 0.055f, 0.075f);
-                w.localRotation = Quaternion.Euler(-74f, 0f, 0f);
+                w.localPosition = new Vector3(0f, 0.045f, 0.085f);
+                w.localRotation = Quaternion.Euler(-66f, 0f, 0f);
+                w.localScale = Vector3.one * 0.78f;
                 AddBox(w, "Grip", new Vector3(0f, 0f, -0.02f), new Vector3(0.042f, 0.042f, 0.20f), glove);
                 AddBox(w, "Guard", new Vector3(0f, 0f, 0.10f), new Vector3(0.18f, 0.036f, 0.036f), plate);
-                AddBox(w, "Blade", new Vector3(0f, 0f, 0.42f), new Vector3(0.058f, 0.022f, 0.60f), plate);
-                var tip = AddBox(w, "Tip", new Vector3(0f, 0f, 0.75f), new Vector3(0.058f, 0.022f, 0.058f), plate);
+                AddBox(w, "Blade", new Vector3(0f, 0f, 0.42f), new Vector3(0.058f, 0.022f, 0.60f), bladeMat);
+                var tip = AddBox(w, "Tip", new Vector3(0f, 0f, 0.75f), new Vector3(0.058f, 0.022f, 0.058f), bladeMat);
                 if (tip != null) tip.localRotation = Quaternion.Euler(0f, 45f, 0f);
                 h.weaponRoot = w;
                 w.gameObject.SetActive(false);
@@ -197,6 +217,86 @@ namespace Hexwrath.Gameplay
             return h;
         }
 
+        // ── Görünüm dokuları (çalışma anında üretilir; Parse SS 79 #2) ─────────────
+        static Texture2D grainTex, hammeredTex, bladeTex;
+        /// <summary>Deri tanecik dokusu (gri çarpan; el eldiveni).</summary>
+        static Texture2D GrainTexture()
+        {
+            if (grainTex != null) return grainTex;
+            const int N = 64;
+            grainTex = new Texture2D(N, N, TextureFormat.RGBA32, true);
+            grainTex.name = "GloveGrainTex";
+            grainTex.wrapMode = TextureWrapMode.Repeat;
+            var px = new Color[N * N];
+            for (int y = 0; y < N; y++)
+                for (int x = 0; x < N; x++)
+                {
+                    float n = Mathf.PerlinNoise(x * 0.34f + 5.2f, y * 0.34f + 1.7f);
+                    float f = Mathf.PerlinNoise(x * 0.9f + 31.1f, y * 0.9f + 9.3f);
+                    float g = 0.80f + 0.22f * n + 0.10f * f;
+                    px[y * N + x] = new Color(g, g, g, 1f);
+                }
+            grainTex.SetPixels(px);
+            grainTex.Apply(true, true);
+            return grainTex;
+        }
+        /// <summary>Dövme bronz plaka dokusu: kenarlar koyu, orta açık, ince tanecik.</summary>
+        static Texture2D HammeredTexture()
+        {
+            if (hammeredTex != null) return hammeredTex;
+            const int N = 64;
+            hammeredTex = new Texture2D(N, N, TextureFormat.RGBA32, true);
+            hammeredTex.name = "HammeredBronzeTex";
+            hammeredTex.wrapMode = TextureWrapMode.Clamp;
+            var px = new Color[N * N];
+            for (int y = 0; y < N; y++)
+                for (int x = 0; x < N; x++)
+                {
+                    float u = x / (float)(N - 1), v = y / (float)(N - 1);
+                    float d = Mathf.Max(Mathf.Abs(u - 0.5f), Mathf.Abs(v - 0.5f)) * 2f;   // kare kenara uzaklık
+                    float edge = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.62f, 1f, d));
+                    float n = Mathf.PerlinNoise(x * 0.27f + 13.7f, y * 0.27f + 4.1f);
+                    float shade = (1f - 0.58f * edge) * (0.84f + 0.26f * n);
+                    px[y * N + x] = new Color(0.52f * shade, 0.39f * shade, 0.24f * shade, 1f);
+                }
+            hammeredTex.SetPixels(px);
+            hammeredTex.Apply(true, true);
+            return hammeredTex;
+        }
+        /// <summary>Kör Pala bıçak dokusu: uzunluk boyunca ton, kenar koyulaşması, çentikler ve parlak ağız.</summary>
+        static Texture2D BladeTexture()
+        {
+            if (bladeTex != null) return bladeTex;
+            const int W = 64, H = 256;
+            bladeTex = new Texture2D(W, H, TextureFormat.RGBA32, true);
+            bladeTex.name = "BladeEdgeTex";
+            bladeTex.wrapMode = TextureWrapMode.Clamp;
+            var px = new Color[W * H];
+            for (int y = 0; y < H; y++)
+            {
+                float v = y / (float)(H - 1);                                  // 0 kabza, 1 uç
+                float along = 0.66f + 0.34f * Mathf.Sin(Mathf.Clamp01(v) * Mathf.PI);
+                if (v < 0.05f) along *= 0.62f;
+                if (v > 0.93f) along *= 0.80f;
+                for (int x = 0; x < W; x++)
+                {
+                    float u = x / (float)(W - 1);
+                    float d = Mathf.Abs(u - 0.5f) * 2f;                        // 0 sırt/orta, 1 kenar
+                    float edge = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.50f, 1f, d));
+                    float shade = (1f - 0.80f * edge) * along;
+                    float grain = Mathf.PerlinNoise(x * 0.23f + 11.3f, y * 0.055f + 3.7f);
+                    float notch = Mathf.PerlinNoise(2.1f, y * 0.19f + 7.1f);
+                    shade *= 0.84f + 0.30f * grain;
+                    if (notch > 0.66f && d > 0.50f) shade *= 0.70f;            // kenar çentikleri
+                    if (u > 0.88f) shade *= 1.35f;                             // keskin ağız parlaklığı
+                    if (u < 0.10f) shade *= 0.78f;                             // sırt (kalın kenar) gölgesi
+                    px[y * W + x] = new Color(0.60f * shade, 0.46f * shade, 0.29f * shade, 1f);
+                }
+            }
+            bladeTex.SetPixels(px);
+            bladeTex.Apply(true, true);
+            return bladeTex;
+        }
         static Transform AddBox(Transform parent, string name, Vector3 localPos, Vector3 size, Material mat)
         {
             var go = GameObject.CreatePrimitive(PrimitiveType.Cube);

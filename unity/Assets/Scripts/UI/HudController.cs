@@ -167,7 +167,7 @@ namespace Hexwrath.UI
             // %25'lik rün çentikleri ve dolgunun ucunda altın kıvılcım.
             var hpBg = UiTheme.TL(hpPanel, "HpBarBg", 20f, 50f, 400f, 24f, UiTheme.A(UiTheme.Bronze, 0.9f), UiTheme.Round(5));
             var hpInset = UiTheme.TL(hpBg.transform, "HpInset", 2f, 2f, 396f, 20f, UiTheme.A(UiTheme.BgDeep, 0.94f), UiTheme.Round(4));
-            hpFill = UiTheme.TL(hpInset.transform, "HpFill", 0f, 0f, 396f, 20f, new Color(0.78f, 0.17f, 0.18f), UiTheme.Round(3));
+            hpFill = UiTheme.TL(hpInset.transform, "HpFill", 0f, 0f, 396f, 20f, UiTheme.Hex("#e04945"), UiTheme.Round(3));
             hpFill.type = Image.Type.Filled;
             hpFill.fillMethod = Image.FillMethod.Horizontal;
             hpFill.fillOrigin = (int)Image.OriginHorizontal.Left;
@@ -701,7 +701,8 @@ namespace Hexwrath.UI
             if (hpFill != null)
             {
                 hpFill.fillAmount = shownHpRatio;
-                hpFill.color = Color.Lerp(new Color(0.78f, 0.17f, 0.18f), new Color(0.95f, 0.6f, 0.2f), Mathf.Clamp01(1f - ratio * 1.6f));
+                // Parse SS 79 #1: düşman barıyla aynı kalibre (hpLow #8c1f2b → hpHigh #e04945); düşük canda koyulaşır
+                hpFill.color = Color.Lerp(UiTheme.Hex("#8c1f2b"), UiTheme.Hex("#e04945"), Mathf.Clamp01(ratio));
             }
             if (hpShine != null) hpShine.fillAmount = shownHpRatio;
             if (hpEdge != null)

@@ -882,7 +882,7 @@ namespace Hexwrath.UI
                 }
                 else
                 {
-                    sv.outer.color = sel ? ec : UiTheme.A(ec, 0.55f);
+                    sv.outer.color = sel ? UiTheme.Gold : UiTheme.A(ec, 0.55f);   // Byte A11: seçili dilim kenarı altın
                     sv.stone.color = sel ? UiTheme.A(ec, 0.92f) : UiTheme.A(ec, 0.30f);
                     sv.lockIcon.enabled = false;
                     sv.label.text = def.nameTr;
@@ -1027,7 +1027,7 @@ namespace Hexwrath.UI
                 rv.btnOuter.gameObject.SetActive(false);
                 rv.stateText.gameObject.SetActive(true);
                 rv.stateText.text = forge ? "AÇIK" : "OYULDU";
-                rv.stateText.color = UiTheme.A(UiTheme.Gold, 0.75f);
+                rv.stateText.color = UiTheme.Gold;   // Byte A10: altın yazı tam opak
                 rv.pulseGlow.gameObject.SetActive(false);
                 rv.recMarker.gameObject.SetActive(false);
             }
@@ -1067,7 +1067,7 @@ namespace Hexwrath.UI
                 rv.btnOuter.gameObject.SetActive(false);
                 rv.stateText.gameObject.SetActive(true);
                 rv.stateText.text = "KİLİTLİ";
-                rv.stateText.color = Locked;
+                rv.stateText.color = UiTheme.A(UiTheme.Muted, 0.9f);   // Byte A10: #4f485c karanlıkta 1,25:1 kalıyordu
                 rv.pulseGlow.gameObject.SetActive(false);
                 rv.recMarker.gameObject.SetActive(false);
             }

@@ -36,6 +36,14 @@ namespace Hexwrath.Spells
         /// Tek düşmana büyü vuruşu uygular. damage: mühür çarpanı dahil taban hasar (form ustalığı burada çarpılır).
         /// Döndürülen değer zırh öncesi son hasardır.
         /// </summary>
+        /// <summary>Byte #10: hasar sayısı öz renginin koyu tonları (ör. taş #6b5d57) karanlıkta okunmuyordu → mürekkep #f0e9dd'ye %60 yaklaştır.</summary>
+        public static Color ReadableHitColor(Color c)
+        {
+            var ink = new Color(0.941f, 0.914f, 0.867f, 1f);
+            c = Color.Lerp(c, ink, 0.6f);
+            c.a = 1f;
+            return c;
+        }
         public static float ApplyHit(PlayerCombat owner, EnemyRagdoll enemy, CraftedSpell spell, float damage, Vector3 dir, float force,
             bool allowChain = true, bool fromProjectile = false, float wallSlamMult = -1f)
         {
@@ -43,7 +51,7 @@ namespace Hexwrath.Spells
             var boot = owner != null ? owner.Bootstrap : Phase1Bootstrap.Instance;
             var palette = owner != null ? owner.Palette : (boot != null ? boot.Palette : null);
             EssenceType es = spell.essence;
-            Color col = SpellData.GetEssence(es).color;
+            Color col = ReadableHitColor(SpellData.GetEssence(es).color);
 
             bool hadBurn = enemy.HasMark(StatusMark.Burn);
             bool hadFrost = enemy.HasMark(StatusMark.Frost);

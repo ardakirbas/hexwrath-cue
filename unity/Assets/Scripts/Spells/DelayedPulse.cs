@@ -128,7 +128,7 @@ namespace Hexwrath.Spells
             LastRadius = radius;
             var boot = owner != null ? owner.Bootstrap : Phase1Bootstrap.Instance;
             var palette = owner != null ? owner.Palette : (boot != null ? boot.Palette : null);
-            Color col = SpellData.GetEssence(spell.essence).color;
+            Color col = SpellCombat.ReadableHitColor(SpellData.GetEssence(spell.essence).color);
             int hits = 0;
             if (boot != null)
             {

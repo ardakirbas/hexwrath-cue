@@ -269,6 +269,7 @@ namespace Hexwrath.Rendering
 
         // ── §18g: boss odası giydirmesi ──────────────────────────────────────────
         static readonly string[] ArchNames = { "arch_cathedral_rose", "arch_crypt_niche", "arch_belltower_clock", "arch_bonebridges_ribs", "arch_acidpit_pipe", "arch_timefracture_gear" };
+        Material brazierIronMat;
         Material bossSealMat;
         Material bossArchMat;
         Transform bossArchQuad;
@@ -352,7 +353,7 @@ namespace Hexwrath.Rendering
                 var col = go.GetComponent<Collider>();
                 if (col != null) Destroy(col);
                 go.transform.SetParent(arena.Root, true);
-                go.transform.position = l.transform.position + Vector3.up * 0.15f;
+                go.transform.position = l.transform.position + Vector3.up * -0.20f;   // ışık yükseldi; hale mangal ağzında kalsın
                 go.transform.localScale = Vector3.one * 2.6f;
                 var mr = go.GetComponent<MeshRenderer>();
                 var hm = new Material(palette.vfxAdditive);
@@ -374,7 +375,7 @@ namespace Hexwrath.Rendering
                 var fcol = fgo.GetComponent<Collider>();
                 if (fcol != null) Destroy(fcol);
                 fgo.transform.SetParent(arena.Root, true);
-                fgo.transform.position = l.transform.position + Vector3.up * 0.28f;
+                fgo.transform.position = l.transform.position + Vector3.up * -0.20f;   // alev mangal ağzının üstünde (küp tepesi +0,5 m)
                 fgo.transform.localScale = new Vector3(1.25f, 1.25f, 1f);
                 var fmr = fgo.GetComponent<MeshRenderer>();
                 var fmat = new Material(palette.vfxAdditive);
@@ -628,8 +629,11 @@ namespace Hexwrath.Rendering
                         }
                         break;
                     case Kind.BrazierCube:
-                        SetTint(s.m, theme.brazier * 0.5f, 0f, 0.35f);
-                        SetEmission(s.m, theme.brazier * 1.15f);
+                        // Parse SS 79 #3 / Byte F8: mangal küpü kendi nokta ışığında kreme patlıyordu (sabit krem kare).
+                        // URP/Unlit bu derlemede yok (Shader.Find null) → ışık alevin üstüne çekildi (ArenaBuilder +1,05),
+                        // küp albedosu koyu demire indirildi; küp artık aydınlık duvarın önünde koyu mangal olarak okunur.
+                        SetTint(s.m, new Color(0.030f, 0.026f, 0.026f, 1f) + theme.brazier * 0.012f, 0f, 0.30f);
+                        SetEmission(s.m, theme.brazier * 0.10f);
                         break;
                 }
             }
