@@ -17,7 +17,9 @@ namespace Hexwrath.Enemies
         float width = 0.9f;
         float height = 0.11f;
         float lastRatio = -1f;
-        float emitMul = 0.62f; // boss barı daha parlak okunur (Byte #9)
+        float emitMul = 1.0f; // Byte #1: 0,62 hedef tonu tutmuyordu (ölçülen #c20d08); tam lineer hedef
+        // ACES ton eşlemesi kırmızıda G/B kanallarını ezdiği için ölçümle kalibre edildi (×1,9): hedef #e04945
+        static Color BarEmission(Color srgb, float mul) { var l = srgb.linear; return new Color(l.r, l.g * 1.9f, l.b * 1.9f) * mul; }
         bool hidden;
         Transform weak;
         bool weakOn;
@@ -61,7 +63,7 @@ namespace Hexwrath.Enemies
                 // Byte #1: sahne ışıkları kor-turuncu olduğu için ışık alan bar #e20d04'e kayıyordu → bar kendi kendine ışır
                 // (_BaseColor siyah, renk yalnız emission'dan); böylece #e04945 → #8c1f2b tonu ışıktan bağımsız kalır.
                 if (bar.fillMat.HasProperty("_BaseColor")) bar.fillMat.SetColor("_BaseColor", Color.black);
-                if (bar.fillMat.HasProperty("_EmissionColor")) { bar.fillMat.EnableKeyword("_EMISSION"); bar.fillMat.SetColor("_EmissionColor", HpHigh.linear * bar.emitMul); }
+                if (bar.fillMat.HasProperty("_EmissionColor")) { bar.fillMat.EnableKeyword("_EMISSION"); bar.fillMat.SetColor("_EmissionColor", BarEmission(HpHigh, bar.emitMul)); }
                 fR.sharedMaterial = bar.fillMat;
             }
             else if (palette != null) fR.sharedMaterial = palette.hpBarFill;
@@ -94,9 +96,9 @@ namespace Hexwrath.Enemies
         /// <summary>Boss barı: daha parlak ton (koyu kor ışığında okunur).</summary>
         public void SetBossStyle()
         {
-            emitMul = 0.88f;
+            emitMul = 1.3f;
             lastRatio = -1f;
-            if (fillMat != null && fillMat.HasProperty("_EmissionColor")) fillMat.SetColor("_EmissionColor", HpHigh.linear * emitMul);
+            if (fillMat != null && fillMat.HasProperty("_EmissionColor")) fillMat.SetColor("_EmissionColor", BarEmission(HpHigh, emitMul));
         }
         public void SetWeak(bool on)
         {
@@ -121,7 +123,7 @@ namespace Hexwrath.Enemies
             float w = Mathf.Max(0.001f, full * ratio);
             fill.localScale = new Vector3(w, height * 0.72f, 1f);
             fill.localPosition = new Vector3(-(full - w) * 0.5f, 0f, -0.01f);
-            if (fillMat != null && fillMat.HasProperty("_EmissionColor")) fillMat.SetColor("_EmissionColor", Color.Lerp(HpLow.linear, HpHigh.linear, ratio) * emitMul);
+            if (fillMat != null && fillMat.HasProperty("_EmissionColor")) fillMat.SetColor("_EmissionColor", BarEmission(Color.Lerp(HpLow, HpHigh, ratio), emitMul));
         }
 
         /// <summary>Çubuğu konumlandırır ve kamera düzlemine paralel hizalar.</summary>
