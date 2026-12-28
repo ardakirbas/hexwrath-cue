@@ -193,3 +193,6 @@ Notlar: Yama quad'ları düz zemine yatay (X 90°) yerleştirilir; kare quad'da 
 - Materyal: `URP/Unlit` + `_BaseColor = Def.armor` (gri RGB parlaklığı doğrudan çarpar → gölgeli bronz: Warden `bronze #a47c53`, Colossus/Sovereign `bronzeLight #d8b184`), ya da `URP/Lit` + `_BaseColor = armor` + `_EmissionColor = armor × 0.15–0.2`. `Cull Off` (çift taraflı) gerekir; billboard'da gölge düşürmeyi kapat (`shadowCastingMode = Off`) ki yüzen kalkan gölgesi zemine düşmesin.
 - Rün yuvası merkezde olduğu için parça hasar aldıkça aynı doku `armor` rengi koyulaştırılarak (`Color.Lerp(armor, bgDeep, hasar)`) mevcut kararma davranışı korunabilir.
 - Not: Plaka tek başına bir parça dekoru; boss gövdesi hâlâ `EnemyRagdoll`'daki küp iskelet. Bu paket yalnızca zırh parçalarının görselini değiştirir.
+
+## Büyü VFX paketi (öz × form) — `spell-vfx-package.md`
+12 öz için Ziggurat 2 seviyesi renk/parlama kuralı, 10 formun siluet + iz tarifi, eklemeli materyal bütçesi ve F5 (aynı karede ≤ 2 doygun renk) uyumu: `docs/vfx/spell-vfx-package.md`. Üretici: `docs/vfx/make_spell_vfx.py` (PIL + numpy). Üretilen 36 doku (`ess_<id>_trail.png`, `ess_<id>_burst.png`, `ess_<id>_mote.png` + `.meta`) bu klasörde (`unity/Assets/Resources/Art/Vfx/`), kopyaları ve iletişim sayfası `docs/vfx/out/` altında. Mevcut 14 VFX dosyası değişmedi.
