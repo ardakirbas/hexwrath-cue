@@ -27,6 +27,8 @@ namespace Hexwrath.UI
             }
         }
 
+        /// <summary>Geçici yazı çarpanı: dar ekranlı (20:9) hub gibi ekranlarda metni okunur kılmak için.</summary>
+        public static float FontScale = 1f;
         public static Sprite Circle
         {
             get
@@ -120,7 +122,7 @@ namespace Hexwrath.UI
             var rt = Rect(name, parent, anchorMin, anchorMax, pivot, anchoredPos, size);
             var t = rt.gameObject.AddComponent<Text>();
             t.font = UiFont;
-            t.fontSize = fontSize;
+            t.fontSize = Mathf.Max(1, Mathf.RoundToInt(fontSize * FontScale));
             t.color = color;
             t.alignment = align;
             t.text = text;

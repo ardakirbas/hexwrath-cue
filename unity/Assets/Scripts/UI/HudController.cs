@@ -378,8 +378,21 @@ namespace Hexwrath.UI
             }
         }
 
+        /// <summary>Run-end sahnesini (1920×1080) tuvalin tamamına gerer — dar ekranda kara şerit kalmaz.</summary>
+        void FitRunEndStage()
+        {
+            if (RunEndRoot == null || controls == null || controls.Canvas == null) return;
+            var cr = (RectTransform)controls.Canvas.transform;
+            float cw = cr.rect.width, ch = cr.rect.height;
+            if (cw < 10f || ch < 10f) return;
+            RunEndRoot.transform.localScale = new Vector3(cw / 1920f, ch / 1080f, 1f);
+        }
         void BuildRunEnd(Transform root)
         {
+            // Byte F6: 844×390 (20:9) ekranda HUD tuvali 2337 birime genişliyor, run-end içeriği solda 1920'de kalıp
+            // sağda 158 px kara şerit bırakıyordu → içerik 1920×1080 sahne olarak gerilir, dar ekranda yazı ×1,3.
+            float endAspect = (float)Screen.width / Mathf.Max(1, Screen.height);
+            UiFactory.FontScale = endAspect > 1.95f ? 1.30f : 1f;
             var end = UiFactory.Rect("RunEndScreen", root, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
             end.offsetMin = Vector2.zero;
             end.offsetMax = Vector2.zero;
@@ -470,6 +483,13 @@ namespace Hexwrath.UI
 
             runEndHint = UiTheme.TopCenterText(end, "RunEndHint", 930f, 1500f, 30f, "", 16, UiTheme.A(UiTheme.Muted, 0.85f));
 
+            UiFactory.FontScale = 1f;
+            var ert = (RectTransform)RunEndRoot.transform;
+            ert.anchorMin = ert.anchorMax = new Vector2(0f, 1f);
+            ert.pivot = new Vector2(0f, 1f);
+            ert.anchoredPosition = Vector2.zero;
+            ert.sizeDelta = new Vector2(1920f, 1080f);
+            FitRunEndStage();
             RunEndRoot.SetActive(false);
         }
 
@@ -809,6 +829,7 @@ namespace Hexwrath.UI
             }
             if (RunEndRoot != null && RunEndRoot.activeSelf)
             {
+                FitRunEndStage();
                 if (controls.GrabRoot != null && controls.GrabRoot.activeSelf) controls.GrabRoot.SetActive(false);
                 SetPrompt("");
                 return;

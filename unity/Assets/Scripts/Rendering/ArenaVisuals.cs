@@ -632,8 +632,8 @@ namespace Hexwrath.Rendering
                         // Parse SS 79 #3 / Byte F8: mangal küpü kendi nokta ışığında kreme patlıyordu (sabit krem kare).
                         // URP/Unlit bu derlemede yok (Shader.Find null) → ışık alevin üstüne çekildi (ArenaBuilder +1,05),
                         // küp albedosu koyu demire indirildi; küp artık aydınlık duvarın önünde koyu mangal olarak okunur.
-                        SetTint(s.m, new Color(0.030f, 0.026f, 0.026f, 1f) + theme.brazier * 0.012f, 0f, 0.30f);
-                        SetEmission(s.m, theme.brazier * 0.10f);
+                        // Parse SS 80–83: kare koyulastı ama kalkmadı → görünür mesh tamamen kapatılır (alev/halo quadları ayrı).
+                        if (s.r != null) s.r.enabled = false;
                         break;
                 }
             }

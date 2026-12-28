@@ -140,7 +140,14 @@ namespace Hexwrath.UI
             var hub = go.AddComponent<HubScreen>();
             hub.canvas = c;
             hub.controls = controls;
+            // Parse SS 80–83 / Byte F6: 844×390 (20:9) ekranda Expand tuvali 2337 birime genişliyor, 1920'lik içerik solda kalıp
+            // sağda 158 px kara şerit bırakıyordu → içerik 1920×1080 "sahne" olarak tuvali kaplayacak şekilde ölçeklenir,
+            // dar ekranda yazılar ×1,3 büyütülür (9–10 px alt sınırı).
+            float aspect = (float)Screen.width / Mathf.Max(1, Screen.height);
+            UiFactory.FontScale = aspect > 1.95f ? 1.30f : 1f;
             hub.BuildAll(go.transform);
+            UiFactory.FontScale = 1f;
+            hub.FitStage();
             Instance = hub;
             return hub;
         }
@@ -177,8 +184,21 @@ namespace Hexwrath.UI
             BuildForgePanel(r);
             BuildRackPanel(r);
             BuildNotif(r);
-
+            // Sahne: 1920×1080 sabit tasarım alanı; FitStage() tuvalin tamamına gerer (kara şerit yok)
+            var rt = (RectTransform)root.transform;
+            rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f);
+            rt.pivot = new Vector2(0f, 1f);
+            rt.anchoredPosition = Vector2.zero;
+            rt.sizeDelta = new Vector2(1920f, 1080f);
             root.SetActive(false);
+        }
+        void FitStage()
+        {
+            if (root == null || canvas == null) return;
+            var cr = (RectTransform)canvas.transform;
+            float cw = cr.rect.width, ch = cr.rect.height;
+            if (cw < 10f || ch < 10f) return;
+            root.transform.localScale = new Vector3(cw / 1920f, ch / 1080f, 1f);
         }
 
         // ── Küçük yardımcılar ──────────────────────────────────────────────
@@ -558,6 +578,7 @@ namespace Hexwrath.UI
         void Update()
         {
             if (!open) return;
+            FitStage();
             float dt = Time.unscaledDeltaTime;
             var kb = Keyboard.current;
             if (kb != null && kb.escapeKey.wasPressedThisFrame) { CloseHub(); return; }
@@ -1027,7 +1048,7 @@ namespace Hexwrath.UI
                 rv.btnOuter.gameObject.SetActive(false);
                 rv.stateText.gameObject.SetActive(true);
                 rv.stateText.text = forge ? "AÇIK" : "OYULDU";
-                rv.stateText.color = UiTheme.Gold;   // Byte A10: altın yazı tam opak
+                rv.stateText.color = UiTheme.Ink;   // Byte 06edb7e #5: açık altın dolgu üstünde altın yazı 3:1 kalıyordu → koyu mürekkep
                 rv.pulseGlow.gameObject.SetActive(false);
                 rv.recMarker.gameObject.SetActive(false);
             }

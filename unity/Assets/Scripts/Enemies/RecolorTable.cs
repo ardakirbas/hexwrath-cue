@@ -95,13 +95,13 @@ namespace Hexwrath.Enemies
             Add(m, "Snake", "Teeth", "d4ccb8", null, 0.00f);
             Add(m, "Snake", "Purple", "1b1520", "8ef02c", 0.30f);
             // Parse #3: şapka kütlesi tek renk bej kalıyordu → daha koyu bronz şapka, gövde bazalt (141018), Orc_Main gövde parçası 1b1520
-            Add(m, "Mushroom King", "MushroomKing_Main", "2a2028", null, 0.00f); // Parse: 141018 karanlık odada gövdeyi görünmez yapıyordu
-            Add(m, "Mushroom King", "MushroomKing_Secondary", "7d5a3e", null, 0.00f);
-            Add(m, "Mushroom King", "Orc_Main", "1b1520", null, 0.00f);
+            Add(m, "Mushroom King", "MushroomKing_Main", "5e4c40", null, 0.00f); // Parse SS 82: #2a2028 duvarda kayboluyordu → açık kahve gövde
+            Add(m, "Mushroom King", "MushroomKing_Secondary", "b58a55", "b58a55", 0.06f);
+            Add(m, "Mushroom King", "Orc_Main", "3a2c22", null, 0.00f);
             Add(m, "Mushroom King", "Eye_White", "8ef02c", "8ef02c", 0.45f);
             Add(m, "Mushroom King", "Eye_Black", "050406", "8ef02c", 0.35f);
-            Add(m, "Mushnub", "MushroomKing_Main", "1b1520", null, 0.00f);
-            Add(m, "Mushnub", "MushroomKing_Secondary", "a47c53", null, 0.00f);
+            Add(m, "Mushnub", "MushroomKing_Main", "4a3a30", null, 0.00f);
+            Add(m, "Mushnub", "MushroomKing_Secondary", "b58a55", "b58a55", 0.06f);
             Add(m, "Mushnub", "Eye_White", "8ef02c", "8ef02c", 0.45f);
             Add(m, "Mushnub", "Eye_Black", "050406", "8ef02c", 0.35f);
             Add(m, "Yeti", "Yeti_Main", "2c2024", null, 0.00f);

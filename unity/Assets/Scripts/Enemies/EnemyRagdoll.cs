@@ -909,7 +909,8 @@ namespace Hexwrath.Enemies
                 eliteCrown.position = TorsoPosition + Vector3.up * (lift - 0.04f + Mathf.Sin(Time.time * 2.4f) * 0.03f);
                 eliteCrown.rotation = cam.transform.rotation;
             }
-            HealthBar.Face(TorsoPosition + Vector3.up * (lift + (IsElite ? 0.38f : 0f)), cam.transform);
+            float kindLift = Kind == EnemyKind.MoldMother ? 0.45f : 0f; // Parse SS 82: etiket taçla üst üste biniyordu
+            HealthBar.Face(TorsoPosition + Vector3.up * (lift + (IsElite ? 0.38f : 0f) + kindLift), cam.transform);
             HealthBar.SetWeak(WeakTimer > 0f);
         }
 
@@ -1519,7 +1520,7 @@ namespace Hexwrath.Enemies
         {
             if (HealthBar != null && Def != null) HealthBar.transform.localScale = Vector3.one * Mathf.Clamp(Def.height / 1.8f, 0.55f, 1.45f);
             // Boss barı: 1,55× büyütülür + daha parlak ton (SS 86'da 12 m'den 40 px kalıyordu, okunmuyordu)
-            if (HealthBar != null && IsBoss) { HealthBar.transform.localScale = Vector3.one * 1.55f; HealthBar.SetBossStyle(); }
+            if (HealthBar != null && IsBoss) { HealthBar.SetBossStyle(RunManager.BossName(Boss)); }
             if (IsElite) BuildEliteMark();
         }
 

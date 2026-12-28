@@ -21,6 +21,8 @@ namespace Hexwrath.Enemies
         // ACES ton eşlemesi kırmızıda G/B kanallarını ezdiği için ölçümle kalibre edildi (×1,9): hedef #e04945
         static Color BarEmission(Color srgb, float mul) { var l = srgb.linear; return new Color(l.r, l.g * 1.9f, l.b * 1.9f) * mul; }
         bool hidden;
+        float scaleMul = 1f;      // boss barı 2,1× (Face her karede localScale yazdığı için çarpan burada tutulur)
+        TextMesh label;           // boss adı (barın üstünde, altın)
         Transform weak;
         bool weakOn;
         Material fillMat;
@@ -94,11 +96,39 @@ namespace Hexwrath.Enemies
 
         /// <summary>Zayıflık penceresi (parry / çekirdek açık / donmuş) açıkken altın çizgiyi gösterir.</summary>
         /// <summary>Boss barı: daha parlak ton (koyu kor ışığında okunur).</summary>
-        public void SetBossStyle()
+        public void SetBossStyle(string bossName = null)
         {
             emitMul = 1.3f;
+            scaleMul = 2.1f;
             lastRatio = -1f;
             if (fillMat != null && fillMat.HasProperty("_EmissionColor")) fillMat.SetColor("_EmissionColor", BarEmission(HpHigh, emitMul));
+            if (!string.IsNullOrEmpty(bossName)) SetLabel(bossName);
+        }
+        void SetLabel(string text)
+        {
+            if (label == null)
+            {
+                var go = new GameObject("BossName");
+                go.transform.SetParent(transform, false);
+                label = go.AddComponent<TextMesh>();
+                label.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+                label.fontSize = 64;
+                label.characterSize = 0.06f;
+                label.anchor = TextAnchor.MiddleCenter;
+                label.alignment = TextAlignment.Center;
+                label.fontStyle = FontStyle.Bold;
+                var mr = go.GetComponent<MeshRenderer>();
+                if (mr != null)
+                {
+                    mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    mr.receiveShadows = false;
+                    if (label.font != null) mr.sharedMaterial = label.font.material;
+                }
+            }
+            label.text = text;
+            label.color = new Color(0.94f, 0.85f, 0.49f, 1f);
+            label.transform.localPosition = new Vector3(0f, height * 0.5f + 0.26f, -0.02f);
+            label.transform.localRotation = Quaternion.identity;
         }
         public void SetWeak(bool on)
         {
@@ -168,8 +198,10 @@ namespace Hexwrath.Enemies
             float s = Mathf.Clamp((d - 1.4f) / 2.6f, 0f, 1f);
             bool show = s > 0.02f;
             if (fill != null && fill.parent.gameObject.activeSelf != show) fill.parent.gameObject.SetActive(show);
-            float k = Mathf.Lerp(0.30f, 1f, s);
+            float k = Mathf.Lerp(0.30f, 1f, s) * scaleMul;
             transform.localScale = new Vector3(k, k, 1f);
+            // Boss adı dünya boyutunda sabit kalsın (kök ölçeğini tersine çevir)
+            if (label != null) label.transform.localScale = Vector3.one / Mathf.Max(0.01f, k);
         }
     }
 }
