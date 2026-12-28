@@ -57,8 +57,10 @@ namespace Hexwrath.Enemies
                 // Kendi örneği: asset materyalinin rengi/emissive'ı ne olursa olsun bar tonu koddan gelir
                 bar.fillMat = new Material(palette.hpBarFill);
                 bar.fillMat.name = "HpFillMat";
-                if (bar.fillMat.HasProperty("_EmissionColor")) { bar.fillMat.EnableKeyword("_EMISSION"); bar.fillMat.SetColor("_EmissionColor", Color.black); }
-                if (bar.fillMat.HasProperty("_BaseColor")) bar.fillMat.SetColor("_BaseColor", HpHigh);
+                // Byte #1: sahne ışıkları kor-turuncu olduğu için ışık alan bar #e20d04'e kayıyordu → bar kendi kendine ışır
+                // (_BaseColor siyah, renk yalnız emission'dan); böylece #e04945 → #8c1f2b tonu ışıktan bağımsız kalır.
+                if (bar.fillMat.HasProperty("_BaseColor")) bar.fillMat.SetColor("_BaseColor", Color.black);
+                if (bar.fillMat.HasProperty("_EmissionColor")) { bar.fillMat.EnableKeyword("_EMISSION"); bar.fillMat.SetColor("_EmissionColor", HpHigh.linear * 0.62f); }
                 fR.sharedMaterial = bar.fillMat;
             }
             else if (palette != null) fR.sharedMaterial = palette.hpBarFill;
@@ -77,8 +79,9 @@ namespace Hexwrath.Enemies
             Material wkMat = new Material(palette != null && palette.hpBarFill != null ? palette.hpBarFill : wkR.sharedMaterial);
             wkMat.name = "WeakLineMat";
             Color gold = new Color(1f, 0.85f, 0.49f);
-            if (wkMat.HasProperty("_BaseColor")) wkMat.SetColor("_BaseColor", gold);
-            if (wkMat.HasProperty("_EmissionColor")) { wkMat.EnableKeyword("_EMISSION"); wkMat.SetColor("_EmissionColor", gold * 0.8f); }
+            // Byte #10: krem #fef1c9 görünüyordu → taban siyah, yalnız altın emission (korum ışığından etkilenmez)
+            if (wkMat.HasProperty("_BaseColor")) wkMat.SetColor("_BaseColor", Color.black);
+            if (wkMat.HasProperty("_EmissionColor")) { wkMat.EnableKeyword("_EMISSION"); wkMat.SetColor("_EmissionColor", gold.linear * 0.80f); }
             wkR.sharedMaterial = wkMat;
             wkR.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             wk.SetActive(false);
@@ -110,7 +113,7 @@ namespace Hexwrath.Enemies
             float w = Mathf.Max(0.001f, full * ratio);
             fill.localScale = new Vector3(w, height * 0.72f, 1f);
             fill.localPosition = new Vector3(-(full - w) * 0.5f, 0f, -0.01f);
-            if (fillMat != null && fillMat.HasProperty("_BaseColor")) fillMat.SetColor("_BaseColor", Color.Lerp(HpLow, HpHigh, ratio));
+            if (fillMat != null && fillMat.HasProperty("_EmissionColor")) fillMat.SetColor("_EmissionColor", Color.Lerp(HpLow.linear, HpHigh.linear, ratio) * 0.62f);
         }
 
         /// <summary>Çubuğu konumlandırır ve kamera düzlemine paralel hizalar.</summary>
@@ -150,10 +153,12 @@ namespace Hexwrath.Enemies
             transform.rotation = camTransform.rotation;
             // Yakınlaşınca çubuğu küçült (kamerayı kapatmasın); çok yakında tamamen gizle
             float d = Vector3.Distance(worldPos, camTransform.position);
-            float s = Mathf.Clamp(d / 3.2f, 0.0f, 1f);
-            bool show = s > 0.05f;
+            // Parse #3 (SS 71): çok yakın düşmanın barı ekranın sağ yarısını kaplıyordu → 1,4 m altında gizle,
+            // mesafeyle doğrusal büyüt (görünür boyut uzaklıktan bağımsız kalır)
+            float s = Mathf.Clamp((d - 1.4f) / 2.6f, 0f, 1f);
+            bool show = s > 0.02f;
             if (fill != null && fill.parent.gameObject.activeSelf != show) fill.parent.gameObject.SetActive(show);
-            float k = Mathf.Lerp(0.5f, 1f, s);
+            float k = Mathf.Lerp(0.30f, 1f, s);
             transform.localScale = new Vector3(k, k, 1f);
         }
     }

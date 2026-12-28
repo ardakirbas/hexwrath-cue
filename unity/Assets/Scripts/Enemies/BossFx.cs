@@ -208,23 +208,51 @@ namespace Hexwrath.Enemies
             }
             if (mat != null)
             {
-                var go = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                // Parse #5 (SS 65): sert kenarlı düz neon disk yerine yumuşak radyal dokulu, dalgalı kenarlı quad.
+                // Toplamalı materyal: renk = havuz tonu, alfa = yoğunluk (asit 0,62 · diğer 0,50).
+                var go = GameObject.CreatePrimitive(PrimitiveType.Quad);
                 go.name = "ZoneDisc";
                 var c = go.GetComponent<Collider>(); if (c != null) Destroy(c);
                 go.transform.SetParent(transform, false);
                 go.transform.localPosition = Vector3.zero;
-                go.transform.localScale = new Vector3(radius * 2f, 0.004f, radius * 2f);
+                go.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                go.transform.localScale = new Vector3(radius * 2.1f, radius * 2.1f, 1f);
                 var mr = go.GetComponent<MeshRenderer>();
-                var m = new Material(mat);
-                m.name = "BossZoneMat";
-                // Parse #5: asit havuzu neon yeşili patlıyordu → daha düşük alfa + emission (0,34 / 0,38)
                 bool acid = kind == BossZoneKind.Acid;
-                if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", new Color(color.r * (acid ? 0.72f : 1f), color.g * (acid ? 0.72f : 1f), color.b * (acid ? 0.72f : 1f), acid ? 0.34f : 0.5f));
-                if (m.HasProperty("_EmissionColor")) { m.EnableKeyword("_EMISSION"); m.SetColor("_EmissionColor", color * (acid ? 0.36f : 0.9f)); }
+                Color zc = color; zc.a = acid ? 0.62f : 0.5f;
+                var m = HitSparkFx.MakeAdditiveMat(SoftDiscTex(), zc);
+                m.name = acid ? "BossZoneAcidMat" : "BossZoneMat";
                 mr.sharedMaterial = m;
                 mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                mr.receiveShadows = false;
                 disc = go.transform;
             }
+        }
+        static Texture2D softDisc;
+        /// <summary>Yumuşak radyal havuz dokusu (128²): iç dolu, kenar 0,60→0,86 arası söner, sınırı hafif dalgalı.</summary>
+        static Texture2D SoftDiscTex()
+        {
+            if (softDisc != null) return softDisc;
+            const int n = 128;
+            var t = new Texture2D(n, n, TextureFormat.RGBA32, false);
+            t.wrapMode = TextureWrapMode.Clamp;
+            t.filterMode = FilterMode.Bilinear;
+            var px = new Color32[n * n];
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    float u = (x + 0.5f) / n * 2f - 1f, v = (y + 0.5f) / n * 2f - 1f;
+                    float r = Mathf.Sqrt(u * u + v * v);
+                    float ang = Mathf.Atan2(v, u);
+                    float wob = 0.05f * Mathf.Sin(ang * 5f + 1.3f) + 0.035f * Mathf.Sin(ang * 9f + 0.4f) + 0.02f * Mathf.Sin(ang * 13f + 2.1f);
+                    float edge = 0.84f + wob;
+                    float a = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(edge - 0.26f, edge, r));
+                    float cloud = 0.80f + 0.20f * Mathf.Sin(u * 7.1f + 0.6f) * Mathf.Sin(v * 6.3f + 1.1f);
+                    px[y * n + x] = new Color32(255, 255, 255, (byte)(Mathf.Clamp01(a * cloud) * 255f));
+                }
+            t.SetPixels32(px); t.Apply(false, false);
+            softDisc = t;
+            return t;
         }
 
         public bool Contains(Vector3 pos)
@@ -244,7 +272,7 @@ namespace Hexwrath.Enemies
             if (disc != null)
             {
                 float k = 1f + 0.03f * Mathf.Sin(pulse * 3f);
-                disc.localScale = new Vector3(radius * 2f * k, 0.004f, radius * 2f * k);
+                disc.localScale = new Vector3(radius * 2.1f * k, radius * 2.1f * k, 1f);
             }
             if (t >= duration || fading)
             {

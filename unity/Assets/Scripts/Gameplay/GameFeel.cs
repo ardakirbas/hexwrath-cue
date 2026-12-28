@@ -181,6 +181,14 @@ namespace Hexwrath.Gameplay
 
         public static void Spawn(Vector3 pos, Color color, float intensity, float range, float duration)
         {
+            // Parse/Byte #2 (SS 71): kameraya çok yakın flaş ışıkları eldiveni (0,3–0,7 m) bembeyaz patlatıyordu.
+            // Işık göz mesafesinin karesiyle zayıflatılır: uzak patlamalar aynı, yakın olanlar eldiveni yakmaz.
+            var cam0 = Camera.main;
+            if (cam0 != null)
+            {
+                float dEye = Vector3.Distance(pos, cam0.transform.position);
+                intensity *= Mathf.Clamp((dEye / 2.2f) * (dEye / 2.2f), 0.12f, 1f);
+            }
             var go = new GameObject("FlashLight");
             go.transform.position = pos;
             var l = go.AddComponent<Light>();

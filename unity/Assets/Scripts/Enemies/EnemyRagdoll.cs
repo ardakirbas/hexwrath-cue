@@ -513,7 +513,7 @@ namespace Hexwrath.Enemies
             visor.transform.SetParent(headGo.transform, false);
             visor.transform.localPosition = new Vector3(0f, 0.05f, 0.43f);
             visor.transform.localScale = new Vector3(0.58f, 0.11f, 0.16f);
-            var visorRenderer = visor.GetComponent<MeshRenderer>();
+            visorRenderer = visor.GetComponent<MeshRenderer>();
             if (visorRenderer != null)
             {
                 visorRenderer.sharedMaterial = VisorMaterial(coreMat);
@@ -824,11 +824,70 @@ namespace Hexwrath.Enemies
                 if (weakCrackMat.HasProperty("_BaseColor")) weakCrackMat.SetColor("_BaseColor", wc); else weakCrackMat.color = wc;
             }
         }
+        bool nearHidden;
+        Renderer[] nearHideList;
+        bool nearGlowHidden;
+        Renderer visorRenderer;
         void LateUpdate()
         {
             UpdateWeakCrack();
             UpdateFlash();
             UpdateArmorVisuals();
+            // Parse/Byte #2 (SS 71): Koşucu kameraya 0,6 m'ye girince kolları ekranın sağ altını bembeyaz kaplıyordu.
+            // Gövde kameraya 0,9 m'den yakınsa renderer'lar kapanır, uzaklaşınca geri açılır.
+            // Ölü bedenler de aynı kurala uyar: ragdoll kameraya savrulunca parlak kor/siper ekranı kaplamasın.
+            {
+                var camN = Phase1Bootstrap.MainCamera;
+                if (camN != null)
+                {
+                    Vector3 camP = camN.transform.position;
+                    Vector3 nd = TorsoPosition - camP; nd.y = 0f;
+                    bool hideNear = nd.magnitude < 0.95f && Mathf.Abs(TorsoPosition.y - camP.y) < 1.5f;
+                    // Kor küresi ve yüz siperi gövdeden ~0,4 m önde; gövde 1 m'deyken bile ekranı kaplıyorlar.
+                    // Bu yüzden parıltılı parçalar 1,25 m'den yakında ayrıca gizlenir (gövde görünür kalır).
+                    Vector3 glowPos = Core != null ? Core.position : TorsoPosition;
+                    Vector3 gd = glowPos - camP; gd.y = 0f;
+                    bool hideGlow = gd.magnitude < 1.25f && Mathf.Abs(glowPos.y - camP.y) < 1.5f;
+
+                    if (hideNear != nearHidden)
+                    {
+                        nearHidden = hideNear;
+                        if (hideNear)
+                        {
+                            // SS 71/82 teşhisi: beyaz kütle Koşucu'nun Core küresi + Visor'uydu (z≈0,7 m).
+                            // Gövde parçaları dışında tür gövdesi (ChestPlate, CoreHousing...) ve model rig'i de var;
+                            // bu yüzden yaklaşınca o an görünür olan TÜM çocuk renderer'ları gizlenir, uzaklaşınca geri açılır.
+                            var all = GetComponentsInChildren<Renderer>(true);
+                            var list = new System.Collections.Generic.List<Renderer>(all.Length + 1);
+                            for (int i = 0; i < all.Length; i++) if (all[i] != null && all[i].enabled) list.Add(all[i]);
+                            if (coreRenderer != null && coreRenderer.enabled && !list.Contains(coreRenderer)) list.Add(coreRenderer);
+                            nearHideList = list.ToArray();
+                            for (int i = 0; i < nearHideList.Length; i++) nearHideList[i].enabled = false;
+                        }
+                        else if (nearHideList != null)
+                        {
+                            for (int i = 0; i < nearHideList.Length; i++)
+                            {
+                                var r = nearHideList[i];
+                                if (r == null) continue;
+                                if (r == coreRenderer && Dead) continue; // ölü bedende kor kapalı kalır
+                                r.enabled = true;
+                            }
+                            nearHideList = null;
+                        }
+                    }
+
+                    if (hideGlow != nearGlowHidden)
+                    {
+                        nearGlowHidden = hideGlow;
+                        if (!nearHidden)
+                        {
+                            if (coreRenderer != null) coreRenderer.enabled = !hideGlow && !Dead;
+                            if (visorRenderer != null) visorRenderer.enabled = !hideGlow;
+                        }
+                    }
+                }
+            }
             if (shadowBlob != null)
             {
                 if (Dead) { Destroy(shadowBlob.gameObject); shadowBlob = null; }
@@ -983,8 +1042,9 @@ namespace Hexwrath.Enemies
                 {
                     flashMat = new Material(src);
                     flashMat.EnableKeyword("_EMISSION");
-                    if (flashMat.HasProperty("_EmissionColor")) flashMat.SetColor("_EmissionColor", Color.white * 2.4f);
-                    if (flashMat.HasProperty("_BaseColor")) flashMat.SetColor("_BaseColor", new Color(1f, 1f, 1f, 1f));
+                    // Byte #2: vuruş flaşı gövdeyi bembeyaz yapıyordu → kısık, sıcak flaş (emission 2,4 → 0,85)
+                    if (flashMat.HasProperty("_EmissionColor")) flashMat.SetColor("_EmissionColor", new Color(1f, 0.93f, 0.82f) * 0.85f);
+                    if (flashMat.HasProperty("_BaseColor")) flashMat.SetColor("_BaseColor", new Color(0.55f, 0.50f, 0.45f, 1f));
                 }
             }
             if (flashMat == null) return;

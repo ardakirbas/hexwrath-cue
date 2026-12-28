@@ -35,6 +35,7 @@ namespace Hexwrath.Gameplay
             public float glow;                 // küre parlaklığı 0..~1.7
             public float orbPulse;             // küre ölçek nabzı
             public Transform weaponRoot;       // sağ elde silah görseli (yalnız sağ el)
+            public Transform[] runes = new Transform[0];   // sırt rün çizgileri (silah modunda gizlenir)
             public float swingT = -1f;         // 0..swingDur savurma zamanı (-1 = yok)
             public float swingDur = 0.24f;
             public bool swingHeavy;
@@ -65,8 +66,9 @@ namespace Hexwrath.Gameplay
         {
             var h = new Hand { left = isLeft, side = isLeft ? -1f : 1f };
             float s = h.side;
-            h.restPos = new Vector3(0.33f * s, -0.30f, 0.56f);
-            h.restEuler = new Vector3(-5f, 13f * s, 5f * s);
+            // Byte #6: ölçek 0,82 → 0,85; sağ el (Kör Pala) biraz içeride ve uzakta durur, kadrajı kesmez
+            h.restPos = new Vector3((isLeft ? 0.33f : 0.29f) * s, -0.30f, isLeft ? 0.56f : 0.61f);
+            h.restEuler = new Vector3(-5f, (isLeft ? 13f : 10f) * s, 5f * s);
             h.glow = 0.55f;
 
             var rootGo = new GameObject(isLeft ? "LeftHandRig" : "RightHandRig");
@@ -74,7 +76,7 @@ namespace Hexwrath.Gameplay
             h.root.SetParent(transform, false);
             h.root.localPosition = h.restPos;
             h.root.localRotation = Quaternion.Euler(h.restEuler);
-            h.root.localScale = Vector3.one * 0.82f;
+            h.root.localScale = Vector3.one * 0.85f;
 
             // Eldiven: koyu, mat deri; plakalar: eski bronz. Palet materyalleri parlak/metalik olduğundan
             // (bloom'da bembeyaz patlıyordu) klonlanıp burada kısılır.
@@ -163,11 +165,12 @@ namespace Hexwrath.Gameplay
             {
                 h.runeMat = new Material(h.orbMat);
                 h.runeMat.name = "HandRuneMat";
-                AddBox(h.root, "RuneA", new Vector3(0f, 0.0505f, 0.104f), new Vector3(0.082f, 0.005f, 0.010f), h.runeMat);
-                AddBox(h.root, "RuneB", new Vector3(0f, 0.0505f, 0.134f), new Vector3(0.044f, 0.005f, 0.009f), h.runeMat);
+                var ra = AddBox(h.root, "RuneA", new Vector3(0f, 0.0505f, 0.104f), new Vector3(0.082f, 0.005f, 0.010f), h.runeMat);
+                var rb = AddBox(h.root, "RuneB", new Vector3(0f, 0.0505f, 0.134f), new Vector3(0.044f, 0.005f, 0.009f), h.runeMat);
                 var runeD = AddBox(h.root, "RuneGem", new Vector3(0f, 0.052f, 0.086f), new Vector3(0.018f, 0.007f, 0.018f), h.runeMat);
                 if (runeD != null) runeD.localRotation = Quaternion.Euler(0f, 45f, 0f);
-                AddBox(h.root, "WristRune", new Vector3(0f, 0.0765f, -0.075f), new Vector3(0.07f, 0.005f, 0.010f), h.runeMat);
+                var rw = AddBox(h.root, "WristRune", new Vector3(0f, 0.0765f, -0.075f), new Vector3(0.07f, 0.005f, 0.010f), h.runeMat);
+                h.runes = new[] { ra, rb, runeD, rw };
             }
 
             // Not: avuç küresinin nokta ışığı denendi; URP bu projede ışık cullingMask'ini el katmanına uygulamadığı
@@ -299,6 +302,10 @@ namespace Hexwrath.Gameplay
             bool weapon = !h.left && combat != null && combat.WeaponEquipped && !combat.WeaponFlying;
             if (h.weaponRoot != null && h.weaponRoot.gameObject.activeSelf != weapon) h.weaponRoot.gameObject.SetActive(weapon);
             if (h.orb != null) h.orb.gameObject.SetActive(!weapon);
+            // Silah modunda sağ el büyüsünü bırakır: avuç küresi gibi sırt rünleri de sönük kalır (SS 71: mint-beyaz şerit)
+            if (h.runes != null)
+                for (int i = 0; i < h.runes.Length; i++)
+                    if (h.runes[i] != null && h.runes[i].gameObject.activeSelf == weapon) h.runes[i].gameObject.SetActive(!weapon);
 
             // Zamanlayıcılar
             if (h.castT >= 0f)
@@ -353,7 +360,8 @@ namespace Hexwrath.Gameplay
                 pos += new Vector3(-0.07f * s, 0.05f, 0.26f) * thrust;
                 euler += new Vector3(-22f * thrust, -12f * s * thrust, 26f * s * thrust);
                 h.spread = Mathf.Max(h.spread, thrust);
-                h.glow = Mathf.Max(h.glow, 0.6f + 1.1f * Mathf.Max(wind * 0.6f, thrust));
+                // Parse #2 (SS 71): glow tavanı 1,7 → 0,95; küre/rün emission'ı sönük kalır (parry flaşı ayrı, altın)
+                h.glow = Mathf.Min(0.95f, Mathf.Max(h.glow, 0.6f + 0.42f * Mathf.Max(wind * 0.6f, thrust)));
                 h.orbPulse = Mathf.Max(h.orbPulse, 1f + 0.5f * wind + 0.35f * thrust);
             }
 
@@ -428,20 +436,20 @@ namespace Hexwrath.Gameplay
                 Color c = def.color;
                 if (h.orbMat != null)
                 {
-                    if (h.orbMat.HasProperty("_BaseColor")) h.orbMat.SetColor("_BaseColor", c * 0.30f);
+                    if (h.orbMat.HasProperty("_BaseColor")) h.orbMat.SetColor("_BaseColor", c * 0.15f);
                     if (h.orbMat.HasProperty("_EmissionColor"))
                     {
                         h.orbMat.EnableKeyword("_EMISSION");
-                        h.orbMat.SetColor("_EmissionColor", c * (0.10f + 0.55f * Mathf.Max(0f, h.glow - 0.35f)));
+                        h.orbMat.SetColor("_EmissionColor", c * Mathf.Min(0.17f, 0.06f + 0.18f * Mathf.Max(0f, h.glow - 0.35f)));
                     }
                 }
                 if (h.runeMat != null)
                 {
-                    if (h.runeMat.HasProperty("_BaseColor")) h.runeMat.SetColor("_BaseColor", c * 0.26f);
+                    if (h.runeMat.HasProperty("_BaseColor")) h.runeMat.SetColor("_BaseColor", c * 0.20f);
                     if (h.runeMat.HasProperty("_EmissionColor"))
                     {
                         h.runeMat.EnableKeyword("_EMISSION");
-                        h.runeMat.SetColor("_EmissionColor", c * (0.12f + 0.35f * Mathf.Max(0f, h.glow - 0.35f)));
+                        h.runeMat.SetColor("_EmissionColor", c * Mathf.Min(0.24f, 0.12f + 0.20f * Mathf.Max(0f, h.glow - 0.35f)));
                     }
                 }
             }

@@ -441,7 +441,7 @@ namespace Hexwrath.Enemies
                     // T6 Nişan Çizgisi: yerde rün çizgisi 1,1 sn boyunca arbaletçiden oyuncuya uzanır
                     Vector3 from = new Vector3(ragdoll.TorsoPosition.x, 0f, ragdoll.TorsoPosition.z);
                     Vector3 to = new Vector3(player.transform.position.x, 0f, player.transform.position.z);
-                    KindFx.AimLine(from, to, 0.55f, def.windup, new Color(0.66f, 0.94f, 0.78f, 0.95f));
+                    KindFx.AimLine(from, to, 0.55f, def.windup, new Color(0.369f, 0.949f, 1f, 0.95f));   // Parse #4: frost #5ef2ff tonu
                     Sfx.PlayNamed("arbalest_aim_1", 0.8f);
                 }
             }

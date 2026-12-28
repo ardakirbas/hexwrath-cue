@@ -159,6 +159,7 @@ namespace Hexwrath.Enemies
             Color body = def.body, armor = def.armor, rune = def.rune;
             int idx = 0, hit = 0, miss = 0;
             string first = "-";
+            string detail = "";
             foreach (var r in rs)
             {
                 if (r == null) continue;
@@ -245,13 +246,14 @@ namespace Hexwrath.Enemies
                         else { m.DisableKeyword("_EMISSION"); m.SetColor("_EmissionColor", Color.black); }
                     }
                     if (idx == 0) first = "#" + ColorUtility.ToHtmlStringRGB(c) + "(" + tag + ")";
+                    if (detail.Length < 400) detail += src.name + "=#" + ColorUtility.ToHtmlStringRGB(c) + "(" + tag + ") ";
                     done[src] = m;
                     mats[i] = m;
                     idx++;
                 }
                 r.sharedMaterials = mats;
             }
-            Debug.Log("[Hexwrath] Recolor model=" + def.model + " mats=" + idx + " tablo=" + hit + " sezgi=" + miss + " ilk=" + first);
+            Debug.Log("[Hexwrath] Recolor model=" + def.model + " mats=" + idx + " tablo=" + hit + " sezgi=" + miss + " ilk=" + first + " | " + detail);
         }
         // Parse #1: bronz/bronz açık/kemik/kan kırmızısı ailesi biraz daha parlak (0.32), rün satırları 0.28, kalanı 0.18
         static bool BronzeAilesi(Color c)
