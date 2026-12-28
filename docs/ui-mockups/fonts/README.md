@@ -25,3 +25,6 @@ Tek eksik: Cinzel'de ◆ yok. Çözüm: TMP'de yedek font olarak Alegreya (◆ o
 - `static/` — Unity'nin variable font desteğine güvenmemek için aynı fontlardan sabit kesitler (fonttools instancer): Cinzel 700/900, Alegreya 500/700, Cormorant Garamond 600/700, EB Garamond 700/800, Ibarra Real Nova 400/600. Unity'de doğrudan bunları kullanmak en güvenlisi.
 - `OFL_*.txt` — her fontun kendi lisans dosyası (Google Fonts deposundan indirildiği hâliyle).
 - `previews/A_cinzel_alegreya.png`, `B_cormorant_spectral.png`, `C_ebgaramond_ibarra.png` — 1400×1000, koyu tema (#0b090e): "KÜLLÜ KATEDRAL", "ÇEMBER", "DİRİL ◆ 5", "KÖR PALA", "ATEŞ DİLİMİ", "AĞIR GÜLLE", Türkçe harf dizisi, 22 px gövde ve küçük punto başlık örnekleri.
+
+## Runikimsi adaylar (28.12)
+Arda "runikimsi bir font" istedi: `runic/` altında R1 Metamorphous (öneri), R2 Eagle Lake, R3 Pirata One; gövde Alegreya. Önizlemeler `previews/R1..R3_*.png` ve `R_runic_844x390.png`. A/B/C ve D/E/F adayları bu yönle rafa kalktı.
