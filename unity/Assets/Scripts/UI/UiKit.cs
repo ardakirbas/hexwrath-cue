@@ -103,6 +103,7 @@ namespace Hexwrath.UI
             if (bw > 0)
             {
                 var ring = UiFactory.MakeImage("Ring", outer.transform, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero, border, CutRing(cut, tl, tr, br, bl, bw), false);
+                ring.type = Image.Type.Sliced;   // 9-slice: çerçeve panel boyutundan bağımsız hep ince çizgi kalır
                 ring.rectTransform.offsetMin = Vector2.zero;
                 ring.rectTransform.offsetMax = Vector2.zero;
             }
