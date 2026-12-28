@@ -59,7 +59,8 @@ namespace Hexwrath.Spells
             crystal.transform.localRotation = Quaternion.Euler(45f, 0f, 45f);
             crystal.transform.localScale = Vector3.one * 0.62f;
             var cmr = crystal.GetComponent<MeshRenderer>();
-            if (cmr != null && palette != null) cmr.sharedMaterial = palette.Essence(spell.essence);
+            if (cmr != null && palette != null) cmr.sharedMaterial = SpellFxLibrary.BodyMaterial(palette, spell.essence);   // §21e: öz deseni + ışıma
+            if (palette != null) SpellFxLibrary.AttachParticles(crystal, palette, spell.essence, 0.42f, 1.6f);   // §21e: totem imza parçacıkları
             if (cmr != null) cmr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             t.crystal = crystal.transform;
 

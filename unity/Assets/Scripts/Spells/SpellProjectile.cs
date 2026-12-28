@@ -94,25 +94,10 @@ namespace Hexwrath.Spells
             var mr = go.GetComponent<MeshRenderer>();
             if (mr != null && owner.Palette != null)
             {
-                // Mermi gövdesi: esas materyalin parlaklığı bloom'da ekranı doldurmasın diye klonlanıp kısılır
-                Material src = owner.Palette.Essence(spell.essence);
-                EssenceDef edef = SpellData.GetEssence(spell.essence);
-                if (src != null)
-                {
-                    var pmat = new Material(src);
-                    pmat.name = "ProjectileMat_" + spell.essence;
-                    if (pmat.HasProperty("_BaseColor")) pmat.SetColor("_BaseColor", edef.color * 0.45f);
-                    if (pmat.HasProperty("_EmissionColor"))
-                    {
-                        pmat.EnableKeyword("_EMISSION");
-                        pmat.SetColor("_EmissionColor", edef.emissive * 1.15f);
-                    }
-                    mr.sharedMaterial = pmat;
-                }
-                else mr.sharedMaterial = src;
+                // §21e: öz gövde materyali — öz başına 256² desen (_BaseMap + _EmissionMap) + öz ışıması
+                mr.sharedMaterial = SpellFxLibrary.BodyMaterial(owner.Palette, spell.essence);
                 mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             }
-
             var p = go.AddComponent<SpellProjectile>();
             p.owner = owner;
             p.spell = spell;
@@ -151,24 +136,18 @@ namespace Hexwrath.Spells
 
             if (owner.Palette != null)
             {
-                var trail = go.AddComponent<TrailRenderer>();
-                trail.time = isOrb || kind == ProjectileKind.Vortex ? 0.22f : 0.14f;
-                trail.startWidth = radius * 1.6f;
-                trail.endWidth = 0f;
-                trail.material = owner.Palette.Essence(spell.essence);
-                trail.startColor = SpellData.GetEssence(spell.essence).color;
-                trail.endColor = new Color(1f, 1f, 1f, 0f);
-                trail.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                trail.receiveShadows = false;
+                // §21e: öz izi — eklemeli parlama, öz rengi→koyu öz ucu
+                SpellFxLibrary.AttachTrail(go, owner.Palette, spell.essence, radius * 1.6f, isOrb || kind == ProjectileKind.Vortex ? 0.22f : 0.14f);
+                // §21e: öz imza parçacıkları (Ateş kıvılcım, Buz kar tozu, Asit baloncuk, Kaya kırıntısı...)
+                SpellFxLibrary.AttachParticles(go, owner.Palette, spell.essence, radius, kind == ProjectileKind.Vortex ? 1.4f : 1f);
             }
-
             if (kind == ProjectileKind.Chain)
             {
                 var lr = go.AddComponent<LineRenderer>();
                 lr.positionCount = 2;
                 lr.useWorldSpace = true;
                 lr.widthMultiplier = 0.08f;
-                lr.material = owner.Palette != null ? owner.Palette.Essence(spell.essence) : null;
+                lr.material = owner.Palette != null ? SpellFxLibrary.GlowMaterial(owner.Palette, spell.essence) : null;
                 lr.startColor = SpellData.GetEssence(spell.essence).color;
                 lr.endColor = SpellData.GetEssence(spell.essence).color;
                 lr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;

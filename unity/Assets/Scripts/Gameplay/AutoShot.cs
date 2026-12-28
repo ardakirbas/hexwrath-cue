@@ -5,6 +5,7 @@ using Hexwrath.Audio;
 using Hexwrath.Core;
 using Hexwrath.Enemies;
 using Hexwrath.Magic;
+using Hexwrath.Spells;
 using Hexwrath.UI;
 using UnityEngine;
 
@@ -110,6 +111,9 @@ namespace Hexwrath.Gameplay
                     break;
                 case "parry":
                     yield return ParryShots();
+                    break;
+                case "essences":
+                    yield return EssenceShots();
                     break;
                 default:
                     yield return BasicShots();
@@ -315,6 +319,35 @@ namespace Hexwrath.Gameplay
         GUIStyle tagStyle;
         void OnGUI()
         {
+            if (showOn && boot != null && Phase1Bootstrap.MainCamera != null)
+            {
+                if (showStyle == null)
+                {
+                    showStyle = new GUIStyle(GUI.skin.label);
+                    showStyle.fontSize = 13;
+                    showStyle.fontStyle = FontStyle.Bold;
+                    showStyle.alignment = TextAnchor.MiddleCenter;
+                    showStyle.normal.textColor = new Color(1f, 0.85f, 0.49f);
+                }
+                var scam = Phase1Bootstrap.MainCamera;
+                // Önce tüm zemin plakaları, sonra tüm yazılar (komşu etiketlerin birbirini örtmemesi için)
+                for (int pass = 0; pass < 2; pass++)
+                {
+                    for (int i = 0; i < showPos.Count; i++)
+                    {
+                        Vector3 sp = scam.WorldToScreenPoint(showPos[i]);
+                        if (sp.z <= 0.1f) continue;
+                        var r = new Rect(sp.x - 62f, Screen.height - sp.y - 10f, 124f, 20f);
+                        if (pass == 0)
+                        {
+                            GUI.color = new Color(0.04f, 0.03f, 0.05f, 0.8f);
+                            GUI.DrawTexture(r, Texture2D.whiteTexture);
+                            GUI.color = Color.white;
+                        }
+                        else GUI.Label(r, showName[i], showStyle);
+                    }
+                }
+            }
             if (!tagsOn || boot == null || Phase1Bootstrap.MainCamera == null) return;
             if (tagStyle == null)
             {
@@ -340,6 +373,138 @@ namespace Hexwrath.Gameplay
                 GUI.color = Color.white;
                 GUI.Label(r, string.IsNullOrEmpty(e.DisplayName) ? e.Def?.nameTr ?? "" : e.DisplayName, tagStyle);
             }
+        }
+        // ── §21e: öz × form vitrini — 12 öz, aynı form siluetiyle yan yana ────────────
+        readonly List<Vector3> showPos = new List<Vector3>();
+        readonly List<string> showName = new List<string>();
+        readonly List<GameObject> showMovers = new List<GameObject>();
+        readonly List<Vector3> showHome = new List<Vector3>();
+        bool showOn;
+        GUIStyle showStyle;
+        void ClearShowcase()
+        {
+            for (int i = 0; i < showMovers.Count; i++) if (showMovers[i] != null) Destroy(showMovers[i]);
+            showMovers.Clear(); showHome.Clear(); showPos.Clear(); showName.Clear();
+        }
+        GameObject MakeShowOrb(Vector3 pos, float radius, EssenceType es, bool spear)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            go.name = "Show_" + es + (spear ? "_Spear" : "_Orb");
+            var col = go.GetComponent<Collider>();
+            if (col != null) Destroy(col);
+            go.transform.position = pos;
+            if (spear)
+            {
+                go.transform.localScale = new Vector3(radius * 2f, radius * 2f, radius * 6f);
+                go.transform.rotation = Quaternion.Euler(-90f, 0f, 0f);   // yerel Z (uzun eksen) yukarı baksın
+            }
+            else go.transform.localScale = Vector3.one * (radius * 2f);
+            var mr = go.GetComponent<MeshRenderer>();
+            if (mr != null && boot.Palette != null)
+            {
+                mr.sharedMaterial = SpellFxLibrary.BodyMaterial(boot.Palette, es);
+                mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+            if (boot.Palette != null)
+            {
+                SpellFxLibrary.AttachTrail(go, boot.Palette, es, radius * 1.6f, 0.22f);
+                SpellFxLibrary.AttachParticles(go, boot.Palette, es, radius, 1f);
+            }
+            var lgo = new GameObject("ShowLight");
+            lgo.transform.SetParent(go.transform, false);
+            var l = lgo.AddComponent<Light>();
+            l.type = LightType.Point;
+            l.color = SpellData.GetEssence(es).emissive;
+            l.intensity = 2.2f;
+            l.range = 2.6f;
+            l.shadows = LightShadows.None;
+            return go;
+        }
+        IEnumerator EssenceShots()
+        {
+            PrepareShowcase();
+            yield return null;
+            if (boot.Arena != null) boot.Arena.ApplyTheme(0);
+            // Vitrin karesi: HUD ve el/silah görünümü kapatılır (yalnız öz görselleri görünsün)
+            if (boot.Controls != null && boot.Controls.Canvas != null) boot.Controls.Canvas.enabled = false;
+            if (boot.Player != null && boot.Player.Rig != null)
+                foreach (var vr in boot.Player.Rig.GetComponentsInChildren<Renderer>(true)) if (vr != null) vr.enabled = false;
+            if (boot.Player != null) { boot.Player.Teleport(new Vector3(0f, 0.1f, 7.3f), 180f); boot.Player.Pitch = 0f; }
+            ClearShowcase();
+            showOn = true;
+            // 1) 12 gülle (HeavyOrb silueti) tek sıra
+            for (int i = 0; i < 12; i++)
+            {
+                var es = (EssenceType)i;
+                var p = new Vector3(-5.78f + i * 1.05f, 1.92f, 0.4f);
+                showMovers.Add(MakeShowOrb(p, 0.44f, es, false)); showHome.Add(p);
+                showPos.Add(p + Vector3.down * 0.82f);
+                showName.Add(SpellData.GetEssence(es).nameTr);
+            }
+            yield return new WaitForSecondsRealtime(0.85f);
+            Shot("essences_1_orbs.png");
+            yield return null;
+            yield return new WaitForSecondsRealtime(0.35f);
+            ClearShowcase();
+            // 2) 12 mızrak (ThinSpear silueti), dikey
+            for (int i = 0; i < 12; i++)
+            {
+                var es = (EssenceType)i;
+                var p = new Vector3(-5.78f + i * 1.05f, 1.78f, 0.4f);
+                showMovers.Add(MakeShowOrb(p, 0.20f, es, true)); showHome.Add(p);
+                showPos.Add(p + Vector3.down * 0.88f);
+                showName.Add(SpellData.GetEssence(es).nameTr);
+            }
+            yield return new WaitForSecondsRealtime(0.85f);
+            Shot("essences_2_spears.png");
+            yield return null;
+            yield return new WaitForSecondsRealtime(0.35f);
+            // 3) aynı mızraklar kısa yay çizsin (öz izleri görünsün)
+            float t = 0f;
+            while (t < 1.15f)
+            {
+                t += Time.deltaTime;
+                for (int i = 0; i < showMovers.Count; i++)
+                {
+                    float a = t * 5.2f + i * 0.45f;
+                    showMovers[i].transform.position = showHome[i] + new Vector3(Mathf.Cos(a) * 0.42f, Mathf.Sin(a) * 0.42f, 0f);
+                }
+                yield return null;
+            }
+            Shot("essences_3_spear_trails.png");
+            yield return null;
+            ClearShowcase();
+            // 4) yakın plan: 6 öz büyük gülle (desen okunur)
+            EssenceType[] close = { EssenceType.Fire, EssenceType.Acid, EssenceType.Lightning, EssenceType.Void, EssenceType.Blood, EssenceType.Frost };
+            for (int i = 0; i < close.Length; i++)
+            {
+                var es = close[i];
+                var p = new Vector3(-2.6f + i * 1.05f, 1.85f, 4.2f);
+                showMovers.Add(MakeShowOrb(p, 0.42f, es, false)); showHome.Add(p);
+                showPos.Add(p + Vector3.down * 0.72f);
+                showName.Add(SpellData.GetEssence(es).nameTr);
+            }
+            yield return new WaitForSecondsRealtime(0.85f);
+            Shot("essences_4_closeup.png");
+            yield return null;
+            yield return new WaitForSecondsRealtime(0.35f);
+            ClearShowcase();
+            showOn = false;
+            // 5) gerçek mermiler (SpellProjectile.Create) yavaş yatay uçuşta: gövde deseni + iz + parçacık birlikte
+            var fly = new List<SpellProjectile>();
+            for (int i = 0; i < 12; i++)
+            {
+                var es = (EssenceType)i;
+                int row = i / 6, col = i % 6;
+                var p = new Vector3(-5.0f + col * 1.05f, row == 0 ? 2.35f : 1.45f, 2.2f);
+                var sp = new CraftedSpell(es, SpellFormType.HeavyOrb, SpellSealType.None);
+                fly.Add(SpellProjectile.Create(boot.Combat, sp, p, new Vector3(6.0f, 0.4f, 0f), ProjectileKind.Orb, 0.3f, 1.5f, 5f, 0f, 0f, 0.01f, 0, false));
+            }
+            yield return new WaitForSecondsRealtime(0.55f);
+            Shot("essences_5_flight.png");
+            yield return null;
+            yield return new WaitForSecondsRealtime(0.35f);
+            for (int i = 0; i < fly.Count; i++) if (fly[i] != null) Destroy(fly[i].gameObject);
         }
         IEnumerator KindShots()
         {

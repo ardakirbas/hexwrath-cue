@@ -98,7 +98,8 @@ namespace Hexwrath.Spells
             var palette = owner != null ? owner.Palette : (Phase1Bootstrap.Instance != null ? Phase1Bootstrap.Instance.Palette : null);
             if (mr != null && palette != null)
             {
-                mr.sharedMaterial = palette.Essence(spell.essence);
+                mr.sharedMaterial = SpellFxLibrary.BodyMaterial(palette, spell.essence);   // §21e: öz deseni + ışıma
+                SpellFxLibrary.AttachParticles(sphere, palette, spell.essence, 0.35f, 1.2f);
                 mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             }
             p.visual = sphere.transform;

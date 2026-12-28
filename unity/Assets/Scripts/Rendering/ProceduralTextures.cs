@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Hexwrath.Magic;
 using UnityEngine;
 
 namespace Hexwrath.Rendering
@@ -381,6 +382,152 @@ namespace Hexwrath.Rendering
                 }
                 return new Color(1f, 1f, 1f, a);
             }, false);
+        }
+
+        // ── §21e Öz × form: öz başına 256² yüzey deseni ─────────────────────────────
+        // Gri maske: _BaseMap (renkle çarpılır) ve _EmissionMap (öz ışımasıyla çarpılır) olarak kullanılır.
+        // Her öz kendi dokusunu taşır: Işık petek/bal mumu, Ateş çatlaklı kor kabuğu, Kaya yontulmuş taş + bronz damar,
+        // Yıldırım zikzak akım, Rüzgar yay çizgileri, Su kabarcık + dalga, Kan damar, Asit baloncuk + mukus,
+        // Kemik çatlaklı fildişi, Boşluk karanlık + ince mor hat, Buz kristal faset, Zaman saat dişlisi halkası.
+        public static Texture2D EssencePattern(EssenceType es)
+        {
+            string key = "hw_ess_" + es;
+            return Build(key, 256, 256, (x, y) =>
+            {
+                float m = EssMask(es, (x + 0.5f) / 256f, (y + 0.5f) / 256f);
+                return new Color(m, m, m, 1f);
+            }, true);
+        }
+        static void Vor(float u, float v, float cells, int seed, out float f1, out float f2, out float id)
+        {
+            float gx = u * cells, gy = v * cells;
+            int cx = Mathf.FloorToInt(gx), cy = Mathf.FloorToInt(gy);
+            f1 = 9f; f2 = 9f; id = 0f;
+            for (int j = -1; j <= 1; j++)
+            {
+                for (int i = -1; i <= 1; i++)
+                {
+                    int ix = cx + i, iy = cy + j;
+                    float px = ix + Hash(ix, iy, seed);
+                    float py = iy + Hash(ix, iy, seed + 91);
+                    float dx = px - gx, dy = py - gy;
+                    float d = Mathf.Sqrt(dx * dx + dy * dy);
+                    if (d < f1) { f2 = f1; f1 = d; id = Hash(ix, iy, seed + 37); }
+                    else if (d < f2) f2 = d;
+                }
+            }
+        }
+        static float EssMask(EssenceType es, float u, float v)
+        {
+            float m;
+            switch (es)
+            {
+                case EssenceType.Light:
+                {   // bal mumu petek: hücre içi sıcak, hücre kenarları ışık hattı
+                    Vor(u, v, 5f, 11, out float a1, out float a2, out float id);
+                    float edge = Mathf.Clamp01(1f - (a2 - a1) / 0.13f);
+                    m = 0.48f + 0.24f * id + 0.55f * edge;
+                    break;
+                }
+                case EssenceType.Fire:
+                {   // siyah-bazalt kabuk arasından parlayan kor damarları
+                    Vor(u, v, 4f, 21, out float a1, out float a2, out float id);
+                    float crust = 0.09f + 0.10f * Fbm(u * 9f, v * 9f, 5, 3);
+                    float crack = Mathf.Clamp01(1f - (a2 - a1) / 0.15f) * (0.72f + 0.28f * id);
+                    m = Mathf.Max(crust, crack);
+                    break;
+                }
+                case EssenceType.Stone:
+                {   // yontulmuş taş yüzeyler + ince bronz damar
+                    Vor(u, v, 4f, 31, out float a1, out float a2, out float id);
+                    float cell = 0.30f + 0.34f * id;
+                    float bevel = 0.55f + 0.45f * Mathf.Clamp01((a2 - a1) / 0.09f);
+                    float vein = Mathf.Clamp01(1f - Mathf.Abs(Fbm(u * 5f, v * 5f, 3, 2) - 0.5f) / 0.025f);
+                    m = Mathf.Max(cell * bevel + 0.08f * Fbm(u * 14f, v * 14f, 8, 2), vein * 0.95f);
+                    break;
+                }
+                case EssenceType.Lightning:
+                {   // koyu lacivert gövde üstünde kırık zikzak akım
+                    float z1 = Mathf.Abs(Mathf.Sin((v * 3f + Noise(u * 5f, v * 2f, 7) * 0.9f) * Mathf.PI * 2f));
+                    float z2 = Mathf.Abs(Mathf.Sin((u * 2f + Noise(u * 2f, v * 5f, 13) * 0.9f) * Mathf.PI * 2f));
+                    float l1 = Mathf.Clamp01(1f - z1 / 0.13f);
+                    float l2 = Mathf.Clamp01(1f - z2 / 0.10f);
+                    m = Mathf.Max(0.07f + 0.05f * Fbm(u * 8f, v * 8f, 4, 2), Mathf.Max(l1, l2 * 0.8f));
+                    break;
+                }
+                case EssenceType.Wind:
+                {   // camgöbeği üstünde eğik ince yay çizgileri
+                    float s = Frac(u * 2f + v * 1.2f + Fbm(u * 3f, v * 3f, 9, 2) * 0.6f);
+                    float arc = Mathf.Clamp01(1f - s / 0.14f);
+                    m = 0.26f + 0.20f * Fbm(u * 5f, v * 5f, 15, 3) + 0.62f * arc;
+                    break;
+                }
+                case EssenceType.Water:
+                {   // su: kabarcık halkaları + dalga bantları
+                    Vor(u, v, 6f, 41, out float a1, out float a2, out float id);
+                    float ring = Mathf.Clamp01(1f - Mathf.Abs(a1 - 0.30f) / 0.07f);
+                    float wave = 0.5f + 0.5f * Mathf.Sin((v * 7f + Fbm(u * 4f, v * 4f, 17, 2) * 2.2f) * Mathf.PI * 2f);
+                    m = 0.24f + 0.22f * wave + 0.60f * ring;
+                    break;
+                }
+                case EssenceType.Blood:
+                {   // koyu kızıl gövde, kalın damarlar, ıslak parlama
+                    Vor(u, v, 3f, 51, out float a1, out float a2, out float id);
+                    float vein = Mathf.Clamp01(1f - (a2 - a1) / 0.24f);
+                    float sheen = 0.5f + 0.5f * Mathf.Sin((u * 3f + v * 2f) * Mathf.PI * 2f);
+                    m = Mathf.Max(0.15f + 0.08f * Fbm(u * 8f, v * 8f, 6, 2) + 0.10f * sheen, vein * 0.86f);
+                    break;
+                }
+                case EssenceType.Acid:
+                {   // koyu yeşil sıvı: kaynayan baloncuklar + sızan mukus
+                    Vor(u, v, 7f, 61, out float a1, out float a2, out float id);
+                    float bub = Mathf.Clamp01(1f - a1 / 0.26f);
+                    float rim = Mathf.Clamp01(1f - Mathf.Abs(a1 - 0.26f) / 0.05f);
+                    float mucus = 0.5f + 0.5f * Mathf.Sin((v * 5f + Fbm(u * 3f, v * 3f, 23, 3) * 3f) * Mathf.PI * 2f);
+                    m = 0.18f + 0.16f * mucus + 0.35f * bub + 0.55f * rim;
+                    break;
+                }
+                case EssenceType.Bone:
+                {   // mat fildişi: çatlaklar + gözenek + kaburga izleri
+                    Vor(u, v, 4f, 71, out float a1, out float a2, out float id);
+                    float crack = Mathf.Clamp01(1f - (a2 - a1) / 0.09f);
+                    float rib = Mathf.Abs(Mathf.Sin((v * 6f + Fbm(u * 3f, v * 3f, 27, 2) * 1.4f) * Mathf.PI));
+                    float baseV = 0.74f + 0.12f * Fbm(u * 11f, v * 11f, 29, 3) - 0.16f * Mathf.Clamp01(1f - rib / 0.22f);
+                    m = Mathf.Clamp01(baseV) * (1f - 0.72f * crack);
+                    break;
+                }
+                case EssenceType.Void:
+                {   // yutan karanlık: neredeyse siyah, ince mor hat + çevresel yarık
+                    Vor(u, v, 2.5f, 81, out float a1, out float a2, out float id);
+                    float line = Mathf.Clamp01(1f - (a2 - a1) / 0.06f);
+                    float du = u - 0.5f, dv = v - 0.5f;
+                    float r = Mathf.Sqrt(du * du + dv * dv) * 2f;
+                    float rim = Mathf.Clamp01(1f - Mathf.Abs(r - 0.78f) / 0.07f);
+                    m = Mathf.Max(0.03f + 0.05f * Fbm(u * 6f, v * 6f, 33, 2), Mathf.Max(line * 0.85f, rim * 0.95f));
+                    break;
+                }
+                case EssenceType.Frost:
+                {   // keskin kristal fasetleri, beyaz kırılma kenarları
+                    Vor(u, v, 5f, 91, out float a1, out float a2, out float id);
+                    float facet = 0.40f + 0.42f * id;
+                    float edge = Mathf.Clamp01(1f - (a2 - a1) / 0.10f);
+                    m = facet + 0.62f * edge + 0.10f * Mathf.Clamp01(Fbm(u * 16f, v * 16f, 35, 2) - 0.5f);
+                    break;
+                }
+                default: // Time
+                {   // soluk leylak: saat dişlisi halkası + ibre izleri
+                    float du = u - 0.5f, dv = v - 0.5f;
+                    float r = Mathf.Sqrt(du * du + dv * dv) * 2f;
+                    float ang = Mathf.Atan2(dv, du);
+                    float teeth = 0.5f + 0.5f * Mathf.Sign(Mathf.Sin(ang * 12f));
+                    float ring1 = Mathf.Clamp01(1f - Mathf.Abs(r - 0.62f) / (0.05f + 0.035f * teeth));
+                    float ring2 = Mathf.Clamp01(1f - Mathf.Abs(r - 0.34f) / 0.045f) * (0.55f + 0.45f * teeth);
+                    float hand = Mathf.Clamp01(1f - Mathf.Abs(du * Mathf.Sin(0.6f) - dv * Mathf.Cos(0.6f)) / 0.035f) * Mathf.Clamp01(1f - r / 0.60f);
+                    m = Mathf.Max(0.20f + 0.10f * Fbm(u * 5f, v * 5f, 37, 2), Mathf.Max(Mathf.Max(ring1, ring2), hand * 0.9f));
+                    break;
+                }
+            }
+            return Mathf.Clamp01(m);
         }
     }
 }
