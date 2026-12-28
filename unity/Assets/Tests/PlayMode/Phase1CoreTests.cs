@@ -68,6 +68,10 @@ namespace Hexwrath.Tests
             Assert.IsNotNull(player);
             Assert.IsNotNull(combat);
             player.SetMoveInput(0f, 0f);
+            // 1.1 yon aynasi: oyun oyuncuyu guneyde (-z) dogurur; sabit koordinatli eski testler
+            // kuzeydeki eski yerlesimi (z = +9,5, -z'ye bakis) varsayar -> burada o konuma tasinir.
+            player.Teleport(new Vector3(0f, 0.1f, 9.5f), 180f);
+            yield return null;
             Time.timeScale = 1f;
         }
 
@@ -115,8 +119,10 @@ namespace Hexwrath.Tests
                 if (s.kind == ArenaSurfaceKind.Pillar) pillars++;
             }
             Assert.GreaterOrEqual(walls, 4, "duvar sayısı");
-            Assert.AreEqual(4, pillars, "sütun sayısı");
-            Assert.AreEqual(4, boot.Arena.Throwables.Count, "fırlatılabilir taş sayısı");
+            // Olculer artik oda seklinden gelir (giris odasi 24x24, sutunsuz; savas odalarinda sekil sutunlari)
+            Assert.IsNotNull(boot.Arena.Shape, "oda sekli yok");
+            Assert.AreEqual(boot.Arena.Shape.pillars.Count, pillars, "sutun sayisi sekille ayni");
+            Assert.AreEqual(boot.Arena.Shape.stones.Count, boot.Arena.Throwables.Count, "firlatilabilir tas sayisi sekille ayni");
 
             Assert.IsNotNull(boot.Hud);
             Assert.IsNotNull(boot.Controls);
@@ -367,7 +373,9 @@ namespace Hexwrath.Tests
         public IEnumerator GrabAndThrow_StoneDamagesEnemy()
         {
             // (-9.5, 0.55, 1.5) taşının 2.1 m önüne geç
-            player.Teleport(new Vector3(-9.5f, 0.1f, 3.6f), 180f);
+            Assert.Greater(boot.Arena.Throwables.Count, 0, "odada tas yok");
+            Vector3 tp = boot.Arena.Throwables[0].transform.position;
+            player.Teleport(new Vector3(tp.x, 0.1f, tp.z + 2.0f), 180f);
             yield return null;
             yield return null;
 
@@ -376,7 +384,7 @@ namespace Hexwrath.Tests
             Assert.IsNotNull(combat.HeldStone, "taş kapılmadı");
             Assert.IsTrue(combat.HeldStone.Held);
 
-            var e = SpawnDummy(EnemyArchetype.Runner, new Vector3(-9.5f, 0.05f, 0.0f));
+            var e = SpawnDummy(EnemyArchetype.Runner, new Vector3(tp.x, 0.05f, tp.z - 2.2f));
             yield return new WaitForSecondsRealtime(0.45f);
             float hp = e.Hp;
 
@@ -395,7 +403,9 @@ namespace Hexwrath.Tests
         [UnityTest]
         public IEnumerator GrabButton_AppearsNearStone()
         {
-            player.Teleport(new Vector3(-9.5f, 0.1f, 3.6f), 180f);
+            Assert.Greater(boot.Arena.Throwables.Count, 0, "odada tas yok");
+            Vector3 tp = boot.Arena.Throwables[0].transform.position;
+            player.Teleport(new Vector3(tp.x, 0.1f, tp.z + 2.0f), 180f);
             yield return null;
             yield return null;
             yield return null;

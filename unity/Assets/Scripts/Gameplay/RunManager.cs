@@ -123,6 +123,8 @@ namespace Hexwrath.Gameplay
         /// <summary>Şu anki oda öğretici odası mı (2 zayıf Koşucu, Öz Yükü kapalı, kor yok).</summary>
         public bool TutorialRoomActive { get; private set; }
         bool tutorialPending;
+        KeyFragment fragment;
+        float lockedBannerAt;
         float tutClock;
         bool tutSpawnedA, tutSpawnedB;
         EnemyRagdoll tutFirstRunner;
@@ -309,6 +311,7 @@ namespace Hexwrath.Gameplay
             var arena = Boot != null ? Boot.Arena : null;
             if (arena != null)
             {
+                arena.SetShape(RoomShapes.Get(ShapeOf(room)));
                 arena.ApplyTheme(Floor);
                 // §18g: boss odasında zemin mührü (boss_seal_broken) + biyom kemeri
                 arena.SetBossArena(room.kind == RoomKind.Boss, arena.CurrentTheme, room.kind == RoomKind.Boss ? BossKindForFloor(Floor).ToString().ToLowerInvariant() : null);
@@ -316,6 +319,13 @@ namespace Hexwrath.Gameplay
                 arena.ResetAllDoors();
                 arena.ConfigureDoors(Map, room);
                 arena.ResetThrowables();
+                // §5: anahtar parçası (toplanmadıysa) oda şeklinin bir yuvasında süzülür
+                ClearFragment();
+                if (room.hasFragment && !room.fragmentTaken && arena.Shape != null)
+                {
+                    Vector2 slot = arena.Shape.FragmentSlot(room.seed);
+                    fragment = KeyFragment.Spawn(arena.GeoRoot, Boot.Palette, new Vector3(slot.x, 1.1f, slot.y), new Color(1f, 0.82f, 0.42f));
+                }
             }
             if (Boot != null)
             {
@@ -388,8 +398,9 @@ namespace Hexwrath.Gameplay
         void SpawnTutorialRunner(int index)
         {
             if (Boot == null) return;
-            // tek sıra: önce biri, 1,2 sn sonra diğeri — oyuncunun karşısında orta mesafe
-            Vector3 pos = new Vector3(index == 0 ? -1.3f : 1.3f, 0.05f, 2.4f + index * 1.4f);
+            // tek sıra: önce biri, 1,2 sn sonra diğeri — oyuncunun 5,5–7 m önünde (giriş noktasına göre)
+            Vector3 sp = Boot.PlayerSpawnPoint;
+            Vector3 pos = new Vector3(sp.x + (index == 0 ? -1.3f : 1.3f), 0.05f, sp.z + 5.6f + index * 1.4f);
             var e = Boot.SpawnEnemyKind(EnemyKind.Runner, pos, false, -1, 0);
             if (e == null) return;
             e.ScaleHp(41f / 68f);                        // can %60 → 41
@@ -509,6 +520,46 @@ namespace Hexwrath.Gameplay
             return false;
         }
 
+        /// <summary>Odanın arketipi: sabit odalar kendi şekli, savaş odası kat haritasındaki shape alanı (kurulmamışsa Kare).</summary>
+        public static RoomShape ShapeOf(MapRoom room)
+        {
+            if (room == null) return RoomShape.Square;
+            if (room.kind == RoomKind.Start) return RoomShape.Start;
+            if (room.kind == RoomKind.Boss) return RoomShape.Warden;
+            if (room.IsSpecial) return RoomShape.Service;
+            var s = (RoomShape)Mathf.Clamp(room.shape, 0, (int)RoomShape.OpenCourt);
+            return RoomShapes.IsImplemented(s) ? s : RoomShape.Square;
+        }
+
+        void ClearFragment()
+        {
+            if (fragment != null) { Destroy(fragment.gameObject); fragment = null; }
+        }
+
+        /// <summary>§5: oyuncu parçanın 1,9 m yakınına gelince toplanır; kayıt hemen yazılır, kilitler açılır.</summary>
+        void TickFragment()
+        {
+            if (fragment == null || Boot == null || Boot.Player == null) return;
+            Vector3 d = fragment.transform.position - Boot.Player.transform.position;
+            d.y = 0f;
+            if (d.sqrMagnitude > 1.9f * 1.9f) return;
+            CollectFragment();
+        }
+
+        void CollectFragment()
+        {
+            var room = Map != null ? Map.Current : null;
+            ClearFragment();
+            if (room != null) room.fragmentTaken = true;
+            Sfx.PlayNamed("pedestal_accept_1", 0.8f);
+            var arena = Boot != null ? Boot.Arena : null;
+            if (arena != null && Map != null && room != null) arena.ConfigureDoors(Map, room);
+            string left = Map != null && Map.KeyComplete ? " · ANAHTAR TAMAM" : "";
+            Boot?.Hud?.ShowBanner("ANAHTAR PARÇASI " + (Map != null ? Map.FragmentsTaken : 0) + "/" + (Map != null ? Map.FragmentTotal : 0) + left, 1.5f);
+            if (RoomCleared) OpenDoorsNow();
+            if (AutoAdvance) SaveNow();
+        }
+
         /// <summary>Bağlantılı bütün kapıları açar (hedef odaların ikonları görünür, geçiş serbest).</summary>
         void OpenDoorsNow()
         {
@@ -541,8 +592,14 @@ namespace Hexwrath.Gameplay
                 return;
             }
             int layer = Mathf.Max(1, room != null ? room.layer : 1);
-            int total = Mathf.Min(8, 3 + Mathf.FloorToInt((Floor - 1) * 0.55f + layer * 0.45f) + Loop);
+            // §5: kapasite oda şeklinin yürünebilir alanından (clamp(walkArea/110, 4, 10)); büyük odada 10'a çıkar
+            var shape = Boot.Arena != null ? Boot.Arena.Shape : RoomShapes.Get(RoomShape.Square);
+            int capacity = shape != null ? shape.Capacity : 8;
+            int total = Mathf.Min(capacity, 3 + Mathf.FloorToInt((Floor - 1) * 0.55f + layer * 0.45f) + Loop);
             if (total < 1) total = 1;
+            // Doğuş noktaları oda şeklinden gelir (eski yay dizilimi kalktı); konum zarı tür zarından bağımsız ve tohumlu
+            var spawnRng = new System.Random(HashSeed(FloorSeed, Floor * 31 + (room != null ? room.id : 0) + 1, Loop, 77));
+            var spawnPts = shape != null ? shape.PickSpawns(spawnRng, total) : null;
             var rng = new Mulberry32((uint)HashSeed(FloorSeed, Floor * 31 + (room != null ? room.id : 0) + 1, Loop, 5));
             int biome = ArenaBuilder.ThemeIndex(Floor);
             float[] w = ThemeWeights[Mathf.Clamp(biome, 0, ThemeWeights.Length - 1)];
@@ -587,9 +644,19 @@ namespace Hexwrath.Gameplay
                     for (int kk = 0; kk < 5; kk++) { acc += w[kk]; if (r <= acc) { pick = kk; break; } pick = kk; }
                     k = EnemyKinds.DefaultKind(WeightOrder[pick]);
                 }
-                float angle = (i / (float)total) * 1.35f * Mathf.PI - 0.675f * Mathf.PI;
-                float radius = 5.6f + (i % 2) * 3.4f;
-                Vector3 pos = new Vector3(Mathf.Sin(angle) * radius, 0.05f, Mathf.Cos(angle) * radius * 0.8f - 4.0f);
+                Vector3 pos;
+                if (spawnPts != null && spawnPts.Count > 0)
+                {
+                    pos = spawnPts[i % spawnPts.Count];
+                    if (i >= spawnPts.Count) pos += new Vector3((i / spawnPts.Count) * 1.1f, 0f, 0f);
+                    pos.y = 0.05f;
+                }
+                else
+                {
+                    float angle = (i / (float)total) * 1.35f * Mathf.PI - 0.675f * Mathf.PI;
+                    float radius = 5.6f + (i % 2) * 3.4f;
+                    pos = new Vector3(Mathf.Sin(angle) * radius, 0.05f, Mathf.Cos(angle) * radius * 0.8f - 4.0f);
+                }
                 var def = EnemyKinds.Get(k);
                 kindCount[k] = (kindCount.TryGetValue(k, out int kc) ? kc : 0) + 1;
                 if (k == EnemyKind.BoneSwarm)
@@ -698,7 +765,9 @@ namespace Hexwrath.Gameplay
             float scale = 1f + 0.1f * (Floor - 1) + Loop * (kind == BossKind.Warden ? 0.30f : 0.25f);
             float loopHp = 1f + 0.25f * Mathf.Max(0, Loop);
             float hp = Mathf.Round(Mathf.Round(baseHp * scale) * loopHp);
-            var pos = new Vector3(0f, 0.05f, -5.5f);
+            // Muhafız Avlusu: boss kuzeyde, (0; +4); oyuncu güneyde (−19,5) karşılar
+            var bossShape = Boot.Arena != null ? Boot.Arena.Shape : null;
+            var pos = bossShape != null ? bossShape.BossSpawn : new Vector3(0f, 0.05f, 4f);
             // §18: bosslar zırh parçaları + model + ikinci faz ile doğar (EnemyRagdoll.CreateBoss)
             var e = EnemyRagdoll.CreateBoss(Boot.Palette, kind, pos, hp);
             if (e != null)
@@ -861,12 +930,26 @@ namespace Hexwrath.Gameplay
                 return;
             }
             UpdateFocusPedestal();
+            TickFragment();   // parça savaş sırasında da toplanabilir
             if (!AutoAdvance || !RoomCleared) return;
             var arena = Boot.Arena;
             var player = Boot.Player;
             if (arena == null || player == null) return;
             int side = arena.DoorZoneAt(player.transform.position);
-            if (side < 0 || !arena.IsDoorLinked(side) || !arena.IsDoorOpen(side)) return;
+            if (side < 0 || !arena.IsDoorLinked(side)) return;
+            if (arena.IsDoorLocked(side))
+            {
+                // §5: anahtar tamamlanmadan Muhafız kapısı / Gizli oda kapısı açılmaz
+                if (Time.unscaledTime >= lockedBannerAt)
+                {
+                    lockedBannerAt = Time.unscaledTime + 2.2f;
+                    var lockedNb = Map.Neighbor(Map.Current, (DoorSide)side);
+                    string label = lockedNb != null && lockedNb.kind == RoomKind.Boss ? "MUHAFIZ KAPISI MÜHÜRLÜ" : "GİZLİ ODA MÜHÜRLÜ";
+                    Boot.Hud?.ShowBanner(label + " · " + Map.FragmentsTaken + "/" + Map.FragmentTotal, 1.4f);
+                }
+                return;
+            }
+            if (!arena.IsDoorOpen(side)) return;
             var nb = Map.Neighbor(Map.Current, (DoorSide)side);
             if (nb != null) EnterDoor((DoorSide)side);
         }
@@ -1153,7 +1236,7 @@ namespace Hexwrath.Gameplay
         {
             if (Pedestals != null) { Destroy(Pedestals.gameObject); Pedestals = null; }
             if (Boot == null || Boot.Arena == null) return;
-            Pedestals = PedestalField.Build(Boot.Arena.transform, Boot.Palette, Options, kind, hasExit);
+            Pedestals = PedestalField.Build(Boot.Arena.transform, Boot.Palette, Options, kind, hasExit, Boot.Arena.Shape);
             if (hasExit && Pedestals.exitPedestal != null)
             {
                 if (kind == RoomKind.Boss)

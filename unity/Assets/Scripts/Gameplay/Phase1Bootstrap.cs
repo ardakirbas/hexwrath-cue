@@ -34,11 +34,11 @@ namespace Hexwrath.Gameplay
         public int Kills { get; internal set; }
         public int Deaths { get; private set; }
         public float RespawnDelay = 2.6f;
-        public Vector3 PlayerSpawnPoint => spawnPoint;
-        public float PlayerSpawnYaw => SpawnYaw;
+        /// <summary>§1.1 yön aynası: oyuncu her odada güneyde (−z) doğar, kuzeye (+z) bakar; nokta oda şeklinden gelir.</summary>
+        public Vector3 PlayerSpawnPoint => Arena != null && Arena.Shape != null ? Arena.Shape.SpawnPoint : spawnPoint;
+        public float PlayerSpawnYaw => Arena != null && Arena.Shape != null ? RoomShapeDef.SpawnYaw : 0f;
 
-        readonly Vector3 spawnPoint = new Vector3(0f, 0.1f, 9.5f);
-        const float SpawnYaw = 180f;
+        readonly Vector3 spawnPoint = new Vector3(0f, 0.1f, -12.5f);
         bool built;
 
         public int AliveEnemies
@@ -74,7 +74,7 @@ namespace Hexwrath.Gameplay
             Sfx.Ensure();
 
             Arena = ArenaBuilder.Build(Palette);
-            Player = PlayerController.Create(Palette, spawnPoint, SpawnYaw);
+            Player = PlayerController.Create(Palette, spawnPoint, 0f);
             MainCamera = Player.Cam;
             Combat = Player.gameObject.AddComponent<PlayerCombat>();
             Combat.Init(Player, this, Palette);
@@ -221,13 +221,14 @@ namespace Hexwrath.Gameplay
             Rooms?.OnPlayerDied();
             Combat?.ResetHealth();
             Combat?.ReleaseHeldStone();
-            if (Player != null) Player.Teleport(spawnPoint, SpawnYaw);
+            Vector3 sp = PlayerSpawnPoint;
+            if (Player != null) Player.Teleport(sp, PlayerSpawnYaw);
             // Etraftaki düşmanları doğuş noktasından uzağa it
             for (int i = 0; i < Enemies.Count; i++)
             {
                 var e = Enemies[i];
                 if (e == null || e.Dead) continue;
-                Vector3 away = e.TorsoPosition - spawnPoint;
+                Vector3 away = e.TorsoPosition - sp;
                 away.y = 0f;
                 if (away.sqrMagnitude < 0.01f) away = Vector3.back;
                 e.ExtendStun(1.4f);
@@ -235,8 +236,8 @@ namespace Hexwrath.Gameplay
             }
             if (Palette != null)
             {
-                RingVfx.Spawn(Palette.FxGlow, new Vector3(spawnPoint.x, 0.1f, spawnPoint.z), new Color(1f, 0.85f, 0.5f), 0.4f, 4.5f, 0.5f, Vector3.up, 0.16f);
-                FlashLightVfx.Spawn(spawnPoint + Vector3.up * 1.2f, new Color(1f, 0.85f, 0.5f), 14f, 8f, 0.3f);
+                RingVfx.Spawn(Palette.FxGlow, new Vector3(sp.x, 0.1f, sp.z), new Color(1f, 0.85f, 0.5f), 0.4f, 4.5f, 0.5f, Vector3.up, 0.16f);
+                FlashLightVfx.Spawn(sp + Vector3.up * 1.2f, new Color(1f, 0.85f, 0.5f), 14f, 8f, 0.3f);
             }
             DoShake(0.5f);
             Hud?.ShowBanner("YENİDEN DOĞDUN", 1.3f);

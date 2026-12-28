@@ -140,6 +140,42 @@ namespace Hexwrath.Rendering
 
         public int ThemeIndex => themeIndex;
 
+        /// <summary>
+        /// Oda şekli değişince (ArenaBuilder.SetShape) eski geometriye bağlı bütün yuvaları, materyalleri ve
+        /// parçacık referanslarını bırakır. Ambiyans kaynağı ve post-process referansları korunur.
+        /// </summary>
+        public void ClearForRebuild()
+        {
+            for (int i = 0; i < slots.Count; i++) if (slots[i] != null && slots[i].m != null) Destroy(slots[i].m);
+            slots.Clear();
+            brazierLights.Clear();
+            brazierBaseIntensity.Clear();
+            halos.Clear();
+            flameQuads.Clear();
+            runeStrips.Clear();
+            runeBands.Clear();
+            for (int i = 0; i < haloMaterials.Count; i++) if (haloMaterials[i] != null) Destroy(haloMaterials[i]);
+            haloMaterials.Clear();
+            for (int i = 0; i < flameMaterials.Count; i++) if (flameMaterials[i] != null) Destroy(flameMaterials[i]);
+            flameMaterials.Clear();
+            for (int i = 0; i < runeBandMaterials.Count; i++) if (runeBandMaterials[i] != null) Destroy(runeBandMaterials[i]);
+            runeBandMaterials.Clear();
+            if (runeAdditiveMat != null) Destroy(runeAdditiveMat);
+            runeAdditiveMat = null;
+            if (runeCircleMat != null) Destroy(runeCircleMat);
+            runeCircleMat = null;
+            if (bossSealMat != null) Destroy(bossSealMat);
+            bossSealMat = null;
+            if (bossArchMat != null) Destroy(bossArchMat);
+            bossArchMat = null;
+            bossArchQuad = null;
+            bossArenaOn = false;
+            if (dustMat != null) Destroy(dustMat);
+            if (emberMat != null) Destroy(emberMat);
+            dustMat = null; emberMat = null; dust = null; embers = null;
+            cameraTransform = null;
+        }
+
         public void Init(ArenaBuilder owner, GreyboxPalette pal)
         {
             arena = owner;
@@ -156,7 +192,7 @@ namespace Hexwrath.Rendering
 
         void BuildSlots()
         {
-            var renderers = arena.Root.GetComponentsInChildren<MeshRenderer>(true);
+            var renderers = arena.GeoRoot.GetComponentsInChildren<MeshRenderer>(true);
             for (int i = 0; i < renderers.Length; i++)
             {
                 var r = renderers[i];
@@ -176,7 +212,9 @@ namespace Hexwrath.Rendering
                 else if (n.StartsWith("Wall_")) { kind = Kind.Wall; baseMat = palette.wall; tiling = new Vector2(Mathf.Max(sc.x, sc.z) / 4.6f, sc.y / 4.6f); }
                 else if (n.StartsWith("PillarBand")) { kind = Kind.RuneBand; baseMat = palette.brazier; tiling = Vector2.one; }
                 else if (n.StartsWith("Brazier_")) { kind = Kind.BrazierCube; baseMat = palette.brazier; tiling = Vector2.one; }
+                else if (n.StartsWith("PillarLowCap")) { kind = Kind.Trim; baseMat = palette.trim; tiling = new Vector2(1.6f, 0.5f); }
                 else if (n.StartsWith("PillarCap")) { kind = Kind.Trim; baseMat = palette.trim; tiling = new Vector2(1.6f, 0.5f); }
+                else if (n.StartsWith("PillarLow")) { kind = Kind.Pillar; baseMat = palette.pillar; tiling = new Vector2(sc.x / 2.0f, sc.y / 3.2f); }
                 else if (n.StartsWith("Pillar_")) { kind = Kind.Pillar; baseMat = palette.pillar; tiling = new Vector2(sc.x / 2.0f, sc.y / 3.2f); }
                 else if (n.StartsWith("GateFrame")) { kind = Kind.Trim; baseMat = palette.trim; tiling = new Vector2(1.4f, Mathf.Max(1f, sc.y) / 1.6f); }
                 else if (n == "Gate" || n.StartsWith("Gate_")) { kind = Kind.Gate; baseMat = palette.pillar; tiling = new Vector2(sc.x / 2.2f, sc.y / 2.2f); }
@@ -239,27 +277,54 @@ namespace Hexwrath.Rendering
             runeAdditiveMat.SetTexture("_BaseMap", ProceduralTextures.RadialGlow());
             runeAdditiveMat.SetColor("_BaseColor", Color.white);
 
-            // Duvar rün şeritleri (kuzey, doğu, batı; güneyde kapı var)
-            float hs = ArenaBuilder.HalfSize;
-            AddRuneQuad("Rune_North_L", new Vector3(-7.2f, 6.4f, hs - 0.05f), new Vector2(8.5f, 1.0f), Quaternion.identity, 1f);
-            AddRuneQuad("Rune_North_R", new Vector3(7.2f, 6.4f, hs - 0.05f), new Vector2(8.5f, 1.0f), Quaternion.identity, -1f);
-            AddRuneQuad("Rune_East_A", new Vector3(hs - 0.05f, 6.4f, -7.2f), new Vector2(8.5f, 1.0f), Quaternion.Euler(0f, 90f, 0f), 1f);
-            AddRuneQuad("Rune_East_B", new Vector3(hs - 0.05f, 6.4f, 7.2f), new Vector2(8.5f, 1.0f), Quaternion.Euler(0f, 90f, 0f), -1f);
-            AddRuneQuad("Rune_West_A", new Vector3(-hs + 0.05f, 6.4f, -7.2f), new Vector2(8.5f, 1.0f), Quaternion.Euler(0f, 90f, 0f), 1f);
-            AddRuneQuad("Rune_West_B", new Vector3(-hs + 0.05f, 6.4f, 7.2f), new Vector2(8.5f, 1.0f), Quaternion.Euler(0f, 90f, 0f), -1f);
+            // Duvar rün şeritleri — oda ölçüsünden türetilir (kuzey, doğu, batı duvarları)
+            var def = arena.Shape;
+            float hx = def != null ? def.halfX : 15f, hz = def != null ? def.halfZ : 15f;
+            float runeY = Mathf.Clamp((def != null ? def.height : 9.5f) * 0.67f, 5.2f, 7.2f);
+            float stripW = Mathf.Min(8.5f, Mathf.Max(3.5f, hx - 5.5f));
+            float stripX = hx - stripW * 0.5f - 0.9f;
+            AddRuneQuad("Rune_North_L", new Vector3(-stripX, runeY, hz - 0.05f), new Vector2(stripW, 1.0f), Quaternion.identity, 1f);
+            AddRuneQuad("Rune_North_R", new Vector3(stripX, runeY, hz - 0.05f), new Vector2(stripW, 1.0f), Quaternion.identity, -1f);
+            float sideW = Mathf.Min(8.5f, Mathf.Max(3.5f, hz - 5.5f));
+            float sideZ = hz - sideW * 0.5f - 0.9f;
+            AddRuneQuad("Rune_East_A", new Vector3(hx - 0.05f, runeY, -sideZ), new Vector2(sideW, 1.0f), Quaternion.Euler(0f, 90f, 0f), 1f);
+            AddRuneQuad("Rune_East_B", new Vector3(hx - 0.05f, runeY, sideZ), new Vector2(sideW, 1.0f), Quaternion.Euler(0f, 90f, 0f), -1f);
+            AddRuneQuad("Rune_West_A", new Vector3(-hx + 0.05f, runeY, -sideZ), new Vector2(sideW, 1.0f), Quaternion.Euler(0f, 90f, 0f), 1f);
+            AddRuneQuad("Rune_West_B", new Vector3(-hx + 0.05f, runeY, sideZ), new Vector2(sideW, 1.0f), Quaternion.Euler(0f, 90f, 0f), -1f);
 
-            // Alçak duvar rün şeritleri (göz hizası üstü, 2.6 m)
-            AddRuneQuad("RuneLow_North", new Vector3(0f, 2.6f, hs - 0.05f), new Vector2(14f, 0.55f), Quaternion.identity, 1f);
-            AddRuneQuad("RuneLow_East", new Vector3(hs - 0.05f, 2.6f, 0f), new Vector2(14f, 0.55f), Quaternion.Euler(0f, 90f, 0f), 1f);
-            AddRuneQuad("RuneLow_West", new Vector3(-hs + 0.05f, 2.6f, 0f), new Vector2(14f, 0.55f), Quaternion.Euler(0f, 90f, 0f), -1f);
+            // Alçak duvar rün şeritleri (göz hizası üstü, 2.6 m). Kapı boşluğu olan duvarda ortada ikiye bölünür.
+            float lowY = 2.6f;
+            if (def != null && def.doors[(int)DoorSide.North])
+            {
+                float half = Mathf.Min(7f, hx * 0.42f);
+                AddRuneQuad("RuneLow_North_L", new Vector3(-hx * 0.5f, lowY, hz - 0.05f), new Vector2(half, 0.55f), Quaternion.identity, 1f);
+                AddRuneQuad("RuneLow_North_R", new Vector3(hx * 0.5f, lowY, hz - 0.05f), new Vector2(half, 0.55f), Quaternion.identity, -1f);
+            }
+            else AddRuneQuad("RuneLow_North", new Vector3(0f, lowY, hz - 0.05f), new Vector2(Mathf.Min(14f, hx * 1.2f), 0.55f), Quaternion.identity, 1f);
+            for (int sd = 1; sd <= 3; sd += 2)
+            {
+                float sx = sd == 1 ? hx - 0.05f : -hx + 0.05f;
+                float flip = sd == 1 ? 1f : -1f;
+                string tag = sd == 1 ? "East" : "West";
+                if (def != null && def.doors[sd])
+                {
+                    float half = Mathf.Min(7f, hz * 0.42f);
+                    AddRuneQuad("RuneLow_" + tag + "_A", new Vector3(sx, lowY, -hz * 0.5f), new Vector2(half, 0.55f), Quaternion.Euler(0f, 90f, 0f), flip);
+                    AddRuneQuad("RuneLow_" + tag + "_B", new Vector3(sx, lowY, hz * 0.5f), new Vector2(half, 0.55f), Quaternion.Euler(0f, 90f, 0f), -flip);
+                }
+                else AddRuneQuad("RuneLow_" + tag, new Vector3(sx, lowY, 0f), new Vector2(Mathf.Min(14f, hz * 1.2f), 0.55f), Quaternion.Euler(0f, 90f, 0f), flip);
+            }
 
-            // Zemin rün çemberi (merkez) — yatay
-            var circle = AddRuneQuad("RuneCircle_Floor", new Vector3(0f, 0.02f, 0f), new Vector2(15f, 15f), Quaternion.Euler(90f, 0f, 0f), 1f, true);
-            if (circle != null) circle.name = "RuneCircle_Floor";
-            // Sunak çemberi
-            AddRuneQuad("RuneCircle_Altar", new Vector3(ArenaBuilder.AltarPoint.x, 0.03f, ArenaBuilder.AltarPoint.z), new Vector2(5.2f, 5.2f), Quaternion.Euler(90f, 0f, 0f), 1f, true);
-            // Kapı eşiği rün halkası
-            AddRuneQuad("RuneCircle_Portal", new Vector3(0f, 0.025f, -13.2f), new Vector2(4.4f, 4.4f), Quaternion.Euler(90f, 0f, 0f), 1f, true);
+            // Zemin rün çemberi (merkez) — yatay; oda şeklinin çember çapı kadar
+            float circle = def != null ? def.runeCircle : 15f;
+            if (circle > 0.1f)
+            {
+                var c = AddRuneQuad("RuneCircle_Floor", new Vector3(0f, 0.02f, 0f), new Vector2(circle, circle), Quaternion.Euler(90f, 0f, 0f), 1f, true);
+                if (c != null) c.name = "RuneCircle_Floor";
+            }
+            // Kapı eşiği rün halkası (yalnız güney kapısı olan odada)
+            if (def != null && def.doors[(int)DoorSide.South])
+                AddRuneQuad("RuneCircle_Portal", new Vector3(0f, 0.025f, -(hz - 1.8f)), new Vector2(4.4f, 4.4f), Quaternion.Euler(90f, 0f, 0f), 1f, true);
         }
 
         Renderer AddRuneQuad(string name, Vector3 pos, Vector2 size, Quaternion rot, float flip, bool circle = false)
@@ -268,7 +333,7 @@ namespace Hexwrath.Rendering
             go.name = name;
             var col = go.GetComponent<Collider>();
             if (col != null) Destroy(col);
-            go.transform.SetParent(arena.Root, false);
+            go.transform.SetParent(arena.GeoRoot, false);
             go.transform.position = pos;
             go.transform.rotation = rot;
             go.transform.localScale = new Vector3(size.x * flip, size.y, 1f);
@@ -302,7 +367,8 @@ namespace Hexwrath.Rendering
                 if (bossArchQuad != null) { Destroy(bossArchQuad.gameObject); bossArchQuad = null; }
                 if (floorCircle != null)
                 {
-                    floorCircle.transform.localScale = new Vector3(15f, 15f, 1f);
+                    float baseCircle = arena != null && arena.Shape != null ? Mathf.Max(15f, arena.Shape.runeCircle) : 15f;
+                    floorCircle.transform.localScale = new Vector3(baseCircle, baseCircle, 1f);
                     if (runeCircleMat != null) floorCircle.sharedMaterial = runeCircleMat;
                 }
                 return;
@@ -313,7 +379,8 @@ namespace Hexwrath.Rendering
                 if (bossSealMat == null) { bossSealMat = new Material(runeCircleMat); bossSealMat.name = "BossSealMat"; }
                 bossSealMat.SetTexture("_BaseMap", seal);
                 floorCircle.sharedMaterial = bossSealMat;
-                floorCircle.transform.localScale = new Vector3(17.5f, 17.5f, 1f);
+                // Oda 20 m: mühür halkası da 20 m (spec §4: boss mührü 20 m çap)
+                floorCircle.transform.localScale = new Vector3(20f, 20f, 1f);
             }
             // §18g/8. adım: boss odasında biyom kemeri yerine boss'a özel kemer (arch_boss_warden|colossus|sovereign)
             if (runeAdditiveMat != null)
@@ -332,9 +399,10 @@ namespace Hexwrath.Rendering
                         var go = GameObject.CreatePrimitive(PrimitiveType.Quad);
                         go.name = "BossArch";
                         var col = go.GetComponent<Collider>(); if (col != null) Destroy(col);
-                        go.transform.SetParent(arena.Root, false);
+                        go.transform.SetParent(arena.GeoRoot, false);
                         // §21d #2: kemer alçaltılıp büyütüldü (y 4,6→3,4; 3,2→4,0) ki kapı önünden okunsun
-                        go.transform.position = new Vector3(0f, 3.4f, ArenaBuilder.HalfSize - 0.06f);
+                        float archZ = arena != null && arena.Shape != null ? arena.Shape.halfZ - 0.06f : 14.94f;
+                        go.transform.position = new Vector3(0f, 3.4f, archZ);
                         go.transform.rotation = Quaternion.identity;
                         go.transform.localScale = new Vector3(4f, 4f, 1f);
                         var mr = go.GetComponent<MeshRenderer>();
@@ -355,7 +423,7 @@ namespace Hexwrath.Rendering
 
         void BuildBrazierHalos()
         {
-            var lights = arena.Root.GetComponentsInChildren<Light>(true);
+            var lights = arena.GeoRoot.GetComponentsInChildren<Light>(true);
             for (int i = 0; i < lights.Length; i++)
             {
                 var l = lights[i];
@@ -371,7 +439,7 @@ namespace Hexwrath.Rendering
                 go.name = "BrazierHalo_" + i;
                 var col = go.GetComponent<Collider>();
                 if (col != null) Destroy(col);
-                go.transform.SetParent(arena.Root, true);
+                go.transform.SetParent(arena.GeoRoot, true);
                 go.transform.position = l.transform.position + Vector3.up * -0.20f;   // ışık yükseldi; hale mangal ağzında kalsın
                 go.transform.localScale = Vector3.one * 2.6f;
                 var mr = go.GetComponent<MeshRenderer>();
@@ -393,7 +461,7 @@ namespace Hexwrath.Rendering
                 fgo.name = "BrazierFlameQuad_" + i;
                 var fcol = fgo.GetComponent<Collider>();
                 if (fcol != null) Destroy(fcol);
-                fgo.transform.SetParent(arena.Root, true);
+                fgo.transform.SetParent(arena.GeoRoot, true);
                 fgo.transform.position = l.transform.position + Vector3.up * -0.20f;   // alev mangal ağzının üstünde (küp tepesi +0,5 m)
                 fgo.transform.localScale = new Vector3(1.25f, 1.25f, 1f);
                 var fmr = fgo.GetComponent<MeshRenderer>();
@@ -425,7 +493,7 @@ namespace Hexwrath.Rendering
         void MakeFlameParticles(Vector3 pos, Material mat)
         {
             var go = new GameObject("BrazierFlame");
-            go.transform.SetParent(arena.Root, false);
+            go.transform.SetParent(arena.GeoRoot, false);
             go.transform.position = pos;
             var ps = go.AddComponent<ParticleSystem>();
             var main = ps.main;
@@ -473,15 +541,20 @@ namespace Hexwrath.Rendering
             emberMat = new Material(palette.vfxAdditive);
             emberMat.SetTexture("_BaseMap", ProceduralTextures.Spark());
 
-            dust = MakeFieldParticles("DustField", dustMat, new Vector3(30f, 8.5f, 30f), 0.05f, 0.14f, 7f, 10f, 0.05f, 200, 0.35f, 0.22f);
-            embers = MakeFieldParticles("EmberField", emberMat, new Vector3(28f, 6.5f, 28f), 0.035f, 0.085f, 4f, 8f, -0.35f, 160, 0.55f, 0.3f);
+            // Toz/kor alanı oda ölçüsüne yayılır (eski 30×30 kutu sabitti)
+            float hx = arena != null && arena.Shape != null ? arena.Shape.halfX : 15f;
+            float hz = arena != null && arena.Shape != null ? arena.Shape.halfZ : 15f;
+            float h = arena != null && arena.Shape != null ? arena.Shape.height : 9.5f;
+            dust = MakeFieldParticles("DustField", dustMat, new Vector3(hx * 2f - 1f, h - 1f, hz * 2f - 1f), 0.05f, 0.14f, 7f, 10f, 0.05f, 200, 0.35f, 0.22f);
+            embers = MakeFieldParticles("EmberField", emberMat, new Vector3(hx * 2f - 2f, h * 0.68f, hz * 2f - 2f), 0.035f, 0.085f, 4f, 8f, -0.35f, 160, 0.55f, 0.3f);
         }
 
         ParticleSystem MakeFieldParticles(string name, Material mat, Vector3 boxSize, float sizeMin, float sizeMax, float lifeMin, float lifeMax, float upSpeed, int maxParticles, float noiseStrength, float noiseFreq)
         {
             var go = new GameObject(name);
-            go.transform.SetParent(arena.Root, false);
-            go.transform.position = new Vector3(0f, 3.6f, 0f);
+            go.transform.SetParent(arena.GeoRoot, false);
+            float fieldY = arena != null && arena.Shape != null ? arena.Shape.height * 0.38f : 3.6f;
+            go.transform.position = new Vector3(0f, fieldY, 0f);
             var ps = go.AddComponent<ParticleSystem>();
             var main = ps.main;
             main.loop = true;
@@ -757,7 +830,8 @@ namespace Hexwrath.Rendering
             // Atmosfer: sis + ortam ışığı + ana ışık tema diline göre
             // L5: sis rengi mor-griye (#2b2430) çekilir, yoğunluk 0,020–0,026 bandına iner; ortam ışığı 1,45×
             RenderSettings.fogColor = Color.Lerp(theme.fog, new Color(0.169f, 0.141f, 0.188f), 0.6f);
-            RenderSettings.fogDensity = theme.fogDensity * 0.72f;
+            // G10: sis yoğunluğu oda köşegenine göre sınırlanır (büyük odada ufuk kaybolmasın)
+            RenderSettings.fogDensity = arena != null ? arena.FogDensityForShape(theme.fogDensity) : theme.fogDensity * 0.72f;
             RenderSettings.ambientLight = Color.Lerp(theme.ambient, new Color(0.42f, 0.36f, 0.46f), 0.55f) * 0.30f;
             if (arena != null)
             {

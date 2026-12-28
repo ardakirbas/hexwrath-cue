@@ -14,13 +14,17 @@ namespace Hexwrath.Gameplay
         public int layer;          // 0 = başlangıç, 1..L = savaş katmanları, L+1 = boss (özel odalar ebeveyn katmanı + 1)
         public int row;            // katman içi sıra (soldan sağa); özel odalarda 1000+
         public RoomKind kind = RoomKind.Combat;
+        public int shape;          // RoomShape (0..14): odanın arketipi
         public int seed;
+        public bool hasFragment;   // bu odada anahtar parçası var mı
+        public bool fragmentTaken; // parça alındı mı
         public bool visited;
         public bool cleared;
         public int cameFrom = -1;  // bu odaya hangi komşudan girildi (güney kapısı)
         public int[] next = new int[0];
         public int[] prev = new int[0];
         public bool IsSpecial => kind == RoomKind.Altar || kind == RoomKind.Deal || kind == RoomKind.Forge || kind == RoomKind.Secret;
+        public RoomShape Shape => (RoomShape)shape;
         public int ForwardCount => next != null ? next.Length : 0;
         public int BackCount => prev != null ? prev.Length : 0;
         public int Degree => ForwardCount + BackCount;
@@ -30,8 +34,8 @@ namespace Hexwrath.Gameplay
     [Serializable]
     public class MapRoomSave
     {
-        public int id, layer, row, kind, seed, cameFrom;
-        public bool visited, cleared;
+        public int id, layer, row, kind, shape, seed, cameFrom;
+        public bool visited, cleared, hasFragment, fragmentTaken;
         public int[] next = new int[0];
         public int[] prev = new int[0];
     }
@@ -73,6 +77,21 @@ namespace Hexwrath.Gameplay
         }
         public int VisitedCount { get { int n = 0; for (int i = 0; i < rooms.Count; i++) if (rooms[i].visited) n++; return n; } }
         public int ClearedCount { get { int n = 0; for (int i = 0; i < rooms.Count; i++) if (rooms[i].cleared) n++; return n; } }
+        public int FragmentTotal { get { int n = 0; for (int i = 0; i < rooms.Count; i++) if (rooms[i].kind == RoomKind.Combat && rooms[i].hasFragment) n++; return n; } }
+        public int FragmentsTaken { get { int n = 0; for (int i = 0; i < rooms.Count; i++) { var r = rooms[i]; if (r.kind == RoomKind.Combat && r.hasFragment && r.fragmentTaken) n++; } return n; } }
+        /// <summary>Anahtar tamam: katın bütün parçaları toplandı (eski kayıtlarda hiç parça yok → true).</summary>
+        public bool KeyComplete
+        {
+            get
+            {
+                for (int i = 0; i < rooms.Count; i++)
+                {
+                    var r = rooms[i];
+                    if (r.kind == RoomKind.Combat && r.hasFragment && !r.fragmentTaken) return false;
+                }
+                return true;
+            }
+        }
 
         // ── Şablon kuralları (statik, test edilebilir) ─────────────────────────────
 
@@ -229,6 +248,100 @@ namespace Hexwrath.Gameplay
             this.currentId = startId;
             rooms[startId].visited = true;
             rooms[startId].cleared = true;
+            AssignShapes(rng);
+            AssignFragments(rng);
+        }
+
+        // ── Oda şekilleri (room-map-ziggurat.md §2) ────────────────────────────────
+
+        /// <summary>Savaş odalarına tohumlu arketip seçer: sabit odalar kendi şekli, ilk üç savaş odası farklı,
+        /// hiçbir şekil katın savaş odalarının %40'ından fazlasını oluşturmaz (imkan varsa), K1'in ilk odası Kare.</summary>
+        void AssignShapes(System.Random rng)
+        {
+            var combat = new List<MapRoom>();
+            for (int i = 0; i < rooms.Count; i++)
+            {
+                var r = rooms[i];
+                if (r.kind == RoomKind.Start) r.shape = (int)RoomShape.Start;
+                else if (r.kind == RoomKind.Boss) r.shape = (int)RoomShape.Warden;
+                else if (r.IsSpecial) r.shape = (int)RoomShape.Service;
+                else if (r.kind == RoomKind.Combat) combat.Add(r);
+            }
+            combat.Sort((a, b) => a.layer != b.layer ? a.layer.CompareTo(b.layer) : a.row.CompareTo(b.row));
+            var used = new int[12];
+            int total = combat.Count;
+            for (int i = 0; i < combat.Count; i++)
+            {
+                var r = combat[i];
+                bool tutorial = this.floor == 1 && this.loop == 0 && r.layer == 1;
+                int s = PickCombatShape(rng, used, i, total, tutorial);
+                r.shape = s;
+                used[s]++;
+            }
+        }
+
+        int PickCombatShape(System.Random rng, int[] used, int index, int total, bool tutorial)
+        {
+            if (tutorial) return (int)RoomShape.Square;
+            float[] table = RoomShapes.WeightsFor(floor, loop);
+            // Faz A: bandın payı kurulmamış arketiplere gidiyorsa kurulmuş üçlünün taban ağırlığı eklenir
+            var w = new float[12];
+            for (int s = 0; s < 12; s++)
+                w[s] = table[s] + (RoomShapes.IsImplemented((RoomShape)s) ? RoomShapes.FallbackWeight((RoomShape)s) : 0f);
+            bool distinct = index < 3;
+            float cap = 0.4f * total;
+            // 0: farklılık + tavan · 1: yalnız tavan · 2: serbest (kurulmuş şekiller arasında)
+            for (int pass = 0; pass < 3; pass++)
+            {
+                bool useDistinct = distinct && pass == 0;
+                bool useCap = pass <= 1;
+                float sum = 0f;
+                int last = -1;
+                for (int s = 0; s < 12; s++)
+                {
+                    if (w[s] <= 0f || !RoomShapes.IsImplemented((RoomShape)s)) continue;
+                    if (useDistinct && used[s] > 0) continue;
+                    if (useCap && used[s] + 1 > cap) continue;
+                    sum += w[s];
+                    last = s;
+                }
+                if (last < 0) continue;
+                double roll = rng.NextDouble() * sum;
+                for (int s = 0; s < 12; s++)
+                {
+                    if (w[s] <= 0f || !RoomShapes.IsImplemented((RoomShape)s)) continue;
+                    if (useDistinct && used[s] > 0) continue;
+                    if (useCap && used[s] + 1 > cap) continue;
+                    roll -= w[s];
+                    if (roll <= 0.0) return s;
+                }
+                return last;
+            }
+            return (int)RoomShape.Square;
+        }
+
+        // ── Anahtar parçaları ──────────────────────────────────────────────────────
+
+        /// <summary>Katın anahtar parçaları: K1–K2 → 2, K3+ → 3; farklı savaş odalarına, öğretici oda hariç.</summary>
+        void AssignFragments(System.Random rng)
+        {
+            int n = this.floor <= 2 ? 2 : 3;
+            var cand = new List<MapRoom>();
+            for (int i = 0; i < rooms.Count; i++)
+            {
+                var r = rooms[i];
+                if (r.kind != RoomKind.Combat) continue;
+                if (this.floor == 1 && r.layer <= 1) continue; // öğretici oda
+                cand.Add(r);
+            }
+            Shuffle(cand, rng);
+            var chosen = new List<MapRoom>();
+            var layers = new HashSet<int>();
+            for (int i = 0; i < cand.Count && chosen.Count < n; i++)
+                if (layers.Add(cand[i].layer)) chosen.Add(cand[i]);
+            for (int i = 0; i < cand.Count && chosen.Count < n; i++)
+                if (!chosen.Contains(cand[i])) chosen.Add(cand[i]);
+            for (int i = 0; i < chosen.Count; i++) chosen[i].hasFragment = true;
         }
 
         int FindBossId()
@@ -456,8 +569,8 @@ namespace Hexwrath.Gameplay
                 var r = rooms[i];
                 list.Add(new MapRoomSave
                 {
-                    id = r.id, layer = r.layer, row = r.row, kind = (int)r.kind, seed = r.seed,
-                    visited = r.visited, cleared = r.cleared, cameFrom = r.cameFrom,
+                    id = r.id, layer = r.layer, row = r.row, kind = (int)r.kind, shape = r.shape, seed = r.seed,
+                    visited = r.visited, cleared = r.cleared, hasFragment = r.hasFragment, fragmentTaken = r.fragmentTaken, cameFrom = r.cameFrom,
                     next = (int[])r.next.Clone(), prev = (int[])r.prev.Clone()
                 });
             }
@@ -477,8 +590,8 @@ namespace Hexwrath.Gameplay
                 if ((int)kind < (int)RoomKind.Combat || (int)kind > (int)RoomKind.Start) return null;
                 map.rooms.Add(new MapRoom
                 {
-                    id = i, layer = s.layer, row = s.row, kind = kind, seed = s.seed,
-                    visited = s.visited, cleared = s.cleared, cameFrom = s.cameFrom,
+                    id = i, layer = s.layer, row = s.row, kind = kind, shape = Mathf.Clamp(s.shape, 0, (int)RoomShape.Warden), seed = s.seed,
+                    visited = s.visited, cleared = s.cleared, hasFragment = s.hasFragment, fragmentTaken = s.fragmentTaken, cameFrom = s.cameFrom,
                     next = new int[0], prev = new int[0]
                 });
             }

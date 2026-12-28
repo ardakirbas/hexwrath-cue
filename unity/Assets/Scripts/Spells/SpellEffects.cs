@@ -163,9 +163,11 @@ namespace Hexwrath.Spells
             Vector3 fwd = Flat(dir).normalized;
             if (fwd.sqrMagnitude < 0.001f) fwd = owner.Player.Forward;
             Vector3 target = playerPos + fwd * 4.2f;
-            float lim = ArenaBuilder.HalfSize - 1.5f;
-            target.x = Mathf.Clamp(target.x, -lim, lim);
-            target.z = Mathf.Clamp(target.z, -lim, lim);
+            var shape = Phase1Bootstrap.Instance != null && Phase1Bootstrap.Instance.Arena != null ? Phase1Bootstrap.Instance.Arena.Shape : null;
+            float limX = (shape != null ? shape.halfX : ArenaBuilder.HalfSize) - 1.5f;
+            float limZ = (shape != null ? shape.halfZ : ArenaBuilder.HalfSize) - 1.5f;
+            target.x = Mathf.Clamp(target.x, -limX, limX);
+            target.z = Mathf.Clamp(target.z, -limZ, limZ);
             var totem = TotemEntity.Plant(owner, spell, target, owner.Palette);
             owner.Bootstrap?.Hud?.ShowBanner("RÜN TOTEMİ", 0.8f);
             return totem;

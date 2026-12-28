@@ -283,7 +283,7 @@ namespace Hexwrath.Gameplay
         }
 
         /// <summary>Seçenekleri oda içine yan yana kaideler olarak dizer. Seçenek yoksa merkezde boş kaide kalır.</summary>
-        public static PedestalField Build(Transform parent, GreyboxPalette palette, IList<RunOption> options, RoomKind kind, bool hasExit)
+        public static PedestalField Build(Transform parent, GreyboxPalette palette, IList<RunOption> options, RoomKind kind, bool hasExit, RoomShapeDef shape = null)
         {
             var rootGo = new GameObject("PedestalField");
             rootGo.transform.SetParent(parent, false);
@@ -291,8 +291,10 @@ namespace Hexwrath.Gameplay
             Color color = KindColor(kind);
             int n = options != null ? options.Count : 0;
             const float spacing = 1.8f;
-            const float z = -5.4f;
-            float startX = -((n - 1) * spacing) * 0.5f;
+            // Kaideler oyuncunun karşısına (kuzeye) dizilir; giriş odasında merkez, diğer odalarda şeklin çapa noktası
+            Vector2 anchor = shape != null ? shape.pedestalAnchor : new Vector2(0f, 5.4f);
+            float z = anchor.y;
+            float startX = anchor.x - ((n - 1) * spacing) * 0.5f;
             for (int i = 0; i < n; i++)
             {
                 var opt = options[i];
@@ -309,7 +311,7 @@ namespace Hexwrath.Gameplay
                 // Seçenek yoksa bile odanın ortasında boş bir kaide kalsın (dekoratif sunak taşı)
                 var go = new GameObject("Pedestal_Empty");
                 go.transform.SetParent(rootGo.transform, false);
-                go.transform.localPosition = new Vector3(0f, 0f, z);
+                go.transform.localPosition = new Vector3(anchor.x, 0f, z);
                 var ped = go.AddComponent<Pedestal>();
                 // Seçilebilir ama seçeneksiz: dokununca odayı temizler (çıkış gibi davranır)
                 ped.Init(-1, "", "", 0, "essence_light", UiTheme.A(UiTheme.Bronze, 1f), false, palette);
@@ -322,7 +324,10 @@ namespace Hexwrath.Gameplay
                 var go = new GameObject("Pedestal_Exit");
                 go.transform.SetParent(rootGo.transform, false);
                 // 6 kaide (ocak) varken çıkış taşı sağdaki kaideyle çakışmasın diye biraz geri/yan alınır
-                go.transform.localPosition = n >= 5 ? new Vector3(5.5f, 0f, -3.0f) : new Vector3(4.6f, 0f, -4.2f);
+                Vector2 ep = shape != null ? shape.exitPos : new Vector2(4.6f, 4.2f);
+                Vector3 exitPos = new Vector3(ep.x, 0f, ep.y);
+                if (n >= 5 && kind != RoomKind.Boss) exitPos += new Vector3(0.9f, 0f, -1.2f);
+                go.transform.localPosition = exitPos;
                 var ped = go.AddComponent<Pedestal>();
                 ped.Init(n, "ÇIK", "Ocaktan ayrıl · kapı açılır", 0, "essence_time", UiTheme.BronzeLight, true, palette);
                 field.exitPedestal = ped;

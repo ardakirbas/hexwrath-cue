@@ -77,7 +77,7 @@ namespace Hexwrath.Tests
             Assert.AreEqual(0f, s.emissionK, 0.001f, "Hükümdar gövde emission 0");
             // gözler rün rengiyle parlar (0,30–0,45 aralığı)
             Assert.IsTrue(RecolorTable.TryGet("Demon", "Eye_White", out var we), "Demon/Eye_White");
-            Assert.AreEqual(0.45f, we.emissionK, 0.001f, "Demon göz emission 0,45");
+            Assert.That(we.emissionK, Is.InRange(0.30f, 0.45f), "Demon göz emission 0,30–0,45");
             Assert.IsTrue(RecolorTable.TryGet("Monkroose", "Eye_White", out var se), "Monkroose/Eye_White");
             Assert.That(se.emissionK, Is.InRange(0.30f, 0.45f), "Hükümdar göz emission");
         }

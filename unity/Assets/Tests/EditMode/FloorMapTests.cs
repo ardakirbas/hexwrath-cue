@@ -141,6 +141,95 @@ namespace Hexwrath.Tests
                 }
             }
         }
+        [Test]
+        public void Shapes_FollowArchetypeRules_AcrossFloorsAndSeeds()
+        {
+            for (int f = 1; f <= 10; f++)
+            {
+                for (int loop = 0; loop <= 1; loop++)
+                {
+                    for (int seed = 1; seed <= 8; seed++)
+                    {
+                        var map = new FloorMap();
+                        map.Generate(f, loop, seed * 613 + f * 17);
+                        string tag = "K" + f + " L" + loop + " s" + seed;
+                        var combat = new List<MapRoom>();
+                        for (int i = 0; i < map.Count; i++)
+                        {
+                            var r = map.rooms[i];
+                            if (r.kind == RoomKind.Start) Assert.AreEqual((int)RoomShape.Start, r.shape, tag + " giriş şekli");
+                            else if (r.kind == RoomKind.Boss) Assert.AreEqual((int)RoomShape.Warden, r.shape, tag + " boss şekli");
+                            else if (r.IsSpecial) Assert.AreEqual((int)RoomShape.Service, r.shape, tag + " servis şekli");
+                            else if (r.kind == RoomKind.Combat) { combat.Add(r); Assert.IsTrue(RoomShapes.IsImplemented(r.Shape), tag + " kurulmuş arketip"); }
+                        }
+                        combat.Sort((a, b) => a.layer != b.layer ? a.layer.CompareTo(b.layer) : a.row.CompareTo(b.row));
+                        int total = combat.Count;
+                        // K1 öğretici katman: 1. katmandaki bütün savaş odaları Kare Hücre
+                        if (f == 1 && loop == 0)
+                            foreach (var r in combat)
+                                if (r.layer == 1) Assert.AreEqual((int)RoomShape.Square, r.shape, tag + " öğretici oda Kare");
+                        // İlk üç savaş odası birbirinden farklı arketipler
+                        if (total >= 3)
+                        {
+                            Assert.AreNotEqual(combat[0].shape, combat[1].shape, tag + " ilk üç farklı (0/1)");
+                            Assert.AreNotEqual(combat[0].shape, combat[2].shape, tag + " ilk üç farklı (0/2)");
+                            Assert.AreNotEqual(combat[1].shape, combat[2].shape, tag + " ilk üç farklı (1/2)");
+                        }
+                        // Hiçbir arketip odaların %40'ından fazlasını kaplamaz (tavan)
+                        var count = new int[12];
+                        foreach (var r in combat) count[r.shape]++;
+                        int cap = UnityEngine.Mathf.CeilToInt(0.4f * total);
+                        for (int s = 0; s < 12; s++) Assert.LessOrEqual(count[s], cap, tag + " arketip tavanı " + (RoomShape)s);
+                        // Kat boyunca en az iki farklı arketip (K1'de öğretici hariç)
+                        if (total >= 2)
+                        {
+                            int distinct = 0;
+                            for (int s = 0; s < 12; s++) if (count[s] > 0) distinct++;
+                            Assert.GreaterOrEqual(distinct, System.Math.Min(2, total), tag + " oda çeşitliliği");
+                        }
+                    }
+                }
+            }
+        }
+
+        [Test]
+        public void KeyFragments_CountAndGate_AcrossFloorsAndSeeds()
+        {
+            for (int f = 1; f <= 10; f++)
+            {
+                for (int loop = 0; loop <= 1; loop++)
+                {
+                    for (int seed = 1; seed <= 8; seed++)
+                    {
+                        var map = new FloorMap();
+                        map.Generate(f, loop, seed * 331 + f * 13);
+                        string tag = "K" + f + " L" + loop + " s" + seed;
+                        int eligible = 0;
+                        for (int i = 0; i < map.Count; i++)
+                        {
+                            var r = map.rooms[i];
+                            if (r.kind != RoomKind.Combat) { Assert.IsFalse(r.hasFragment, tag + " parça yalnız savaş odasında"); continue; }
+                            if (f == 1 && r.layer <= 1) { Assert.IsFalse(r.hasFragment, tag + " öğretici odada parça yok"); continue; }
+                            eligible++;
+                        }
+                        int want = System.Math.Min(f <= 2 ? 2 : 3, eligible);
+                        Assert.AreEqual(want, map.FragmentTotal, tag + " parça sayısı");
+                        Assert.IsFalse(map.KeyComplete, tag + " başta anahtar tamam değil");
+                        // Farklı katmanlara yayılmaya çalışılır (yeterli katman varsa)
+                        var fragLayers = new HashSet<int>();
+                        int fragRooms = 0;
+                        for (int i = 0; i < map.Count; i++) if (map.rooms[i].hasFragment) { fragRooms++; fragLayers.Add(map.rooms[i].layer); }
+                        Assert.AreEqual(want, fragRooms, tag + " parça odaları");
+                        if (want > 0) Assert.AreEqual(0, map.FragmentsTaken, tag + " hiç parça alınmamış");
+                        // Hepsini al → anahtar tamam
+                        for (int i = 0; i < map.Count; i++) if (map.rooms[i].hasFragment) map.rooms[i].fragmentTaken = true;
+                        Assert.IsTrue(map.KeyComplete, tag + " tüm parçalar → anahtar tamam");
+                        Assert.AreEqual(want, map.FragmentsTaken, tag + " alınan parça sayısı");
+                    }
+                }
+            }
+        }
+
         static int maxLayerOf(FloorMap map)
         {
             int m = 0;
@@ -173,6 +262,21 @@ namespace Hexwrath.Tests
                 CollectionAssert.AreEqual(map.rooms[i].prev, back.rooms[i].prev);
                 Assert.AreEqual(map.Slot(i, DoorSide.North), back.Slot(i, DoorSide.North));
             }
+            // Oda şekli + anahtar parçası alanları kayıt turunda korunur (kayıt v3)
+            for (int i = 0; i < map.Count; i++)
+            {
+                Assert.AreEqual(map.rooms[i].shape, back.rooms[i].shape, "şekil " + i);
+                Assert.AreEqual(map.rooms[i].hasFragment, back.rooms[i].hasFragment, "parça var " + i);
+                Assert.AreEqual(map.rooms[i].fragmentTaken, back.rooms[i].fragmentTaken, "parça alındı " + i);
+            }
+            int fragIdx = map.rooms.FindIndex(r => r.hasFragment);
+            Assert.GreaterOrEqual(fragIdx, 0, "K3'te parça olmalı");
+            Assert.IsFalse(back.KeyComplete, "parça alınmadan anahtar tamam değil");
+            map.rooms[fragIdx].fragmentTaken = true;
+            var rows2 = map.ToSave();
+            var back2 = FloorMap.FromSave(rows2, map.currentId, map.startId, map.bossId, map.floor, map.loop, map.seed);
+            Assert.IsTrue(back2.rooms[fragIdx].fragmentTaken, "alınan parça kayıtta kalıcı");
+            Assert.AreEqual(1, back2.FragmentsTaken);
             // Bozuk kayıt → null
             Assert.IsNull(FloorMap.FromSave(new List<MapRoomSave>(), 0, 0, 0, 1, 0, 0), "boş kayıt reddedilmeli");
             var bad = map.ToSave();

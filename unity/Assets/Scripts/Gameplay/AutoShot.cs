@@ -121,6 +121,9 @@ namespace Hexwrath.Gameplay
                 case "floors":
                     yield return FloorShots();
                     break;
+                case "rooms":
+                    yield return RoomShots();
+                    break;
                 case "hud":
                     yield return HudShots();
                     break;
@@ -268,6 +271,9 @@ namespace Hexwrath.Gameplay
             if (boot == null) return;
             boot.SetAutoWaves(false);
             boot.ClearEnemies();
+            // Vitrin kareleri (biyom, savaş, kinds, parry, hud…) Kare Hücre'de çekilir: eski sabit koordinatlar
+            // (oyuncu z=6,4'te −z'ye bakar) bu şekle göre yazıldı. Oyun başında yüklenen giriş odası 24×24'tür.
+            if (boot.Arena != null) boot.Arena.SetShape(RoomShape.Square);
             if (boot.Player != null)
             {
                 boot.Player.Teleport(new Vector3(0.6f, 0.1f, 6.4f), 180f);
@@ -609,6 +615,9 @@ namespace Hexwrath.Gameplay
         {
             PrepareShowcase();
             yield return null;
+            // Boss kareleri Muhafız Avlusu'nda (48×44, H14): oyuncu güneyde kuzeye bakar, boss (0; +4)'te
+            if (boot.Arena != null) boot.Arena.SetShape(RoomShape.Warden);
+            yield return null;
             int[] floors = { 1, 5, 6 };
             string[] tags = { "warden", "colossus", "sovereign" };
             BossKind[] kinds = { BossKind.Warden, BossKind.Colossus, BossKind.Sovereign };
@@ -616,8 +625,8 @@ namespace Hexwrath.Gameplay
             {
                 boot.ClearEnemies();
                 if (boot.Arena != null) { boot.Arena.ApplyTheme(floors[i]); boot.Arena.SetBossArena(true, boot.Arena.CurrentTheme, tags[i]); }
-                if (boot.Player != null) { boot.Player.Teleport(new Vector3(0f, 0.1f, 7.4f), 180f); boot.Player.Pitch = 6f; }
-                var boss = EnemyRagdoll.CreateBoss(boot.Palette, kinds[i], new Vector3(0f, 0.05f, -3.4f), -1f);
+                if (boot.Player != null) { boot.Player.Teleport(new Vector3(0f, 0.1f, -7.4f), 0f); boot.Player.Pitch = 6f; }
+                var boss = EnemyRagdoll.CreateBoss(boot.Palette, kinds[i], new Vector3(0f, 0.05f, 4f), -1f);
                 if (boss == null) continue;
                 boot.Enemies.Add(boss);
                 if (boss.AI != null) boss.AI.enabled = false;
@@ -633,7 +642,7 @@ namespace Hexwrath.Gameplay
                 if (boss.AI != null) boss.AI.enabled = false;
                 if (boss != null) boss.DesiredVelocity = Vector3.zero;
                 Vector3 bp = boss.TorsoPosition;
-                Vector3 fp = new Vector3(bp.x, 0.07f, bp.z + 2.2f);
+                Vector3 fp = new Vector3(bp.x, 0.07f, bp.z - 2.2f);   // boss ile oyuncu arasında (güneyde)
                 // imza hamleleri
                 if (kinds[i] == BossKind.Warden)
                 {
@@ -1135,6 +1144,33 @@ namespace Hexwrath.Gameplay
 
         /// <summary>§21d #8: savaş HUD'ı — (1) düşman can barı ekranın üst %14'üne girince aşağı kırpılıyor mu (vp.y ≤ 0,86),
         /// (2) H1 kıvılcım + H5 0,08 sn flaş vuruş anında, (3) aşılanmış ağır vuruş yayı (0,04 m şerit, %60 opak, 0,12 sn).</summary>
+        /// <summary>Oda arketipleri: her şekli kendi doğuş noktasından, boş ve iki düşmanla çeker.</summary>
+        IEnumerator RoomShots()
+        {
+            if (boot == null) yield break;
+            boot.SetAutoWaves(false);
+            if (boot.Rooms != null) boot.Rooms.AutoAdvance = false;
+            boot.ClearEnemies();
+            var shapes = new[] { RoomShape.Start, RoomShape.Square, RoomShape.LongHall, RoomShape.PillarForest, RoomShape.Service, RoomShape.Warden };
+            string[] names = { "start", "square", "longhall", "pillarforest", "service", "warden" };
+            for (int i = 0; i < shapes.Length; i++)
+            {
+                boot.ClearEnemies();
+                if (boot.Arena != null) { boot.Arena.SetShape(shapes[i]); boot.Arena.ApplyTheme(1); }
+                var def = RoomShapes.Get(shapes[i]);
+                if (boot.Player != null) { boot.Player.Teleport(def.SpawnPoint, RoomShapeDef.SpawnYaw); boot.Player.Pitch = 3f; }
+                yield return new WaitForSecondsRealtime(0.55f);
+                Shot("room_" + names[i] + "_1.png");
+                yield return new WaitForSecondsRealtime(0.25f);
+                var pts = def.PickSpawns(new System.Random(11), 3);
+                for (int k = 0; k < pts.Count; k++)
+                    boot.SpawnEnemy(k == 0 ? EnemyArchetype.Runner : (k == 1 ? EnemyArchetype.Brute : EnemyArchetype.Caster), pts[k]);
+                yield return new WaitForSecondsRealtime(0.8f);
+                Shot("room_" + names[i] + "_2.png");
+                yield return new WaitForSecondsRealtime(0.3f);
+            }
+            Debug.Log("[Hexwrath] AutoShot rooms done.");
+        }
         IEnumerator HudShots()
         {
             PrepareShowcase();
