@@ -77,6 +77,7 @@ namespace Hexwrath.Enemies
         bool boundSpawned;
         bool pendingSpore;
         bool fuseStarted;
+        bool flySfxPlayed;   // §6c: enemy_fly_1 yalnız ilk yükselişte
         int missStreak;
 
         public static float RunnerSpeed = 5.0f;
@@ -158,7 +159,15 @@ namespace Hexwrath.Enemies
                 return;
             }
             if (def.Has(KindFlags.Flying) && State != AiState.Windup)
+            {
                 ragdoll.StandHeight = Mathf.MoveTowards(ragdoll.StandHeight, def.flightAlt, dt * 2.6f);
+                // §6c: uçan düşman ilk kez yükselirken kanat sesi (düşman başına bir kez)
+                if (!flySfxPlayed && ragdoll.StandHeight >= def.flightAlt - 0.01f)
+                {
+                    flySfxPlayed = true;
+                    Sfx.PlayNamed("enemy_fly_1", 0.65f);
+                }
+            }
             if (State == AiState.Windup && prevState != AiState.Windup && !string.IsNullOrEmpty(def.sfx) && !channeling)
                 Sfx.PlayNamed(def.sfx, 0.72f);
             if (State == AiState.Windup && prevState != AiState.Windup && ragdoll.IsBoss)
@@ -795,6 +804,9 @@ namespace Hexwrath.Enemies
                 hPos[hHead] = ragdoll.TorsoPosition;
                 hHead = (hHead + 1) % hT.Length;
             }
+            // §19b / Byte 47–54 #4: K1–K3 bosslarında 2. faz kapalı — yalnız öfke (K4+ Asit Kolosu, K5 Zaman Hükümdarı, K6 Kül Muhafızı)
+            var bootRooms = Phase1Bootstrap.Instance != null ? Phase1Bootstrap.Instance.Rooms : null;
+            if (bootRooms != null && bootRooms.Floor < 4) return;
             if (phase2Played || ragdoll.Hp >= ragdoll.MaxHp * 0.5f) return;
             phase2Played = true;
             ragdoll.Phase2 = true;

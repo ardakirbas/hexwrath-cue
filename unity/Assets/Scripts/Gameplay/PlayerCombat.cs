@@ -502,7 +502,8 @@ namespace Hexwrath.Gameplay
                 OnWeaponParry();
                 if (attacker != null && !attacker.Dead)
                 {
-                    attacker.TakeHit(ParryDamage, -dirToAttacker, ParryForce, attacker.AimPoint);
+                    // Parse #3: parry geri savurması oyuncudan UZAĞA (dirToAttacker = oyuncu→saldırgan); önce −işaretle kameraya uçuyordu
+                    attacker.TakeHit(ParryDamage, dirToAttacker, ParryForce, attacker.AimPoint);
                     // §18h-3: boss parry → 2,5 sn zayıflık (hasar ×1,4, zırh sayılmaz, %30 yavaş);
                     // Hükümdar'da geri sarma 1 sn kilitlenir; Kül Halkası (hamle 4) 1,5 sn, diğerleri 2,4 sn sersemletir.
                     if (attacker.IsBoss)
@@ -532,7 +533,7 @@ namespace Hexwrath.Gameplay
                     FlashLightVfx.Spawn(parryPos, new Color(1f, 0.85f, 0.49f), 16f, 8f, 0.2f);
                 }
                 // §6c/B2: dünyada altın parry halkası (0,25 sn, 0,7→1,35, alfa 1→0) + savunma taşında altın halka
-                Hexwrath.Enemies.SpriteQuadFx.Spawn(Hexwrath.Rendering.GameArt.VfxTexture("parry_ring_gold"), parryPos, Color.white, 1.05f, 0.7f, 1.35f, 0.25f, 1f, 0f, "ParryRingGold");
+                Hexwrath.Enemies.SpriteQuadFx.Spawn(Hexwrath.Rendering.GameArt.VfxTexture("parry_ring_gold"), parryPos, new Color(1f, 0.85f, 0.49f, 1f), 0.82f, 0.62f, 1.25f, 0.28f, 1f, 0f, "ParryRingGold", true, 0.36f);
                 Bootstrap?.Controls?.FlashParryRing();
                 GameFeel.HitStop(0.085f);
                 Bootstrap?.DoShake(0.36f);
@@ -592,7 +593,7 @@ namespace Hexwrath.Gameplay
                 RingVfx.Spawn(Palette.FxGlow, parryPos, new Color(1f, 0.85f, 0.49f), 0.4f, 3.0f, 0.28f, Player.Forward, 0.16f);
                 FlashLightVfx.Spawn(parryPos, new Color(1f, 0.85f, 0.49f), 16f, 8f, 0.2f);
             }
-            Hexwrath.Enemies.SpriteQuadFx.Spawn(Hexwrath.Rendering.GameArt.VfxTexture("parry_ring_gold"), parryPos, Color.white, 1.05f, 0.7f, 1.35f, 0.25f, 1f, 0f, "ParryRingGold");
+            Hexwrath.Enemies.SpriteQuadFx.Spawn(Hexwrath.Rendering.GameArt.VfxTexture("parry_ring_gold"), parryPos, new Color(1f, 0.85f, 0.49f, 1f), 0.82f, 0.62f, 1.25f, 0.28f, 1f, 0f, "ParryRingGold", true, 0.36f);
             Bootstrap?.Controls?.FlashParryRing();
             GameFeel.HitStop(0.07f);
             Bootstrap?.DoShake(0.32f);
@@ -618,7 +619,7 @@ namespace Hexwrath.Gameplay
             Bootstrap?.Hud?.ShowDamageDirection(sourcePos);
             Bootstrap?.DoShake(blocking ? 0.18f : 0.45f);
             Bootstrap?.DoFloatText(Player.EyePosition + Vector3.down * 0.45f + Player.Forward * 0.6f, "-" + Mathf.RoundToInt(final), new Color(1f, 0.3f, 0.28f));
-            Sfx.Play(SfxId.PlayerHurt, 0.8f);
+            Sfx.PlayNamed("player_hurt_1", 0.85f);
             if (Hp <= 0f)
             {
                 Sfx.Play(SfxId.PlayerDeath, 0.9f);

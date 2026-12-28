@@ -323,6 +323,9 @@ namespace Hexwrath.Gameplay
                 if (Boot.Player != null) Boot.Player.Teleport(Boot.PlayerSpawnPoint, Boot.PlayerSpawnYaw);
             }
             RoomCleared = false;
+            // §6c: savaş odasında combat döngüsü 0,6 sn fade-in; temizlenmiş/special odada 1,2 sn fade-out (boss odası SyncBossMusic'te)
+            if (room.kind == RoomKind.Combat && !startCleared) Sfx.PlayMusic("music_combat_loop", 0.6f, 0.6f);
+            else if (room.kind != RoomKind.Boss) Sfx.FadeOutMusic(1.2f);
             bool cleared = startCleared || room.kind == RoomKind.Start;
             if (cleared)
             {
@@ -394,8 +397,8 @@ namespace Hexwrath.Gameplay
             if (!tutSpawnedA && tutClock >= TutSpawnAAt) { tutSpawnedA = true; SpawnTutorialRunner(0); }
             if (!tutSpawnedB && tutClock >= TutSpawnAAt + TutRunnerGap) { tutSpawnedB = true; SpawnTutorialRunner(1); }
             if (hud == null) return;
-            // O1: oda açılışından 0,8 sn sonra, ilk koşucu görünmeden (ekran ortasının 56 px üstü)
-            if (tutClock >= TutO1At && tutClock < TutSpawnAAt && !hud.TipVisible && Hexwrath.Core.Tips.First("tut_savur"))
+            // O1: oda açılışından 0,8 sn sonra, tam 2,5 sn görünür (Byte 47–54 #1: pencere 0,8 → 3,3 sn)
+            if (tutClock >= TutO1At && tutClock < TutO1At + 2.5f && !hud.TipVisible && Hexwrath.Core.Tips.First("tut_savur"))
                 hud.ShowTip("Savur, duvara çarptır", 2.5f, 960f, 435f);
             // O2: ilk koşucuya ilk vuruştan 0,4 sn sonra (sağ el düğmesinin 28 px üstü, ok aşağı, altın nabız)
             if (!tutO2Done && tutO2Timer < 0f && tutFirstRunner != null && tutFirstRunner.Hp < tutFirstRunner.MaxHp) tutO2Timer = 0.4f;
@@ -612,9 +615,12 @@ namespace Hexwrath.Gameplay
                 }
             }
 
+            int lastSwarmGroup = 0;
             for (int i = 0; i < slots.Count; i++)
             {
                 var sl = slots[i];
+                // §6c: Kemik Sürüsü yuvası doğarken sürü sesi (grup başına bir kez)
+                if (sl.kind == EnemyKind.BoneSwarm && sl.group != 0 && sl.group != lastSwarmGroup) { lastSwarmGroup = sl.group; Sfx.PlayNamed("enemy_swarm_1", 0.7f); }
                 var e = Boot.SpawnEnemyKind(sl.kind, sl.pos, sl.elite, sl.affix, sl.group);
                 if (e != null) e.ScaleHp(scale * loopHp);
             }
@@ -716,6 +722,7 @@ namespace Hexwrath.Gameplay
         {
             RoomCleared = true;
             MarkRoomCleared();
+            Sfx.FadeOutMusic(1.2f);   // §6c: oda temizlendi — combat müziği 1,2 sn'de söner
             if (TutorialRoomActive)
             {
                 // §20a: öğretici bitti — kor yok, Öz Yükü yeniden açık, sonraki oda normal akış
@@ -752,6 +759,7 @@ namespace Hexwrath.Gameplay
             waitingClear = false;
             RoomCleared = true;
             MarkRoomCleared();
+            Sfx.FadeOutMusic(1.2f);
             OpenGateAndSave(null);
         }
 
@@ -1342,7 +1350,7 @@ namespace Hexwrath.Gameplay
                     desc = "Aşılama +1 · vuruşlar sol eldeki özü taşır (şu an " + combat.WeaponInfusion + "/3)",
                     icon = WeaponData.IconId(wd.id),
                     cost = ForgePrice(10),
-                    onPick = () => combat.UpgradeWeaponInfusion()
+                    onPick = () => { combat.UpgradeWeaponInfusion(); Sfx.PlayNamed("weapon_infuse_1", 0.75f); }
                 });
             }
             int nextLayer = WeaponData.NextLockedLayer(RunMods.WeaponLayers);
@@ -1500,7 +1508,7 @@ namespace Hexwrath.Gameplay
             var opt = Options[index];
             if (opt.cost > 0 && Embers < opt.cost)
             {
-                Sfx.Play(SfxId.ShieldClank, 0.6f, 0.7f);
+                Sfx.PlayNamed("pedestal_reject_1", 0.7f);
                 Boot?.Hud?.ShowBanner("YETERLİ KOR YOK", 0.8f);
                 return;
             }
@@ -1511,6 +1519,7 @@ namespace Hexwrath.Gameplay
                 Sfx.Play(SfxId.Ember, 0.7f);
             }
             opt.onPick?.Invoke();
+            Sfx.PlayNamed("pedestal_accept_1", 0.8f);
 
             if (CurrentKind == RoomKind.Forge)
             {

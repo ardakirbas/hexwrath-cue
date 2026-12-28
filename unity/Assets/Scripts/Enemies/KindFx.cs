@@ -85,11 +85,36 @@ namespace Hexwrath.Enemies
                 Phase1Bootstrap.Instance.StartCoroutine(EmberPatch(new Vector3(c.x, 0.05f, c.z), 1.3f, 2.0f));
         }
 
+        /// <summary>§VFX: zemine yatan yama quad'ı (ground_ember_patch / ground_frost_patch; 2,6 m, y=0,05, X 90°, alfa fade).</summary>
+        public static GameObject GroundPatch(string texName, Vector3 pos, float size, float duration)
+        {
+            var tex = Resources.Load<Texture2D>("Art/Env/Ground/" + texName);
+            if (tex == null) return null;
+            var go = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            go.name = texName;
+            var c = go.GetComponent<Collider>(); if (c != null) UnityEngine.Object.Destroy(c);
+            go.transform.position = new Vector3(pos.x, 0.05f, pos.z);
+            go.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+            go.transform.localScale = new Vector3(size, size, 1f);
+            var mr = go.GetComponent<MeshRenderer>();
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            mr.receiveShadows = false;
+            var m = HitSparkFx.MakeMat(tex, new Color(1f, 1f, 1f, 0.92f));
+            if (m != null)
+            {
+                mr.sharedMaterial = m;
+                var fade = go.AddComponent<GroundPatchFade>();
+                fade.mat = m;
+                fade.duration = Mathf.Max(0.1f, duration);
+            }
+            return go;
+        }
         static IEnumerator EmberPatch(Vector3 pos, float radius, float duration)
         {
             var boot = Phase1Bootstrap.Instance;
             var pal = boot != null ? boot.Palette : null;
-            if (pal != null) RingVfx.Spawn(pal.FxGlow, pos + Vector3.up * 0.05f, EmberCol, 0.4f, radius, duration * 0.9f, Vector3.up, 0.06f);
+            // Parse/VFX: kor yaması artık ground_ember_patch.png (parlak elips halka yerine)
+            GroundPatch("ground_ember_patch", pos, radius * 2f, duration);
             float t = 0f;
             while (t < duration)
             {
@@ -112,6 +137,7 @@ namespace Hexwrath.Enemies
             if (self == null) return;
             Vector3 c = self.TorsoPosition;
             ExplodeAt(c, 3.0f, 16f, FrostCol, "enemy_frost_crystal_1");
+            GroundPatch("ground_frost_patch", c, 2.6f, 2.4f);
             // T4 Kırılınca Sıçrama: 1 m içindeki kristal 0,15 sn sonra tetiklenir; 3+ zincir → oda buz tonu
             CrystalChain++;
             var boot = Phase1Bootstrap.Instance;
@@ -273,6 +299,27 @@ namespace Hexwrath.Enemies
             if (boot.Palette != null)
                 RingVfx.Spawn(boot.Palette.FxGlow, new Vector3(pos.x, 0.08f, pos.z), kind == EnemyKind.Mushnub ? AcidCol : new Color(0.83f, 0.8f, 0.72f), 0.2f, 1.2f, 0.4f, Vector3.up, 0.1f);
             return e;
+        }
+    }
+
+    /// <summary>Zemin yaması: ömür boyunca alfa fade, sonunda materyalle yok olur.</summary>
+    public class GroundPatchFade : MonoBehaviour
+    {
+        public Material mat;
+        public float duration = 2f;
+        float t;
+        Color baseCol;
+        bool hasBase;
+        void Update()
+        {
+            if (mat == null) { Destroy(gameObject); return; }
+            if (!hasBase) { baseCol = mat.HasProperty("_BaseColor") ? mat.GetColor("_BaseColor") : mat.color; hasBase = true; }
+            t += Time.deltaTime;
+            float k = Mathf.Clamp01(t / duration);
+            Color c = baseCol;
+            c.a = baseCol.a * Mathf.Lerp(1f, 0f, Mathf.Clamp01((k - 0.55f) / 0.45f));
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", c); else mat.color = c;
+            if (t >= duration) { Destroy(mat); Destroy(gameObject); }
         }
     }
 }

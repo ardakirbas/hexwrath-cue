@@ -342,11 +342,12 @@ namespace Hexwrath.Gameplay
                 {
                     portalGlowMat = new Material(p.fx);
                     portalGlowMat.name = "PortalGlowMat";
-                    if (portalGlowMat.HasProperty("_BaseColor")) portalGlowMat.SetColor("_BaseColor", new Color(0.20f, 0.12f, 0.05f, 1f));
+                    // Byte #9 / Parse #2: kapı krem-beyaz (#fecd84) patlıyordu → panel2 zemin + düşük kor/altın ışıma
+                    if (portalGlowMat.HasProperty("_BaseColor")) portalGlowMat.SetColor("_BaseColor", new Color(0.106f, 0.082f, 0.125f, 1f));
                     if (portalGlowMat.HasProperty("_EmissionColor"))
                     {
                         portalGlowMat.EnableKeyword("_EMISSION");
-                        portalGlowMat.SetColor("_EmissionColor", new Color(1f, 0.64f, 0.26f) * 1.05f);
+                        portalGlowMat.SetColor("_EmissionColor", new Color(1f, 0.56f, 0.24f) * 0.42f);
                     }
                 }
                 glowRenderer.sharedMaterial = portalGlowMat;

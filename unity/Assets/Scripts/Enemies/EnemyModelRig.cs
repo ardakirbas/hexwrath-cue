@@ -167,13 +167,14 @@ namespace Hexwrath.Enemies
                     string[] texProps = { "_BaseMap", "baseColorTexture", "_MainTex", "_BaseColorMap" };
                     for (int t = 0; t < texProps.Length && tex == null; t++)
                         if (src.HasProperty(texProps[t])) tex = src.GetTexture(texProps[t]);
-                    Color c; Color emis = Color.black; float ek = 0f; string tag;
+                    Color c; Color emis = Color.black; float ek = 0f; string tag; float sm = 0.18f;
                     if (RecolorTable.TryGet(def.model, src.name, out var te))
                     {
                         // §19b #1: tablo rengi DÜZ renktir — FBX'in gömülü dokusu (mor hayalet, turkuaz mantar) karıştırmasın
                         c = te.baseColor.linear;
                         tex = null;
                         emis = te.emission; ek = te.emissionK;
+                        sm = BronzeAilesi(te.baseColor) ? 0.32f : (ek > 0f ? 0.28f : 0.18f);
                         tag = "T"; hit++;
                     }
                     else
@@ -190,13 +191,23 @@ namespace Hexwrath.Enemies
                         if (glowMat)
                         {
                             c = new Color(0.02f, 0.015f, 0.02f, 1f);
-                            emis = rune; ek = 0.45f;
+                            emis = rune; ek = 0.45f; sm = 0.28f;
                         }
                         else
                         {
-                            Color b = def.useBodyColor ? def.body : Color.Lerp(def.body, def.armor, (idx % 2 == 0) ? 0.25f : 0.62f);
-                            // Tür ayrımı: rün tonundan hafif bir renk katkısı (koşucu camgöbeği, büyücü moru...) ama düz/karanlık kalır
-                            if (!def.useBodyColor) b = Color.Lerp(b, def.rune, idx % 2 == 0 ? 0.16f : 0.07f);
+                            bool kaySkeleton = def.model != null && def.model.StartsWith("Skeleton");
+                            Color b;
+                            if (kaySkeleton)
+                            {
+                                // Parse #1: KayKit iskeletleri kemik beyazı (#d4ccb8) yerine bazalt gövde + bronz zırhla başlar
+                                b = Color.Lerp(new Color32(0x1b, 0x15, 0x20, 255), new Color32(0xa4, 0x7c, 0x53, 255), (idx % 2 == 0) ? 0.18f : 0.58f);
+                            }
+                            else
+                            {
+                                b = def.useBodyColor ? def.body : Color.Lerp(def.body, def.armor, (idx % 2 == 0) ? 0.25f : 0.62f);
+                                // Tür ayrımı: rün tonundan hafif bir renk katkısı (koşucu camgöbeği, büyücü moru...) ama düz/karanlık kalır
+                                if (!def.useBodyColor) b = Color.Lerp(b, def.rune, idx % 2 == 0 ? 0.16f : 0.07f);
+                            }
                             c = b.linear * (0.72f + 0.28f * lum); c.a = 1f;
                         }
                         tag = "S"; miss++;
@@ -205,12 +216,21 @@ namespace Hexwrath.Enemies
                     m.name = src.name + "_Hex";
                     if (tex != null && m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", tex);
                     if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c);
-                    if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", ek > 0f ? 0.28f : 0.18f);
-                    if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", ek > 0f ? 0.28f : 0.18f);
+                    if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", sm);
+                    if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", sm);
                     if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0f);
+                    // Boss okunabilirliği: tablo rengi çok karanlıksa (ör. Demon_Main #2c2024) gövdeye hafif öz-ışık ver,
+                    // yoksa karanlık arenada boss silueti kayboluyor (SS 61 warden_phase1).
+                    bool bossLift = def.Has(KindFlags.Boss) && ek <= 0f && c.grayscale < 0.22f;
+                    if (bossLift)
+                    {
+                        c = c * 2.4f; c.a = 1f;   // c zaten lineer uzayda
+                        if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c);
+                    }
                     if (m.HasProperty("_EmissionColor"))
                     {
-                        if (ek > 0f) { m.EnableKeyword("_EMISSION"); m.SetColor("_EmissionColor", emis * ek); }
+                        if (ek > 0f) { m.EnableKeyword("_EMISSION"); m.SetColor("_EmissionColor", emis.linear * ek); }
+                        else if (bossLift) { m.EnableKeyword("_EMISSION"); m.SetColor("_EmissionColor", c * 0.75f + new Color(0.05f, 0.03f, 0.012f)); }
                         else { m.DisableKeyword("_EMISSION"); m.SetColor("_EmissionColor", Color.black); }
                     }
                     if (idx == 0) first = "#" + ColorUtility.ToHtmlStringRGB(c) + "(" + tag + ")";
@@ -221,6 +241,16 @@ namespace Hexwrath.Enemies
                 r.sharedMaterials = mats;
             }
             Debug.Log("[Hexwrath] Recolor model=" + def.model + " mats=" + idx + " tablo=" + hit + " sezgi=" + miss + " ilk=" + first);
+        }
+        // Parse #1: bronz/bronz açık/kemik/kan kırmızısı ailesi biraz daha parlak (0.32), rün satırları 0.28, kalanı 0.18
+        static bool BronzeAilesi(Color c)
+        {
+            byte r = (byte)Mathf.RoundToInt(Mathf.Clamp01(c.r) * 255f), g = (byte)Mathf.RoundToInt(Mathf.Clamp01(c.g) * 255f), b = (byte)Mathf.RoundToInt(Mathf.Clamp01(c.b) * 255f);
+            if (r == 0xa4 && g == 0x7c && b == 0x53) return true; // bronz
+            if (r == 0xd8 && g == 0xb1 && b == 0x84) return true; // bronz açık
+            if (r == 0xd4 && g == 0xcc && b == 0xb8) return true; // kemik
+            if (r == 0x8c && g == 0x1f && b == 0x2b) return true; // kan kırmızısı
+            return false;
         }
         string Resolve(string wanted, string[] alts)
         {

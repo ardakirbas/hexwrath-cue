@@ -50,6 +50,23 @@ namespace Hexwrath.Enemies
             m.color = color;
             return m;
         }
+        /// <summary>Parse #4: toplamalı (additive) parlayan sprite materyali — URP Unlit, SrcAlpha → One.</summary>
+        public static Material MakeAdditiveMat(Texture2D tex, Color color)
+        {
+            var sh = Shader.Find("Universal Render Pipeline/Unlit");
+            if (sh == null) return MakeMat(tex, color);
+            var m = new Material(sh);
+            if (tex != null && m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", tex);
+            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", color);
+            m.SetFloat("_Surface", 1f);
+            m.SetOverrideTag("RenderType", "Transparent");
+            m.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            m.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.One);
+            m.SetInt("_ZWrite", 0);
+            m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            m.renderQueue = 3100;
+            return m;
+        }
 
         /// <summary>Kıvılcım: satır 0 (vuruş) ya da satır 2 (halka). heavy/killing → altın halka.</summary>
         public static void Spark(Vector3 pos, Vector3 dir, Color tint, bool heavy, bool killing)
@@ -125,9 +142,9 @@ namespace Hexwrath.Enemies
         Material mat;
         Color tint = Color.white;
         Transform cam;
-        float baseSize = 1f, startScale = 1f, endScale = 1f, life, maxLife = 0.25f, startAlpha = 1f, endAlpha = 0f;
+        float baseSize = 1f, startScale = 1f, endScale = 1f, life, maxLife = 0.25f, startAlpha = 1f, endAlpha = 0f, holdFrac = 0f;
 
-        public static SpriteQuadFx Spawn(Texture2D tex, Vector3 pos, Color tint, float baseSize, float startScale, float endScale, float life, float startAlpha, float endAlpha, string name = "VfxSprite")
+        public static SpriteQuadFx Spawn(Texture2D tex, Vector3 pos, Color tint, float baseSize, float startScale, float endScale, float life, float startAlpha, float endAlpha, string name = "VfxSprite", bool additive = false, float holdFrac = 0f)
         {
             if (tex == null) return null;
             var go = GameObject.CreatePrimitive(PrimitiveType.Quad);
@@ -138,12 +155,13 @@ namespace Hexwrath.Enemies
             var r = go.GetComponent<MeshRenderer>();
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             r.receiveShadows = false;
-            var m = HitSparkFx.MakeMat(tex, tint);
+            var m = additive ? HitSparkFx.MakeAdditiveMat(tex, tint) : HitSparkFx.MakeMat(tex, tint);
             if (m == null) { Object.Destroy(go); return null; }
             r.sharedMaterial = m;
             var fx = go.AddComponent<SpriteQuadFx>();
             fx.mat = m;
             fx.tint = tint;
+            fx.holdFrac = holdFrac;
             fx.baseSize = baseSize;
             fx.startScale = startScale;
             fx.endScale = endScale;
@@ -164,8 +182,10 @@ namespace Hexwrath.Enemies
             if (mat != null)
             {
                 Color c = tint;
-                c.a = tint.a * Mathf.Lerp(startAlpha, endAlpha, k);
-                mat.color = c;
+                // holdFrac: ilk bölümde tam parlak kal (parry halkası ilk 0,1 sn), sonra sön
+                float ak = holdFrac > 0f ? Mathf.InverseLerp(holdFrac, 1f, k) : k;
+                c.a = tint.a * Mathf.Lerp(startAlpha, endAlpha, ak);
+                if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", c); else mat.color = c;
             }
         }
 

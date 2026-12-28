@@ -29,7 +29,7 @@ namespace Hexwrath.Gameplay
             if (IsOpen) return;
             IsOpen = true;
             if (col != null) col.enabled = false;
-            Sfx.Play(SfxId.DoorOpen, 0.85f);
+            Sfx.PlayNamed("door_open_1", 0.85f);
         }
 
         public void ResetClosed()

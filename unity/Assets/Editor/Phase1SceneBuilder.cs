@@ -78,8 +78,8 @@ namespace Hexwrath.EditorTools
             palette.trim = Lit("Greybox_Trim", new Color(0.66f, 0.50f, 0.28f), 0.8f, 0.55f);
             palette.ceiling = Lit("Greybox_Ceiling", new Color(0.12f, 0.11f, 0.16f), 0f, 0.1f);
             palette.brazier = Emissive("Greybox_Brazier", new Color(0.25f, 0.15f, 0.08f), new Color(1f, 0.55f, 0.2f) * 3.2f);
-            palette.stone = Lit("Greybox_Stone", new Color(0.70f, 0.66f, 0.78f), 0f, 0.2f);
-            palette.debris = Lit("Greybox_Debris", new Color(0.52f, 0.48f, 0.58f), 0f, 0.15f);
+            palette.stone = Lit("Greybox_Stone", new Color(0.10f, 0.08f, 0.12f), 0f, 0.2f);   // §19b #1: bazalt (atılabilir taşlar artık lilâ değil)
+            palette.debris = Lit("Greybox_Debris", new Color(0.20f, 0.16f, 0.19f), 0f, 0.15f);
 
             palette.player = Lit("Greybox_Player", new Color(0.28f, 0.25f, 0.36f), 0.4f, 0.45f);
             palette.runnerBody = Lit("Greybox_RunnerBody", new Color(0.32f, 0.29f, 0.42f), 0.35f, 0.62f);
@@ -94,7 +94,7 @@ namespace Hexwrath.EditorTools
             palette.vfxAdditive = ParticleAdditive("Greybox_VfxAdditive");
             palette.hpBarBg = Emissive("Greybox_HpBarBg", new Color(0.06f, 0.05f, 0.08f), Color.black);
             // §19b #5: can barı dolgusu palet hpHigh #e04945, düşük emission (0,45/0,07/0,06)
-            palette.hpBarFill = Emissive("Greybox_HpBarFill", new Color(0.878f, 0.286f, 0.271f), new Color(0.45f, 0.07f, 0.06f));
+            palette.hpBarFill = Lit("Greybox_HpBarFill", new Color(0.878f, 0.286f, 0.271f), 0f, 0.3f);   // §19b #2: emission yok, bloom parlaması kapandı
 
             palette.essenceMaterials = new Material[12];
             for (int i = 0; i < 12; i++)

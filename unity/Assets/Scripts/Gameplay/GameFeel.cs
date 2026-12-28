@@ -270,40 +270,46 @@ namespace Hexwrath.Gameplay
     /// </summary>
     public class TelegraphRing : MonoBehaviour
     {
-        LineRenderer line;
+        // Byte #8 / Parse #8: ince turkuaz çizgi halka (SS52) yerine zemine yatan telegraph_ring.png quad'ı;
+        // renk artık telegrafın kendi windup rengi (toplamalı materyal, sarı-yeşil/mor/kor).
+        MeshRenderer mr;
+        Material mat;
+        Color color;
         float radius;
         float duration;
         float timer;
-        Color color;
-        int count = 56;
 
         public static TelegraphRing Spawn(Material fxMaterial, Vector3 pos, Color color, float radius, float duration, float width = 0.2f)
         {
             var go = new GameObject("TelegraphRing");
-            go.transform.position = pos;
-            var lr = go.AddComponent<LineRenderer>();
-            lr.useWorldSpace = false;
-            lr.loop = true;
-            lr.positionCount = 56;
-            lr.widthMultiplier = width;
-            lr.material = fxMaterial;
-            lr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            lr.receiveShadows = false;
+            go.transform.position = new Vector3(pos.x, pos.y + 0.02f, pos.z);
+            go.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+            var mf = go.AddComponent<MeshFilter>();
+            mf.sharedMesh = Resources.GetBuiltinResource<Mesh>("Quad.fbx");
             var r = go.AddComponent<TelegraphRing>();
-            r.line = lr;
+            var tex = Hexwrath.Rendering.GameArt.VfxTexture("telegraph_ring");
+            r.mat = Hexwrath.Enemies.HitSparkFx.MakeAdditiveMat(tex, color);
+            r.mr = go.AddComponent<MeshRenderer>();
+            if (r.mat != null) r.mr.sharedMaterial = r.mat;
+            r.mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            r.mr.receiveShadows = false;
             r.radius = radius;
             r.duration = Mathf.Max(0.05f, duration);
             r.color = color;
-            r.SetRadius(radius);
+            r.Apply(0f, 0f);
             return r;
         }
 
-        void SetRadius(float r)
+        void Apply(float k, float alpha)
         {
-            for (int i = 0; i < count; i++)
+            // Kenar = 2 × yarıçap × 0,98 (halka dokunun %86'sında; elmas uçlar %102 → kenara 2 px pay)
+            float s = radius * 2f * 0.98f * Mathf.Lerp(0.9f, 1f, k);
+            transform.localScale = new Vector3(s, s, 1f);
+            if (mat != null)
             {
-                float a = (i / (float)count) * Mathf.PI * 2f;
-                line.SetPosition(i, new Vector3(Mathf.Cos(a) * r, 0f, Mathf.Sin(a) * r));
+                Color c = color;
+                c.a = alpha;
+                if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", c); else mat.color = c;
             }
         }
 
@@ -311,13 +317,11 @@ namespace Hexwrath.Gameplay
         {
             timer += Time.deltaTime;
             float k = Mathf.Clamp01(timer / duration);
-            if (timer >= duration + 0.08f) { Destroy(gameObject); return; }
-            // Halka hedef yarıçapa kilitlenir; iç halka dolar (küçükten büyüğe) ve nabız hızlanır
-            float pulse = 0.45f + 0.55f * Mathf.Abs(Mathf.Sin(timer * (5f + 22f * k)));
-            float alpha = timer >= duration ? Mathf.Clamp01(1f - (timer - duration) / 0.08f) : pulse;
-            Color c = color; c.a = alpha;
-            line.startColor = c; line.endColor = c;
-            line.widthMultiplier = 0.18f + 0.1f * k;
+            if (timer >= duration + 0.08f) { if (mat != null) Destroy(mat); Destroy(gameObject); return; }
+            // Halka hedef yarıçapa kilitlenir; nabız hızlanır, süre bitince 0,08 sn'de söner
+            float pulse = 0.5f + 0.5f * Mathf.Abs(Mathf.Sin(timer * (5f + 22f * k)));
+            float alpha = timer >= duration ? Mathf.Clamp01(1f - (timer - duration) / 0.08f) : Mathf.Lerp(0.55f, 1f, pulse) * Mathf.Lerp(0.65f, 1f, k);
+            Apply(k, alpha);
         }
     }
 

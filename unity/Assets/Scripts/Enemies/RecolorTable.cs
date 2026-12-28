@@ -92,7 +92,7 @@ namespace Hexwrath.Enemies
             Add(m, "Snake", "Teeth", "d4ccb8", null, 0.00f);
             Add(m, "Snake", "Purple", "1b1520", "8ef02c", 0.30f);
             Add(m, "Mushroom King", "MushroomKing_Main", "141018", null, 0.00f);
-            Add(m, "Mushroom King", "MushroomKing_Secondary", "d8b184", null, 0.00f);
+            Add(m, "Mushroom King", "MushroomKing_Secondary", "a47c53", null, 0.00f);
             Add(m, "Mushroom King", "Orc_Main", "050406", null, 0.00f);
             Add(m, "Mushroom King", "Eye_White", "8ef02c", "8ef02c", 0.45f);
             Add(m, "Mushroom King", "Eye_Black", "050406", "8ef02c", 0.35f);
@@ -100,12 +100,12 @@ namespace Hexwrath.Enemies
             Add(m, "Mushnub", "MushroomKing_Secondary", "a47c53", null, 0.00f);
             Add(m, "Mushnub", "Eye_White", "8ef02c", "8ef02c", 0.45f);
             Add(m, "Mushnub", "Eye_Black", "050406", "8ef02c", 0.35f);
-            Add(m, "Yeti (sonekli `Yeti-ceRHrn8HHE`)", "Yeti_Main", "2c2024", null, 0.00f);
-            Add(m, "Yeti (sonekli `Yeti-ceRHrn8HHE`)", "Yeti_Secondary", "a47c53", null, 0.00f);
-            Add(m, "Yeti (sonekli `Yeti-ceRHrn8HHE`)", "Eye_White", "5ef2ff", "5ef2ff", 0.45f);
-            Add(m, "Yeti (sonekli `Yeti-ceRHrn8HHE`)", "Eye_Black", "050406", "5ef2ff", 0.30f);
-            Add(m, "Yeti (sonekli `Yeti-ceRHrn8HHE`)", "Yeti_Teeth", "d4ccb8", null, 0.00f);
-            Add(m, "Yeti (sonekli `Yeti-ceRHrn8HHE`)", "Tongue", "8c1f2b", null, 0.00f);
+            Add(m, "Yeti", "Yeti_Main", "2c2024", null, 0.00f);
+            Add(m, "Yeti", "Yeti_Secondary", "a47c53", null, 0.00f);
+            Add(m, "Yeti", "Eye_White", "5ef2ff", "5ef2ff", 0.45f);
+            Add(m, "Yeti", "Eye_Black", "050406", "5ef2ff", 0.30f);
+            Add(m, "Yeti", "Yeti_Teeth", "d4ccb8", null, 0.00f);
+            Add(m, "Yeti", "Tongue", "8c1f2b", null, 0.00f);
             Add(m, "Blue Demon", "BlueDemon_Main", "2c2024", null, 0.00f);
             Add(m, "Blue Demon", "BlueDemon_Secondary", "1b1520", "5ef2ff", 0.35f);
             Add(m, "Blue Demon", "Wood", "1b1520", null, 0.00f);

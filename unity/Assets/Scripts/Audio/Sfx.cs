@@ -136,6 +136,9 @@ namespace Hexwrath.Audio
         static AudioSource musicA, musicB;
         static string musicNameA, musicNameB;
         static float musicVolA, musicVolB;
+        // Kanal A kazanç zarfı: yumuşak giriş (fade-in) ve çıkış (FadeOutMusic → susunca durur)
+        static float musicGainA = 1f, musicGainTargetA = 1f, musicGainRateA;
+        static bool musicStopWhenSilentA;
         static AudioSource MakeMusicSource(Sfx s)
         {
             var m = s.gameObject.AddComponent<AudioSource>();
@@ -146,17 +149,42 @@ namespace Hexwrath.Audio
             return m;
         }
         /// <summary>Tek kanallı döngü müziği başlatır (ör. boss: "music_boss_loop", 0.55).</summary>
-        public static void PlayMusic(string name, float volume = 0.55f)
+        public static void PlayMusic(string name, float volume = 0.55f, float fadeIn = 0f)
         {
             var s = Ensure();
             if (musicA == null) musicA = MakeMusicSource(s);
-            if (musicNameA == name && musicA.isPlaying) { musicVolA = volume; return; }
+            if (musicNameA == name && musicA.isPlaying)
+            {
+                // Aynı parça zaten çalıyor: sesi güncelle; sönmekteyse fadeIn ile geri aç
+                musicVolA = volume;
+                musicStopWhenSilentA = false;
+                musicGainTargetA = 1f;
+                musicGainRateA = fadeIn > 0f && musicGainA < 1f ? 1f / fadeIn : 0f;
+                if (musicGainRateA == 0f) musicGainA = 1f;
+                return;
+            }
             var clip = Named(name);
             musicNameA = name; musicVolA = volume;
+            musicStopWhenSilentA = false;
             if (clip == null) { musicA.Stop(); return; }
             musicA.clip = clip;
+            if (fadeIn > 0f) { musicGainA = 0f; musicGainTargetA = 1f; musicGainRateA = 1f / fadeIn; }
+            else { musicGainA = 1f; musicGainTargetA = 1f; musicGainRateA = 0f; }
+            musicA.volume = 0f;
             musicA.Play();
         }
+        /// <summary>Ana müziği belirli sürede kısıp susturur (oda temizliğinde 1,2 sn çıkış). Süre ≤ 0 ise anında keser.</summary>
+        public static void FadeOutMusic(float duration = 1.0f)
+        {
+            if (musicA == null || !musicA.isPlaying) return;
+            if (duration <= 0.01f) { StopMusic(); return; }
+            musicGainTargetA = 0f;
+            musicGainRateA = 1f / duration;
+            musicStopWhenSilentA = true;
+        }
+        /// <summary>Test / ekran görüntüsü: kanal A kazanç zarfı (0..1) ve çalan parça adı.</summary>
+        public static float MusicGainA => musicGainA;
+        public static string MusicNameA => musicNameA;
         /// <summary>İkinci katman: çalan müziğe örnek-hassas hizalı başlar (2. faz katmanı, aynı ses).</summary>
         public static void PlayMusicLayer(string name, float volume = 0.55f)
         {
@@ -176,6 +204,7 @@ namespace Hexwrath.Audio
             if (musicA != null && musicA.isPlaying) musicA.Stop();
             if (musicB != null && musicB.isPlaying) musicB.Stop();
             musicNameA = null; musicNameB = null;
+            musicGainA = 1f; musicGainTargetA = 1f; musicGainRateA = 0f; musicStopWhenSilentA = false;
         }
         public static bool BossMusicPlaying => musicA != null && musicA.isPlaying;
         /// <summary>Boss durumuna göre müziği yönetir: canlıysa ana döngü, Enraged ise 2. faz katmanı; ölünce susar.</summary>
@@ -227,7 +256,20 @@ namespace Hexwrath.Audio
                     voices[i].volume = Mathf.Clamp01(baseVolume[i] * MasterVolume * FxVolume * (i == unduckedVoice ? 1f : level));
             }
             float mute = Muted ? 0f : 1f;
-            if (musicA != null) musicA.volume = Mathf.Clamp01(musicVolA * MasterVolume * mute);
+            if (musicA != null)
+            {
+                if (musicGainA != musicGainTargetA)
+                {
+                    musicGainA = Mathf.MoveTowards(musicGainA, musicGainTargetA, musicGainRateA * Time.unscaledDeltaTime);
+                    if (musicGainA <= 0.0001f && musicStopWhenSilentA)
+                    {
+                        musicA.Stop();
+                        musicNameA = null; musicStopWhenSilentA = false;
+                        musicGainA = 1f; musicGainTargetA = 1f; musicGainRateA = 0f;
+                    }
+                }
+                musicA.volume = Mathf.Clamp01(musicVolA * musicGainA * MasterVolume * mute);
+            }
             if (musicB != null) musicB.volume = Mathf.Clamp01(musicVolB * MasterVolume * mute);
         }
 

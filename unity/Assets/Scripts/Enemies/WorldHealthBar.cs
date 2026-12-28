@@ -20,6 +20,10 @@ namespace Hexwrath.Enemies
         bool hidden;
         Transform weak;
         bool weakOn;
+        Material fillMat;
+        // §19b / B5 C18: düşman can barı #8c1f2b (düşük) → #e04945 (yüksek) arası, emissive yok
+        static readonly Color HpHigh = new Color(0.878f, 0.286f, 0.271f);
+        static readonly Color HpLow = new Color(0.549f, 0.122f, 0.169f);
 
         public static WorldHealthBar Create(Transform parent, GreyboxPalette palette, float width, float height)
         {
@@ -48,7 +52,16 @@ namespace Hexwrath.Enemies
             f.transform.localPosition = new Vector3(0f, 0f, -0.01f);
             f.transform.localScale = new Vector3(width * 0.92f, height * 0.72f, 1f);
             var fR = f.GetComponent<MeshRenderer>();
-            if (palette != null) fR.sharedMaterial = palette.hpBarFill;
+            if (palette != null && palette.hpBarFill != null)
+            {
+                // Kendi örneği: asset materyalinin rengi/emissive'ı ne olursa olsun bar tonu koddan gelir
+                bar.fillMat = new Material(palette.hpBarFill);
+                bar.fillMat.name = "HpFillMat";
+                if (bar.fillMat.HasProperty("_EmissionColor")) { bar.fillMat.EnableKeyword("_EMISSION"); bar.fillMat.SetColor("_EmissionColor", Color.black); }
+                if (bar.fillMat.HasProperty("_BaseColor")) bar.fillMat.SetColor("_BaseColor", HpHigh);
+                fR.sharedMaterial = bar.fillMat;
+            }
+            else if (palette != null) fR.sharedMaterial = palette.hpBarFill;
             fR.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             bar.fill = f.transform;
 
@@ -97,6 +110,7 @@ namespace Hexwrath.Enemies
             float w = Mathf.Max(0.001f, full * ratio);
             fill.localScale = new Vector3(w, height * 0.72f, 1f);
             fill.localPosition = new Vector3(-(full - w) * 0.5f, 0f, -0.01f);
+            if (fillMat != null && fillMat.HasProperty("_BaseColor")) fillMat.SetColor("_BaseColor", Color.Lerp(HpLow, HpHigh, ratio));
         }
 
         /// <summary>Çubuğu konumlandırır ve kamera düzlemine paralel hizalar.</summary>

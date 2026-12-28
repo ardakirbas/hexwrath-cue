@@ -22,28 +22,24 @@ namespace Hexwrath.Enemies
 
         public static EnemyProjectile Spawn(Vector3 pos, Vector3 dir, float speed, float radius, float damage, Color color, float knockback = 5f)
         {
-            var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            go.name = "EnemyOrb";
-            var col = go.GetComponent<Collider>();
-            if (col != null) Destroy(col);
+            var go = new GameObject("EnemyOrb");
             go.transform.position = pos;
-            go.transform.localScale = Vector3.one * (radius * 2f);
-            var mr = go.GetComponent<MeshRenderer>();
-            // Paletten klonlanan materyal: oyuncu derlemesinde Shader.Find("...Unlit") null döner
-            var palette = Phase1Bootstrap.Instance != null ? Phase1Bootstrap.Instance.Palette : null;
-            Material baseMat = palette != null ? (palette.fx != null ? palette.fx : palette.bruteCore) : null;
-            if (baseMat != null)
-            {
-                var mat = new Material(baseMat);
-                if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", color * 0.7f);
-                if (mat.HasProperty("_EmissionColor"))
-                {
-                    mat.EnableKeyword("_EMISSION");
-                    mat.SetColor("_EmissionColor", color * 2.6f);
-                }
-                if (mr != null) mr.sharedMaterial = mat;
-            }
-
+            // §VFX: küre yerine enemy_orb.png billboard quad'ı (toplamalı, mermi rengiyle tint); kenar 3,9 × yarıçap
+            var quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            quad.name = "OrbSprite";
+            var qc = quad.GetComponent<Collider>();
+            if (qc != null) Destroy(qc);
+            quad.transform.SetParent(go.transform, false);
+            var mr = quad.GetComponent<MeshRenderer>();
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            mr.receiveShadows = false;
+            var tex = Hexwrath.Rendering.GameArt.VfxTexture("enemy_orb");
+            var mat = HitSparkFx.MakeAdditiveMat(tex, color);
+            if (mat == null) mat = HitSparkFx.MakeMat(tex, color);
+            if (mat != null) mr.sharedMaterial = mat;
+            quad.transform.localScale = Vector3.one * (radius * 3.9f);
+            var cam = Phase1Bootstrap.MainCamera;
+            if (cam != null) quad.transform.rotation = cam.transform.rotation;
             var glowGo = new GameObject("Glow");
             glowGo.transform.SetParent(go.transform, false);
             var l = glowGo.AddComponent<Light>();
@@ -52,13 +48,12 @@ namespace Hexwrath.Enemies
             l.intensity = 5f;
             l.range = 3.5f;
             l.shadows = LightShadows.None;
-
             var p = go.AddComponent<EnemyProjectile>();
             p.Damage = damage;
             p.Radius = radius;
             p.Knockback = knockback;
             p.Velocity = dir.normalized * speed;
-            p.visual = go.transform;
+            p.visual = quad.transform;
             p.glow = l;
             return p;
         }
@@ -71,8 +66,12 @@ namespace Hexwrath.Enemies
             if (life <= 0f) { Destroy(gameObject); return; }
             Vector3 step = Velocity * dt;
             transform.position += step;
-            transform.Rotate(140f * dt, 90f * dt, 0f, Space.Self);
-
+            // Billboard: quad her karede kameraya döner (kök dönmez)
+            if (visual != null)
+            {
+                var cam = Phase1Bootstrap.MainCamera;
+                if (cam != null) visual.rotation = cam.transform.rotation;
+            }
             Vector3 pos = transform.position;
             if (Mathf.Abs(pos.x) > ArenaBuilder.HalfSize - 0.3f || Mathf.Abs(pos.z) > ArenaBuilder.HalfSize - 0.3f || pos.y < 0.05f)
             {
@@ -102,7 +101,7 @@ namespace Hexwrath.Enemies
                         Reflected = true;
                         Knockback = 9f;
                         life = 3f;
-                        if (visual != null) visual.localScale = Vector3.one * (Radius * 2.6f);
+                        if (visual != null) visual.localScale = Vector3.one * (Radius * 3.9f * 1.3f);
                         return;
                     }
                     if (combat != null) combat.ReceiveEnemyAttack(Damage, pos - Velocity.normalized, null, Knockback);

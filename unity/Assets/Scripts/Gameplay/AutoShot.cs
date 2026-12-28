@@ -691,6 +691,8 @@ namespace Hexwrath.Gameplay
 
         IEnumerator EndShots()
         {
+            // Byte #10: önceki çekimlerden kalan kor kırığı sayacı run sonu satırını bozuyordu ("+1 kırık (tam)") → temiz meta ile başla
+            MetaProgress.ResetAll(false);
             // §19a #1/#3: K6'da ölüm → kazanç 6 (DİRİL ◆5 açık); zafer gerçek NextFloor akışıyla (Floor 6 → 7, ekranda K6)
             boot.Rooms.ApplySave(new RunSaveData { floorIndex = 6, floorSeed = 12345, playerHealth = 100f, playerMaxHealth = 100f });
             yield return null;

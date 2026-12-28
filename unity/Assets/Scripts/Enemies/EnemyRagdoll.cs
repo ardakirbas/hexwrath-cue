@@ -75,6 +75,7 @@ namespace Hexwrath.Enemies
 
         public Rigidbody Torso;
         public Transform Core;
+        Transform shadowBlob;   // §VFX: zemine yatan yumuşak gölge (enemy_shadow_blob.png)
         public EnemyAI AI;
         public WorldHealthBar HealthBar;
         // H5: 0,08 sn beyaz flaş — orijinal materyaller saklanır, flaş boyunca tek beyaz materyal basılır
@@ -147,6 +148,8 @@ namespace Hexwrath.Enemies
         GameObject weakCrackGo;
         Material weakCrackMat;
         float weakCrackAlpha;
+        float weakSfxAt;
+        bool flySfxPlayed;
 
         /// <summary>Duran Kum Saati eseri: parry sonrası düşmanı kısa süre %60 yavaşlatır.</summary>
         public float ExtraSlowTimer;
@@ -483,6 +486,25 @@ namespace Hexwrath.Enemies
             coreRenderer.sharedMaterial = coreMat;
             coreRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             Core = core.transform;
+            // §VFX: zemin gölgesi (enemy_shadow_blob.png) — ayağın altında, uçanlarda da zemine sabit
+            {
+                var stex = Resources.Load<Texture2D>("Art/Env/Ground/enemy_shadow_blob");
+                if (stex != null)
+                {
+                    var sh = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                    sh.name = "ShadowBlob";
+                    var shc = sh.GetComponent<Collider>(); if (shc != null) Destroy(shc);
+                    sh.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+                    var smat = HitSparkFx.MakeMat(stex, new Color(1f, 1f, 1f, 0.9f));
+                    var smr = sh.GetComponent<MeshRenderer>();
+                    smr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    smr.receiveShadows = false;
+                    if (smat != null) smr.sharedMaterial = smat;
+                    float ssz = (IsBoss ? 2.6f : 1.1f) * s;
+                    sh.transform.localScale = new Vector3(ssz, ssz, 1f);
+                    shadowBlob = sh.transform;
+                }
+            }
 
             // Yüz siperi: kafa küresinin önünde çekirdek renginde parlayan ince şerit (düşman uzaktan okunur).
             var visor = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -729,11 +751,12 @@ namespace Hexwrath.Enemies
             if (Core != null)
             {
                 float target = 1f + telegraph * 1.1f + attackSnap * 0.9f + Mathf.Sin(Time.time * 6f) * 0.06f;
+                // Parse #3: parry/sersemleme anında kor çekirdeği küçülür (kameraya yapışan dev küre görüntüsü olmaz)
+                if (StunTimer > 0f) target *= 0.45f;
                 Core.localScale = Vector3.Lerp(Core.localScale, Vector3.one * (coreBaseScale * target), Time.deltaTime * 14f);
                 telegraph = Mathf.MoveTowards(telegraph, 0f, Time.deltaTime * 4f);
             }
             attackSnap = Mathf.MoveTowards(attackSnap, 0f, Time.deltaTime * 4.2f);
-            if (eliteCrown != null) eliteCrown.Rotate(0f, 300f * Time.deltaTime, 0f, Space.World);
             if (ModelRig != null && Def != null && !Dead)
             {
                 float mv = new Vector2(DesiredVelocity.x, DesiredVelocity.z).magnitude;
@@ -761,7 +784,8 @@ namespace Hexwrath.Enemies
                     weakCrackGo.name = "WeakCrack";
                     var col = weakCrackGo.GetComponent<Collider>();
                     if (col != null) Destroy(col);
-                    weakCrackMat = HitSparkFx.MakeMat(tex, new Color(1f, 1f, 1f, 0f));
+                    // Parse #5: çatlak zayıf okunuyordu → toplamalı (additive) sıcak altın-beyaz, parlaklık ~1.2
+                    weakCrackMat = HitSparkFx.MakeAdditiveMat(tex, new Color(1.25f, 1.15f, 0.95f, 0f));
                     var mr = weakCrackGo.GetComponent<MeshRenderer>();
                     if (mr != null && weakCrackMat != null)
                     {
@@ -794,13 +818,26 @@ namespace Hexwrath.Enemies
             weakCrackGo.transform.position = torso + Vector3.up * (0.12f * sc) + dir * (0.42f * sc);
             weakCrackGo.transform.rotation = cam.transform.rotation;
             float pulse = 0.925f + 0.075f * Mathf.Sin(Time.time * 4f * Mathf.PI);   // 2 Hz nabız
-            if (weakCrackMat != null) weakCrackMat.color = new Color(1f, 1f, 1f, pulse * weakCrackAlpha);
+            if (weakCrackMat != null)
+            {
+                var wc = new Color(1.25f, 1.15f, 0.95f, pulse * weakCrackAlpha);
+                if (weakCrackMat.HasProperty("_BaseColor")) weakCrackMat.SetColor("_BaseColor", wc); else weakCrackMat.color = wc;
+            }
         }
         void LateUpdate()
         {
             UpdateWeakCrack();
             UpdateFlash();
             UpdateArmorVisuals();
+            if (shadowBlob != null)
+            {
+                if (Dead) { Destroy(shadowBlob.gameObject); shadowBlob = null; }
+                else
+                {
+                    Vector3 tp = TorsoPosition;
+                    shadowBlob.position = new Vector3(tp.x, 0.03f, tp.z);
+                }
+            }
             if (HealthBar == null || Dead) return;
             var cam = Phase1Bootstrap.MainCamera;
             if (cam == null) return;
@@ -809,7 +846,9 @@ namespace Hexwrath.Enemies
             {
                 float rs = Mathf.Max(0.01f, transform.lossyScale.x);
                 eliteCrown.localScale = Vector3.one / rs;
-                eliteCrown.position = TorsoPosition + Vector3.up * (lift + 0.04f);
+                // §VFX: taç tek parça elite_crown.png billboard'u; başın ~0,26 m üstünde, hafif Y salınımı
+                eliteCrown.position = TorsoPosition + Vector3.up * (lift + 0.04f + Mathf.Sin(Time.time * 2.4f) * 0.03f);
+                eliteCrown.rotation = cam.transform.rotation;
             }
             HealthBar.Face(TorsoPosition + Vector3.up * (lift + (IsElite ? 0.38f : 0f)), cam.transform);
             HealthBar.SetWeak(WeakTimer > 0f);
@@ -1152,21 +1191,21 @@ namespace Hexwrath.Enemies
         static readonly Color Gold = new Color(1f, 0.851f, 0.490f, 1f);
         static readonly Color Ink = new Color(0.941f, 0.914f, 0.867f, 1f);
         // ── §18: boss kurulumu, zırh, zayıflık, öfke ────────────────────────────────
-        static Material bossArmorMat;
+        /// <summary>§VFX: boss zırh parçası artık boss_armor_plate.png billboard'u (gri RGB × Def.armor; alfa blend, çift taraflı).</summary>
         static Material BossArmorMat(Color armor)
         {
-            if (bossArmorMat == null)
+            var tex = Resources.Load<Texture2D>("Art/Env/Elite/boss_armor_plate");
+            var m = HitSparkFx.MakeMat(tex, armor);
+            if (m == null)
             {
                 var sh = Shader.Find("Universal Render Pipeline/Lit");
                 if (sh == null) sh = Shader.Find("Standard");
-                bossArmorMat = new Material(sh);
-                bossArmorMat.name = "BossArmorMat";
+                m = new Material(sh);
+                if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", armor.linear);
+                if (m.HasProperty("_EmissionColor")) { m.EnableKeyword("_EMISSION"); m.SetColor("_EmissionColor", armor * 0.15f); }
             }
-            if (bossArmorMat.HasProperty("_BaseColor")) bossArmorMat.SetColor("_BaseColor", armor.linear);
-            if (bossArmorMat.HasProperty("_Metallic")) bossArmorMat.SetFloat("_Metallic", 0.7f);
-            if (bossArmorMat.HasProperty("_Smoothness")) bossArmorMat.SetFloat("_Smoothness", 0.4f);
-            if (bossArmorMat.HasProperty("_EmissionColor")) { bossArmorMat.EnableKeyword("_EMISSION"); bossArmorMat.SetColor("_EmissionColor", armor * 0.12f); }
-            return bossArmorMat;
+            m.name = "BossArmorMat";
+            return m;
         }
         /// <summary>§18: boss yarat — tür tablosundan gövde + model + zırh parçaları.</summary>
         public static EnemyRagdoll CreateBoss(GreyboxPalette palette, BossKind boss, Vector3 pos, float hp)
@@ -1201,12 +1240,13 @@ namespace Hexwrath.Enemies
             var mat = BossArmorMat(Def.armor);
             for (int i = 0; i < hps.Length; i++)
             {
-                var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                var go = GameObject.CreatePrimitive(PrimitiveType.Quad);
                 go.name = "BossArmor_" + (i < names.Length ? names[i] : i.ToString());
                 var col = go.GetComponent<Collider>(); if (col != null) Destroy(col);
                 var mr = go.GetComponent<MeshRenderer>();
                 mr.sharedMaterial = mat;
-                mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+                mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                mr.receiveShadows = false;
                 var part = new BossArmorPart
                 {
                     name = i < names.Length ? names[i] : ("Parça " + (i + 1)),
@@ -1228,10 +1268,12 @@ namespace Hexwrath.Enemies
                 var part = ArmorParts[i];
                 if (part.broken || part.visual == null) continue;
                 part.worldPos = torso.position + torso.rotation * (part.offset * h);
-                part.worldRot = torso.rotation;
+                // §VFX: plaka kameraya dönen quad; localScale = (genişlik, yükseklik, 1) × 1,45
+                var cam = Phase1Bootstrap.MainCamera;
+                part.worldRot = cam != null ? cam.transform.rotation : torso.rotation;
                 part.visual.transform.position = part.worldPos;
                 part.visual.transform.rotation = part.worldRot;
-                part.visual.transform.localScale = part.size * h;
+                part.visual.transform.localScale = new Vector3(part.size.x * 1.45f * h, part.size.y * 1.45f * h, 1f);
             }
         }
         void DestroyArmorVisuals()
@@ -1266,7 +1308,8 @@ namespace Hexwrath.Enemies
                 Vector3 pos = go.transform.position; Quaternion rot = go.transform.rotation; Vector3 sc = go.transform.localScale;
                 go.transform.SetParent(null, true);
                 go.transform.position = pos; go.transform.rotation = rot; go.transform.localScale = sc;
-                go.AddComponent<BoxCollider>();
+                var bc = go.AddComponent<BoxCollider>();
+                bc.size = new Vector3(1f, 1f, 0.3f);
                 var rb = go.AddComponent<Rigidbody>();
                 rb.mass = 3f;
                 Vector3 away = pos - TorsoPosition; away.y = 0f;
@@ -1304,6 +1347,12 @@ namespace Hexwrath.Enemies
         {
             if (Dead) return;
             if (WeakTimer > 0f && WeakMult >= dmgMult) return;
+            // §6c: zayıflık penceresi açılırken "weak_open_1" (0→>0 geçişi, düşman başına en sık 0,25 sn'de bir)
+            if (WeakTimer <= 0f && Time.time >= weakSfxAt)
+            {
+                weakSfxAt = Time.time + 0.25f;
+                Sfx.PlayNamed("weak_open_1", 0.6f);
+            }
             WeakTimer = seconds;
             WeakMult = dmgMult;
             WeakNoArmor = bypassArmor;
@@ -1434,33 +1483,21 @@ namespace Hexwrath.Enemies
         void BuildEliteMark()
         {
             if (eliteCrown != null) return;
-            var lit = Shader.Find("Universal Render Pipeline/Lit");
-            if (lit == null) return;
-            Color gold = new Color(1f, 0.85f, 0.49f, 1f);
-            var mat = new Material(lit);
-            mat.name = "EliteGold";
-            mat.SetColor("_BaseColor", gold);
-            mat.SetFloat("_Metallic", 0.35f);
-            mat.SetFloat("_Smoothness", 0.55f);
-            mat.EnableKeyword("_EMISSION");
-            if (mat.HasProperty("_EmissionColor")) mat.SetColor("_EmissionColor", gold * 0.85f);
-            // Kök altında, dünya ölçeğinde taç: LateUpdate'te baş üstüne sabitlenir ve döner
+            // §VFX: 3 küçük elmas küp yerine elite_crown.png billboard'u (0,62 m, altın; LateUpdate'te kameraya döner)
             var crown = new GameObject("EliteCrown");
             crown.transform.SetParent(transform, false);
-            for (int i = 0; i < 3; i++)
-            {
-                var d = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                d.name = "Diamond" + i;
-                var c = d.GetComponent<Collider>(); if (c != null) Destroy(c);
-                d.transform.SetParent(crown.transform, false);
-                float ang = i * 120f * Mathf.Deg2Rad;
-                d.transform.localPosition = new Vector3(Mathf.Cos(ang) * 0.26f, 0f, Mathf.Sin(ang) * 0.26f);
-                d.transform.localRotation = Quaternion.Euler(0f, -ang * Mathf.Rad2Deg, 45f);
-                d.transform.localScale = new Vector3(0.17f, 0.17f, 0.06f);
-                var r = d.GetComponent<MeshRenderer>();
-                r.sharedMaterial = mat;
-                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            }
+            var quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            quad.name = "CrownSprite";
+            var c = quad.GetComponent<Collider>(); if (c != null) Destroy(c);
+            quad.transform.SetParent(crown.transform, false);
+            var tex = Resources.Load<Texture2D>("Art/Env/Elite/elite_crown");
+            var mat = HitSparkFx.MakeMat(tex, new Color(1f, 0.95f, 0.82f, 1f));
+            if (mat != null) mat.name = "EliteGold";
+            var r = quad.GetComponent<MeshRenderer>();
+            if (mat != null) r.sharedMaterial = mat;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            r.receiveShadows = false;
+            quad.transform.localScale = new Vector3(0.62f, 0.62f, 1f);
             eliteCrown = crown.transform;
         }
 

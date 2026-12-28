@@ -651,7 +651,6 @@ namespace Hexwrath.UI
             // §13c: rozet zemini panel2, halka bronzeLight (dolgulu daire değil)
             UiFactory.MakeImage("Disc", rt, c, c, c, Vector2.zero, Vector2.one * diameter, UiTheme.A(UiTheme.Panel2, 0.98f), UiFactory.Circle, false);
             UiFactory.MakeImage("Frame", rt, c, c, c, Vector2.zero, Vector2.one * diameter, UiTheme.A(UiTheme.BronzeLight, 0.95f), UiTheme.RingSprite, false);
-            UiFactory.MakeImage("Inner", rt, c, c, c, Vector2.zero, Vector2.one * (diameter - 15f), UiTheme.A(UiTheme.Gold, 0.14f), UiFactory.Circle, false);
             icon = UiFactory.MakeImage("Icon", rt, c, c, c, Vector2.zero, Vector2.one * (diameter * 0.58f), UiTheme.A(UiTheme.Gold, 0.98f), null, false);
             icon.preserveAspect = true;
             icon.enabled = false; // ikon RefreshHandSigil'de atanır
