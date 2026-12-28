@@ -8,6 +8,8 @@ using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.UI;
 using UnityEngine.UI;
+using TMPro;
+using Text = TMPro.TextMeshProUGUI;
 
 namespace Hexwrath.UI
 {
@@ -16,16 +18,32 @@ namespace Hexwrath.UI
     {
         static Sprite circleSprite;
         static Sprite roundedSprite;
-        static Font font;
+        static TMP_FontAsset displayFont;
+        static TMP_FontAsset bodyFont;
+        static TMP_FontAsset bodyBoldFont;
 
-        public static Font UiFont
+        /// <summary>R1 kuralı (docs/ui-mockups/fonts/runic/README.md): bu puntodan büyük yazılar başlık/isim sayılır ve Metamorphous ile yazılır.</summary>
+        public const int TitleSize = 22;
+
+        /// <summary>TMP ölçüsü eski uGUI Text'e göre ~%10 küçük çiziyor; mockup ölçüleriyle aynı görünmesi için punto çarpanı.</summary>
+        public const float SizeBoost = 1.12f;
+
+        static TMP_FontAsset LoadFont(ref TMP_FontAsset cache, string resPath)
         {
-            get
+            if (cache == null)
             {
-                if (font == null) font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-                return font;
+                cache = Resources.Load<TMP_FontAsset>(resPath);
+                if (cache == null) Debug.LogWarning("[UiFactory] TMP font bulunamadı: " + resPath);
             }
+            return cache;
         }
+
+        /// <summary>Başlık fontu: Metamorphous Regular (runik/taş oyma).</summary>
+        public static TMP_FontAsset DisplayFont => LoadFont(ref displayFont, "Fonts/Metamorphous-Regular SDF");
+        /// <summary>Gövde fontu: Alegreya 500.</summary>
+        public static TMP_FontAsset BodyFont => LoadFont(ref bodyFont, "Fonts/Alegreya-500 SDF");
+        /// <summary>Kalın gövde fontu: Alegreya 700.</summary>
+        public static TMP_FontAsset BodyBoldFont => LoadFont(ref bodyBoldFont, "Fonts/Alegreya-700 SDF");
 
         /// <summary>Geçici yazı çarpanı: dar ekranlı (20:9) hub gibi ekranlarda metni okunur kılmak için.</summary>
         public static float FontScale = 1f;
@@ -117,19 +135,26 @@ namespace Hexwrath.UI
             return img;
         }
 
-        public static Text MakeText(string name, Transform parent, Vector2 anchorMin, Vector2 anchorMax, Vector2 pivot, Vector2 anchoredPos, Vector2 size, string text, int fontSize, Color color, TextAnchor align = TextAnchor.MiddleCenter, bool bold = false)
+        /// <summary>
+        /// TMP yazı üretir. R1 font kuralı: fontSize ≥ TitleSize (başlık, isim, büyük buton) → Metamorphous;
+        /// altı → Alegreya (kalın ise 700). Taşma davranışı eski uGUI Text ile aynı: sarmaz, kırpmaz.
+        /// </summary>
+        public static Text MakeText(string name, Transform parent, Vector2 anchorMin, Vector2 anchorMax, Vector2 pivot, Vector2 anchoredPos, Vector2 size, string text, int fontSize, Color color, TextAlignmentOptions align = TextAlignmentOptions.Center, bool bold = false)
         {
             var rt = Rect(name, parent, anchorMin, anchorMax, pivot, anchoredPos, size);
-            var t = rt.gameObject.AddComponent<Text>();
-            t.font = UiFont;
-            t.fontSize = Mathf.Max(1, Mathf.RoundToInt(fontSize * FontScale));
+            var t = rt.gameObject.AddComponent<TextMeshProUGUI>();
+            bool display = fontSize >= TitleSize;
+            t.font = display ? DisplayFont : (bold ? BodyBoldFont : BodyFont);
+            t.fontSize = Mathf.Max(1f, fontSize * FontScale * SizeBoost);
             t.color = color;
             t.alignment = align;
-            t.text = text;
+            t.text = text ?? "";
             t.raycastTarget = false;
-            t.horizontalOverflow = HorizontalWrapMode.Overflow;
-            t.verticalOverflow = VerticalWrapMode.Overflow;
-            t.fontStyle = bold ? FontStyle.Bold : FontStyle.Normal;
+            t.textWrappingMode = TextWrappingModes.NoWrap;
+            t.overflowMode = TextOverflowModes.Overflow;
+            t.richText = true;
+            // Kalınlık ayrı font asset'ten gelir (Alegreya-700); TMP'nin sahte kalını iki kez kalınlaştırırdı.
+            t.fontStyle = FontStyles.Normal;
             return t;
         }
     }
@@ -493,8 +518,8 @@ namespace Hexwrath.UI
         static Text ShadowedText(Transform parent, string name, Vector2 pos, Vector2 size, string text, int fontSize, Color color)
         {
             var c = new Vector2(0.5f, 0.5f);
-            UiFactory.MakeText(name + "Shadow", parent, c, c, c, pos + new Vector2(1.5f, -1.5f), size, text, fontSize, new Color(0.03f, 0.02f, 0.04f, 0.85f), TextAnchor.MiddleCenter, true);
-            return UiFactory.MakeText(name, parent, c, c, c, pos, size, text, fontSize, color, TextAnchor.MiddleCenter, true);
+            UiFactory.MakeText(name + "Shadow", parent, c, c, c, pos + new Vector2(1.5f, -1.5f), size, text, fontSize, new Color(0.03f, 0.02f, 0.04f, 0.85f), TextAlignmentOptions.Center, true);
+            return UiFactory.MakeText(name, parent, c, c, c, pos, size, text, fontSize, color, TextAlignmentOptions.Center, true);
         }
 
         /// <summary>
@@ -671,7 +696,7 @@ namespace Hexwrath.UI
             UiFactory.MakeImage("Band", inner, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 1.5f), new Vector2(size.x * 0.62f, 2.5f),
                 UiTheme.A(UiTheme.BronzeLight, 0.4f), UiTheme.HBandSprite, false);
             label = UiFactory.MakeText("Label", inner, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 1f), new Vector2(size.x - 12f, size.y - 6f),
-                text, fontSize, UiTheme.Ink, TextAnchor.MiddleCenter, true);
+                text, fontSize, UiTheme.Ink, TextAlignmentOptions.Center, true);
             return img.gameObject.AddComponent<TapButtonWidget>();
         }
 

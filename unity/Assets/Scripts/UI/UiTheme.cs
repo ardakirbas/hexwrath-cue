@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
+using Text = TMPro.TextMeshProUGUI;
 
 namespace Hexwrath.UI
 {
@@ -136,13 +138,13 @@ namespace Hexwrath.UI
         public static Image C(Transform parent, string name, float cx, float cy, float w, float h, Color c, Sprite sp = null, bool raycast = false)
             => Img(name, parent, new Vector2(0.5f, 0.5f), new Vector2(cx, -cy), new Vector2(w, h), c, sp, raycast);
 
-        public static Text TLT(Transform parent, string name, float x, float y, float w, float h, string text, int size, Color c, bool bold = false, TextAnchor align = TextAnchor.UpperLeft)
+        public static Text TLT(Transform parent, string name, float x, float y, float w, float h, string text, int size, Color c, bool bold = false, TextAlignmentOptions align = TextAlignmentOptions.TopLeft)
         {
             var t = UiFactory.MakeText(name, parent, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(x, -y), new Vector2(w, h), text, size, c, align, bold);
             return t;
         }
 
-        public static Text CT(Transform parent, string name, float cx, float cy, float w, float h, string text, int size, Color c, bool bold = false, TextAnchor align = TextAnchor.MiddleCenter)
+        public static Text CT(Transform parent, string name, float cx, float cy, float w, float h, string text, int size, Color c, bool bold = false, TextAlignmentOptions align = TextAlignmentOptions.Center)
         {
             return UiFactory.MakeText(name, parent, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0.5f, 0.5f), new Vector2(cx, -cy), new Vector2(w, h), text, size, c, align, bold);
         }
@@ -203,7 +205,7 @@ namespace Hexwrath.UI
             => AnchoredFrame(parent, name, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, dy), w, h, bg, border, raycast);
 
         /// <summary>Üst-orta kenetli yazı.</summary>
-        public static Text TopCenterText(Transform parent, string name, float dy, float w, float h, string text, int size, Color c, bool bold = false, TextAnchor align = TextAnchor.MiddleCenter)
+        public static Text TopCenterText(Transform parent, string name, float dy, float w, float h, string text, int size, Color c, bool bold = false, TextAlignmentOptions align = TextAlignmentOptions.Center)
         {
             return UiFactory.MakeText(name, parent, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -dy), new Vector2(w, h), text, size, c, align, bold);
         }

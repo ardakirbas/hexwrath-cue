@@ -5,6 +5,8 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
+using TMPro;
+using Text = TMPro.TextMeshProUGUI;
 
 namespace Hexwrath.UI
 {
@@ -130,20 +132,20 @@ namespace Hexwrath.UI
             var playLine = UiFactory.MakeImage("TopHighlight", play, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -2f), new Vector2(0f, 2f), UiTheme.A(UiTheme.Gold, 0.22f), null, false);
             playLine.rectTransform.offsetMin = new Vector2(14f, -4f);
             playLine.rectTransform.offsetMax = new Vector2(-14f, -2f);
-            UiFactory.MakeText("Label", play, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 1f), new Vector2(320f, 60f), UiTheme.SpacedWide("OYNA"), 21, UiTheme.Gold, TextAnchor.MiddleCenter, true);
+            UiFactory.MakeText("Label", play, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 1f), new Vector2(320f, 60f), UiTheme.SpacedWide("OYNA"), 22, UiTheme.Gold, TextAlignmentOptions.Center, true);
             var playTap = play.parent.gameObject.AddComponent<TapButtonWidget>();
             playTap.onClick = OnPlayPressed;
 
             // İkincil: DEVAM ET (merkez y 751)
             var cont = UiTheme.TopFrameAt(start, "ContinueButton", 0f, 716f, 346f, 70f, UiTheme.A(UiTheme.Panel, 0.92f), UiTheme.A(UiTheme.Bronze, 0.62f), true);
-            UiFactory.MakeText("Label", cont, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 1f), new Vector2(320f, 60f), UiTheme.SpacedWide("DEVAM ET"), 21, UiTheme.Ink, TextAnchor.MiddleCenter, true);
+            UiFactory.MakeText("Label", cont, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 1f), new Vector2(320f, 60f), UiTheme.SpacedWide("DEVAM ET"), 22, UiTheme.Ink, TextAlignmentOptions.Center, true);
             var contTap = cont.parent.gameObject.AddComponent<TapButtonWidget>();
             contTap.onClick = OnContinuePressed;
             continueObj = cont.parent.gameObject;
 
             // Üçüncül: ÇEMBER (Kor Kırığı hub'ı — Daireyi Sen Çiz), DEVAM ET'in altında
             var hubBtn = UiTheme.TopFrameAt(start, "HubButton", 0f, 842f, 346f, 58f, UiTheme.A(UiTheme.Panel, 0.92f), UiTheme.A(UiTheme.Bronze, 0.62f), true);
-            hubLabel = UiFactory.MakeText("Label", hubBtn, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 1f), new Vector2(320f, 50f), UiTheme.SpacedWide("ÇEMBER"), 19, UiTheme.BronzeLight, TextAnchor.MiddleCenter, true);
+            hubLabel = UiFactory.MakeText("Label", hubBtn, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 1f), new Vector2(320f, 50f), UiTheme.SpacedWide("ÇEMBER"), 22, UiTheme.BronzeLight, TextAlignmentOptions.Center, true);
             var hubTap = hubBtn.parent.gameObject.AddComponent<TapButtonWidget>();
             hubTap.onClick = OnHubPressed;
 
@@ -151,16 +153,16 @@ namespace Hexwrath.UI
             var saveLine = UiFactory.Rect("SaveLine", start, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -796f), new Vector2(700f, 26f));
             saveLineObj = saveLine.gameObject;
             saveDot = UiFactory.MakeImage("Dot", saveLine, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(10f, 10f), UiTheme.Gold, UiFactory.Circle, false);
-            saveText = UiFactory.MakeText("Text", saveLine, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(600f, 26f), "", 16, UiTheme.Muted, TextAnchor.MiddleCenter, false);
+            saveText = UiFactory.MakeText("Text", saveLine, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(600f, 26f), "", 16, UiTheme.Muted, TextAlignmentOptions.Center, false);
 
             // Sağ alt: v0.1 + SES anahtarı
             var verOuter = UiFactory.MakeImage("VerPill", start, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-24f - 196f - 14f, 22f), new Vector2(72f, 38f), UiTheme.A(UiTheme.Bronze, 0.38f), UiTheme.Round(19), false);
             UiTheme.Fill(verOuter.transform, "Stone", UiTheme.A(UiTheme.BgDeep, 0.8f), UiTheme.Round(18), 1.5f);
-            UiFactory.MakeText("Text", verOuter.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 1f), new Vector2(70f, 34f), "v0.1", 14, UiTheme.Muted, TextAnchor.MiddleCenter, false);
+            UiFactory.MakeText("Text", verOuter.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 1f), new Vector2(70f, 34f), "v0.1", 14, UiTheme.Muted, TextAlignmentOptions.Center, false);
 
             var toggle = UiFactory.MakeImage("CornerSoundToggle", start, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-24f, 30f), new Vector2(196f, 38f), UiTheme.A(UiTheme.Bronze, 0.45f), UiTheme.Round(19), true);
             UiTheme.Fill(toggle.transform, "Stone", UiTheme.A(UiTheme.BgDeep, 0.8f), UiTheme.Round(18), 1.5f);
-            cornerSoundText = UiFactory.MakeText("Label", toggle.transform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(18f, 1f), new Vector2(130f, 34f), "SES: AÇIK", 14, UiTheme.Ink, TextAnchor.MiddleLeft, true);
+            cornerSoundText = UiFactory.MakeText("Label", toggle.transform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(18f, 1f), new Vector2(130f, 34f), "SES: AÇIK", 14, UiTheme.Ink, TextAlignmentOptions.Left, true);
             cornerTrack = UiFactory.MakeImage("Track", toggle.transform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-13f, 0.5f), new Vector2(40f, 20f), UiTheme.ChipSelBg, UiTheme.Round(10), false);
             cornerKnob = UiFactory.MakeImage("Knob", cornerTrack.transform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(10.5f, 0f), new Vector2(14f, 14f), UiTheme.Gold, UiFactory.Circle, false);
             var tTap = toggle.gameObject.AddComponent<TapButtonWidget>();
@@ -244,13 +246,13 @@ namespace Hexwrath.UI
 
             var muteOuter = UiTheme.TL(panel, "MuteToggle", PColX, 455f, 164f, 40f, UiTheme.A(UiTheme.Bronze, 0.45f), UiTheme.Round(20), true);
             UiTheme.Fill(muteOuter.transform, "Stone", UiTheme.A(UiTheme.BgDeep, 0.78f), UiTheme.Round(19), 1.5f);
-            muteLabel = UiFactory.MakeText("Label", muteOuter.transform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(18f, 0.5f), new Vector2(100f, 36f), "SESSİZ", 15, UiTheme.Ink, TextAnchor.MiddleLeft, true);
+            muteLabel = UiFactory.MakeText("Label", muteOuter.transform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(18f, 0.5f), new Vector2(100f, 36f), "SESSİZ", 15, UiTheme.Ink, TextAlignmentOptions.Left, true);
             muteTrack = UiFactory.MakeImage("Track", muteOuter.transform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-13f, 0.5f), new Vector2(42f, 22f), UiTheme.ChipSelBg, UiTheme.Round(11), false);
             muteKnob = UiFactory.MakeImage("Knob", muteTrack.transform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(11f, 0f), new Vector2(15f, 15f), UiTheme.Gold, UiFactory.Circle, false);
             var muteTap = muteOuter.gameObject.AddComponent<TapButtonWidget>();
             muteTap.onClick = OnToggleMute;
 
-            UiTheme.TLT(panel, "EscHint", PColX, 455f, PColW, 40f, "ESC: devam et", 14, UiTheme.A(UiTheme.Muted, 0.9f), false, TextAnchor.MiddleRight);
+            UiTheme.TLT(panel, "EscHint", PColX, 455f, PColW, 40f, "ESC: devam et", 14, UiTheme.A(UiTheme.Muted, 0.9f), false, TextAlignmentOptions.Right);
         }
 
         void PauseButton(Transform panel, string name, float topY, bool primary, bool danger, string label, string kbd, System.Action onClick)
@@ -266,17 +268,17 @@ namespace Hexwrath.UI
                 var hl = UiFactory.MakeImage("TopHighlight", inner.transform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -2f), new Vector2(0f, 2f), UiTheme.A(UiTheme.Gold, 0.22f), null, false);
                 hl.rectTransform.offsetMin = new Vector2(14f, -4f);
                 hl.rectTransform.offsetMax = new Vector2(-14f, -2f);
-                UiFactory.MakeText("Label", inner.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 1f), new Vector2(PColW - 20f, 56f), UiTheme.SpacedWide(label), 19, text, TextAnchor.MiddleCenter, true);
+                UiFactory.MakeText("Label", inner.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 1f), new Vector2(PColW - 20f, 56f), UiTheme.SpacedWide(label), 22, text, TextAlignmentOptions.Center, true);
             }
             else
             {
-                UiFactory.MakeText("Label", inner.transform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(28f, 1f), new Vector2(PColW - 120f, 56f), UiTheme.SpacedWide(label), 19, text, TextAnchor.MiddleLeft, true);
+                UiFactory.MakeText("Label", inner.transform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(28f, 1f), new Vector2(PColW - 120f, 56f), UiTheme.SpacedWide(label), 22, text, TextAlignmentOptions.Left, true);
             }
             if (!string.IsNullOrEmpty(kbd))
             {
                 var chip = UiTheme.TL(inner.transform, "Kbd", PColW - 4f - 16f - 34f, 15f, 34f, 30f, UiTheme.A(UiTheme.BronzeLight, 0.45f), UiTheme.Round(6), false);
                 UiTheme.Fill(chip.transform, "Stone", UiTheme.A(UiTheme.BgDeep, 0.6f), UiTheme.Round(5), 1.5f);
-                UiFactory.MakeText("Text", chip.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 1f), new Vector2(32f, 28f), kbd, 15, UiTheme.BronzeLight, TextAnchor.MiddleCenter, true);
+                UiFactory.MakeText("Text", chip.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 1f), new Vector2(32f, 28f), kbd, 15, UiTheme.BronzeLight, TextAlignmentOptions.Center, true);
             }
             var tap = outer.gameObject.AddComponent<TapButtonWidget>();
             tap.onClick = onClick;
@@ -284,7 +286,7 @@ namespace Hexwrath.UI
 
         void BuildSliderRow(Transform panel, float hitTop, string label, bool ambience, out Image fill, out RectTransform knob, out Image knobOuter, out Image knobInner, out Text value)
         {
-            UiTheme.TLT(panel, label + "Label", PColX, hitTop, 112f, HitH, label, 15, UiTheme.BronzeLight, true, TextAnchor.MiddleLeft);
+            UiTheme.TLT(panel, label + "Label", PColX, hitTop, 112f, HitH, label, 15, UiTheme.BronzeLight, true, TextAlignmentOptions.Left);
             var hit = UiFactory.MakeImage(label + "Slider", panel, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(264f, -hitTop), new Vector2(RayW, HitH), new Color(0f, 0f, 0f, 0f), null, true);
             // Ray: #141018 zemin + bronz kenar, 420x20, köşe 10
             var track = UiTheme.TL(hit.transform, "TrackBorder", 0f, (HitH - 20f) * 0.5f, RayW, 20f, UiTheme.A(UiTheme.Bronze, 0.45f), UiTheme.Round(10));
@@ -295,7 +297,7 @@ namespace Hexwrath.UI
             knob = UiFactory.Rect("Knob", hit.transform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0.5f, 0.5f), new Vector2(KnobMinX, -HitH * 0.5f), new Vector2(24f, 24f));
             knobOuter = UiFactory.MakeImage("Outer", knob, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(24f, 24f), UiTheme.Gold, UiFactory.Circle, false);
             knobInner = UiFactory.MakeImage("Inner", knob, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(15f, 15f), Color.Lerp(UiTheme.Gold, UiTheme.BronzeLight, 0.45f), UiFactory.Circle, false);
-            value = UiTheme.TLT(panel, label + "Value", 726f, hitTop, 42f, HitH, "%0", 16, UiTheme.Ink, true, TextAnchor.MiddleRight);
+            value = UiTheme.TLT(panel, label + "Value", 726f, hitTop, 42f, HitH, "%0", 16, UiTheme.Ink, true, TextAlignmentOptions.Right);
             var w = hit.gameObject.AddComponent<SliderWidget>();
             w.owner = this;
             w.ambience = ambience;

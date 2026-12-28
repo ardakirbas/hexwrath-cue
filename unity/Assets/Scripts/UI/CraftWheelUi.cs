@@ -5,6 +5,8 @@ using Hexwrath.Magic;
 using Hexwrath.Rendering;
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
+using Text = TMPro.TextMeshProUGUI;
 
 namespace Hexwrath.UI
 {
@@ -129,7 +131,7 @@ namespace Hexwrath.UI
         static Image CImg(Transform parent, string name, float cx, float cy, float w, float h, Color c, Sprite sp = null, bool raycast = false)
             => Img(name, parent, new Vector2(0f, 1f), new Vector2(0.5f, 0.5f), new Vector2(cx, -cy), new Vector2(w, h), c, sp, raycast);
 
-        static Text TLText(Transform parent, string name, float x, float y, float w, float h, string text, int size, Color c, bool bold = false, TextAnchor align = TextAnchor.MiddleLeft)
+        static Text TLText(Transform parent, string name, float x, float y, float w, float h, string text, int size, Color c, bool bold = false, TextAlignmentOptions align = TextAlignmentOptions.Left)
         {
             var t = UiFactory.MakeText(name, parent, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(x, -y), new Vector2(w, h), text, size, c, align, bold);
             return t;
@@ -154,11 +156,11 @@ namespace Hexwrath.UI
 
         static void Fit(Text t, int max)
         {
-            t.resizeTextForBestFit = true;
-            t.resizeTextMinSize = 9;
-            t.resizeTextMaxSize = max;
-            t.horizontalOverflow = HorizontalWrapMode.Wrap;
-            t.verticalOverflow = VerticalWrapMode.Truncate;
+            t.enableAutoSizing = true;
+            t.fontSizeMin = 9f;
+            t.fontSizeMax = max;
+            t.textWrappingMode = TextWrappingModes.Normal;
+            t.overflowMode = TextOverflowModes.Truncate;
         }
 
         static void ClearChildren(Transform t)
@@ -205,7 +207,7 @@ namespace Hexwrath.UI
             var pill = Img("Tab_" + label, root, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(x, -16f), new Vector2(w, 40f),
                 active ? A(HandActiveBg, 0.95f) : A(PanelCol, 0.8f), ChipSprite, false);
             if (active) StretchFill(pill.transform, A(HandActiveBg, 0.9f), ChipSprite, 2f);
-            TLText(pill.transform, "Label", 0f, 0f, w, 40f, label, 17, active ? Gold : Muted, active, TextAnchor.MiddleCenter);
+            TLText(pill.transform, "Label", 0f, 0f, w, 40f, label, 17, active ? Gold : Muted, active, TextAlignmentOptions.Center);
         }
 
         void BuildLeftPanel()
@@ -220,16 +222,16 @@ namespace Hexwrath.UI
             CImg(wheel, "RingOuterCut", 200f, 200f, WheelR * 2f + 26f, WheelR * 2f + 26f, A(PanelCol, 1f), UiFactory.Circle);
             CImg(wheel, "RingInner", 200f, 200f, WheelR * 2f - 104f, WheelR * 2f - 104f, A(Bronze, 0.10f), UiFactory.Circle);
             CImg(wheel, "RingInnerCut", 200f, 200f, WheelR * 2f - 110f, WheelR * 2f - 110f, A(PanelCol, 1f), UiFactory.Circle);
-            UiFactory.MakeText("CenterTitle", wheel, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0.5f, 0.5f), new Vector2(200f, -192f), new Vector2(240f, 30f), "ÖZ DAİRESİ", 21, Gold, TextAnchor.MiddleCenter, true);
-            UiFactory.MakeText("CenterSub", wheel, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0.5f, 0.5f), new Vector2(200f, -220f), new Vector2(240f, 22f), "12 · 6 İSTİSNA", 14, Muted, TextAnchor.MiddleCenter, false);
+            UiFactory.MakeText("CenterTitle", wheel, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0.5f, 0.5f), new Vector2(200f, -192f), new Vector2(240f, 30f), "ÖZ DAİRESİ", 21, Gold, TextAlignmentOptions.Center, true);
+            UiFactory.MakeText("CenterSub", wheel, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0.5f, 0.5f), new Vector2(200f, -220f), new Vector2(240f, 22f), "12 · 6 İSTİSNA", 14, Muted, TextAlignmentOptions.Center, false);
             wheelDyn = UiFactory.Rect("WheelDynamic", wheel, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), Vector2.zero, new Vector2(400f, 400f));
             // §6e: çember kırıkken (RunMods.WheelBroken) çatlak örtüsü — corruption_crack_sheet 4. kare (%100 çarpıklaşma)
             wheelCrack = CImg(wheel, "WheelCrack", 200f, 200f, 400f, 400f, new Color(1f, 1f, 1f, 0.62f), GameArt.VfxFrame("corruption_crack_sheet", 3, 4));
             if (wheelCrack != null) wheelCrack.enabled = false;
 
             // Durum satırı (çemberin altı)
-            statusText = TLText(t, "Status", 18f, 470f, LeftW - 36f, 44f, "", 16, Ink, true, TextAnchor.UpperCenter);
-            statusText.horizontalOverflow = HorizontalWrapMode.Wrap;
+            statusText = TLText(t, "Status", 18f, 470f, LeftW - 36f, 44f, "", 16, Ink, true, TextAlignmentOptions.Top);
+            statusText.textWrappingMode = TextWrappingModes.Normal;
 
             // Lejant: Seçili · İstisna eşi · Komşu / uyumlu · Kilitli
             MakeLegend(t, 40f, "Seçili", Gold);
@@ -471,7 +473,7 @@ namespace Hexwrath.UI
                 Refresh();
             };
             var li = StretchFill(leave.transform, A(Hex("#241a1d"), 0.98f), ChipSprite, 2f);
-            TLText(li.transform, "Label", 0f, 0f, 92f, 34f, "BIRAK", 15, OrangeSoft, true, TextAnchor.MiddleCenter);
+            TLText(li.transform, "Label", 0f, 0f, 92f, 34f, "BIRAK", 15, OrangeSoft, true, TextAlignmentOptions.Center);
 
             if (combat.Rack.Count > 1)
             {
@@ -487,7 +489,7 @@ namespace Hexwrath.UI
                     Refresh();
                 };
                 var si = StretchFill(swap.transform, A(Panel2, 0.98f), ChipSprite, 1.5f);
-                TLText(si.transform, "Label", 0f, 0f, 92f, 19f, "DEĞİŞTİR", 11, Ink, true, TextAnchor.MiddleCenter);
+                TLText(si.transform, "Label", 0f, 0f, 92f, 19f, "DEĞİŞTİR", 11, Ink, true, TextAlignmentOptions.Center);
             }
         }
 
@@ -577,8 +579,8 @@ namespace Hexwrath.UI
                 Color textColor = isActive ? Hex("#1a0f08") : isExc ? OrangeSoft : allowed ? Ink : unlocked ? A(Muted, 0.85f) : A(LockedCol, 0.9f);
                 string label = unlocked ? def.nameTr : "KİLİTLİ";
                 var lt = UiFactory.MakeText("Label", disc.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, unlocked ? -20f : 0f), new Vector2(NodeSize + 16f, 18f),
-                    label, unlocked ? 13 : 11, textColor, TextAnchor.MiddleCenter, true);
-                lt.horizontalOverflow = HorizontalWrapMode.Overflow;
+                    label, unlocked ? 13 : 11, textColor, TextAlignmentOptions.Center, true);
+                lt.textWrappingMode = TextWrappingModes.NoWrap;
             }
         }
 
@@ -633,7 +635,7 @@ namespace Hexwrath.UI
                 ic.preserveAspect = true;
                 tx += isz + 6f;
             }
-            var t = TLText(it, "Label", tx, 0f, w - 4f - tx - 6f, ih, label, fontSize, selected ? Gold : locked ? A(UiTheme.Muted, 0.55f) : Ink, selected, TextAnchor.MiddleLeft);
+            var t = TLText(it, "Label", tx, 0f, w - 4f - tx - 6f, ih, label, fontSize, selected ? Gold : locked ? A(UiTheme.Muted, 0.55f) : Ink, selected, TextAlignmentOptions.Left);
             Fit(t, fontSize);
         }
 
@@ -657,7 +659,7 @@ namespace Hexwrath.UI
             var tap = close.gameObject.AddComponent<TapButtonWidget>();
             tap.onClick = Close;
             var inner = StretchFill(close.transform, A(Hex("#241a1d"), 0.98f), ChipSprite, 2f);
-            TLText(inner.transform, "Label", 0f, 0f, 126f, 36f, "KAPAT", 18, Ink, true, TextAnchor.MiddleCenter);
+            TLText(inner.transform, "Label", 0f, 0f, 126f, 36f, "KAPAT", 18, Ink, true, TextAlignmentOptions.Center);
 
             // Durum etiketi (istisna / uyum / kırık)
             bool exc = !RunMods.WheelBroken && SpellData.GetExceptionPair(left.essence, right.essence) != null;
@@ -668,7 +670,7 @@ namespace Hexwrath.UI
             else { pillText = "UYUMLU ÇİFT"; pillCol = Compatible; }
             var pill = TLImg(summaryRoot, "StatePill", 750f, 56f, 168f, 26f, A(PanelCol, 0.9f), ChipSprite, false);
             CImg(pill.transform, "Dot", 12f, 10f, 7f, 7f, pillCol, UiFactory.Circle);
-            TLText(pill.transform, "Label", 24f, 0f, 142f, 26f, pillText, 11, pillCol, true, TextAnchor.MiddleLeft);
+            TLText(pill.transform, "Label", 24f, 0f, 142f, 26f, pillText, 11, pillCol, true, TextAlignmentOptions.Left);
         }
 
         void RefreshPreview(CraftedSpell active)
@@ -729,7 +731,7 @@ namespace Hexwrath.UI
             var fill = CImg(previewRoot, "BarFill_" + label, 300f, y + 11f, w, 8f, Orange);
             fill.rectTransform.pivot = new Vector2(0f, 0.5f);
             fill.rectTransform.anchoredPosition = new Vector2(300f, -(y + 11f));
-            TLText(previewRoot, "BarVal_" + label, 760f, y, 150f, 22f, value, 16, Ink, true, TextAnchor.MiddleRight);
+            TLText(previewRoot, "BarVal_" + label, 760f, y, 150f, 22f, value, 16, Ink, true, TextAlignmentOptions.Right);
         }
 
         void RefreshExceptions(CraftedSpell left, CraftedSpell right)
@@ -744,7 +746,7 @@ namespace Hexwrath.UI
                 string label = SpellData.GetEssence(p.a).nameTr + " – " + SpellData.GetEssence(p.b).nameTr + " · " + p.nameTr;
                 var chip = TLImg(exRoot, "Ex_" + i, col * 286f, row * 36f, 280f, 32f, hit ? Orange : A(Bronze, 0.3f), ChipSprite, false);
                 var inner = StretchFill(chip.transform, hit ? Hex("#2a170d") : A(Panel2, 0.7f), ChipSprite, 1.5f);
-                TLText(inner.transform, "Label", 0f, 0f, 276f, 29f, label, 14, hit ? OrangeSoft : Muted, hit, TextAnchor.MiddleCenter);
+                TLText(inner.transform, "Label", 0f, 0f, 276f, 29f, label, 14, hit ? OrangeSoft : Muted, hit, TextAlignmentOptions.Center);
             }
         }
 

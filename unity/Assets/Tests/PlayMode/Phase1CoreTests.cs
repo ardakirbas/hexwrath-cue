@@ -11,6 +11,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using UnityEngine.UI;
+using TMPro;
 
 namespace Hexwrath.Tests
 {
@@ -134,7 +135,8 @@ namespace Hexwrath.Tests
             {
                 var btn = GameObject.Find(handName);
                 Assert.IsNotNull(btn, handName + " yok");
-                Assert.AreEqual(0, btn.GetComponentsInChildren<Text>(true).Length, handName + " üstünde yazı olmamalı (SOL EL / SAĞ EL / büyü satırı)");
+                Assert.AreEqual(0, btn.GetComponentsInChildren<TextMeshProUGUI>(true).Length, handName + " üstünde TMP yazı olmamalı (SOL EL / SAĞ EL / büyü satırı)");
+                Assert.AreEqual(0, btn.GetComponentsInChildren<Text>(true).Length, handName + " üstünde eski Text olmamalı (SOL EL / SAĞ EL / büyü satırı)");
             }
             // Sol el: Buz · İnce Mızrak · Çekim → Byte'ın buz öz mührü diski (sigils/frost), mızrak form rozeti, çekim mühür halkası
             Assert.IsTrue(ctl.LeftSigilDisc.enabled && ctl.LeftSigilDisc.sprite != null, "sol el öz mührü görünmeli");
