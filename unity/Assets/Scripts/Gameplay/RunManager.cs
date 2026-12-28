@@ -237,7 +237,8 @@ namespace Hexwrath.Gameplay
             tutorialPending = ShouldStartTutorial();
             LoadRoom(Map.Current, false);
             if (AutoAdvance) SaveNow();
-            Boot?.Hud?.ShowBanner(ArenaBuilder.FloorName(Floor), 1.8f);
+            // U6: banner yalnız oda adı (kat/biyom zaten üst başlıkta yazıyor) — 56 px şerit başlığı/düşmanı örtüyordu.
+            Boot?.Hud?.ShowBanner(KindLabel(CurrentKind), 1.85f);
         }
 
         /// <summary>Kat haritasını tohumlu üretir (dallanan düğüm grafiği: 7→15 oda + boss).</summary>
@@ -449,7 +450,9 @@ namespace Hexwrath.Gameplay
             roomClock = 0f;
             tipT1At = tipT2At = tipT8At = -1f;
             if (tutorialRoom) return;   // §20b: öğretici odada T1–T8 gösterilmez
-            if (Floor == 1 && Loop == 0 && CurrentKind == RoomKind.Combat && (!Hexwrath.Core.Tips.Seen("korPala") || !Hexwrath.Core.Tips.Seen("solEl")))
+            // U5: korPala notu artık ilk 3 run'da bir kez (üstte, 3 sn) — sağ alttaki kalıcı madalyon kaldırıldı.
+            if (Floor == 1 && Loop == 0 && CurrentKind == RoomKind.Combat
+                && (!Hexwrath.Core.Tips.Seen("korPala") || !Hexwrath.Core.Tips.Seen("solEl") || Hexwrath.Core.Tips.RunCount("korPala") < 3))
                 tipT1At = 0.8f;
             if (!Hexwrath.Core.Tips.Seen("agirVurus") && Boot != null && Boot.Combat != null && Boot.Combat.WeaponEquipped)
                 tipT8At = 3f;
@@ -465,8 +468,9 @@ namespace Hexwrath.Gameplay
             if (tipT1At >= 0f && roomClock >= tipT1At && !busy)
             {
                 tipT1At = -1f;
-                if (Hexwrath.Core.Tips.First("korPala")) hud.ShowTip("Sağ el: Kör Pala", 2.5f, 1705f, 667f, true);
-                tipT2At = roomClock + 2.5f + 0.5f;
+                bool showWeapon = Hexwrath.Core.Tips.FirstRuns("korPala", 3);
+                if (showWeapon) hud.ShowTip("Sağ el: Kör Pala", 3f, 960f, 150f);
+                tipT2At = roomClock + (showWeapon ? 3f : 0f) + 0.5f;
             }
             if (tipT2At >= 0f && roomClock >= tipT2At && !busy)
             {
@@ -828,7 +832,7 @@ namespace Hexwrath.Gameplay
             BuildMap();
             LoadRoom(Map.Current, false);
             Sfx.Play(SfxId.FloorTransition, 0.85f);
-            Boot?.Hud?.ShowBanner(ArenaBuilder.FloorName(Floor), 1.8f);
+            Boot?.Hud?.ShowBanner(KindLabel(CurrentKind), 1.85f);   // U6: yalnız oda adı
             if (AutoAdvance) SaveNow();
             // 6 katlık döngünün muhafızı düştüyse zafer ekranı (DÖNGÜYE DEVAM ile sürer)
             if (RunEndEnabled && AutoAdvance && (Floor - 1) % SpellData.FloorsPerLoop == 0) ShowRunEnd(true);

@@ -68,6 +68,24 @@ namespace Hexwrath.Enemies
             return m;
         }
 
+        /// <summary>F1: alfa karışımlı (toplamalı olmayan) saydam unlit materyal — zemin dolguları için (kırmızı patlamasın).</summary>
+        public static Material MakeAlphaMat(Texture2D tex, Color color)
+        {
+            var sh = Shader.Find("Universal Render Pipeline/Unlit");
+            if (sh == null) return MakeMat(tex, color);
+            var m = new Material(sh);
+            if (tex != null && m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", tex);
+            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", color);
+            m.SetFloat("_Surface", 1f);
+            m.SetOverrideTag("RenderType", "Transparent");
+            m.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            m.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            m.SetInt("_ZWrite", 0);
+            m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            m.renderQueue = 3050;
+            return m;
+        }
+
         /// <summary>Kıvılcım: satır 0 (vuruş) ya da satır 2 (halka). heavy/killing → altın halka.</summary>
         public static void Spark(Vector3 pos, Vector3 dir, Color tint, bool heavy, bool killing)
         {

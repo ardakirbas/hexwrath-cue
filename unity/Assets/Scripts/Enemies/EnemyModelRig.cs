@@ -209,7 +209,7 @@ namespace Hexwrath.Enemies
                         if (glowMat)
                         {
                             c = new Color(0.02f, 0.015f, 0.02f, 1f);
-                            emis = rune; ek = 0.45f; sm = 0.28f;
+                            emis = rune; ek = 0.35f; sm = 0.28f;
                         }
                         else
                         {

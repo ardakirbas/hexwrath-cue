@@ -153,3 +153,8 @@ V3 (7 silah görseli) → M6/M7/M8/M9 (boss siluetleri, windup, ölçek, uçanla
 4. Tanımlar `docs/art/ziggurat2-target.md` §"Ölçülebilir hedefler" ile aynıdır: Y′ = Rec.709 lum (sRGB 0–255 ölçeği), doygunluk = HSV S ortalama, renk ailesi = 30° hue dilimi ≥ %0,8 pay, gövde–zemin kontrastı = WCAG göreli luminans oranı. Betik: `docs/reviews/byte_visual_metrics.py`.
 
 *Ordis — 28 Aralık 2026*
+
+## Dalga 1 sonrası sıra (22:30)
+1. **T1/T2:** Parse'ın `docs/art/surface-textures/out/themes/<id>_{wall,floor}.png` albedolarını (medyan 100) `Resources/Art/Env/Themes/` üzerine kopyala; `ArenaVisuals.ApplyTheme` duvar/zemin dallarında `_BumpMap` = `<id>_wall_n | _floor_n`, `_BumpScale` 0,8, duvar smoothness 0,28 / zemin 0,34, metallic 0. Ton: `docs/art/ziggurat2-target.md` "Altı mevcut biyom için önerilen palet". Grunge (`grunge_blend.png`) Dalga 2. Pozlama bu turda yeniden kalibre (Dalga 1: pozlama 0,14 / kontrast 20 / ana ışık ×1,5 / ortam ×0,30 / ocak 22·11).
+2. **Syntax büyü VFX paketi** (`7d145bc`, `docs/vfx/spell-vfx-package.md`): `SpellFxLibrary` öz başına materyaller, flaş 10–12 → 5–9, toplamalı bütçe (§6 sırası).
+3. Kül Halkası 6 m'de ekranı kaplıyor (boss karesi kırmızı %62): halka genişliği/alfası ve dolgu alfası kısılacak, telegraf okunur kalacak.

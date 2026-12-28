@@ -20,6 +20,8 @@ namespace Hexwrath.UI
         class FloatingEntry
         {
             public Text text;
+            public Text shadow;      // F4: 2 px mürekkep gölgesi (arkada, aynı yazı)
+            public RectTransform shadowRect;
             public RectTransform rect;
             public Vector3 worldPos;
             public float life;
@@ -151,7 +153,7 @@ namespace Hexwrath.UI
             // Hasar vinyeti (en altta, tıklamayı engellemez)
             // Parse #1: düz renk tüm ekranı kaplıyordu; radyal maske (merkez şeffaf, kenar opak) kullan
             vignette = UiFactory.MakeImage("DamageVignette", root, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero,
-                new Color(0.8f, 0.06f, 0.06f, 0f), BuildVignetteSprite(), false);
+                new Color(0.541f, 0.122f, 0.078f, 0f), BuildVignetteSprite(), false);
             vignette.rectTransform.offsetMin = Vector2.zero;
             vignette.rectTransform.offsetMax = Vector2.zero;
             // §6c: hasar yönü katmanı — tüm ekranı kaplayan dönen kök + üst-orta ok (damage_vignette_arrow.png üst şerit)
@@ -234,16 +236,22 @@ namespace Hexwrath.UI
             promptRoot.SetActive(false);
 
             // Duyuru yazısı
-            BannerText = UiFactory.MakeText("Banner", root, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 0.5f), new Vector2(0f, -200f), new Vector2(1300f, 90f),
-                "", 56, new Color(1f, 0.85f, 0.49f, 0f), TextAlignmentOptions.Center, true);
+            // U6: 56 px dev altın şerit başlık süsünü ve düşmanı örtüyordu → 30 px Metamorphous, başlığın altında (y −108).
+            BannerText = UiFactory.MakeText("Banner", root, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 0.5f), new Vector2(0f, -108f), new Vector2(1100f, 60f),
+                "", 30, new Color(1f, 0.85f, 0.49f, 0f), TextAlignmentOptions.Center, true);
+            BannerText.font = UiFactory.DisplayFont;
 
             // Yüzen yazılar
             for (int i = 0; i < 14; i++)
             {
+                // F4: gölge önce eklenir (kardeş sırasında arkada kalır), sayı onun üstüne çizilir.
+                var sh = UiFactory.MakeText("FloatShadow" + i, root, Vector2.zero, Vector2.zero, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(420f, 56f),
+                    "", 34, new Color(0.05f, 0.04f, 0.05f, 0f), TextAlignmentOptions.Center, true);
+                sh.color = new Color(0.05f, 0.04f, 0.05f, 0f);
                 var t = UiFactory.MakeText("Float" + i, root, Vector2.zero, Vector2.zero, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(420f, 56f),
                     "", 34, Color.white, TextAlignmentOptions.Center, true);
                 t.color = new Color(1f, 1f, 1f, 0f);
-                floating.Add(new FloatingEntry { text = t, rect = t.rectTransform, life = 0f, maxLife = 1f });
+                floating.Add(new FloatingEntry { text = t, shadow = sh, shadowRect = sh.rectTransform, rect = t.rectTransform, life = 0f, maxLife = 1f });
             }
 
             BuildMinimap(root);
@@ -787,6 +795,7 @@ namespace Hexwrath.UI
             e.scalePop = 1f;
             e.text.text = text;
             e.text.color = color;
+            if (e.shadow != null) { e.shadow.text = text; e.shadow.color = new Color(0.05f, 0.04f, 0.05f, color.a * 0.9f); }
         }
 
         /// <summary>§6c: hasar kaynağından ekrana doğru yönü hesaplar ve yön okunu 0,7 sn gösterir.</summary>
@@ -856,12 +865,13 @@ namespace Hexwrath.UI
             emberVignette = Mathf.Max(0f, emberVignette - udt);
             if (vignette != null)
             {
-                float a = Mathf.Min(0.45f, Mathf.Clamp01(combat.DamageFlash * 0.55f + (ratio < 0.3f ? (0.3f - ratio) * 0.8f : 0f)));
-                Color vc = new Color(0.8f, 0.06f, 0.06f, 1f);
+                // F1: hasar vinyeti tavanı 0,45 → 0,30, ton #8a1f14 (kırmızı baskın kare oranı ≤ %20 hedefi)
+                float a = Mathf.Min(0.30f, Mathf.Clamp01(combat.DamageFlash * 0.42f + (ratio < 0.3f ? (0.3f - ratio) * 0.55f : 0f)));
+                Color vc = new Color(0.541f, 0.122f, 0.078f, 1f);
                 if (emberVignette > 0f)
                 {
                     // §20d: dirilme anı 0,4 sn kor (ember) vinyeti
-                    float ea = 0.45f * Mathf.Clamp01(emberVignette / 0.4f);
+                    float ea = 0.34f * Mathf.Clamp01(emberVignette / 0.4f);
                     if (ea > a) { a = ea; vc = new Color(1f, 0.70f, 0.43f, 1f); }
                 }
                 vc.a = a;
@@ -885,6 +895,9 @@ namespace Hexwrath.UI
             float rcd = combat.GetCooldown01(HandSide.Right);
             if (controls.LeftCooldownOverlay != null) controls.LeftCooldownOverlay.fillAmount = lcd;
             if (controls.RightCooldownOverlay != null) controls.RightCooldownOverlay.fillAmount = rcd;
+            // U4: 3 px bekleme yayı (karanlık dilimle aynı oran)
+            if (controls.LeftCooldownArc != null) controls.LeftCooldownArc.fillAmount = lcd;
+            if (controls.RightCooldownArc != null) controls.RightCooldownArc.fillAmount = rcd;
             if (controls.LeftHandImage != null)
             {
                 var c = controls.LeftHandImage.color;
@@ -996,11 +1009,12 @@ namespace Hexwrath.UI
             if (BannerText == null) return;
             if (bannerTimer > 0f) bannerTimer = Mathf.Max(0f, bannerTimer - udt);
             float elapsed = bannerDuration - bannerTimer;
-            float alpha = bannerTimer <= 0f ? 0f : Mathf.Clamp01(elapsed / 0.1f) * Mathf.Clamp01(bannerTimer / 0.28f);
+            // U6: 0,25 sn giriş / 0,4 sn çıkış (eski 0,1 / 0,28 sertti)
+            float alpha = bannerTimer <= 0f ? 0f : Mathf.Clamp01(elapsed / 0.25f) * Mathf.Clamp01(bannerTimer / 0.4f);
             var c = BannerText.color;
             c.a = alpha;
             BannerText.color = c;
-            float s = 1f + 0.1f * Mathf.Clamp01(1f - elapsed / 0.18f);
+            float s = 1f + 0.05f * Mathf.Clamp01(1f - elapsed / 0.25f);
             BannerText.rectTransform.localScale = new Vector3(s, s, 1f);
         }
 
@@ -1032,6 +1046,12 @@ namespace Hexwrath.UI
                 e.text.color = c;
                 float pop = 1f + 0.35f * Mathf.Clamp01(1f - t * 6f);
                 e.rect.localScale = new Vector3(pop, pop, 1f);
+                if (e.shadowRect != null)
+                {
+                    e.shadowRect.anchoredPosition = anchored + new Vector2(2f, -2f);
+                    e.shadowRect.localScale = new Vector3(pop, pop, 1f);
+                }
+                if (e.shadow != null) e.shadow.color = new Color(0.05f, 0.04f, 0.05f, c.a * 0.9f);
                 if (e.life <= 0f) { c.a = 0f; e.text.color = c; }
             }
         }

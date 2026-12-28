@@ -329,7 +329,8 @@ namespace Hexwrath.Rendering
                     }
                     if (bossArchMat == null) { bossArchMat = new Material(runeAdditiveMat); bossArchMat.name = "BossArchMat"; }
                     // §21d #2: arch_boss_* dokuları koyu (med ~#351b20); toplamalı karışımda kaybolmasın diye HDR taban rengi 9×
-                    bossArchMat.SetColor("_BaseColor", new Color(9f, 8.2f, 7.4f, 1f));
+                    // F3: kemer HDR tabanı 9× → 4× (bloom tavanı düşürüldü; kemer erimesin, doku okunur kalsın)
+                    bossArchMat.SetColor("_BaseColor", new Color(4f, 3.65f, 3.3f, 1f));
                     bossArchMat.SetTexture("_BaseMap", arch);
                     bossArchQuad.GetComponent<MeshRenderer>().sharedMaterial = bossArchMat;
                 }
@@ -518,20 +519,22 @@ namespace Hexwrath.Rendering
             if (!prof.TryGet(out chroma)) chroma = prof.Add<ChromaticAberration>(true);
             if (!prof.TryGet(out whiteBalance)) whiteBalance = prof.Add<WhiteBalance>(true);
 
-            bloom.intensity.Override(1.05f);
-            bloom.threshold.Override(0.95f);
-            bloom.scatter.Override(0.68f);
+            // L6: post yumuşatıldı — parlama daha az, kontrast/doygunluk düşük, vinyet ve kromatik sapma geri çekildi,
+            // pozlama yükseltildi (kare orta tonları 14–22 bandına çıksın).
+            bloom.intensity.Override(0.55f);
+            bloom.threshold.Override(1.15f);
+            bloom.scatter.Override(0.50f);
             bloom.tint.Override(new Color(1f, 0.92f, 0.86f));
-            vignette.intensity.Override(0.3f);
+            vignette.intensity.Override(0.22f);
             vignette.smoothness.Override(0.46f);
             grain.type.Override(FilmGrainLookup.Medium2);
             grain.intensity.Override(0.16f);
             grain.response.Override(0.8f);
-            chroma.intensity.Override(0.09f);
+            chroma.intensity.Override(0.05f);
             whiteBalance.temperature.Override(6f);
-            colorAdj.postExposure.Override(0.55f);
-            colorAdj.contrast.Override(18f);
-            colorAdj.saturation.Override(10f);
+            colorAdj.postExposure.Override(0.14f);
+            colorAdj.contrast.Override(20f);
+            colorAdj.saturation.Override(4f);
         }
 
         // ── Tema uygulama ─────────────────────────────────────────────────────────
@@ -554,7 +557,8 @@ namespace Hexwrath.Rendering
                         if (themed != null)
                         {
                             SetTex(s.m, themed, s.tiling);
-                            SetTint(s.m, Tinted(Color.white, 0.86f), 0f, 0.2f);
+                            // L2: duvar tinti 0,86 → 2,2 (albedo kömür seviyesindeydi; 12 m duvar sRGB ≥ 60 hedefi)
+                            SetTint(s.m, Tinted(Color.white, 2.8f), 0f, 0.2f);
                         }
                         else
                         {
@@ -567,7 +571,8 @@ namespace Hexwrath.Rendering
                     {
                         // Zemin loş tutulur (GDD: "loş, sisli, güçlü siluet"): kaide zeminden bir tık daha koyu.
                         bool isDais = s.r != null && s.r.gameObject.name.StartsWith("RitualRing");
-                        float bright = isDais ? 0.40f : 0.58f;
+                        // L2: zemin 0,58 → 1,0 (kaide bir tık daha koyu)
+                        float bright = isDais ? 0.85f : 1.55f;
                         float smooth = isDais ? 0.14f : 0.2f;
                         Texture2D themed = GameArt.ThemeFloor(themeIndex);
                         if (themed != null)
@@ -626,7 +631,8 @@ namespace Hexwrath.Rendering
                             SetTex(s.m, GameArt.RuneH, Vector2.one);
                             SetEmissionMap(s.m, GameArt.RuneH);
                             SetTint(s.m, new Color(0.16f, 0.14f, 0.16f, 1f), 0f, 0.3f);
-                            SetEmission(s.m, theme.rune * 2.4f);
+                            // F3: rün kuşağı emissive tavanı 2,4× → 1,7× (bloom'da erimesin)
+                            SetEmission(s.m, theme.rune * 2.2f);
                         }
                         else
                         {
@@ -677,8 +683,9 @@ namespace Hexwrath.Rendering
             for (int i = 0; i < brazierLights.Count; i++)
             {
                 if (brazierLights[i] == null) continue;
-                brazierLights[i].color = theme.brazier;
-                brazierLights[i].intensity = brazierBaseIntensity[i] * 0.85f;
+                // L4: ocak ışığı artık 16 şiddetinde; sıcak kor tonu (1; 0,55; 0,26) biyom tonuyla harmanlanır.
+                brazierLights[i].color = Color.Lerp(theme.brazier, new Color(1f, 0.55f, 0.26f), 0.5f);
+                brazierLights[i].intensity = brazierBaseIntensity[i];
             }
             for (int i = 0; i < haloMaterials.Count; i++)
             {
@@ -717,20 +724,23 @@ namespace Hexwrath.Rendering
             if (whiteBalance != null) whiteBalance.tint.Override(themeIndex == 2 ? -8f : (themeIndex == 4 ? -10f : (themeIndex == 5 ? 10f : 4f)));
 
             // Atmosfer: sis + ortam ışığı + ana ışık tema diline göre
-            RenderSettings.fogColor = theme.fog;
-            RenderSettings.fogDensity = theme.fogDensity;
-            RenderSettings.ambientLight = theme.ambient * 1.3f;
+            // L5: sis rengi mor-griye (#2b2430) çekilir, yoğunluk 0,020–0,026 bandına iner; ortam ışığı 1,45×
+            RenderSettings.fogColor = Color.Lerp(theme.fog, new Color(0.169f, 0.141f, 0.188f), 0.6f);
+            RenderSettings.fogDensity = theme.fogDensity * 0.72f;
+            RenderSettings.ambientLight = Color.Lerp(theme.ambient, new Color(0.42f, 0.36f, 0.46f), 0.55f) * 0.30f;
             if (arena != null)
             {
                 if (arena.keyLight != null)
                 {
-                    arena.keyLight.color = theme.key;
-                    arena.keyLight.intensity = theme.keyIntensity;
+                    // L3/L5: ana ışık soğuk mavi-griye çekilir (Ziggurat: soğuk taş + sıcak ocak); ocaklar tek sıcak kaynak.
+                    arena.keyLight.color = Color.Lerp(theme.key, new Color(0.60f, 0.70f, 0.95f), 0.72f);
+                    arena.keyLight.intensity = theme.keyIntensity * 1.5f;   // L1/L2: tavan gölge testi sonrası ana ışık erişimi 2× (zemin/duvar havuzları)
                 }
                 if (arena.fillLight != null)
                 {
-                    arena.fillLight.color = Color.Lerp(theme.key, theme.rune, 0.5f);
-                    arena.fillLight.intensity = 0.55f;
+                    // L3: soğuk rim dolgusu — sabit mavi-gri (0,40; 0,48; 0,78), 0,9 şiddet
+                    arena.fillLight.color = new Color(0.40f, 0.48f, 0.78f);
+                    arena.fillLight.intensity = 0.9f;
                 }
             }
         }
@@ -820,9 +830,10 @@ namespace Hexwrath.Rendering
             {
                 var l = brazierLights[i];
                 if (l == null) continue;
-                float n = Mathf.PerlinNoise(t * 3.1f + i * 13.7f, i * 3.3f + 0.5f);
-                float n2 = Mathf.PerlinNoise(t * 9.3f + i * 5.1f, 7.7f);
-                l.intensity = brazierBaseIntensity[i] * 0.85f * (0.78f + n * 0.34f + n2 * 0.08f);
+                // L4: yavaş titreme — ~0,7 Hz sinüs (±%12) + küçük gürültü (±%3). Eski 0,78+0,34n+0,08n2 salınımı çok genişti.
+                float n = Mathf.PerlinNoise(t * 3.1f + i * 13.7f, i * 3.3f + 0.5f) - 0.5f;
+                float flick = 1f + 0.12f * Mathf.Sin(t * 4.4f + i * 1.7f) + 0.06f * n;
+                l.intensity = brazierBaseIntensity[i] * flick;
             }
             if (halos.Count > 0)
             {

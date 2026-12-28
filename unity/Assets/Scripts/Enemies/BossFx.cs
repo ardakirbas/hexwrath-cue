@@ -74,28 +74,45 @@ namespace Hexwrath.Enemies
             }
         }
 
-        // ── Kül Yağmuru: oyuncunun çevresine 5 yanma dairesi (r 1,8 m; aralar 1,2 m güvenli boşluk) ──
+        // ── Kül Yağmuru (F1): oyuncunun çevresine TEK büyük kor halkası (r 3,2 m) ──────────────────────
+        // Eski hâli 5 ayrı toplamalı (additive) daireydi: ekranın yarısı doygun kırmızıya patlıyordu (boss karesi %73).
+        // Yeni hâli: tek halka + alfa karışımlı dolgu (#c8531f, %30) + içinde yükselen kıvılcımlar; merkez okunur kalır.
+        public const float AshRadius = 3.2f;
+        public const float AshDelay = 0.9f;
+        public const float AshDamage = 14f;
+        public const float AshTrail = 2.4f;
+        public static readonly Color AshFillCol = new Color(0.784f, 0.325f, 0.122f);   // #c8531f
+
         public static void AshRain(Vector3 playerPos)
         {
-            Vector3 c = new Vector3(Mathf.Clamp(playerPos.x, -12.5f, 12.5f), 0f, Mathf.Clamp(playerPos.z, -12.5f, 12.5f));
-            Vector3[] offs = { Vector3.zero, new Vector3(4.8f, 0f, 0f), new Vector3(-4.8f, 0f, 0f), new Vector3(0f, 0f, 4.8f), new Vector3(0f, 0f, -4.8f) };
-            for (int i = 0; i < offs.Length; i++)
-            {
-                Vector3 p = c + offs[i];
-                p.x = Mathf.Clamp(p.x, -13.2f, 13.2f);
-                p.z = Mathf.Clamp(p.z, -13.2f, 13.2f);
-                p.y = 0.07f;
-                BurnCircle(p, 1.8f, 0.9f, 14f, 3f);
-            }
+            Vector3 c = new Vector3(Mathf.Clamp(playerPos.x, -11.6f, 11.6f), 0.07f, Mathf.Clamp(playerPos.z, -11.6f, 11.6f));
+            BurnCircle(c, AshRadius, AshDelay, AshDamage, AshTrail);
             Sfx.PlayNamed("enemy_spit_1", 0.8f, 0.85f);
         }
 
-        /// <summary>Gecikmeli yanma dairesi: uyarı halkası → patlama (14 hasar, blok %25) → 3 sn alev izi.</summary>
+        /// <summary>Gecikmeli yanma dairesi: uyarı halkası + kor dolgusu → patlama (14 hasar) → kısa alev izi.</summary>
         public static void BurnCircle(Vector3 floor, float radius, float delay, float dmg, float burnTrail)
         {
             var boot = Phase1Bootstrap.Instance;
             if (boot == null) return;
-            if (boot.Palette != null) TelegraphRing.Spawn(boot.Palette.FxGlow, floor, EmberCol, radius, delay, 0.22f);
+            if (boot.Palette != null)
+            {
+                TelegraphRing.Spawn(boot.Palette.FxGlow, floor, EmberCol, radius, delay, 0.22f);
+                var fill = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                fill.name = "AshFill";
+                var fc = fill.GetComponent<Collider>(); if (fc != null) UnityEngine.Object.Destroy(fc);
+                fill.transform.position = new Vector3(floor.x, 0.05f, floor.z);
+                fill.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+                fill.transform.localScale = new Vector3(radius * 2.1f, radius * 2.1f, 1f);
+                var fmr = fill.GetComponent<MeshRenderer>();
+                var fm = HitSparkFx.MakeAlphaMat(BossZone.SoftDiscTex(), new Color(AshFillCol.r, AshFillCol.g, AshFillCol.b, 0.30f));
+                fm.name = "AshFillMat";
+                fmr.sharedMaterial = fm;
+                fmr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                fmr.receiveShadows = false;
+                fill.AddComponent<AshFillFade>().delay = delay;
+                AshEmbers.Spawn(fill.transform.position, radius, delay);
+            }
             boot.StartCoroutine(BurnRoutine(floor, radius, delay, dmg, burnTrail));
         }
 
@@ -219,9 +236,19 @@ namespace Hexwrath.Enemies
                 go.transform.localScale = new Vector3(radius * 2.1f, radius * 2.1f, 1f);
                 var mr = go.GetComponent<MeshRenderer>();
                 bool acid = kind == BossZoneKind.Acid;
-                Color zc = color; zc.a = acid ? 0.62f : 0.5f;
-                var m = HitSparkFx.MakeAdditiveMat(SoftDiscTex(), zc);
-                m.name = acid ? "BossZoneAcidMat" : "BossZoneMat";
+                // F1: yanma izi artık alfa karışımlı (additive değil) — #c8531f, %30; asit/zaman toplamalı kalır.
+                Material m;
+                if (kind == BossZoneKind.Burn)
+                {
+                    m = HitSparkFx.MakeAlphaMat(SoftDiscTex(), new Color(BossFx.AshFillCol.r, BossFx.AshFillCol.g, BossFx.AshFillCol.b, 0.30f));
+                    m.name = "BossZoneBurnMat";
+                }
+                else
+                {
+                    Color zc = color; zc.a = acid ? 0.62f : 0.5f;
+                    m = HitSparkFx.MakeAdditiveMat(SoftDiscTex(), zc);
+                    m.name = acid ? "BossZoneAcidMat" : "BossZoneMat";
+                }
                 mr.sharedMaterial = m;
                 mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 mr.receiveShadows = false;
@@ -230,7 +257,7 @@ namespace Hexwrath.Enemies
         }
         static Texture2D softDisc;
         /// <summary>Yumuşak radyal havuz dokusu (128²): iç dolu, kenar 0,60→0,86 arası söner, sınırı hafif dalgalı.</summary>
-        static Texture2D SoftDiscTex()
+        public static Texture2D SoftDiscTex()
         {
             if (softDisc != null) return softDisc;
             const int n = 128;
@@ -298,6 +325,92 @@ namespace Hexwrath.Enemies
                     }
                 }
             }
+        }
+    }
+
+    /// <summary>F1: Kül Yağmuru dolgu diski — uyarı süresince hafifçe koyulaşır, patlamada silinir (yanma alanı devralır).</summary>
+    public class AshFillFade : MonoBehaviour
+    {
+        public float delay = 0.9f;
+        float t;
+        Material mat;
+
+        void Start()
+        {
+            var mr = GetComponent<MeshRenderer>();
+            if (mr != null) mat = mr.material;
+        }
+
+        void Update()
+        {
+            t += Time.deltaTime;
+            if (mat != null && mat.HasProperty("_BaseColor"))
+            {
+                float k = Mathf.Clamp01(t / Mathf.Max(0.05f, delay));
+                var c = mat.GetColor("_BaseColor");
+                c.a = Mathf.Lerp(0.20f, 0.30f, k) + 0.025f * Mathf.Sin(t * 13f);
+                mat.SetColor("_BaseColor", c);
+            }
+            if (t >= delay + 0.3f) Destroy(gameObject);
+        }
+    }
+
+    /// <summary>F1: Kül Yağmuru içinde yükselen kor kıvılcımları (küçük eklemeli quadlar, uyarı süresince).</summary>
+    public class AshEmbers : MonoBehaviour
+    {
+        Transform[] bits;
+        float[] speed;
+        Material mat;
+        float t, life;
+
+        public static void Spawn(Vector3 center, float radius, float delay)
+        {
+            var go = new GameObject("AshEmbers");
+            go.transform.position = new Vector3(center.x, 0.08f, center.z);
+            var ae = go.AddComponent<AshEmbers>();
+            ae.life = delay + 0.35f;
+            const int n = 18;
+            ae.bits = new Transform[n];
+            ae.speed = new float[n];
+            ae.mat = HitSparkFx.MakeAdditiveMat(BossZone.SoftDiscTex(), new Color(1f, 0.62f, 0.28f, 0.85f));
+            ae.mat.name = "AshEmberMat";
+            for (int i = 0; i < n; i++)
+            {
+                var q = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                q.name = "Ember" + i;
+                var c = q.GetComponent<Collider>(); if (c != null) Destroy(c);
+                q.transform.SetParent(go.transform, false);
+                float ang = i * 2.39996f;   // altın açı: düzgün dağılım
+                float rr = radius * 0.86f * Mathf.Sqrt((i + 0.5f) / n);
+                q.transform.localPosition = new Vector3(Mathf.Cos(ang) * rr, 0.02f, Mathf.Sin(ang) * rr);
+                q.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                float s = 0.09f + 0.07f * Mathf.Abs(Mathf.Sin(i * 1.7f));
+                q.transform.localScale = new Vector3(s, s, 1f);
+                var mr = q.GetComponent<MeshRenderer>();
+                mr.sharedMaterial = ae.mat;
+                mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                mr.receiveShadows = false;
+                ae.bits[i] = q.transform;
+                ae.speed[i] = 1.1f + 0.9f * Mathf.Abs(Mathf.Sin(i * 2.3f));
+            }
+        }
+
+        void Update()
+        {
+            t += Time.deltaTime;
+            float k = Mathf.Clamp01(t / Mathf.Max(0.05f, life));
+            if (mat != null) mat.SetColor("_BaseColor", new Color(1f, 0.62f, 0.28f, Mathf.Lerp(0.85f, 0f, k * k)));
+            if (bits != null)
+            {
+                for (int i = 0; i < bits.Length; i++)
+                {
+                    if (bits[i] == null) continue;
+                    var p = bits[i].localPosition;
+                    p.y = 0.02f + speed[i] * t;
+                    bits[i].localPosition = p;
+                }
+            }
+            if (t >= life) Destroy(gameObject);
         }
     }
 

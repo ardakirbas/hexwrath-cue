@@ -153,7 +153,10 @@ namespace Hexwrath.Gameplay
             // Zemin (üst yüzey y = 0)
             MakeBox("Floor", new Vector3(0f, -0.5f, 0f), new Vector3(hs * 2f + 2f, 1f, hs * 2f + 2f), p.floor, ArenaSurfaceKind.Floor, 1f, true, p.groundPhys);
             // Tavan (projeksiyonları içeride tutar)
-            MakeBox("Ceiling", new Vector3(0f, WallHeight + 0.25f, 0f), new Vector3(hs * 2f + 2f, 0.5f, hs * 2f + 2f), p.ceiling, ArenaSurfaceKind.Floor, 1f, true, p.groundPhys);
+            // L1: 32×0,5×32 tavan küpü ana yönlü ışığa (52°) gölge atıyordu; sahne yalnız ortam ışığıyla kalıyordu.
+            // Tavanın gölge atması kapatılır; ışık içeri girer, sütun/ocak gölgeleri zemine yine düşer.
+            var ceilingGo = MakeBox("Ceiling", new Vector3(0f, WallHeight + 0.25f, 0f), new Vector3(hs * 2f + 2f, 0.5f, hs * 2f + 2f), p.ceiling, ArenaSurfaceKind.Floor, 1f, true, p.groundPhys);
+            foreach (var cr in ceilingGo.GetComponentsInChildren<Renderer>()) cr.shadowCastingMode = ShadowCastingMode.Off;
             // 4 duvar
             // Dört duvarın hepsinde ortada kapı boşluğu var (3.8 m geniş, 4.2 m yüksek). Hangi kapıların açılacağını
             // kat haritası belirler; bağlantısı olmayan kapı taş kanatla kapalı kalır.
@@ -198,12 +201,13 @@ namespace Hexwrath.Gameplay
 
             // Sütun dibi ocakları: kor ışığı (gölgesiz point light — mobil için ucuz).
             // Işık havuzları küçük tutulur: zemin loş kalır, rünler ve düşman siperleri öne çıkar.
-            Color brazierColor = new Color(1f, 0.56f, 0.24f);
+            // L4: ocak ışığı 10 → 16, menzil 8,5 → 10, ocak içe 1,15 → 1,6 m (ışık havuzları merkeze ulaşır).
+            Color brazierColor = new Color(1f, 0.55f, 0.26f);
             for (int i = 0; i < PillarPositions.Length; i++)
             {
                 Vector2 pp = PillarPositions[i];
                 Vector3 dirToCenter = new Vector3(-pp.x, 0f, -pp.y).normalized;
-                Vector3 pos = new Vector3(pp.x, 2.4f, pp.y) + dirToCenter * 1.15f;
+                Vector3 pos = new Vector3(pp.x, 2.4f, pp.y) + dirToCenter * 1.6f;
                 MakeBox("Brazier_" + i, pos, Vector3.one * 0.42f, p.brazier, ArenaSurfaceKind.Pillar, 1f, false);
                 var lgo = new GameObject("BrazierLight_" + i);
                 lgo.transform.SetParent(Root, false);
@@ -211,9 +215,15 @@ namespace Hexwrath.Gameplay
                 var l = lgo.AddComponent<Light>();
                 l.type = LightType.Point;
                 l.color = brazierColor;
-                l.intensity = 10f;
-                l.range = 8.5f;
+                l.intensity = 22f;
+                l.range = 11f;
                 l.shadows = LightShadows.None;
+                // L4: PC'de karşılıklı iki ocak yumuşak gölge atar; mobilde kapalı (maliyet).
+                if (!Application.isMobilePlatform && (i == 0 || i == 2))
+                {
+                    l.shadows = LightShadows.Soft;
+                    l.shadowStrength = 0.6f;
+                }
             }
 
             // Atılabilir taşlar (web: (-3.8,-4.5), (3.8,-4.5), (0,-8.5), (-9.5,1.5), (9.5,1.5) → 4 adet)
@@ -511,10 +521,11 @@ namespace Hexwrath.Gameplay
             // Karanlık stilize atmosfer: sis + düşük ortam ışığı + sıcak yönlü ışık
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
-            RenderSettings.fogDensity = 0.0135f;
-            RenderSettings.fogColor = new Color(0.085f, 0.07f, 0.125f);
+            // L5: sis seyreltildi, mor-gri tona (#2b2430) çekildi; ortam ışığı yükseltildi.
+            RenderSettings.fogDensity = 0.020f;
+            RenderSettings.fogColor = new Color(0.169f, 0.141f, 0.188f);
             RenderSettings.ambientMode = AmbientMode.Flat;
-            RenderSettings.ambientLight = new Color(0.34f, 0.30f, 0.44f);
+            RenderSettings.ambientLight = new Color(0.42f, 0.36f, 0.46f) * 0.30f;
             RenderSettings.skybox = null;
             RenderSettings.reflectionIntensity = 0.5f;
 
@@ -535,8 +546,9 @@ namespace Hexwrath.Gameplay
             fillGo.transform.rotation = Quaternion.Euler(35f, 150f, 0f);
             var fill = fillGo.AddComponent<Light>();
             fill.type = LightType.Directional;
-            fill.color = new Color(0.46f, 0.54f, 0.86f);
-            fill.intensity = 0.55f;
+            // L3: soğuk rim dolgusu (arkadan 150° yön) — düşman sırtlarında mavi-gri kenar.
+            fill.color = new Color(0.40f, 0.48f, 0.78f);
+            fill.intensity = 0.9f;
             fill.shadows = LightShadows.None;
             fillLight = fill;
 

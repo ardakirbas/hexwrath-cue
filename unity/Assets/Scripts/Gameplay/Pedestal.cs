@@ -148,7 +148,7 @@ namespace Hexwrath.Gameplay
         {
             available = false;
             if (iconMat != null) iconMat.color = tint;
-            if (runeMat != null) runeMat.SetColor("_EmissionColor", tint * 0.85f);
+            if (runeMat != null) runeMat.SetColor("_EmissionColor", tint * 1.2f);   // F3: kaide rünü 0,85× → 1,2× (bloom tavanı düştü, kaide okunsun)
             if (glowLight != null) { glowLight.color = tint; glowLight.intensity = 1.9f; }
             if (chosenRing == null)
             {

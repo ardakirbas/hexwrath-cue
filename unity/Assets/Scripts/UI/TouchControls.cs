@@ -336,9 +336,12 @@ namespace Hexwrath.UI
         public Image LeftCooldownOverlay;
         public Image RightCooldownOverlay;
         /// <summary>El iç parıltısı (GlowSprite) taban opaklığı; bekleme süresinde bunun altına söner.</summary>
-        public const float HandGlowAlpha = 0.62f;
+        public const float HandGlowAlpha = 0.35f;   // U4: iç hale 0,62 → 0,35 (ekranın sağını basıyordu)
         /// <summary>Mühür taşının dış halesi (öz rengi) taban opaklığı.</summary>
-        public const float HandAuraAlpha = 0.34f;
+        public const float HandAuraAlpha = 0.20f;   // U4: dış hale 0,34 → 0,20
+        /// <summary>U4: bekleme yayı (3 px krem yay) — karanlık dilimin üstünde.</summary>
+        public Image LeftCooldownArc;
+        public Image RightCooldownArc;
         /// <summary>El taşının kendisi: öz mühür diski (sigils/&lt;id&gt;.png; yoksa eski taş + boyalı öz ikonu).</summary>
         public Image LeftSigilDisc;
         public Image RightSigilDisc;
@@ -361,7 +364,7 @@ namespace Hexwrath.UI
         SpellButtonWidget rightButton;
         public Text SoundText;
         // Yeniden tasarım: el yüzüklerinin altındaki ad + alt satır (SOL EL · BÜYÜ / SAĞ EL · SİLAH)
-        Text leftHandName, leftHandSub, rightHandName, rightHandSub;
+        Text leftHandName, rightHandName;
         static string TrUp(string s) => string.IsNullOrEmpty(s) ? "" : s.ToUpper(System.Globalization.CultureInfo.GetCultureInfo("tr-TR"));
         public GameObject GrabRoot;
         public Text GrabText;
@@ -472,33 +475,38 @@ namespace Hexwrath.UI
             //    Öz/form/mühür değişimi Büyü Çemberi'nde ve klavye kısayollarında yapılır.
             BuildHandButton(root, HandSide.Left, "LeftHandButton", new Vector2(-455f, 215f));
             BuildHandButton(root, HandSide.Right, "RightHandButton", new Vector2(-215f, 215f));
-            // Yeniden tasarım: yüzüklerin altında Metamorphous ad + harf aralıklı Alegreya alt satır (hap düğme yok)
-            leftHandName = UiFactory.MakeText("LeftHandName", root, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 1f), new Vector2(-462f, 92f), new Vector2(340f * UiKit.NF, 32f * UiKit.NF), "", Mathf.RoundToInt(26 * UiKit.NF), UiTheme.Ink, TextAlignmentOptions.Center, false);
+            // U2: "SOL EL · BÜYÜ" / "SAĞ EL · SİLAH" alt satırları kaldırıldı — yüzüğün altında yalnız ad
+            // (Metamorphous 20 canvas px ≈ 13 px @1280×720; krem).
+            leftHandName = UiFactory.MakeText("LeftHandName", root, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 1f), new Vector2(-462f, 92f), new Vector2(340f * UiKit.NF, 30f * UiKit.NF), "", Mathf.RoundToInt(20 * UiKit.NF), UiTheme.Ink, TextAlignmentOptions.Center, false);
             leftHandName.font = UiFactory.DisplayFont;
-            leftHandSub = UiFactory.MakeText("LeftHandSub", root, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 1f), new Vector2(-462f, 92f - 30f * UiKit.NF), new Vector2(340f * UiKit.NF, 24f * UiKit.NF), (UiKit.Narrow ? "SOL EL" : "SOL EL · BÜYÜ"), Mathf.RoundToInt(16 * UiKit.NF), UiTheme.Muted, TextAlignmentOptions.Center, false);
-            leftHandSub.characterSpacing = 6f;
-            rightHandName = UiFactory.MakeText("RightHandName", root, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 1f), new Vector2(-208f, 92f), new Vector2(340f * UiKit.NF, 32f * UiKit.NF), "", Mathf.RoundToInt(26 * UiKit.NF), UiTheme.Ink, TextAlignmentOptions.Center, false);
+            rightHandName = UiFactory.MakeText("RightHandName", root, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 1f), new Vector2(-208f, 92f), new Vector2(340f * UiKit.NF, 30f * UiKit.NF), "", Mathf.RoundToInt(20 * UiKit.NF), UiTheme.Ink, TextAlignmentOptions.Center, false);
             rightHandName.font = UiFactory.DisplayFont;
-            rightHandSub = UiFactory.MakeText("RightHandSub", root, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 1f), new Vector2(-208f, 92f - 30f * UiKit.NF), new Vector2(340f * UiKit.NF, 24f * UiKit.NF), (UiKit.Narrow ? "SAĞ EL" : "SAĞ EL · BÜYÜ"), Mathf.RoundToInt(16 * UiKit.NF), UiTheme.Muted, TextAlignmentOptions.Center, false);
-            rightHandSub.characterSpacing = 6f;
-
-            // Üst sağ: tek sıra — tuş kabı (ESC / C / ♪) + düz yazı; hap plaka yok (yeniden tasarım kural 1 ve 5).
-            var sound = BuildKeyButton("SoundButton", root, -546f, -62f, 168f, "♪", "SES AÇIK", out SoundText);
-            sound.onClick = () =>
+            // U3: üst sağ köşe temizlendi. Dokunmatikte yalnız 36 px duraklat ikonu (ses ve çember duraklatma menüsünde);
+            // masaüstünde kompakt 3 ikon + kısa etiket (tuş kabı yok).
+            if (Application.isMobilePlatform)
             {
-                Sfx.ToggleMute();
-                if (SoundText != null) SoundText.text = Sfx.Muted ? "SES KAPALI" : "SES AÇIK";
-                if (MenuScreens.Instance != null) MenuScreens.Instance.RefreshSound();
-            };
-            var craftBtn = BuildKeyButton("CraftButton", root, -344f, -62f, 220f, "C", "BÜYÜ ÇEMBERİ", out _);
-            craftBtn.onClick = () => { if (Craft != null) Craft.Toggle(); };
-            var pauseBtn = BuildKeyButton("PauseButton", root, -136f, -62f, 192f, "ESC", "DURAKLAT", out _);
-            pauseBtn.onClick = () => { if (MenuScreens.Instance != null) MenuScreens.Instance.TogglePause(); };
-            // Tuş sırasının altında sağdan sola sönen ince bronz çizgi + elmas düğüm
-            var keyLine = UiFactory.MakeImage("KeyLine", root, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 0.5f), new Vector2(-40f, -88f * UiKit.NK), new Vector2(640f * UiKit.NK, 2f),
-                UiTheme.A(UiTheme.Bronze, 0.55f), UiKit.GradientSprite, false);
-            keyLine.rectTransform.localScale = new Vector3(-1f, 1f, 1f);
-            var keyDia = UiFactory.MakeImage("KeyDiamond", root, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 0.5f), new Vector2(-40f, -88f * UiKit.NK), new Vector2(11f * UiKit.NK, 11f * UiKit.NK), UiTheme.A(UiTheme.BronzeLight, 0.8f), UiKit.DiamondFill, false);
+                var pauseOnly = BuildIconButton("PauseButton", root, -42f, -52f, 44f, 2, "", out _);
+                pauseOnly.onClick = () => { if (MenuScreens.Instance != null) MenuScreens.Instance.TogglePause(); };
+            }
+            else
+            {
+                var sound = BuildIconButton("SoundButton", root, -397f, -62f, 150f, 0, "SES AÇIK", out SoundText);
+                sound.onClick = () =>
+                {
+                    Sfx.ToggleMute();
+                    if (SoundText != null) SoundText.text = Sfx.Muted ? "SES KAPALI" : "SES AÇIK";
+                    if (MenuScreens.Instance != null) MenuScreens.Instance.RefreshSound();
+                };
+                var craftBtn = BuildIconButton("CraftButton", root, -247f, -62f, 122f, 1, "ÇEMBER", out _);
+                craftBtn.onClick = () => { if (Craft != null) Craft.Toggle(); };
+                var pauseBtn = BuildIconButton("PauseButton", root, -106f, -62f, 132f, 2, "DURAKLAT", out _);
+                pauseBtn.onClick = () => { if (MenuScreens.Instance != null) MenuScreens.Instance.TogglePause(); };
+                // Sıranın altında sağdan sola sönen ince bronz çizgi + elmas düğüm (kompakt sıraya göre kısaltıldı)
+                var keyLine = UiFactory.MakeImage("KeyLine", root, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 0.5f), new Vector2(-40f, -86f * UiKit.NK), new Vector2(430f * UiKit.NK, 2f),
+                    UiTheme.A(UiTheme.Bronze, 0.55f), UiKit.GradientSprite, false);
+                keyLine.rectTransform.localScale = new Vector3(-1f, 1f, 1f);
+                var keyDia = UiFactory.MakeImage("KeyDiamond", root, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 0.5f), new Vector2(-40f, -86f * UiKit.NK), new Vector2(11f * UiKit.NK, 11f * UiKit.NK), UiTheme.A(UiTheme.BronzeLight, 0.8f), UiKit.DiamondFill, false);
+            }
 
             // 5) Bağlamsal kap / fırlat düğmesi
             GrabRoot = new GameObject("GrabRoot", typeof(RectTransform));
@@ -579,19 +587,22 @@ namespace Hexwrath.UI
             Color essence = Hexwrath.Magic.SpellData.GetEssence(spell.essence).color;
             var rt = UiFactory.Rect(name, root, new Vector2(1f, 0f), new Vector2(1f, 0f), c, pos, new Vector2(D, D));
             // Dış hale (öz rengi): taşın çevresinde yumuşak parıltı; bekleme süresinde söner
-            var aura = UiFactory.MakeImage("Aura", rt, c, c, c, Vector2.zero, Vector2.one * (D * 1.5f), HandAura(essence), UiTheme.GlowSprite, false);
+            // U4: dış hale küçültüldü (D×1,5 → D×1,34) ve alfada 0,20
+            var aura = UiFactory.MakeImage("Aura", rt, c, c, c, Vector2.zero, Vector2.one * (D * 1.34f), HandAura(essence), UiTheme.GlowSprite, false);
 
             // Silah modu için taş disk + bronz halka (sağ el; silah takılıyken görünür)
             if (hand == HandSide.Right)
             {
-                rightWeaponBg = UiFactory.MakeImage("WeaponBg", rt, c, c, c, Vector2.zero, Vector2.one * (D - 10f), UiTheme.A(UiTheme.Panel2, 0.96f), UiFactory.Circle, false);
+                // U4: iç disk #141018, alfa 0,9
+                rightWeaponBg = UiFactory.MakeImage("WeaponBg", rt, c, c, c, Vector2.zero, Vector2.one * (D - 10f), new Color(0.078f, 0.063f, 0.094f, 0.9f), UiFactory.Circle, false);
                 rightWeaponBg.enabled = false;
             }
             Image glow, disc;
             if (GameArt.HasCustomSigil(spell.essence))
             {
                 // Taşın arkasındaki öz rengi parıltı (bronz çerçevenin dışına taşar) + Byte'ın öz mühür diski.
-                glow = UiFactory.MakeImage("Glow", rt, c, c, c, Vector2.zero, Vector2.one * (D * 1.06f), HandGlow(essence), UiTheme.GlowSprite, false);
+                // U4: iç hale yarıçapı ×1,12 (alfa 0,35)
+                glow = UiFactory.MakeImage("Glow", rt, c, c, c, Vector2.zero, Vector2.one * (D * 1.12f), HandGlow(essence), UiTheme.GlowSprite, false);
                 disc = UiFactory.MakeImage("SigilDisc", rt, c, c, c, Vector2.zero, Vector2.one * D, Color.white, GameArt.Sigil(spell.essence), false);
                 disc.preserveAspect = true;
             }
@@ -599,7 +610,7 @@ namespace Hexwrath.UI
             {
                 // Yedek görünüm: bronz halka + taş disk + oyulmuş çizgi + öz renginde iç parıltı + boyalı öz ikonu
                 UiFactory.MakeImage("Ring", rt, c, c, c, Vector2.zero, Vector2.one * D, UiTheme.A(UiTheme.Bronze, 0.96f), UiFactory.Circle, false);
-                UiFactory.MakeImage("Stone", rt, c, c, c, Vector2.zero, Vector2.one * (D - 12f), UiTheme.Panel2, UiFactory.Circle, false);
+                UiFactory.MakeImage("Stone", rt, c, c, c, Vector2.zero, Vector2.one * (D - 12f), new Color(0.078f, 0.063f, 0.094f, 0.9f), UiFactory.Circle, false);
                 UiFactory.MakeImage("Engrave", rt, c, c, c, Vector2.zero, Vector2.one * (D - 32f), UiTheme.A(UiTheme.Bronze, 0.36f), UiTheme.RingSprite, false);
                 glow = UiFactory.MakeImage("Glow", rt, c, c, c, Vector2.zero, Vector2.one * (D * 0.84f), HandGlow(essence), UiTheme.GlowSprite, false);
                 disc = UiFactory.MakeImage("SigilIcon", rt, c, c, c, new Vector2(0f, 2f), Vector2.one * (D * 0.5f), SigilColor(essence), GameArt.Icon(GameArt.EssenceIconId(spell.essence)), false);
@@ -615,6 +626,14 @@ namespace Hexwrath.UI
                 rightWeaponRing = UiFactory.MakeImage("WeaponRing", rt, c, c, c, Vector2.zero, Vector2.one * D, UiTheme.A(UiTheme.Bronze, 0.95f), UiTheme.RingSprite, false);
                 rightWeaponRing.enabled = false;
             }
+            // U4: 2 px bronzeLight çerçeve halkası + 6 rün tırnağı (yüzük çevresinde, 60° arayla)
+            UiFactory.MakeImage("FrameRing", rt, c, c, c, Vector2.zero, Vector2.one * D, UiTheme.A(UiTheme.BronzeLight, 0.9f), UiTheme.RingSprite, false);
+            for (int i = 0; i < 6; i++)
+            {
+                float ang = (i * 60f + 30f) * Mathf.Deg2Rad;
+                var notch = UiFactory.MakeImage("Notch" + i, rt, c, c, c, new Vector2(Mathf.Sin(ang), Mathf.Cos(ang)) * (D * 0.5f), new Vector2(3f, 8f), UiTheme.A(UiTheme.BronzeLight, 0.75f), null, false);
+                notch.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -(i * 60f + 30f));
+            }
 
             // Saydam (alfa 0.001) dokunma alanı: renkli katmanların hepsi raycast'siz, olayları bu alan alır
             var hit = UiFactory.MakeImage("Hit", rt, c, c, c, Vector2.zero, Vector2.one * (D * 0.92f), new Color(1f, 1f, 1f, 0.001f), UiFactory.Circle, true);
@@ -626,6 +645,13 @@ namespace Hexwrath.UI
             cd.fillOrigin = (int)Image.Origin360.Top;
             cd.fillClockwise = false;
             cd.fillAmount = 0f;
+            // U4: bekleme yayı 3 px — yüzüğün üstünde ince krem yay (dilimin yerini gösterir)
+            var cdArc = UiFactory.MakeImage("CooldownArc", hit.transform, c, c, c, Vector2.zero, Vector2.one * D, UiTheme.A(UiTheme.Ink, 0.8f), UiTheme.RingSprite, false);
+            cdArc.type = Image.Type.Filled;
+            cdArc.fillMethod = Image.FillMethod.Radial360;
+            cdArc.fillOrigin = (int)Image.Origin360.Top;
+            cdArc.fillClockwise = false;
+            cdArc.fillAmount = 0f;
 
             // Nişan halkası: diskin dışında altın halka yayı
             var ring = UiFactory.MakeImage("AimRing", hit.transform, c, c, c, Vector2.zero, Vector2.one * (D * 1.2f), new Color(1f, 0.9f, 0.55f, 0.95f), UiTheme.RingSprite, false);
@@ -672,13 +698,13 @@ namespace Hexwrath.UI
 
             if (hand == HandSide.Left)
             {
-                LeftHandImage = glow; LeftAura = aura; LeftCooldownOverlay = cd; LeftAimRing = ring;
+                LeftHandImage = glow; LeftAura = aura; LeftCooldownOverlay = cd; LeftCooldownArc = cdArc; LeftAimRing = ring;
                 LeftSigilDisc = disc; LeftSealRing = sealRing; LeftFormBadge = formBadge; LeftFormIcon = formIcon;
                 leftHandRoot = rt; leftButton = widget;
             }
             else
             {
-                RightHandImage = glow; RightAura = aura; RightCooldownOverlay = cd; RightAimRing = ring;
+                RightHandImage = glow; RightAura = aura; RightCooldownOverlay = cd; RightCooldownArc = cdArc; RightAimRing = ring;
                 RightSigilDisc = disc; RightSealRing = sealRing; RightFormBadge = formBadge; RightFormIcon = formIcon;
                 rightHandRoot = rt; rightButton = widget;
             }
@@ -726,6 +752,38 @@ namespace Hexwrath.UI
             return btn;
         }
 
+        /// <summary>U3: üst sağ kompakt düğme — 22 px ikon (0 ♪ ses, 1 halka+elmas çember, 2 iki çubuk duraklat) + kısa etiket.
+        /// Metin boşsa yalnız ikon (dokunmatikte 44 px duraklat düğmesi).</summary>
+        TapButtonWidget BuildIconButton(string name, Transform root, float centerX, float y, float width, int icon, string text, out Text label)
+        {
+            float nf = UiKit.NK;
+            centerX *= nf; width *= nf; y *= nf;
+            var rt = UiFactory.Rect(name, root, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 0.5f), new Vector2(centerX, y), new Vector2(width, 40f * nf));
+            var hit = UiFactory.MakeImage("Hit", rt, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero, new Color(1f, 1f, 1f, 0.001f), null, true);
+            hit.rectTransform.offsetMin = Vector2.zero;
+            hit.rectTransform.offsetMax = Vector2.zero;
+            var c = new Vector2(0.5f, 0.5f);
+            bool iconOnly = string.IsNullOrEmpty(text);
+            float ix = iconOnly ? 0f : -(width * 0.5f) + 18f * nf;
+            if (icon == 0)
+            {
+                var t = UiFactory.MakeText("Icon", rt, c, c, c, new Vector2(ix, 1f), new Vector2(28f * nf, 30f * nf), "♪", Mathf.RoundToInt(22 * nf), UiTheme.BronzeLight, TextAlignmentOptions.Center, true);
+                t.font = UiFactory.BodyBoldFont;
+            }
+            else if (icon == 1)
+            {
+                UiFactory.MakeImage("IconRing", rt, c, c, c, new Vector2(ix, 0f), Vector2.one * (21f * nf), UiTheme.A(UiTheme.BronzeLight, 0.95f), UiTheme.RingSprite, false);
+                UiFactory.MakeImage("IconGem", rt, c, c, c, new Vector2(ix, 0f), Vector2.one * (9f * nf), UiTheme.A(UiTheme.Gold, 0.95f), UiKit.DiamondFill, false);
+            }
+            else
+            {
+                for (int i = 0; i < 2; i++)
+                    UiFactory.MakeImage("IconBar" + i, rt, c, c, c, new Vector2(ix + (i == 0 ? -4.5f : 4.5f) * nf, 0f), new Vector2(4.5f * nf, 16f * nf), UiTheme.A(UiTheme.Ink, 0.95f), null, false);
+            }
+            if (iconOnly) label = null;
+            else label = UiKit.Label(rt, "Label", 32f * nf, 6f * nf, width - 34f * nf, 28f * nf, text, 16f * nf, UiTheme.Ink, true, TextAlignmentOptions.MidlineLeft);
+            return hit.gameObject.AddComponent<TapButtonWidget>();
+        }
         /// <summary>Yeniden tasarım tuş düğmesi: kesik köşe tuş kabı (ESC/C/♪) + sağında düz Alegreya yazı. Hap plaka yok.</summary>
         TapButtonWidget BuildKeyButton(string name, Transform root, float centerX, float y, float width, string key, string text, out Text label)
         {
@@ -818,8 +876,6 @@ namespace Hexwrath.UI
             {
                 string nm = weapon ? TrUp(WeaponData.Get(combat.Weapon).nameTr) : TrUp(Hexwrath.Magic.SpellData.GetEssence(spell.essence).nameTr);
                 if (rightHandName.text != nm) rightHandName.text = nm;
-                string sub = UiKit.Narrow ? "SAĞ EL" : (weapon ? "SAĞ EL · SİLAH" : "SAĞ EL · BÜYÜ");
-                if (rightHandSub != null && rightHandSub.text != sub) rightHandSub.text = sub;
             }
             if (disc != null)
             {
