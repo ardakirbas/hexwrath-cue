@@ -353,7 +353,7 @@ namespace Hexwrath.Enemies
             }
             if (kind == EnemyKind.Arbalest)
             {
-                UpdateRanged(dirToPlayer, dist, 11f, 3f, 3.2f);
+                UpdateRanged(dirToPlayer, dist, 11f, 3f, 3.2f, true);
                 return;
             }
             if (kind == EnemyKind.Seer)
@@ -423,7 +423,7 @@ namespace Hexwrath.Enemies
         }
 
         /// <summary>Mesafe koruyan menzilci (Kemik Arbaletçisi, Süzülen Kâhin, Kemik Çağırıcı).</summary>
-        void UpdateRanged(Vector3 dirToPlayer, float dist, float maxRange, float minRange, float retreatSpeed)
+        void UpdateRanged(Vector3 dirToPlayer, float dist, float maxRange, float minRange, float retreatSpeed, bool aimLine = false)
         {
             Vector3 move = Vector3.zero;
             if (dist > maxRange) move = dirToPlayer;
@@ -436,6 +436,14 @@ namespace Hexwrath.Enemies
                 State = AiState.Windup;
                 windupTimer = windupTime;
                 windupTime = def.windup;
+                if (aimLine)
+                {
+                    // T6 Nişan Çizgisi: yerde rün çizgisi 1,1 sn boyunca arbaletçiden oyuncuya uzanır
+                    Vector3 from = new Vector3(ragdoll.TorsoPosition.x, 0f, ragdoll.TorsoPosition.z);
+                    Vector3 to = new Vector3(player.transform.position.x, 0f, player.transform.position.z);
+                    KindFx.AimLine(from, to, 0.55f, def.windup, new Color(0.66f, 0.94f, 0.78f, 0.95f));
+                    Sfx.PlayNamed("arbalest_aim_1", 0.8f);
+                }
             }
         }
 
@@ -994,7 +1002,7 @@ namespace Hexwrath.Enemies
                 }
                 if (kind == EnemyKind.Arbalest)
                 {
-                    EnemyProjectile.Spawn(origin, aim, 11.5f, 0.24f, attackDamage, new Color(0.66f, 0.94f, 0.78f), 4f);
+                    EnemyProjectile.Spawn(origin, aim, 11.5f, 0.24f, attackDamage, new Color(0.66f, 0.94f, 0.78f), 4f, ragdoll, 20f, 1f);
                     Sfx.PlayNamed("enemy_spit_1", 0.6f, 1.15f);
                     return;
                 }

@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using Hexwrath.Audio;
 using Hexwrath.Core;
@@ -308,11 +309,43 @@ namespace Hexwrath.Gameplay
             Debug.Log("[Hexwrath] AutoShot combat done. bruteDead=" + (brute == null || brute.Dead) + " runnerDead=" + (runner == null || runner.Dead));
         }
 
+        // §19b denetim: kinds karelerinde düşman adlarını ekrana yazar (yalnız AutoShot; oyunda etkisi yok)
+        readonly List<EnemyRagdoll> tagTargets = new List<EnemyRagdoll>();
+        bool tagsOn;
+        GUIStyle tagStyle;
+        void OnGUI()
+        {
+            if (!tagsOn || boot == null || Phase1Bootstrap.MainCamera == null) return;
+            if (tagStyle == null)
+            {
+                tagStyle = new GUIStyle(GUI.skin.label);
+                tagStyle.fontSize = 13;
+                tagStyle.fontStyle = FontStyle.Bold;
+                tagStyle.alignment = TextAnchor.MiddleCenter;
+                tagStyle.normal.textColor = new Color(1f, 0.85f, 0.49f);
+            }
+            var cam = Phase1Bootstrap.MainCamera;
+            for (int i = 0; i < tagTargets.Count; i++)
+            {
+                var e = tagTargets[i];
+                if (e == null) continue;
+                float h = e.Def != null ? e.Def.height : 1.8f;
+                Vector3 wp = e.TorsoPosition + Vector3.up * (h * 0.45f + 0.25f + ((i % 2 == 0) ? 0f : 0.40f));
+                Vector3 sp = cam.WorldToScreenPoint(wp);
+                if (sp.z <= 0.1f) continue;
+                float x = sp.x, y = Screen.height - sp.y;
+                var r = new Rect(x - 78f, y - 10f, 156f, 20f);
+                GUI.color = new Color(0.04f, 0.03f, 0.05f, 0.78f);
+                GUI.DrawTexture(r, Texture2D.whiteTexture);
+                GUI.color = Color.white;
+                GUI.Label(r, string.IsNullOrEmpty(e.DisplayName) ? e.Def?.nameTr ?? "" : e.DisplayName, tagStyle);
+            }
+        }
         IEnumerator KindShots()
         {
             PrepareShowcase();
             yield return null;
-            if (boot.Arena != null) boot.Arena.ApplyTheme(4);
+            if (boot.Arena != null) boot.Arena.ApplyTheme(0);   // §19b denetim: karanlık tema 4 yerine sıcak biyom (modeller okunur)
             if (boot.Player != null) { boot.Player.Teleport(new Vector3(0.6f, 0.1f, 8.6f), 180f); boot.Player.Pitch = 3f; }
             // §17: 11 yeni tür + sürü + Mushnub tek karede (art arka sıra, ön sıra yakın)
             boot.SpawnEnemyKind(EnemyKind.Seer, new Vector3(-4.4f, 0.05f, -1.0f));
@@ -331,10 +364,13 @@ namespace Hexwrath.Gameplay
             boot.SpawnEnemyKind(EnemyKind.Mushnub, new Vector3(2.6f, 0.05f, 0.5f));
             boot.SpawnEnemyKind(EnemyKind.Mushnub, new Vector3(1.1f, 0.05f, 0.4f));
             foreach (var e in boot.Enemies) if (e != null && e.AI != null) { e.AI.enabled = false; e.DesiredVelocity = Vector3.zero; }
+            tagsOn = false;
             yield return new WaitForSecondsRealtime(0.75f);
             Shot("kinds_1_all.png");
+            yield return null;   // yakalama kare sonunda: sonraki duruma geçmeden bekle
             yield return new WaitForSecondsRealtime(0.45f);
             Shot("kinds_2_all.png");
+            yield return null;   // yakalama kare sonunda: sonraki duruma geçmeden bekle
             // Elit sıfatlar: muhafız (kalkan) + oynak + taç
             boot.ClearEnemies();
             boot.SpawnEnemyKind(EnemyKind.AshBat, new Vector3(-3.2f, 0.05f, 0.6f), true, 2);
@@ -342,8 +378,56 @@ namespace Hexwrath.Gameplay
             boot.SpawnEnemyKind(EnemyKind.GraveGuard, new Vector3(0.6f, 0.05f, 0.5f), true, 1);
             boot.SpawnEnemyKind(EnemyKind.RuneBarrel, new Vector3(2.4f, 0.05f, 0.7f), true, 2);
             foreach (var e in boot.Enemies) if (e != null && e.AI != null) { e.AI.enabled = false; e.DesiredVelocity = Vector3.zero; }
+            tagTargets.Clear(); tagTargets.AddRange(boot.Enemies);
             yield return new WaitForSecondsRealtime(0.8f);
             Shot("kinds_3_elites.png");
+            yield return null;   // yakalama kare sonunda: sonraki duruma geçmeden bekle
+            // §19b denetim: viewmodel gizli (kamera çocuklarının renderer'ları kapanır)
+            var vmR = boot.Player != null && boot.Player.Rig != null ? boot.Player.Rig.GetComponentsInChildren<MeshRenderer>(true) : null;
+            if (vmR != null) foreach (var r in vmR) if (r != null) r.enabled = false;
+            // 4) ad etiketli sıra: Mushnub / Kâhin / Muhafız / Arbaletçi / Yarasası / Yüzbaşı / Küf Anası (uçanlar havada)
+            boot.ClearEnemies();
+            if (boot.Player != null) { boot.Player.Teleport(new Vector3(0f, 0.1f, 9.0f), 180f); boot.Player.Pitch = 4f; }
+            boot.SpawnEnemyKind(EnemyKind.Seer, new Vector3(-4.65f, 0.05f, 2.6f));
+            boot.SpawnEnemyKind(EnemyKind.Arbalest, new Vector3(-3.1f, 0.05f, 2.6f));
+            boot.SpawnEnemyKind(EnemyKind.GraveGuard, new Vector3(-1.55f, 0.05f, 2.6f));
+            boot.SpawnEnemyKind(EnemyKind.Mushnub, new Vector3(0f, 0.05f, 2.6f));
+            boot.SpawnEnemyKind(EnemyKind.AshBat, new Vector3(1.55f, 0.05f, 2.6f));
+            boot.SpawnEnemyKind(EnemyKind.ChainCaptain, new Vector3(3.1f, 0.05f, 2.6f));
+            boot.SpawnEnemyKind(EnemyKind.MoldMother, new Vector3(4.65f, 0.05f, 2.6f));
+            foreach (var e in boot.Enemies) if (e != null && e.AI != null) { e.AI.enabled = false; e.DesiredVelocity = Vector3.zero; }
+            tagTargets.Clear(); tagTargets.AddRange(boot.Enemies); tagsOn = true;
+            yield return new WaitForSecondsRealtime(0.85f);
+            Shot("kinds_4_lineup.png");
+            yield return null;   // yakalama kare sonunda: sonraki duruma geçmeden bekle
+            // 5) Küf Anası + Zincir Yüzbaşısı yakın kadraj (viewmodel gizli, ad etiketli)
+            boot.ClearEnemies();
+            if (boot.Player != null) { boot.Player.Teleport(new Vector3(0f, 0.1f, 7.4f), 180f); boot.Player.Pitch = 2f; }
+            boot.SpawnEnemyKind(EnemyKind.MoldMother, new Vector3(-1.9f, 0.05f, 2.6f));
+            boot.SpawnEnemyKind(EnemyKind.ChainCaptain, new Vector3(1.9f, 0.05f, 2.6f));
+            foreach (var e in boot.Enemies) if (e != null && e.AI != null) { e.AI.enabled = false; e.DesiredVelocity = Vector3.zero; }
+            tagTargets.Clear(); tagTargets.AddRange(boot.Enemies);
+            yield return new WaitForSecondsRealtime(0.85f);
+            Shot("kinds_5_mold_chain.png");
+            yield return null;   // yakalama kare sonunda: sonraki duruma geçmeden bekle
+            tagsOn = false;
+            // 6) §10g T6: Arbaletçi nişan çizgisi (AI açık; Windup başlayınca 0,35 sn sonra çek)
+            boot.ClearEnemies();
+            if (boot.Player != null) { boot.Player.Teleport(new Vector3(0f, 0.1f, 7.2f), 180f); boot.Player.Pitch = 5f; }
+            boot.SpawnEnemyKind(EnemyKind.Arbalest, new Vector3(0.6f, 0.05f, 2.4f));
+            float t6t = 0f;
+            while (t6t < 7f)
+            {
+                bool wind = false;
+                foreach (var e6 in boot.Enemies) if (e6 != null && e6.AI != null && e6.AI.State == EnemyAI.AiState.Windup) wind = true;
+                if (wind) break;
+                t6t += Time.unscaledDeltaTime;
+                yield return null;
+            }
+            yield return new WaitForSecondsRealtime(0.35f);
+            Shot("kinds_6_arbalest_aim.png");
+            yield return null;
+            if (vmR != null) foreach (var r in vmR) if (r != null) r.enabled = true;
             Debug.Log("[Hexwrath] AutoShot kinds done. enemies=" + boot.Enemies.Count);
         }
         /// <summary>§18: üç boss — 1. faz, 2. faz geçişi (banner) ve imza hamlelerinin VFX'i.</summary>

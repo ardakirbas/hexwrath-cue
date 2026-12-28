@@ -109,6 +109,31 @@ namespace Hexwrath.Enemies
             }
             return go;
         }
+        // ── T6) Arbaletçi nişan çizgisi: yerde rün çizgisi (aim_line.png, toplamalı); ok başı hedefe bakar ──
+        public static void AimLine(Vector3 from, Vector3 to, float width, float duration, Color col)
+        {
+            var tex = Resources.Load<Texture2D>("Art/Vfx/aim_line");
+            if (tex == null) return;
+            Vector3 d = to - from; d.y = 0f;
+            float len = d.magnitude;
+            if (len < 0.5f) return;
+            Vector3 dir = d / len;
+            var go = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            go.name = "AimLine";
+            var c = go.GetComponent<Collider>(); if (c != null) UnityEngine.Object.Destroy(c);
+            Vector3 mid = from + dir * (len * 0.5f);
+            go.transform.position = new Vector3(mid.x, 0.065f, mid.z);
+            go.transform.rotation = Quaternion.Euler(0f, Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg - 90f, 0f) * Quaternion.Euler(90f, 0f, 0f);
+            go.transform.localScale = new Vector3(len, width, 1f);
+            var mr = go.GetComponent<MeshRenderer>();
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            mr.receiveShadows = false;
+            var m = HitSparkFx.MakeAdditiveMat(tex, col);
+            if (m == null) { UnityEngine.Object.Destroy(go); return; }
+            mr.sharedMaterial = m;
+            var f = go.AddComponent<AimLineFx>();
+            f.mat = m; f.color = col; f.duration = Mathf.Max(0.1f, duration);
+        }
         static IEnumerator EmberPatch(Vector3 pos, float radius, float duration)
         {
             var boot = Phase1Bootstrap.Instance;
@@ -303,6 +328,25 @@ namespace Hexwrath.Enemies
     }
 
     /// <summary>Zemin yaması: ömür boyunca alfa fade, sonunda materyalle yok olur.</summary>
+    /// <summary>T6 nişan çizgisi: hızlı belirir, 1,1 sn nabız atarak parlar, sonunda söner.</summary>
+    public class AimLineFx : MonoBehaviour
+    {
+        public Material mat;
+        public Color color = Color.white;
+        public float duration = 1.1f;
+        float t;
+        void Update()
+        {
+            if (mat == null) { Destroy(gameObject); return; }
+            t += Time.deltaTime;
+            float k = Mathf.Clamp01(t / duration);
+            float a = k < 0.15f ? k / 0.15f : (k > 0.86f ? (1f - k) / 0.14f : 1f);
+            a *= 0.86f + 0.14f * Mathf.Sin(t * 24f);
+            Color c = new Color(color.r, color.g, color.b, Mathf.Clamp01(a) * color.a);
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", c); else mat.color = c;
+            if (t >= duration) { Destroy(mat); Destroy(gameObject); }
+        }
+    }
     public class GroundPatchFade : MonoBehaviour
     {
         public Material mat;

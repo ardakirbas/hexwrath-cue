@@ -15,12 +15,16 @@ namespace Hexwrath.Enemies
         public float Knockback = 5f;
         public bool Reflected;
         public Vector3 Velocity;
+        // T6: Arbaletçi oku — parry ile yansıtılınca ok atıcıya döner (20 hasar + 1 sn sersem)
+        public EnemyRagdoll ReturnTo;
+        public float ReturnDamage;
+        public float ReturnStun;
 
         float life = 4.5f;
         Transform visual;
         Light glow;
 
-        public static EnemyProjectile Spawn(Vector3 pos, Vector3 dir, float speed, float radius, float damage, Color color, float knockback = 5f)
+        public static EnemyProjectile Spawn(Vector3 pos, Vector3 dir, float speed, float radius, float damage, Color color, float knockback = 5f, EnemyRagdoll returnTo = null, float returnDamage = 0f, float returnStun = 0f)
         {
             var go = new GameObject("EnemyOrb");
             go.transform.position = pos;
@@ -55,6 +59,9 @@ namespace Hexwrath.Enemies
             p.Velocity = dir.normalized * speed;
             p.visual = quad.transform;
             p.glow = l;
+            p.ReturnTo = returnTo;
+            p.ReturnDamage = returnDamage;
+            p.ReturnStun = returnStun;
             return p;
         }
 
@@ -93,11 +100,13 @@ namespace Hexwrath.Enemies
                     if (combat != null && combat.TryParryProjectile(pos))
                     {
                         // Yansıt: en yakın canlı düşmana doğru 32 m/s, 65 hasar
-                        EnemyRagdoll target = NearestEnemy(boot, pos);
+                        // T6: arbaletçi okuysa (ve atıcı sağsa) doğrudan atıcıya döner: 20 hasar + 1 sn sersem
+                        bool toShooter = ReturnTo != null && !ReturnTo.Dead;
+                        EnemyRagdoll target = toShooter ? ReturnTo : NearestEnemy(boot, pos);
                         Vector3 dir = target != null ? (target.AimPoint - pos).normalized : -Velocity.normalized;
                         Velocity = dir * 32f;
                         // §18d: donmuş (Saat Kadranı sonrası) Zaman Hükümdarı'na yansıyan mermi 80, diğerleri 65
-                        Damage = (target != null && target.IsBoss && target.FrozenWeak) ? 80f : 65f;
+                        Damage = toShooter ? ReturnDamage : ((target != null && target.IsBoss && target.FrozenWeak) ? 80f : 65f);
                         Reflected = true;
                         Knockback = 9f;
                         life = 3f;
@@ -118,9 +127,15 @@ namespace Hexwrath.Enemies
                     if ((e.TorsoPosition - pos).magnitude < Radius + e.BodyRadius + 0.25f)
                     {
                         e.ApplyRawDamage(Damage);
+                        bool returned = ReturnTo != null && e == ReturnTo;
                         // §18h-3: yansıyan mermi de zayıflık açar (boss 2,5 sn ×1,4 zırhsız); boss ayrıca sersemlemez
-                        e.SetWeakness(2.5f, 1.4f, true, 1f, 0.7f);
-                        if (!e.IsBoss) e.ExtendStun(1.5f);
+                        e.SetWeakness(returned ? 1.5f : 2.5f, 1.4f, true, 1f, 0.7f);
+                        if (!e.IsBoss) e.ExtendStun(returned ? Mathf.Max(0.1f, ReturnStun) : 1.5f);
+                        if (returned)
+                        {
+                            Sfx.PlayNamed("weapon_pierce_hit_1", 0.85f);
+                            Phase1Bootstrap.Instance?.Hud?.ShowBanner("OK GERİ DÖNDÜ!", 0.9f);
+                        }
                         e.ApplyKnockback(Velocity.normalized, 10f, 3f, 1.2f);
                         Sfx.PlayAt(SfxId.Impact, pos, 0.8f, 1.1f);
                         Destroy(gameObject);

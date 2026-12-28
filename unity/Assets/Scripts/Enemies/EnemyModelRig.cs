@@ -104,6 +104,9 @@ namespace Hexwrath.Enemies
             {
                 if (Renderers[i] == null) continue;
                 Renderers[i].shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+                // Kemikli gövdelerde (MushroomKing, Ghost_Skull) eski/yanlış localBounds yüzünden yakın mesafede frustum culling modeli gizliyordu
+                var smr = Renderers[i] as SkinnedMeshRenderer;
+                if (smr != null) smr.updateWhenOffscreen = true;
             }
 
             bobPhase = Random.value * 6.28f;
@@ -131,6 +134,9 @@ namespace Hexwrath.Enemies
                 var r = rs[i];
                 if (r == null) continue;
                 if (r is ParticleSystemRenderer || r is TrailRenderer || r is LineRenderer) continue;
+                // Yalnız görünür renderer'lar: prefab içindeki kapalı/devre dışı büyük parçalar (ör. MushroomKing, Ghost_Skull)
+                // ölçek hesabını şişirip modeli görünmez boyuta küçültüyordu (SS 62–64).
+                if (!r.enabled || !r.gameObject.activeInHierarchy) continue;
                 if (!any) { b = r.bounds; any = true; }
                 else b.Encapsulate(r.bounds);
             }
@@ -219,18 +225,23 @@ namespace Hexwrath.Enemies
                     if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", sm);
                     if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", sm);
                     if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0f);
-                    // Boss okunabilirliği: tablo rengi çok karanlıksa (ör. Demon_Main #2c2024) gövdeye hafif öz-ışık ver,
-                    // yoksa karanlık arenada boss silueti kayboluyor (SS 61 warden_phase1).
-                    bool bossLift = def.Has(KindFlags.Boss) && ek <= 0f && c.grayscale < 0.22f;
-                    if (bossLift)
+                    // Negatif ölçekli (aynalanmış) glTF gövdeleri ters yüz olur; çift taraflı çizim görünürlüğü garanti eder (MushroomKing / Ghost_Skull)
+                    if (m.HasProperty("_Cull")) m.SetFloat("_Cull", 0f);
+                    // Okunabilirlik: gövde rengi karanlık arenada kaybolacak kadar koyuysa (lineer gri < 0,12 —
+                    // ör. Demon_Main #2c2024, KayKit iskelet #342829, Glub #000000) tabana çek + hafif öz-ışık ver (SS 61–65).
+                    bool darkLift = ek <= 0f && c.grayscale < 0.12f;
+                    if (darkLift)
                     {
-                        c = c * 2.4f; c.a = 1f;   // c zaten lineer uzayda
+                        bool boss = def.Has(KindFlags.Boss);
+                        float f = boss ? 2.4f : 2.1f;
+                        float fl = boss ? 0.030f : 0.038f;   // lineer taban ≈ sRGB #37: silüet koyu ama okunur kalır
+                        c = new Color(Mathf.Max(c.r * f, fl), Mathf.Max(c.g * f, fl * 0.82f), Mathf.Max(c.b * f, fl * 0.9f), 1f);
                         if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c);
                     }
                     if (m.HasProperty("_EmissionColor"))
                     {
                         if (ek > 0f) { m.EnableKeyword("_EMISSION"); m.SetColor("_EmissionColor", emis.linear * ek); }
-                        else if (bossLift) { m.EnableKeyword("_EMISSION"); m.SetColor("_EmissionColor", c * 0.75f + new Color(0.05f, 0.03f, 0.012f)); }
+                        else if (darkLift) { m.EnableKeyword("_EMISSION"); m.SetColor("_EmissionColor", c * (def.Has(KindFlags.Boss) ? 0.75f : 0.42f) + new Color(0.035f, 0.022f, 0.010f)); }
                         else { m.DisableKeyword("_EMISSION"); m.SetColor("_EmissionColor", Color.black); }
                     }
                     if (idx == 0) first = "#" + ColorUtility.ToHtmlStringRGB(c) + "(" + tag + ")";
