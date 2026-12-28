@@ -82,6 +82,7 @@ namespace Hexwrath.Gameplay
             Controls = TouchControls.Build(Player, Combat);
             Hud = HudController.Build(Controls, Player, Combat);
             Menu = MenuScreens.Build(Controls);
+            Hexwrath.Rendering.StyleLayer.Ensure();
             AutoShot.TryEnable(this);
 
             // Oda/kat döngüsü: kayıt varsa oradan devam, yoksa yeni run.
