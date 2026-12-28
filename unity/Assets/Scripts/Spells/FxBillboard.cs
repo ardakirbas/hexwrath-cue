@@ -17,6 +17,7 @@ namespace Hexwrath.Spells
         public float alpha0 = 1f, alpha1 = 1f;
         public float pulseHz, pulseAmp;   // >0 ise alfa bu kadar salınır (DelayedPulse halesi)
         public float fadeIn;              // >0 ise ilk fadeIn saniyede alfa 0 → alpha0
+        public float tall = 1f;           // >1 ise quad dikeyde uzar (totem ışık sütunu)
 
         MeshRenderer mr;
         MaterialPropertyBlock mpb;
@@ -54,7 +55,7 @@ namespace Hexwrath.Spells
         void Apply(float k)
         {
             float mul = Mathf.Lerp(startMul, endMul, k);
-            transform.localScale = Vector3.one * (size * mul);
+            transform.localScale = new Vector3(size * mul, size * mul * tall, 1f);
             float a = Mathf.Lerp(alpha0, alpha1, k);
             if (fadeIn > 0f && life <= 0f) a *= Mathf.Clamp01(t / fadeIn);
             if (pulseAmp > 0f) a *= 1f + pulseAmp * Mathf.Sin(Time.time * pulseHz * Mathf.PI * 2f);

@@ -69,10 +69,18 @@ namespace Hexwrath.Spells
         public int ChainHitCount => chainHitCount;
         public int SplitChildCount { get; private set; }
 
+        // ── F5: aynı karede iki el / rün 0,6× ─────────────────────────────────────────
+        static readonly List<SpellProjectile> active = new List<SpellProjectile>();
+        public static int ActiveCount => active.Count;
         public static SpellProjectile Create(PlayerCombat owner, CraftedSpell spell, Vector3 pos, Vector3 velocity, ProjectileKind kind, float radius,
             float gravity, float life, float damage, float force, float blastRadius, int pierce, bool allowSplit = true)
         {
             bool isOrb = kind == ProjectileKind.Orb;
+            // F5.2: aynı karede farklı özden ikinci mermi → iz %80 genişlik, parçacık %60 yoğunluk (soluk ikinci el)
+            bool otherEssence = false;
+            for (int i = 0; i < active.Count; i++) if (active[i] != null && active[i].spell.essence != spell.essence) { otherEssence = true; break; }
+            float dimWidth = otherEssence ? 0.8f : 1f;
+            float dimRate = otherEssence ? 0.6f : 1f;
             var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             go.name = kind == ProjectileKind.Vortex ? "Vortex" : (kind == ProjectileKind.Chain ? "ChainHead" : (isOrb ? "HeavyOrb" : "ThinSpear"));
             go.transform.position = pos;
@@ -138,9 +146,9 @@ namespace Hexwrath.Spells
             if (owner.Palette != null)
             {
                 // §21e: öz izi — eklemeli parlama, öz rengi→koyu öz ucu
-                SpellFxLibrary.AttachTrail(go, owner.Palette, spell.essence, radius * 2.1f, isOrb || kind == ProjectileKind.Vortex ? 0.22f : 0.30f);
+                SpellFxLibrary.AttachTrail(go, owner.Palette, spell.essence, radius * 2.1f * dimWidth, isOrb || kind == ProjectileKind.Vortex ? 0.22f : 0.30f);
                 // §21e: öz imza parçacıkları (Ateş kıvılcım, Buz kar tozu, Asit baloncuk, Kaya kırıntısı...)
-                SpellFxLibrary.AttachParticles(go, owner.Palette, spell.essence, radius, kind == ProjectileKind.Vortex ? 1.4f : 1f);
+                SpellFxLibrary.AttachParticles(go, owner.Palette, spell.essence, radius, (kind == ProjectileKind.Vortex ? 1.4f : 1f) * dimRate);
                 // VFX paketi Adım 2: gülle / girdap / zincir başına hale quad'ı (kameraya döner, 30°/sn)
                 if (isOrb || kind == ProjectileKind.Vortex || kind == ProjectileKind.Chain)
                     SpellFxLibrary.AttachHalo(go.transform, owner.Palette, spell.essence, radius * 4.5f, 0.55f, 30f);
@@ -159,7 +167,15 @@ namespace Hexwrath.Spells
                 lr.receiveShadows = false;
                 p.chainLine = lr;
             }
+            // F5.1: mermi uçarken tema rünü 0,6× (son mermi bitince ArenaVisuals 0,3 sn'de 1'e döndürür)
+            active.Add(p);
+            Hexwrath.Rendering.ArenaVisuals.RuneBoost = 0.6f;
             return p;
+        }
+        void OnDestroy()
+        {
+            active.Remove(this);
+            if (active.Count == 0) Hexwrath.Rendering.ArenaVisuals.RuneBoost = 1f;
         }
 
         static Vector3 Flat(Vector3 v)

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Hexwrath.Gameplay;
+using Hexwrath.Magic;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
@@ -201,6 +202,40 @@ namespace Hexwrath.Rendering
         WhiteBalance whiteBalance;
 
         public int ThemeIndex => themeIndex;
+        // ── F5 / boss ışık kalibrasyonu (Dalga 6) ──────────────────────────────────
+        public static int CurrentThemeIndex { get; private set; }
+        /// <summary>F5: mermi uçarken tema rünü 0,6× (SpellProjectile açıp kapatır; burada yumuşatılır).</summary>
+        public static float RuneBoost = 1f;
+        float runeBoostCur = 1f;
+        float baseKeyIntensity;
+        static float keyDimMul = 1f, keyDimUntil;
+        bool bossLit;
+        int bossLitKind;
+        /// <summary>Boss odası kareleri (56–65) oda karelerinin üstündeydi: boss sırasında ışık ×0,88.</summary>
+        public const float BossLightMul = 0.88f;
+        /// <summary>Boss türü başına ek ışık düzeltmesi: her boss odası aynı şekli (Muhafız Avlusu) kullansa da
+        /// biyom/atmosfer farkı yüzünden medyanlar ayrışıyor (ölçüm: Colossus +%16, Sovereign −%13). Hedef bant 45–55.</summary>
+        static float BossExtra(int bossKind)
+        {
+            switch (bossKind)
+            {
+                case (int)Hexwrath.Enemies.BossKind.Colossus: return 0.61f;
+                case (int)Hexwrath.Enemies.BossKind.Sovereign: return 0.83f;
+                case (int)Hexwrath.Enemies.BossKind.Warden: return 0.74f;
+                default: return 1f;
+            }
+        }
+        /// <summary>F5: biyom rengi büyüyle çakışınca (katedral-Ateş, çan kulesi-Yıldırım, asit-Asit, zaman-Zaman) ana ışık kısa süre ×mul.</summary>
+        public static void DimKey(float mul, float seconds)
+        {
+            keyDimMul = mul;
+            keyDimUntil = Mathf.Max(keyDimUntil, Time.unscaledTime + seconds);
+        }
+        public static bool ClashesWithTheme(EssenceType es, int theme)
+        {
+            int t = ((theme % 6) + 6) % 6;
+            return (t == 0 && es == EssenceType.Fire) || (t == 2 && es == EssenceType.Lightning) || (t == 4 && es == EssenceType.Acid) || (t == 5 && es == EssenceType.Time);
+        }
 
         /// <summary>
         /// Oda şekli değişince (ArenaBuilder.SetShape) eski geometriye bağlı bütün yuvaları, materyalleri ve
@@ -838,6 +873,7 @@ namespace Hexwrath.Rendering
         public void ApplyTheme(int index)
         {
             themeIndex = ((index % Themes.Length) + Themes.Length) % Themes.Length;
+            CurrentThemeIndex = themeIndex;
             theme = Themes[themeIndex];
 
             for (int i = 0; i < slots.Count; i++)
@@ -986,7 +1022,7 @@ namespace Hexwrath.Rendering
             }
 
             // Mangal ışıkları / haleler
-            float ls = arena != null ? arena.LightScale : 1f;
+            float ls = (arena != null ? arena.LightScale : 1f) * (bossLit ? BossLightMul * BossExtra(bossLitKind) : 1f);
             for (int i = 0; i < brazierLights.Count; i++)
             {
                 if (brazierLights[i] == null) continue;
@@ -1063,6 +1099,7 @@ namespace Hexwrath.Rendering
                 {
                     arena.keyLight.color = theme.key;   // reçete: biyomun hâkim tonu (soğuk mavi lerp kaldırıldı)
                     arena.keyLight.intensity = theme.keyIntensity * 1.5f * ls * CalKey;
+                    baseKeyIntensity = arena.keyLight.intensity;
                 }
                 if (arena.fillLight != null)
                 {
@@ -1121,26 +1158,33 @@ namespace Hexwrath.Rendering
             // Boss müziği: canlıysa ana döngü, Enraged ise 2. faz katmanı; boss ölünce susar
             var boot = Phase1Bootstrap.Instance;
             bool bossAlive = false, bossEnraged = false;
+            int bossKindNow = 0;
             if (boot != null && boot.Enemies != null)
             {
                 for (int i = 0; i < boot.Enemies.Count; i++)
                 {
                     var e = boot.Enemies[i];
-                    if (e != null && !e.Dead && e.IsBoss) { bossAlive = true; bossEnraged = e.Enraged || e.Phase2; break; }
+                    if (e != null && !e.Dead && e.IsBoss) { bossAlive = true; bossEnraged = e.Enraged || e.Phase2; bossKindNow = (int)e.Boss; break; }
                 }
             }
             // Çember (hub) açıkken amb_hub_loop çalar; boss müziği senkronu onu susturmasın
             if (!Hexwrath.UI.HubScreen.IsOpen) Hexwrath.Audio.Sfx.SyncBossMusic(bossAlive, bossEnraged);
+            // Boss ışığı: boss doğunca/ölünce ışık reçetesi ×0,88 ile yeniden uygulanır
+            if (bossAlive != bossLit || (bossAlive && bossKindNow != bossLitKind)) { bossLit = bossAlive; bossLitKind = bossKindNow; ApplyTheme(themeIndex); }
+            // F5: rün 0,6× (mermi uçarken hızlı sön, bitince 0,3 sn'de geri)
+            runeBoostCur = Mathf.MoveTowards(runeBoostCur, RuneBoost, Time.unscaledDeltaTime * (RuneBoost < runeBoostCur ? 4f : 3.4f));
+            if (arena != null && arena.keyLight != null)
+                arena.keyLight.intensity = baseKeyIntensity * (Time.unscaledTime < keyDimUntil ? keyDimMul : 1f);
             float t = Time.unscaledTime;
             if (runeAdditiveMat != null)
             {
                 float pulse = 0.78f + 0.22f * Mathf.Sin(t * 2.0f) + 0.06f * Mathf.Sin(t * 6.7f);
-                runeAdditiveMat.SetColor("_BaseColor", new Color(theme.rune.r, theme.rune.g, theme.rune.b, 1f) * pulse);
+                runeAdditiveMat.SetColor("_BaseColor", new Color(theme.rune.r, theme.rune.g, theme.rune.b, 1f) * (pulse * runeBoostCur));
             }
             if (runeCircleMat != null)
             {
                 float pulse = 0.95f + 0.24f * Mathf.Sin(t * 1.3f + 1.2f) + 0.06f * Mathf.Sin(t * 5.1f);
-                runeCircleMat.SetColor("_BaseColor", new Color(theme.rune.r, theme.rune.g, theme.rune.b, 1f) * pulse);
+                runeCircleMat.SetColor("_BaseColor", new Color(theme.rune.r, theme.rune.g, theme.rune.b, 1f) * (pulse * runeBoostCur));
             }
             // §18g: boss mührü rün rengiyle nabız atar (0,55 + 0,25×pulse); öfke/faz 2'de 1,3 kat
             if (bossArenaOn && bossSealMat != null)
@@ -1152,7 +1196,7 @@ namespace Hexwrath.Rendering
             {
                 if (runeBands[i] == null) continue;
                 float pulse = 2.6f + 0.8f * Mathf.Sin(t * 2.0f + i * 0.7f);   // reçete §3.5: rün kuşağı odak değil (1,7× taban)
-                runeBandMaterials[i].SetColor("_EmissionColor", theme.rune * pulse);
+                runeBandMaterials[i].SetColor("_EmissionColor", theme.rune * (pulse * runeBoostCur));
             }
             for (int i = 0; i < brazierLights.Count; i++)
             {

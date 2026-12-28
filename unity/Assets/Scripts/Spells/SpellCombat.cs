@@ -317,7 +317,7 @@ namespace Hexwrath.Spells
             {
                 RingVfx.Spawn(palette.FxGlow, center + Vector3.up * 0.2f, col, 0.6f, radius, 0.42f, Vector3.up, 0.3f);
                 RingVfx.Spawn(palette.FxGlow, center + Vector3.up * 1.0f, col, 0.4f, radius * 0.7f, 0.34f, Vector3.up, 0.16f);
-                FlashLightVfx.Spawn(center + Vector3.up * 1.0f, col, 34f, radius * 1.6f, 0.3f);
+                FlashLightVfx.Spawn(center + Vector3.up * 1.0f, col, 16f, radius * 1.6f, 0.3f);   // VFX paketi: 34 → 16 (reaksiyon çakması)
                 SpellEffects.SpawnDebris(palette, new Vector3(center.x, 0.15f, center.z), 6, 5f, 0.07f, 0.2f);
             }
             GameFeel.HitStop(0.08f);

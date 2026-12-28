@@ -302,7 +302,7 @@ namespace Hexwrath.Gameplay
 
         static RoomShapeDef Service()
         {
-            var d = new RoomShapeDef { shape = RoomShape.Service, nameTr = "Servis Hücresi", halfX = 9f, halfZ = 9f, height = 8.5f, ringSize = 0f, runeCircle = 6f, lightScale = 0.72f };
+            var d = new RoomShapeDef { shape = RoomShape.Service, nameTr = "Servis Hücresi", halfX = 9f, halfZ = 9f, height = 8.5f, ringSize = 0f, runeCircle = 6f, lightScale = 1.05f };
             d.doors[(int)DoorSide.South] = true;
             d.braziers.AddRange(new[] { Br(-6f, 7.4f), Br(6f, 7.4f) });
             d.pedestalAnchor = new Vector2(0f, 5.4f);
@@ -312,7 +312,7 @@ namespace Hexwrath.Gameplay
 
         static RoomShapeDef Warden()
         {
-            var d = new RoomShapeDef { shape = RoomShape.Warden, nameTr = "Muhafız Avlusu", halfX = 24f, halfZ = 22f, height = 14f, ringSize = 0f, runeCircle = 20f, lightScale = 0.72f };
+            var d = new RoomShapeDef { shape = RoomShape.Warden, nameTr = "Muhafız Avlusu", halfX = 24f, halfZ = 22f, height = 14f, ringSize = 0f, runeCircle = 20f, lightScale = 1.05f };
             d.doors[(int)DoorSide.South] = true;
             d.gateHalfWidth = 2.8f; d.gateHeight = 6f;
             for (int k = 0; k < 8; k++)

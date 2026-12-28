@@ -100,6 +100,9 @@ namespace Hexwrath.Gameplay
                 case "hands":
                     yield return HandsShots();
                     break;
+                case "vfx":
+                    yield return VfxShots();
+                    break;
                 case "hub":
                     yield return HubShots();
                     break;
@@ -520,6 +523,57 @@ namespace Hexwrath.Gameplay
             yield return null;
             yield return new WaitForSecondsRealtime(0.35f);
             for (int i = 0; i < fly.Count; i++) if (fly[i] != null) Destroy(fly[i].gameObject);
+        }
+        /// <summary>Dalga 6: kalan VFX'ler — tırpan yayı trail'i, totem tepe halesi/ışık sütunu, DelayedPulse halesi, reaksiyon ışığı.</summary>
+        IEnumerator VfxShots()
+        {
+            PrepareShowcase();
+            yield return null;
+            if (boot.Arena != null) boot.Arena.ApplyTheme(0);
+            boot.ClearEnemies();
+            if (boot.Rooms != null) boot.Rooms.AutoAdvance = false;
+            var brute = boot.SpawnEnemyKind(EnemyKind.Brute, new Vector3(0.6f, 0.05f, 3.6f));
+            if (brute != null && brute.AI != null) brute.AI.enabled = false;
+            if (boot.Combat != null)
+            {
+                // 1) Tırpan: sağ elde silahı bırak, Kan + Yarma Orak; yay + trail
+                boot.Combat.UnequipWeapon();
+                boot.Combat.SetSpellEssence(HandSide.Right, EssenceType.Blood);
+                boot.Combat.SetSpellForm(HandSide.Right, SpellFormType.CleaveScythe);
+                yield return new WaitForSecondsRealtime(0.55f);
+                boot.Combat.CastHand(HandSide.Right);   // gerçek atış: hasar + 0,26 sn'lik yay + trail
+                yield return new WaitForSecondsRealtime(0.75f);
+                // Yazılım GL'de kare süresi ~0,3 sn: 0,26 sn'lik yay kareye yakalanmıyor. Aynı parametrelerle
+                // (renk, yarıçap, açı, genişlik, trail materyali) 2,6 sn ömürlü bir kopya çizilip kareye alınır.
+                var pal = boot.Combat.Palette;
+                Vector3 ppos = boot.Player.transform.position;
+                ArcVfx.Spawn(pal.FxGlow, ppos + Vector3.up * 1.05f, boot.Player.Forward, 3.3f * 0.85f, 72f,
+                    SpellData.GetEssence(EssenceType.Blood).color, 2.6f, 0.085f, 1f, SpellFxLibrary.TrailMaterial(pal, EssenceType.Blood));
+                yield return new WaitForSecondsRealtime(0.55f);
+                Shot("vfx_1_scythe_trail.png");
+                yield return new WaitForSecondsRealtime(0.45f);
+                Shot("vfx_2_scythe_trail_late.png");
+                yield return new WaitForSecondsRealtime(0.6f);
+                // 2) Totem: tepe halesi + ışık sütunu (1,5 Hz nabız)
+                boot.Combat.SetSpellEssence(HandSide.Left, EssenceType.Fire);
+                boot.Combat.SetSpellForm(HandSide.Left, SpellFormType.Totem);
+                yield return new WaitForSecondsRealtime(0.35f);
+                boot.Combat.CastHand(HandSide.Left);
+                yield return new WaitForSecondsRealtime(0.8f);
+                Shot("vfx_3_totem_halo.png");
+                yield return new WaitForSecondsRealtime(0.4f);
+                // 3) DelayedPulse: hale + gecikmeli patlama
+                DelayedPulse.Schedule(boot.Combat, boot.Combat.LeftSpell, new Vector3(0.6f, 0.2f, 3.4f), 2.2f, 0f, 0f, 0.9f);
+                yield return new WaitForSecondsRealtime(0.45f);
+                Shot("vfx_4_delayed_pulse.png");
+                yield return new WaitForSecondsRealtime(0.8f);
+                // 4) Biyom reaksiyonu: ışık 34 → 16
+                SpellCombat.ExecuteReaction(boot.Combat, ExceptionReactionType.ThermalShock, new Vector3(0.6f, 1.0f, 3.6f));
+                yield return new WaitForSecondsRealtime(0.06f);
+                Shot("vfx_5_reaction_light.png");
+                yield return new WaitForSecondsRealtime(0.5f);
+            }
+            Debug.Log("[Hexwrath] AutoShot vfx done.");
         }
         IEnumerator KindShots()
         {

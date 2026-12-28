@@ -317,6 +317,8 @@ namespace Hexwrath.Gameplay
                     Vector3 face = outDir * ext;
                     float len = halfTan * 2f + 2f * WallThickness;
                     GeometryKit.BandRun(kitRoot, face, outDir, tanDir, len, bandY, "cv:cornice", kitSeed, 1f);
+                    // Dalga 6: üst duvarda taç kornişi (pilastır başlığı hattı) — tavanla duvar arasındaki düz alanı kapatır
+                    GeometryKit.BandRun(kitRoot, face, outDir, tanDir, len, H - 0.62f, "cv:cornice", kitSeed + 5, 1f);
                     if (!def.doors[s] && ((s + (int)def.shape) % 2 == 0))
                     {
                         int fh = ((int)def.shape * 5 + s * 3 + kitSeed) & 3;
@@ -324,6 +326,7 @@ namespace Hexwrath.Gameplay
                         GeometryKit.BandRun(kitRoot, face, outDir, tanDir, len, bandY - 0.98f, frieze, kitSeed, 1f);
                     }
                 }
+                GeometryKit.CeilingVault(kitRoot, hx, hz, H, kitSeed);
                 GeometryKit.Props(kitRoot, def, kitSeed);
             }
             else

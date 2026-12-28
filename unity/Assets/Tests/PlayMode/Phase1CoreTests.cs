@@ -851,11 +851,22 @@ namespace Hexwrath.Tests
             boot.Rooms.ForceClearRoom();
             Assert.IsTrue(boot.Rooms.RoomCleared);
             Assert.IsTrue(cur.cleared, "oda haritada temiz işaretlenmeli");
-            for (int s = 0; s < 4; s++) if (boot.Arena.IsDoorLinked(s)) Assert.IsTrue(boot.Arena.IsDoorOpen(s), "temizlenen odada bağlı kapılar açılmalı");
+            // Kilitli kapı (anahtar tamamlanmadan boss/gizli oda kapısı) açılmaz; seed'e göre oda komşusu boss/gizli olabilir —
+            // eski test bunu ayırmadığı için seed dalgalanıyordu (Dalga 6 kök neden).
+            int openedDoors = 0, lockedDoors = 0;
+            for (int s = 0; s < 4; s++)
+            {
+                if (!boot.Arena.IsDoorLinked(s)) continue;
+                if (boot.Arena.IsDoorLocked(s)) { lockedDoors++; Assert.IsFalse(boot.Arena.IsDoorOpen(s), "kilitli kapı kapalı kalmalı"); continue; }
+                Assert.IsTrue(boot.Arena.IsDoorOpen(s), "temizlenen odada bağlı ve kilitsiz kapılar açılmalı");
+                openedDoors++;
+            }
+            Assert.GreaterOrEqual(openedDoors, 1, "en az bir kilitsiz kapı açılmalı");
+            Assert.LessOrEqual(lockedDoors, 3, "en fazla 3 kilitli komşu olabilir");
 
             // İleri kapı eşiğine yürü → komşu odaya geçiş (AutoAdvance açıkken Update eşiği yakalar)
             DoorSide fwd = DoorSide.North;
-            for (int s = 0; s < 4; s++) if (s != (int)DoorSide.South && boot.Arena.IsDoorLinked(s)) { fwd = (DoorSide)s; break; }
+            for (int s = 0; s < 4; s++) if (s != (int)DoorSide.South && boot.Arena.IsDoorLinked(s) && !boot.Arena.IsDoorLocked(s)) { fwd = (DoorSide)s; break; }
             int target = boot.Rooms.Map.Slot(cur.id, fwd);
             Assert.GreaterOrEqual(target, 0, "ileri kapının hedefi olmalı");
             Vector3 zone = new Vector3(FloorMap.DX[(int)fwd] * 14.5f, 0.1f, FloorMap.DY[(int)fwd] * 14.5f);

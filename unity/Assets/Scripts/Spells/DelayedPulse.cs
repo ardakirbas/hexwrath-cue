@@ -103,6 +103,12 @@ namespace Hexwrath.Spells
                 mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             }
             p.visual = sphere.transform;
+            if (palette != null)
+            {
+                // VFX paketi Adım 4: gecikmeli darbe halesi — gecikme boyunca büyür, 1,6 Hz nabız atar
+                var halo = SpellFxLibrary.AttachHalo(sphere.transform, palette, spell.essence, 2.6f, 0.42f, 55f);
+                if (halo != null) { halo.life = p.maxTimer + 0.02f; halo.alpha1 = 0f; halo.pulseHz = 1.6f; halo.pulseAmp = 0.22f; halo.endMul = 1.35f; halo.fadeIn = 0.08f; }
+            }
             return p;
         }
 

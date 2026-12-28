@@ -193,6 +193,37 @@ namespace Hexwrath.Rendering
             }
         }
 
+        // ── Tonoz kaburgası (Dalga 6 derinlik ikinci pası) ───────────────────────────
+        /// <summary>
+        /// Tavan altına çapraz oyma kaburgalar koyar (kasetli tonoz hissi): odayı enine ve boyuna ~6 m'de bir geçen
+        /// sivri kemer kaburgaları; tepe noktası tavana değer, ayaklar duvara iner. Gölge atmaz (tavan L1 kuralı).
+        /// </summary>
+        public static void CeilingVault(Transform parent, float hx, float hz, float H, int seed)
+        {
+            Load();
+            if (asset == null) return;
+            // Dalga 6 (düzeltme): tek parça arch_rib'i odanın tüm genişliğine yaymak kilit taşını (bronz) 2,5 m'lik
+            // parlak bir levhaya çeviriyordu (kare: tavanda yüzen turuncu dikdörtgen). Artık kaburgalar bölme (bay)
+            // başına kurulur: kemer açıklığı 9–12 m, kilit taşı 0,8–1,2 m — tonoz okunur, kare başına 4–9 modül.
+            const float ribW = 2.84f, ribH = 1.90f;
+            float depth = Mathf.Clamp(H * 0.24f, 1.6f, 2.8f);
+            float sy = depth / ribH;
+            float y = H - depth + 0.02f;
+            int bays = Mathf.Clamp(Mathf.RoundToInt(hx * 2f / 10f), 2, 4);
+            int lines = Mathf.Clamp(Mathf.RoundToInt(hz * 2f / 9f), 2, 3);
+            while (bays * lines > 9) lines--;
+            float bayW = hx * 2f / bays;
+            float sx = (bayW + 0.35f) / ribW;
+            for (int b = 0; b < bays; b++)
+            {
+                float x = -hx + bayW * (b + 0.5f);
+                for (int i = 0; i < lines; i++)
+                {
+                    float z = -hz + (hz * 2f) * (i + 0.5f) / lines;
+                    Add(parent, "cv:arch_rib", new Vector3(x, y, z), Quaternion.identity, new Vector3(sx, sy, 0.9f), KitMat.Carved, false, false);
+                }
+            }
+        }
         // ── Sütun ────────────────────────────────────────────────────────────────────
 
         /// <summary>Tam boy sütun: oyma kaide + KayKit gövde (4 m'lik parçalar) + oyma başlık. size = gövde genişliği.</summary>

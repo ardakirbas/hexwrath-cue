@@ -18,7 +18,8 @@ namespace Hexwrath.Spells
         float alpha = 1f;
         int count = 28;
 
-        public static void Spawn(Material fxMaterial, Vector3 origin, Vector3 forward, float radius, float halfAngleDeg, Color color, float duration, float width = 0.12f, float alpha = 1f)
+        TrailRenderer trail; Transform tip; float trailWidth = 0.16f; Material trailMat; float sweepTime;
+        public static void Spawn(Material fxMaterial, Vector3 origin, Vector3 forward, float radius, float halfAngleDeg, Color color, float duration, float width = 0.12f, float alpha = 1f, Material trailMaterial = null)
         {
             var go = new GameObject("ArcVfx");
             go.transform.position = origin;
@@ -43,6 +44,24 @@ namespace Hexwrath.Spells
             a.color = color;
             a.alpha = alpha;
             a.Set(radius);
+            if (trailMaterial != null)
+            {
+                // Tırpan yayı izi: yayın ucundan geçen, geride sönümlü kurdele bırakan iz (çizginin kendisi değil, süpürme izi)
+                var tgo = new GameObject("ArcTrailTip");
+                tgo.transform.SetParent(go.transform, false);
+                tgo.transform.localPosition = new Vector3(0f, 0f, radius);
+                var tr = tgo.AddComponent<TrailRenderer>();
+                tr.time = Mathf.Max(0.12f, duration * 1.35f);
+                tr.startWidth = 0.34f; tr.endWidth = 0f;
+                tr.material = trailMaterial;
+                tr.startColor = new Color(color.r, color.g, color.b, 0.9f);
+                tr.endColor = new Color(color.r, color.g, color.b, 0f);
+                tr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                tr.receiveShadows = false;
+                tr.textureMode = LineTextureMode.Stretch;
+                tr.numCapVertices = 2;
+                a.trail = tr; a.tip = tgo.transform; a.sweepTime = a.duration;
+            }
         }
 
         void Set(float r)
@@ -60,6 +79,14 @@ namespace Hexwrath.Spells
             timer += Time.deltaTime;
             float k = Mathf.Clamp01(timer / duration);
             Set(radius * Mathf.Lerp(0.7f, 1.08f, k));
+            if (tip != null)
+            {
+                // uç yayın sol ucundan sağ ucuna süpürür (yayın 0,85'i boyunca)
+                float sw = Mathf.Clamp01(timer / Mathf.Max(0.03f, sweepTime * 0.75f));
+                float ang = Mathf.Lerp(-halfAngleDeg, halfAngleDeg, sw) * Mathf.Deg2Rad;
+                float r = radius * Mathf.Lerp(0.7f, 1.08f, k) * 0.95f;
+                tip.localPosition = new Vector3(Mathf.Sin(ang) * r, 0f, Mathf.Cos(ang) * r);
+            }
             Color c = color;
             c.a = alpha * (1f - k);
             line.startColor = c;
@@ -364,7 +391,7 @@ namespace Hexwrath.Spells
 
             if (palette != null)
             {
-                ArcVfx.Spawn(palette.FxGlow, origin, fwd, range * 0.85f, halfAngle, col, 0.2f);
+                ArcVfx.Spawn(palette.FxGlow, origin, fwd, range * 0.85f, halfAngle, col, scythe ? 0.26f : 0.2f, scythe ? 0.085f : 0.12f, 1f, scythe ? SpellFxLibrary.TrailMaterial(palette, spell.essence) : null);
                 SpellFxLibrary.SpawnBurst(palette, origin + fwd * 1.1f, spell.essence, 1.2f, 0.18f);
                 FlashLightVfx.Spawn(origin + fwd * 1.1f, em, 8f, 5f, 0.12f);
             }

@@ -61,6 +61,15 @@ namespace Hexwrath.Spells
             var cmr = crystal.GetComponent<MeshRenderer>();
             if (cmr != null && palette != null) cmr.sharedMaterial = SpellFxLibrary.BodyMaterial(palette, spell.essence);   // §21e: öz deseni + ışıma
             if (palette != null) SpellFxLibrary.AttachParticles(crystal, palette, spell.essence, 0.42f, 1.6f);   // §21e: totem imza parçacıkları
+            if (palette != null)
+            {
+                // VFX paketi Adım 4: tepe halesi + ışık sütunu (totem ömrü kadar yaşar, 1,5 Hz nabız)
+                var halo = SpellFxLibrary.AttachHalo(crystal.transform, palette, spell.essence, 2.4f, 0.5f, 40f);
+                if (halo != null) { halo.life = Life; halo.alpha1 = 0f; halo.pulseHz = 1.5f; halo.pulseAmp = 0.22f; halo.fadeIn = 0.12f; }
+                Color tc = Color.Lerp(SpellData.GetEssence(spell.essence).color, SpellFxLibrary.CoreColor(spell.essence), 0.35f);
+                var col = FxBillboard.Create(crystal.transform, crystal.transform.position, SpellFxLibrary.TrailMaterial(palette, spell.essence), tc, 0.22f, 2.2f, 0f);
+                if (col != null) { col.tall = 2.8f; col.life = Life; col.alpha1 = 0f; col.pulseHz = 1.5f; col.pulseAmp = 0.16f; col.fadeIn = 0.15f; }
+            }
             if (cmr != null) cmr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             t.crystal = crystal.transform;
 

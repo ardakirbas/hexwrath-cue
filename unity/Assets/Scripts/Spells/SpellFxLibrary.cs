@@ -172,6 +172,8 @@ namespace Hexwrath.Spells
         public static FxBillboard SpawnBurst(GreyboxPalette palette, Vector3 pos, EssenceType es, float size, float duration = 0.18f, bool flat = false, float alpha = 1f)
         {
             if (palette == null) return null;
+            // F5.3: biyom rengi büyüyle çakışırsa (katedral-Ateş, çan kulesi-Yıldırım, asit-Asit, zaman-Zaman) çakma anında ana ışık 0,25 sn ×0,85
+            if (ArenaVisuals.ClashesWithTheme(es, ArenaVisuals.CurrentThemeIndex)) ArenaVisuals.DimKey(0.85f, 0.25f);
             EssenceDef def = SpellData.GetEssence(es);
             Color c = es == EssenceType.Void ? def.color : CoreColor(es);
             return FxBillboard.Create(null, pos, BurstMaterial(palette, es), c, alpha * 0.9f, size, 25f, flat, duration, 0.6f, 1f);
