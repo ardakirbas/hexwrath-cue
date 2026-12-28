@@ -115,6 +115,12 @@ namespace Hexwrath.Gameplay
                 case "essences":
                     yield return EssenceShots();
                     break;
+                case "floors":
+                    yield return FloorShots();
+                    break;
+                case "hud":
+                    yield return HudShots();
+                    break;
                 default:
                     yield return BasicShots();
                     break;
@@ -976,6 +982,147 @@ namespace Hexwrath.Gameplay
             Shot("end_3_victory.png");
             yield return new WaitForSecondsRealtime(0.3f);
             Debug.Log("[Hexwrath] AutoShot end done.");
+        }
+
+        /// <summary>§21d #16 (F12): yeni türlerin kat bazlı çıkışı — oyunun kendi oda doğurucusu (SpawnCombatRoom → RollTable)
+        /// K1/K2/K3'te çalıştırılır; log her katın düşman türlerini yazar, kare o oda gerçekten yeni tür gösteriyor mu diye çekilir.</summary>
+        IEnumerator FloorShots()
+        {
+            boot.Rooms.AutoAdvance = false;   // test kaydı oyuncunun kaydını ezmesin
+            boot.SetAutoWaves(false);
+            for (int f = 1; f <= 3; f++)
+            {
+                var save = new RunSaveData { floorIndex = f, roomIndex = 0, floorSeed = 7000 + f * 131, playerHealth = 100f, playerMaxHealth = 100f };
+                boot.Rooms.ApplySave(save);
+                yield return new WaitForSecondsRealtime(0.45f);
+                // 2. katman savaş odası (başlangıç odasından sonraki ilk savaş): katın tam havuzu burada dolar
+                int combatId = -1, fallback = -1;
+                var rooms = boot.Rooms.Map.rooms;
+                for (int i = 0; i < rooms.Count; i++)
+                {
+                    var r = rooms[i];
+                    if (r.kind != RoomKind.Combat) continue;
+                    if (fallback < 0) fallback = r.id;
+                    if (r.layer >= 2) { combatId = r.id; break; }
+                }
+                if (combatId < 0) combatId = fallback;
+                if (combatId < 0) { Debug.Log("[Hexwrath] FLOORS K" + f + " savaş odası yok"); continue; }
+                boot.Rooms.JumpToRoom(combatId);
+                yield return new WaitForSecondsRealtime(0.6f);
+                // Düşmanlar yaklaşsın, sonra dondur ki karede net görünsünler
+                yield return new WaitForSecondsRealtime(0.85f);
+                foreach (var e in boot.Enemies) if (e != null && e.AI != null) { e.AI.enabled = false; e.DesiredVelocity = Vector3.zero; }
+                var names = new List<string>();
+                Vector3 c = Vector3.zero; int n = 0;
+                foreach (var e in boot.Enemies)
+                {
+                    if (e == null || e.Def == null) continue;
+                    names.Add(e.Def.nameTr + (e.IsElite ? "*" : ""));
+                    c += e.TorsoPosition; n++;
+                }
+                Debug.Log("[Hexwrath] FLOORS K" + f + " seed=" + save.floorSeed + " room=" + combatId + " count=" + n + " kinds=" + string.Join(", ", names.ToArray()));
+                if (boot.Player != null && n > 0)
+                {
+                    c /= n;
+                    Vector3 d = c - boot.Player.transform.position;
+                    float yaw = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
+                    boot.Player.Teleport(boot.Player.transform.position, yaw);
+                    boot.Player.Pitch = -6f;
+                }
+                yield return new WaitForSecondsRealtime(0.25f);
+                Shot("floors_K" + f + ".png");
+                yield return new WaitForSecondsRealtime(0.35f);
+            }
+            Debug.Log("[Hexwrath] AutoShot floors done.");
+        }
+
+        /// <summary>§21d #8: savaş HUD'ı — (1) düşman can barı ekranın üst %14'üne girince aşağı kırpılıyor mu (vp.y ≤ 0,86),
+        /// (2) H1 kıvılcım + H5 0,08 sn flaş vuruş anında, (3) aşılanmış ağır vuruş yayı (0,04 m şerit, %60 opak, 0,12 sn).</summary>
+        IEnumerator HudShots()
+        {
+            PrepareShowcase();
+            boot.Rooms.AutoAdvance = false;
+            if (boot.Arena != null) boot.Arena.ApplyTheme(1);
+            yield return new WaitForSecondsRealtime(0.4f);
+
+            // (1) Bar kırpma: Koşucu 5 m'de, kamera -25° aşağı → bar çapası vp.y ≈ 0,95 (ekran dışı);
+            //     Face çubuğu ekranın üst %14 şeridinin altına (vp.y ≤ 0,86) indirir; gövde barın altında kalır.
+            var runner0 = boot.SpawnEnemy(EnemyArchetype.Runner, new Vector3(0f, 0.05f, 5.0f));
+            if (runner0 != null && runner0.AI != null) runner0.AI.enabled = false;
+            if (boot.Player != null) { boot.Player.Teleport(new Vector3(0f, 0.1f, 0f), 0f); boot.Player.Pitch = 0f; }
+            yield return new WaitForSecondsRealtime(0.6f);
+            var cam = Phase1Bootstrap.MainCamera;
+            if (cam != null && runner0 != null && boot.Player != null)
+            {
+                // Kamera açısını kendiliğinden ayarla: çapa (bar konumu) vp.y ≈ 0,95 olsun (kırpma eşiği 0,86'nın üstünde)
+                float lift0 = runner0.Def != null ? runner0.Def.height * 0.8f + 0.35f : 1.6f;
+                Vector3 anchor0 = runner0.TorsoPosition + Vector3.up * lift0;
+                float halfTan = Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad);
+                Vector3 vp0 = cam.WorldToViewportPoint(anchor0);
+                float curTan = (vp0.y - 0.5f) * 2f * halfTan;
+                float needTan = (0.95f - 0.5f) * 2f * halfTan;
+                boot.Player.Pitch += Mathf.Atan(needTan) * Mathf.Rad2Deg - Mathf.Atan(curTan) * Mathf.Rad2Deg;
+                yield return new WaitForSecondsRealtime(0.25f);
+                Debug.Log("[Hexwrath] HUD bar pitch ayarı: ilk vp.y=" + vp0.y.ToString("0.000") + " -> pitch=" + boot.Player.Pitch.ToString("0.0"));
+            }
+            if (cam != null && runner0 != null && runner0.HealthBar != null)
+            {
+                float lift = runner0.Def != null ? runner0.Def.height * 0.8f + 0.35f : 1.6f;
+                Vector3 anchor = runner0.TorsoPosition + Vector3.up * lift;
+                Vector3 rawVp = cam.WorldToViewportPoint(anchor);
+                Vector3 barVp = cam.WorldToViewportPoint(runner0.HealthBar.transform.position);
+                Debug.Log("[Hexwrath] HUD bar anchor vp=(" + rawVp.x.ToString("0.000") + "," + rawVp.y.ToString("0.000") + ") -> bar vp=(" + barVp.x.ToString("0.000") + "," + barVp.y.ToString("0.000") + ")");
+            }
+            Shot("hud_1_bar_clamp.png");
+            yield return new WaitForSecondsRealtime(0.35f);
+
+            // (2) H1 kıvılcım + H5 flaş: hafif vuruş (mürekkep kıvılcımı, satır 0) — vuruştan ~0,03 sn sonra
+            boot.ClearEnemies();
+            var runner = boot.SpawnEnemy(EnemyArchetype.Runner, new Vector3(0f, 0.05f, 2.7f));
+            if (runner != null && runner.AI != null) runner.AI.enabled = false;
+            if (boot.Player != null) { boot.Player.Teleport(new Vector3(0f, 0.1f, 0f), 0f); boot.Player.Pitch = -3f; }
+            yield return new WaitForSecondsRealtime(0.55f);
+            if (runner != null && !runner.Dead)
+            {
+                runner.TakeHit(6f, Vector3.forward, 1.2f, runner.AimPoint, 1f);
+                // Aynı kare: H5 flaşı 0,08 sn, H1 kıvılcımı 0,12 sn — yazılım render'da kare süresi uzun olduğu için
+                // bir kare bile beklemeden yakala (flaş materyali TakeHit içinde anında uygulanır).
+                Shot("hud_2_hit_spark.png");
+                Debug.Log("[Hexwrath] HUD hit spark+flash: hp=" + runner.Hp.ToString("0.0") + " frame=" + Time.frameCount + " dt=" + Time.deltaTime.ToString("0.000"));
+                yield return null;
+                Shot("hud_2b_hit_spark.png");
+                Debug.Log("[Hexwrath] HUD hit +1 kare: frame=" + Time.frameCount);
+                yield return new WaitForSecondsRealtime(0.4f);
+            }
+
+            // (3) Aşılanmış ağır vuruş yayı: silah aşılaması 2 → WeaponHeavy → isabet anında ArcVfx doğar
+            boot.ClearEnemies();
+            if (boot.Combat != null)
+            {
+                boot.Combat.UpgradeWeaponInfusion();
+                boot.Combat.UpgradeWeaponInfusion();
+            }
+            // Hedef hafif sağ çapraza konur: yay öne çizilir, sol yarısı boş kalır (yay gövdeyle kapanmaz)
+            var target = boot.SpawnEnemy(EnemyArchetype.Runner, new Vector3(0.8f, 0.05f, 2.0f));
+            if (target != null && target.AI != null) target.AI.enabled = false;
+            // Kamera hafif aşağı (Pitch +2): 1,15 m yükseklikteki yay ekranın alt kenarına yapışmaz, ortaya çıkar
+            if (boot.Player != null) { boot.Player.Teleport(new Vector3(0f, 0.1f, 0f), 0f); boot.Player.Pitch = 2f; }
+            yield return new WaitForSecondsRealtime(0.6f);
+            if (target != null && boot.Player != null)
+            {
+                Vector3 o = boot.Player.transform.position + Vector3.up * 1.05f;
+                Vector3 to = target.TorsoPosition - o; to.y = 0f;
+                Vector3 f = boot.Player.Forward; f.y = 0f;
+                Debug.Log("[Hexwrath] HUD arc hedef: torso=" + target.TorsoPosition.ToString("0.00") + " player=" + boot.Player.transform.position.ToString("0.00") + " flatDist=" + to.magnitude.ToString("0.00") + " radius=" + target.BodyRadius.ToString("0.00") + " dot=" + (to.sqrMagnitude > 0.001f ? Vector3.Dot(f.normalized, to.normalized).ToString("0.000") : "-") + " forward=" + f.normalized.ToString("0.00"));
+            }
+            float wait = 0f;
+            bool heavyOk = boot.Combat != null && boot.Combat.WeaponHeavy();
+            float hpBefore = target != null ? target.Hp : -1f;
+            while (wait < 1.2f && GameObject.Find("ArcVfx") == null) { wait += Time.unscaledDeltaTime; yield return null; }
+            Shot("hud_3_infused_arc.png");
+            Debug.Log("[Hexwrath] HUD arc: heavyOk=" + heavyOk + " wait=" + wait.ToString("0.000") + " found=" + (GameObject.Find("ArcVfx") != null) + " infusion=" + (boot.Combat != null ? boot.Combat.WeaponInfusion : -1) + " targetHp=" + hpBefore.ToString("0.0") + "->" + (target != null ? target.Hp.ToString("0.0") : "-") + " equipped=" + (boot.Combat != null && boot.Combat.WeaponEquipped));
+            yield return new WaitForSecondsRealtime(0.5f);
+            Debug.Log("[Hexwrath] AutoShot hud done.");
         }
     }
 }

@@ -49,6 +49,7 @@ namespace Hexwrath.Core
             try
             {
                 Sanitize(data);
+                data.version = RunSaveData.CurrentVersion;
                 data.savedAtUnixSeconds = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
                 string path = FilePath;
                 string dir = Path.GetDirectoryName(path);
@@ -110,6 +111,12 @@ namespace Hexwrath.Core
         public static void Sanitize(RunSaveData d)
         {
             if (d == null) return;
+            // ── Sürüm (F13) ─────────────────────────────────────────────────────────
+            // Sürüm alanı olmayan dosya: JsonUtility alanı 0 bırakır → v1 eski kayıt.
+            // Eksik alanların hepsi sınıf varsayılanlarıyla gelir (silah yok → sağ el büyüsü,
+            // raf boş, ustalık dizileri 0, çarpanlar 1); burada yalnız doğrulama ve taşıma yapılır.
+            if (d.version <= 0) d.version = 1;
+            if (d.version > RunSaveData.CurrentVersion) d.version = RunSaveData.CurrentVersion;
             d.loopCount = Mathf.Max(0, d.loopCount);
             d.floorIndex = Mathf.Max(1, d.floorIndex);
             d.loopCount = (d.floorIndex - 1) / SpellData.FloorsPerLoop;
@@ -155,6 +162,27 @@ namespace Hexwrath.Core
                 d.unlockedEssenceIds.Add((int)EssenceType.Fire);
                 d.unlockedEssenceIds.Add((int)EssenceType.Frost);
                 d.unlockedEssenceIds.Add((int)EssenceType.Void);
+            }
+
+            // ── Silah / raf (v2) ────────────────────────────────────────────────────
+            // Eski kayıtta weaponEquipped yok → false → sağ el büyüsü aynen çalışır.
+            if (!Enum.IsDefined(typeof(WeaponId), d.weaponId)) d.weaponId = (int)WeaponId.KorPala;
+            d.weaponInfusion = Mathf.Clamp(d.weaponInfusion, 0, 3);
+            if (d.rackWeaponIds == null) d.rackWeaponIds = new System.Collections.Generic.List<int>();
+            for (int i = d.rackWeaponIds.Count - 1; i >= 0; i--)
+            {
+                if (!Enum.IsDefined(typeof(WeaponId), d.rackWeaponIds[i])) d.rackWeaponIds.RemoveAt(i);
+            }
+            // Boş form/mühür listesi "tümü açık" demektir (eski kayıt); yalnız geçersiz kimlikleri at.
+            if (d.unlockedFormIds == null) d.unlockedFormIds = new System.Collections.Generic.List<int>();
+            for (int i = d.unlockedFormIds.Count - 1; i >= 0; i--)
+            {
+                if (!Enum.IsDefined(typeof(SpellFormType), d.unlockedFormIds[i])) d.unlockedFormIds.RemoveAt(i);
+            }
+            if (d.unlockedSealIds == null) d.unlockedSealIds = new System.Collections.Generic.List<int>();
+            for (int i = d.unlockedSealIds.Count - 1; i >= 0; i--)
+            {
+                if (!Enum.IsDefined(typeof(SpellSealType), d.unlockedSealIds[i])) d.unlockedSealIds.RemoveAt(i);
             }
         }
 

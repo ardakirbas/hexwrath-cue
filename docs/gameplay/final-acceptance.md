@@ -107,10 +107,10 @@ Renkler `palette.json`: `gold` #ffd97d · `bronzeLight` #d8b184 · `bronze` #a47
 | F9 | Hub Silah Rafı sırası | Savaş Baltası ◆6, Kemik Orak ◆8, Zincirli Topuz ◆7; fiyat artan sıra | ☑ `WeaponData.cs` (A12) |
 | F10 | Öğretici oda ilk run | 2 zayıf Koşucu, Öz Yükü kapalı, ödül yok, O1–O3 ipuçları | ◐ Üçü de var (D1–D3, D5, D6 ✔); O1 penceresi ~0,8 sn (spec 2,5) → D4 ✗ |
 | F11 | Boss faz 2 çalışıyor | K4+ boss %50'de faz 2: `boss_phase2_1`, müzik katmanı, yeni hamleler; K1'de kapalı | ☑ (kod) `EnemyAI.cs:817` `if (bootRooms != null && bootRooms.Floor < 4) return;` → faz 2 yalnız K4+; `boss_phase2_1` + `SyncBossMusic(true,true)` (`EnemyAI.cs:837`). SS yok |
-| F12 | Yeni türler sahnede | K1'de yalnız Koşucu/Avcı/Dev/Kalkanlı/Bombacı; yeni türler kendi katından itibaren (%10–14) | ☐ |
-| F13 | Kayıt uyumu | Eski `RunSave` ile açılışta çökme yok; `MetaProgress` sıfırken ilk run öğreticiyle başlıyor | ☐ |
-| F14 | Testler | EditMode 42/42, PlayMode 41/41 (+ yeni öğretici/DİRİL testleri) yeşil | ☑ 017d69c commit notu: EditMode 46/46, PlayMode 42/42. Sonraki commit'lerde (c658c88, dba9d41, 9041725, 3d89220, e6be491) test sayısı doğrulanmadı |
-| F15 | APK boyutu ve paket adı | Release imzalı, `com.hexwrath...` paket adı, önceki 68.9 MB'den sapma makul | ☐ |
+| F12 | Yeni türler sahnede | K1'de yalnız Koşucu/Avcı/Dev/Kalkanlı/Bombacı; yeni türler kendi katından itibaren (%10–14) | ☑ 28 Aralık (`AutoShot -hexmode floors`, kare 115–117): K1 Kül Yarasası ×2 + Dev, K2 Rün Fıçısı + Kemik Sürüsü ×3 + Bombacı + Koşucu, K3 Kemik Arbaletçisi ×5; `EnemyKindsTests` kat/biyom/döngü kapısını test eder |
+| F13 | Kayıt uyumu | Eski `RunSave` ile açılışta çökme yok; `MetaProgress` sıfırken ilk run öğreticiyle başlıyor | ☑ 28 Aralık: `RunSaveData.CurrentVersion = 2` + `version` alanı; `RunSaveSystem.Sanitize` eski/bozuk kaydı onarır (version, silah, kayıt rafı, açılmış listeler); `RunManager.TutorialEligible`; `RunSaveCompatTests` 4 test yeşil |
+| F14 | Testler | EditMode 42/42, PlayMode 41/41 (+ yeni öğretici/DİRİL testleri) yeşil | ☑ 28 Aralık: EditMode 50/50, PlayMode 48/48 (önceki 017d69c: 46/42) |
+| F15 | APK boyutu ve paket adı | Release imzalı, `com.hexwrath...` paket adı, önceki 68.9 MB'den sapma makul | ☑ 28 Aralık: `Hexwrath-Phase1.apk` 69.503.659 B (69,5 MB), package `com.ardakirbas.hexwrath` 0.1.0 (1), minSdk 26 / targetSdk 36, arm64-v8a, APK Sig Block 42 (v2 imzalı), `debuggable` yok, "Development Build" metni yok |
 
 ## G. 56–74 ek kareler (düzeltme doğrulaması)
 

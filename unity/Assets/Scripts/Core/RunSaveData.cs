@@ -13,6 +13,10 @@ namespace Hexwrath.Core
     [Serializable]
     public class RunSaveData
     {
+        /// <summary>Bu kodun yazdığı kayıt sürümü. Sürüm alanı olmayan (0) dosyalar v1 eski kayıt sayılır ve <see cref="RunSaveSystem.Sanitize"/> ile taşınır.</summary>
+        public const int CurrentVersion = 2;
+        /// <summary>Kayıt şeması sürümü: 0 = alan yok (eski kayıt), 1 = §21d öncesi alanlar, 2 = silah/raf + sürüm alanı.</summary>
+        public int version = 0;
         public int floorIndex = 1;
         public int roomIndex = 0;
         public int loopCount = 0;

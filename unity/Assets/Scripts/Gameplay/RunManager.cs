@@ -354,12 +354,19 @@ namespace Hexwrath.Gameplay
         /// <summary>§20a: öğretici yalnız ilk run (hiç bitmiş run yok, kırık/oyma/ocak/raf yok, kayıt yok).</summary>
         bool ShouldStartTutorial()
         {
-            if (!TutorialEnabled) return false;
-            if (PlayerPrefs.GetInt("tut_b5", 0) == 1) return false;
             var m = MetaProgress.Data;
-            return m.runsFinished == 0 && m.bestFloor == 0 && m.shards == 0 && m.pendingShards == 0
-                && MetaProgress.TotalCarved() == 0 && m.forgeLayers == 0
-                && (m.unlockedWeapons == null || m.unlockedWeapons.Count <= 1);
+            return TutorialEligible(TutorialEnabled, PlayerPrefs.GetInt("tut_b5", 0) == 1,
+                m.runsFinished, m.bestFloor, m.shards, m.pendingShards, MetaProgress.TotalCarved(), m.forgeLayers,
+                m.unlockedWeapons != null ? m.unlockedWeapons.Count : 0);
+        }
+        /// <summary>F13: ilk run kapısı (saf fonksiyon, test edilebilir). Öğretici yalnız: öğretici açık, daha önce
+        /// gösterilmemiş; hiç bitmiş run / en iyi kat / kor / bekleyen kor / kırık oyma / ocak katmanı / ikinci silah yok.</summary>
+        public static bool TutorialEligible(bool tutorialEnabled, bool tutorialDonePref, int runsFinished, int bestFloor,
+            int shards, int pendingShards, int totalCarved, int forgeLayers, int unlockedWeaponCount)
+        {
+            if (!tutorialEnabled || tutorialDonePref) return false;
+            return runsFinished == 0 && bestFloor == 0 && shards == 0 && pendingShards == 0
+                && totalCarved == 0 && forgeLayers == 0 && unlockedWeaponCount <= 1;
         }
 
         void StartTutorialRoom()
