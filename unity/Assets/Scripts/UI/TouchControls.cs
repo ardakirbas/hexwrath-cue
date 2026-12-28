@@ -423,7 +423,8 @@ namespace Hexwrath.UI
 
             // 3) Sol üst: hibrit savunma düğmesi (Blok/Parry ↔ Ağır Atılma)
             // Mühür taşı: bronz halka + taş disk; iç parıltı ve dış hale duruma göre renklenir (blok/parry/atılma).
-            BuildSealStone(root, "DefenseButton", new Vector2(0f, 1f), new Vector2(112f, -336f), 236f,
+            // Byte/Parse denetimi: eski konum (sol üst) mini haritanın altında kalıyordu → sağ alt, sol el taşının üstü
+            BuildSealStone(root, "DefenseButton", new Vector2(1f, 0f), new Vector2(-445f, 452f), 236f,
                 UiTheme.A(UiTheme.Bronze, 0.18f), UiTheme.A(UiTheme.Bronze, 0.26f), out DefenseAura, out DefenseImage, out var defHit, out _);
             // §6c/B2: parry altın halkası savunma taşının üstünde (parry_ring_gold.png, 0,25 sn ölçek 0,7→1,35)
             var ctr0 = new Vector2(0.5f, 0.5f);

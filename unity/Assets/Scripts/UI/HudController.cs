@@ -111,11 +111,36 @@ namespace Hexwrath.UI
             return hud;
         }
 
+        static Sprite vignetteSprite;
+        /// <summary>Radyal vinyet maskesi: merkez tamamen şeffaf (r&lt;0,45), kenara doğru opaklaşır.</summary>
+        static Sprite BuildVignetteSprite()
+        {
+            if (vignetteSprite != null) return vignetteSprite;
+            const int N = 128;
+            var tex = new Texture2D(N, N, TextureFormat.RGBA32, false);
+            tex.wrapMode = TextureWrapMode.Clamp;
+            tex.filterMode = FilterMode.Bilinear;
+            var px = new Color32[N * N];
+            for (int y = 0; y < N; y++)
+                for (int x = 0; x < N; x++)
+                {
+                    float u = (x + 0.5f) / N * 2f - 1f, v = (y + 0.5f) / N * 2f - 1f;
+                    float r = Mathf.Sqrt(u * u + v * v);
+                    float al = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.45f, 1.15f, r));
+                    px[y * N + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(Mathf.Clamp01(al) * 255f));
+                }
+            tex.SetPixels32(px);
+            tex.Apply(false, true);
+            vignetteSprite = Sprite.Create(tex, new Rect(0, 0, N, N), new Vector2(0.5f, 0.5f), 100f);
+            vignetteSprite.name = "VignetteRadial";
+            return vignetteSprite;
+        }
         void BuildUi(Transform root)
         {
             // Hasar vinyeti (en altta, tıklamayı engellemez)
+            // Parse #1: düz renk tüm ekranı kaplıyordu; radyal maske (merkez şeffaf, kenar opak) kullan
             vignette = UiFactory.MakeImage("DamageVignette", root, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero,
-                new Color(0.8f, 0.06f, 0.06f, 0f), null, false);
+                new Color(0.8f, 0.06f, 0.06f, 0f), BuildVignetteSprite(), false);
             vignette.rectTransform.offsetMin = Vector2.zero;
             vignette.rectTransform.offsetMax = Vector2.zero;
             // §6c: hasar yönü katmanı — tüm ekranı kaplayan dönen kök + üst-orta ok (damage_vignette_arrow.png üst şerit)
@@ -692,12 +717,12 @@ namespace Hexwrath.UI
             emberVignette = Mathf.Max(0f, emberVignette - udt);
             if (vignette != null)
             {
-                float a = Mathf.Clamp01(combat.DamageFlash * 0.55f + (ratio < 0.3f ? (0.3f - ratio) * 0.8f : 0f));
+                float a = Mathf.Min(0.45f, Mathf.Clamp01(combat.DamageFlash * 0.55f + (ratio < 0.3f ? (0.3f - ratio) * 0.8f : 0f)));
                 Color vc = new Color(0.8f, 0.06f, 0.06f, 1f);
                 if (emberVignette > 0f)
                 {
                     // §20d: dirilme anı 0,4 sn kor (ember) vinyeti
-                    float ea = 0.5f * Mathf.Clamp01(emberVignette / 0.4f);
+                    float ea = 0.45f * Mathf.Clamp01(emberVignette / 0.4f);
                     if (ea > a) { a = ea; vc = new Color(1f, 0.70f, 0.43f, 1f); }
                 }
                 vc.a = a;

@@ -78,7 +78,7 @@ namespace Hexwrath.Enemies
             wkMat.name = "WeakLineMat";
             Color gold = new Color(1f, 0.85f, 0.49f);
             if (wkMat.HasProperty("_BaseColor")) wkMat.SetColor("_BaseColor", gold);
-            if (wkMat.HasProperty("_EmissionColor")) { wkMat.EnableKeyword("_EMISSION"); wkMat.SetColor("_EmissionColor", gold * 1.25f); }
+            if (wkMat.HasProperty("_EmissionColor")) { wkMat.EnableKeyword("_EMISSION"); wkMat.SetColor("_EmissionColor", gold * 0.8f); }
             wkR.sharedMaterial = wkMat;
             wkR.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             wk.SetActive(false);

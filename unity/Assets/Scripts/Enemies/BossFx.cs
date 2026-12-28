@@ -217,8 +217,10 @@ namespace Hexwrath.Enemies
                 var mr = go.GetComponent<MeshRenderer>();
                 var m = new Material(mat);
                 m.name = "BossZoneMat";
-                if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", new Color(color.r, color.g, color.b, 0.5f));
-                if (m.HasProperty("_EmissionColor")) { m.EnableKeyword("_EMISSION"); m.SetColor("_EmissionColor", color * 0.9f); }
+                // Parse #5: asit havuzu neon yeşili patlıyordu → daha düşük alfa + emission (0,34 / 0,38)
+                bool acid = kind == BossZoneKind.Acid;
+                if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", new Color(color.r * (acid ? 0.72f : 1f), color.g * (acid ? 0.72f : 1f), color.b * (acid ? 0.72f : 1f), acid ? 0.34f : 0.5f));
+                if (m.HasProperty("_EmissionColor")) { m.EnableKeyword("_EMISSION"); m.SetColor("_EmissionColor", color * (acid ? 0.36f : 0.9f)); }
                 mr.sharedMaterial = m;
                 mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 disc = go.transform;

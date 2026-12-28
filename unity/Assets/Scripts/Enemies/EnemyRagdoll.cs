@@ -847,7 +847,7 @@ namespace Hexwrath.Enemies
                 float rs = Mathf.Max(0.01f, transform.lossyScale.x);
                 eliteCrown.localScale = Vector3.one / rs;
                 // §VFX: taç tek parça elite_crown.png billboard'u; başın ~0,26 m üstünde, hafif Y salınımı
-                eliteCrown.position = TorsoPosition + Vector3.up * (lift + 0.04f + Mathf.Sin(Time.time * 2.4f) * 0.03f);
+                eliteCrown.position = TorsoPosition + Vector3.up * (lift - 0.04f + Mathf.Sin(Time.time * 2.4f) * 0.03f);
                 eliteCrown.rotation = cam.transform.rotation;
             }
             HealthBar.Face(TorsoPosition + Vector3.up * (lift + (IsElite ? 0.38f : 0f)), cam.transform);
