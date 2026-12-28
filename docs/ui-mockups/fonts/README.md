@@ -1,5 +1,7 @@
 # Hexwrath UI — font adayları
 
+> **Güncelleme 07:51:** Arda görsel yönü "Borderlands × grimdark" olarak seçti. Bu sayfadaki A/B/C (ince, kitap gibi başlıklar) o yönle uyuşmuyor; kalın çizgi roman başlığı için yeni adaylar `comic/` klasöründe (öneri: Bangers + Barlow Condensed). Bu sayfa arşiv olarak kalıyor.
+
 Üç aday aile, hepsi SIL Open Font License 1.1 (ticari kullanım serbest, gömme serbest, kredi zorunlu değil).
 Her ailede başlık (display) + gövde (okunur) iki yüz var. Türkçe tam: ğ Ğ ş Ş ı I İ i ö Ö ü Ü ç Ç — hepsi doğrulandı.
 
