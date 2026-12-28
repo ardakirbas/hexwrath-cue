@@ -551,25 +551,34 @@ namespace Hexwrath.Gameplay
             EnemyKinds.RollTable(Floor, Loop, kinds, kw);
             float kwSum = 0f;
             for (int i = 0; i < kw.Count; i++) kwSum += kw[i];
+            // §21e "düşmanlar çok kaba, yavan": normal savaş odaları %100 yeni tür havuzundan beslenir; eski 5 arketip
+            // (prosedürel kutu/küre gövde) yalnız eğitim odasında ve aşağıdaki güvenlik yedeğinde kalır.
+            // Biyom havuzu odayı dolduramazsa (ör. Asit Kuyusu'nda yalnız Küf Anası var) aynı kat aralığındaki
+            // öteki yeni türler "konuk" olarak girer — havuz yine %100 yeni tür kalır.
+            var guestKinds = new List<EnemyKind>();
+            var guestW = new List<float>();
+            EnemyKinds.RollGuests(Floor, Loop, guestKinds, guestW);
+            float guestSum = 0f;
+            for (int i = 0; i < guestW.Count; i++) guestSum += guestW[i];
 
             var slots = new List<SpawnSlot>();
             int swarmNests = 0, callers = 0;
             var eliteRoles = new HashSet<EnemyKind>();
+            var kindCount = new Dictionary<EnemyKind, int>();
             for (int i = 0; i < total; i++)
             {
-                EnemyKind k;
-                if (kinds.Count > 0 && kwSum > 0f && rng.NextFloat() < 0.62f)
+                EnemyKind k = EnemyKind.None;
+                if (kinds.Count > 0 && kwSum > 0f)
                 {
-                    float r = rng.NextFloat() * kwSum, acc = 0f;
-                    k = kinds[kinds.Count - 1];
-                    for (int j = 0; j < kinds.Count; j++) { acc += kw[j]; if (r <= acc) { k = kinds[j]; break; } }
-                    var kd = EnemyKinds.Get(k);
-                    if (k == EnemyKind.BoneSwarm && swarmNests >= 1) k = EnemyKind.Runner;
-                    else if (k == EnemyKind.BoneCaller && callers >= 1) k = EnemyKind.Caster;
-                    else if (kd.Has(KindFlags.EliteRole) && (eliteRoles.Contains(k) || i == 0)) k = EnemyKind.Brute;
+                    k = PickSpawnKind(rng, kinds, kw, kwSum, i, eliteRoles, kindCount, swarmNests, callers, 2);
+                    if (k == EnemyKind.None && guestKinds.Count > 0 && guestSum > 0f)
+                        k = PickSpawnKind(rng, guestKinds, guestW, guestSum, i, eliteRoles, kindCount, swarmNests, callers, 2);
+                    if (k == EnemyKind.None)
+                        k = PickSpawnKind(rng, kinds, kw, kwSum, i, eliteRoles, kindCount, swarmNests, callers, int.MaxValue);
                 }
-                else
+                if (k == EnemyKind.None)
                 {
+                    // güvenlik yedeği (havuz boşsa; normalde görülmez): eski tema ağırlıkları
                     float r = rng.NextFloat(), acc = 0f; int pick = 0;
                     for (int kk = 0; kk < 5; kk++) { acc += w[kk]; if (r <= acc) { pick = kk; break; } pick = kk; }
                     k = EnemyKinds.DefaultKind(WeightOrder[pick]);
@@ -578,6 +587,7 @@ namespace Hexwrath.Gameplay
                 float radius = 5.6f + (i % 2) * 3.4f;
                 Vector3 pos = new Vector3(Mathf.Sin(angle) * radius, 0.05f, Mathf.Cos(angle) * radius * 0.8f - 4.0f);
                 var def = EnemyKinds.Get(k);
+                kindCount[k] = (kindCount.TryGetValue(k, out int kc) ? kc : 0) + 1;
                 if (k == EnemyKind.BoneSwarm)
                 {
                     swarmNests++;
@@ -631,6 +641,32 @@ namespace Hexwrath.Gameplay
                 var e = Boot.SpawnEnemyKind(sl.kind, sl.pos, sl.elite, sl.affix, sl.group);
                 if (e != null) e.ScaleHp(scale * loopHp);
             }
+        }
+
+        /// <summary>
+        /// §21e: havuzdan ağırlıklı tür seçer. Oda kurallarına uymayan çekilişleri eler:
+        /// sürü yuvası en çok 1, çağıran en çok 1, elit-rol türü en çok 1 (ve ilk düşman elit-rol olmaz),
+        /// tür başına en çok <paramref name="maxPerKind"/> (esnetilmiş son çarede int.MaxValue).
+        /// Uygun tür kalmadıysa EnemyKind.None döner; çağıran konuk havuza, sonra eski yedeğe düşer.
+        /// </summary>
+        static EnemyKind PickSpawnKind(Mulberry32 rng, List<EnemyKind> pool, List<float> weights, float sum, int slotIndex,
+            HashSet<EnemyKind> eliteRoles, Dictionary<EnemyKind, int> kindCount, int swarmNests, int callers, int maxPerKind)
+        {
+            if (pool == null || pool.Count == 0 || sum <= 0f) return EnemyKind.None;
+            for (int attempt = 0; attempt < 12; attempt++)
+            {
+                float r = rng.NextFloat() * sum, acc = 0f;
+                EnemyKind k = pool[pool.Count - 1];
+                for (int j = 0; j < pool.Count; j++) { acc += weights[j]; if (r <= acc) { k = pool[j]; break; } }
+                var kd = EnemyKinds.Get(k);
+                if (k == EnemyKind.BoneSwarm && swarmNests >= 1) continue;
+                if (k == EnemyKind.BoneCaller && callers >= 1) continue;
+                if (kd.Has(KindFlags.EliteRole) && (eliteRoles.Contains(k) || slotIndex == 0)) continue;
+                int used = kindCount.TryGetValue(k, out int c) ? c : 0;
+                if (used >= maxPerKind) continue;
+                return k;
+            }
+            return EnemyKind.None;
         }
 
         public static BossKind BossKindForFloor(int floor)

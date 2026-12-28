@@ -108,5 +108,65 @@ namespace Hexwrath.Tests
             CollectionAssert.DoesNotContain(kinds, EnemyKind.AshBat, "Yarasası 9. kattan sonra yok");
             CollectionAssert.DoesNotContain(kinds, EnemyKind.RuneBarrel, "Fıçı 1–3 katları");
         }
+
+        // ── §21e "düşmanlar çok kaba, yavan": kutu/küre gövde artık hiçbir türde görünmemeli ────────────────
+        [Test]
+        public void EveryKind_HasAResolvableModel_CubeBodyNeverShows()
+        {
+            foreach (var d in EnemyKinds.All)
+            {
+                Assert.IsFalse(string.IsNullOrEmpty(d.model), "model alanı boş (kutu/küre gövde görünür): " + d.kind);
+                Assert.IsNotNull(Resources.Load<GameObject>("Models/" + d.model), "Resources/Models/" + d.model + " yok (" + d.kind + ")");
+            }
+        }
+        [Test]
+        public void ClassicArchetypes_UseHumanoidOrPropModels()
+        {
+            // Parse önerisi: Runner→Skeleton_Minion, Brute→Knight, Caster→Skeleton_Mage, Shielder→Skeleton_Warrior, Bomber→Barrel
+            Assert.AreEqual("Skeleton_Minion", EnemyKinds.Get(EnemyKind.Runner).model, "Koşucu (eğitim odası)");
+            Assert.AreEqual("Knight", EnemyKinds.Get(EnemyKind.Brute).model, "Dev");
+            Assert.AreEqual("Skeleton_Mage", EnemyKinds.Get(EnemyKind.Caster).model, "Büyücü");
+            Assert.AreEqual("Skeleton_Warrior", EnemyKinds.Get(EnemyKind.Shielder).model, "Kalkanlı");
+            Assert.AreEqual("Barrel", EnemyKinds.Get(EnemyKind.Bomber).model, "Bombacı (fıçı)");
+            foreach (var k in new[] { EnemyKind.Runner, EnemyKind.Brute, EnemyKind.Caster, EnemyKind.Shielder })
+            {
+                var d = EnemyKinds.Get(k);
+                Assert.IsFalse(string.IsNullOrEmpty(d.idleAnim), "idle klibi: " + k);
+                Assert.IsFalse(string.IsNullOrEmpty(d.walkAnim), "yürü klibi: " + k);
+                Assert.IsFalse(string.IsNullOrEmpty(d.attackAnim), "saldırı klibi: " + k);
+                Assert.IsFalse(string.IsNullOrEmpty(d.deathAnim), "ölüm klibi: " + k);
+            }
+            Assert.IsTrue(EnemyKinds.Get(EnemyKind.Bomber).Has(KindFlags.ObjectBody), "Bombacı fıçı gövdesi gibi yere oturur");
+        }
+        [Test]
+        public void SpawnPool_AlwaysOffersANonEliteNewKind()
+        {
+            // Her kat/döngüde oda en az bir elit-olmayan yeni türle doldurulabilmeli (eski arketipe düşmeden).
+            var kinds = new List<EnemyKind>(); var w = new List<float>();
+            var guests = new List<EnemyKind>(); var gw = new List<float>();
+            for (int loop = 0; loop <= 2; loop++)
+            {
+                for (int floor = 1; floor <= 14; floor++)
+                {
+                    EnemyKinds.RollTable(floor, loop, kinds, w);
+                    EnemyKinds.RollGuests(floor, loop, guests, gw);
+                    Assert.AreEqual(kinds.Count, w.Count, "ağırlık eşleşmeli");
+                    Assert.AreEqual(guests.Count, gw.Count, "konuk ağırlık eşleşmeli");
+                    bool anyNonElite = false;
+                    foreach (var k in kinds) if (!EnemyKinds.Get(k).Has(KindFlags.EliteRole)) anyNonElite = true;
+                    foreach (var k in guests)
+                    {
+                        var d = EnemyKinds.Get(k);
+                        Assert.IsFalse(d.Has(KindFlags.EliteRole), "konuk elit-rol olamaz: " + k);
+                        Assert.IsTrue(d.spawnable, "konuk doğabilir olmalı: " + k);
+                        CollectionAssert.Contains(EnemyKinds.NewKinds, k, "konuklar yeni tür listesinden");
+                        anyNonElite = true;
+                    }
+                    Assert.IsTrue(anyNonElite, "K" + floor + "/D" + (loop + 1) + ": elit-olmayan yeni tür yok → oda eski arketipe düşer");
+                    // Eski 5 arketip havuzlara hiç girmez
+                    foreach (var k in kinds) CollectionAssert.DoesNotContain(new[] { EnemyKind.Runner, EnemyKind.Brute, EnemyKind.Caster, EnemyKind.Shielder, EnemyKind.Bomber }, k, "havuzda eski arketip");
+                }
+            }
+        }
     }
 }

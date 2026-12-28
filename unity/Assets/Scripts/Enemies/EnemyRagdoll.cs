@@ -1570,8 +1570,17 @@ namespace Hexwrath.Enemies
 
         void AttachModel(KindDef def)
         {
-            if (def == null || string.IsNullOrEmpty(def.model)) return;
-            if (Resources.Load<GameObject>("Models/" + def.model) == null) return;
+            // §21e: prosedürel kutu/küre gövde yalnız yedek. Modeli olmayan tür doğarsa log'a bir kez uyarı düşer (kare başına spam yok).
+            if (def == null || string.IsNullOrEmpty(def.model))
+            {
+                WarnMissingModel(def != null ? def.kind : EnemyKind.None, def != null ? "(model alanı boş)" : "(KindDef yok)");
+                return;
+            }
+            if (Resources.Load<GameObject>("Models/" + def.model) == null)
+            {
+                WarnMissingModel(def.kind, "Resources/Models/" + def.model + " bulunamadı");
+                return;
+            }
             // Prosedürel gövde parçaları fizik için kalır; görünürlükleri kapanır
             var rs = GetComponentsInChildren<Renderer>(true);
             for (int i = 0; i < rs.Length; i++) if (rs[i] != null) rs[i].enabled = false;
@@ -1579,11 +1588,20 @@ namespace Hexwrath.Enemies
             var rig = EnemyModelRig.Attach(this, def);
             if (rig == null)
             {
+                WarnMissingModel(def.kind, "EnemyModelRig.Attach null döndü (" + def.model + ")");
                 for (int i = 0; i < rs.Length; i++) if (rs[i] != null) rs[i].enabled = true;
                 if (coreRenderer != null) coreRenderer.enabled = true;
                 return;
             }
             ModelRig = rig;
+        }
+
+        static readonly HashSet<EnemyKind> missingModelWarned = new HashSet<EnemyKind>();
+        /// <summary>§21e: modeli bağlanamayan tür için tek seferlik uyarı (prosedürel gövde yedeği devrede).</summary>
+        static void WarnMissingModel(EnemyKind kind, string detail)
+        {
+            if (!missingModelWarned.Add(kind)) return;
+            Debug.LogWarning("[Hexwrath] §21e Düşman modeli bağlanamadı: " + kind + " " + detail + " → prosedürel gövde (kutu/küre) yedeği kullanılıyor. EnemyKinds.cs KindDef.model alanını doldurun.");
         }
 
         /// <summary>§2 görsel işaret: baş üstünde dönen altın rün tacı (3 küçük ◆).</summary>

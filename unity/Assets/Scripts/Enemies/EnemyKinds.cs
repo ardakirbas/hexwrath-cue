@@ -117,6 +117,9 @@ namespace Hexwrath.Enemies
 
         static readonly Dictionary<EnemyKind, KindDef> table = Build();
 
+        /// <summary>§21e: tablodaki bütün tür tanımları (test ve denetim için).</summary>
+        public static IEnumerable<KindDef> All => table.Values;
+
         public static KindDef Get(EnemyKind kind)
         {
             return table.TryGetValue(kind, out var d) ? d : table[EnemyKind.Runner];
@@ -208,6 +211,25 @@ namespace Hexwrath.Enemies
             }
         }
 
+        /// <summary>
+        /// §21e: biyom havuzu bir odayı dolduramadığında (ör. Asit Kuyusu'nda yalnız Küf Anası var) devreye giren
+        /// "konuk" listesi: aynı kat aralığındaki öteki yeni türler (elit-rol hariç, biyom süzgeci yok, düşük ağırlık).
+        /// Eski 5 arketip buraya hiçbir zaman girmez — havuz her koşulda %100 yeni türdür.
+        /// </summary>
+        public static void RollGuests(int floor, int loop, List<EnemyKind> outKinds, List<float> outWeights)
+        {
+            outKinds.Clear(); outWeights.Clear();
+            foreach (var k in NewKinds)
+            {
+                var d = table[k];
+                if (!d.spawnable) continue;
+                if (d.Has(KindFlags.EliteRole)) continue;
+                if (floor < d.minFloor || floor > d.maxFloor) continue;
+                outKinds.Add(k);
+                outWeights.Add(0.6f);
+            }
+        }
+
         static Dictionary<EnemyKind, KindDef> Build()
         {
             var t = new Dictionary<EnemyKind, KindDef>();
@@ -215,10 +237,22 @@ namespace Hexwrath.Enemies
             const int KK = 1 << 0, ZM = 1 << 1, DCK = 1 << 2, YKK = 1 << 3, AK = 1 << 4, ZC = 1 << 5;
 
             Add(new KindDef { kind = EnemyKind.Runner, nameTr = "Koşucu", archetype = EnemyArchetype.Runner, hp = 68, damage = 9, speed = 5f, range = 2.2f, windup = 0.48f, cooldown = 1.3f, height = 1.3f, rune = new Color(0.3f, 0.95f, 1f), body = Basalt, armor = Bronze, sfx = "enemy_runner_telegraph_1", spawnable = false });
-            Add(new KindDef { kind = EnemyKind.Brute, nameTr = "Dev", archetype = EnemyArchetype.Brute, hp = 155, damage = 16, speed = 3.2f, range = 2.6f, windup = 0.68f, cooldown = 1.85f, height = 1.85f, rune = new Color(1f, 0.45f, 0.2f), body = Basalt, armor = Bronze, armorDamageMult = 0.72f, knockbackResist = 0.78f, spawnable = false });
-            Add(new KindDef { kind = EnemyKind.Caster, nameTr = "Büyücü", archetype = EnemyArchetype.Caster, hp = 78, damage = 12, speed = 3.2f, range = 11f, windup = 0.72f, cooldown = 2.6f, height = 1.4f, rune = new Color(0.7f, 0.45f, 1f), body = Basalt, armor = Bronze, spawnable = false });
-            Add(new KindDef { kind = EnemyKind.Shielder, nameTr = "Kalkanlı", archetype = EnemyArchetype.Shielder, hp = 115, damage = 13, speed = 3.3f, brokenSpeed = 4.9f, range = 2.5f, windup = 0.78f, cooldown = 1.7f, height = 1.7f, rune = new Color(1f, 0.8f, 0.5f), body = Basalt, armor = Bronze, shieldHp = 70f, spawnable = false });
-            Add(new KindDef { kind = EnemyKind.Bomber, nameTr = "Bombacı", archetype = EnemyArchetype.Bomber, hp = 46, damage = 16, speed = 4.7f, range = 3.1f, windup = 0.62f, cooldown = 2.4f, height = 1.1f, rune = Fire, body = Basalt, armor = Bronze, spawnable = false });
+            // §21e "düşmanlar çok kaba, yavan": klasik 5 arketip artık model kullanır (prosedürel kutu/küre gövde yalnız yedek).
+            // Bu türler yalnız eğitim odasında (Koşucu) ve eski çağrı yollarında doğar; normal savaş odaları %100 yeni tür havuzundan beslenir.
+            Add(new KindDef { kind = EnemyKind.Runner, nameTr = "Koşucu", archetype = EnemyArchetype.Runner, hp = 68, damage = 9, speed = 5f, range = 2.2f, windup = 0.48f, cooldown = 1.3f, height = 1.3f,
+                model = "Skeleton_Minion", idleAnim = "Idle_Combat", walkAnim = "Running_A", attackAnim = "Unarmed_Melee_Attack_Punch_A", deathAnim = "Death_A",
+                rune = new Color(0.3f, 0.95f, 1f), body = Basalt, armor = Bronze, sfx = "enemy_runner_telegraph_1", spawnable = false });
+            Add(new KindDef { kind = EnemyKind.Brute, nameTr = "Dev", archetype = EnemyArchetype.Brute, hp = 155, damage = 16, speed = 3.2f, range = 2.6f, windup = 0.68f, cooldown = 1.85f, height = 1.85f,
+                model = "Knight", idleAnim = "Idle", walkAnim = "Walking_A", attackAnim = "2H_Melee_Attack_Slice", deathAnim = "Death_A",
+                rune = new Color(1f, 0.45f, 0.2f), body = Basalt, armor = Bronze, armorDamageMult = 0.72f, knockbackResist = 0.78f, spawnable = false });
+            Add(new KindDef { kind = EnemyKind.Caster, nameTr = "Büyücü", archetype = EnemyArchetype.Caster, hp = 78, damage = 12, speed = 3.2f, range = 11f, windup = 0.72f, cooldown = 2.6f, height = 1.4f,
+                model = "Skeleton_Mage", idleAnim = "Idle_Combat", walkAnim = "Walking_A", attackAnim = "Spellcast_Shoot", deathAnim = "Death_A",
+                rune = new Color(0.7f, 0.45f, 1f), body = Basalt, armor = Bronze, spawnable = false });
+            Add(new KindDef { kind = EnemyKind.Shielder, nameTr = "Kalkanlı", archetype = EnemyArchetype.Shielder, hp = 115, damage = 13, speed = 3.3f, brokenSpeed = 4.9f, range = 2.5f, windup = 0.78f, cooldown = 1.7f, height = 1.7f,
+                model = "Skeleton_Warrior", idleAnim = "Idle_Combat", walkAnim = "Walking_A", attackAnim = "1H_Melee_Attack_Chop", deathAnim = "Death_A",
+                rune = new Color(1f, 0.8f, 0.5f), body = Basalt, armor = Bronze, shieldHp = 70f, spawnable = false });
+            Add(new KindDef { kind = EnemyKind.Bomber, nameTr = "Bombacı", archetype = EnemyArchetype.Bomber, flags = KindFlags.ObjectBody, hp = 46, damage = 16, speed = 4.7f, range = 3.1f, windup = 0.62f, cooldown = 2.4f, height = 1.1f,
+                model = "Barrel", rune = Fire, body = Basalt, armor = Bronze, spawnable = false });
 
             // 1) Kül Yarasası
             Add(new KindDef { kind = EnemyKind.AshBat, nameTr = "Kül Yarasası", archetype = EnemyArchetype.Runner, flags = KindFlags.Flying | KindFlags.EmberTrail,
