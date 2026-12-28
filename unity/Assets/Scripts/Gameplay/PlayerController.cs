@@ -21,8 +21,14 @@ namespace Hexwrath.Gameplay
         public float BlockSpeedMult = 0.55f;
         public float Gravity = -19.5f;
         public bool IsBlocking { get; set; }
-
+        /// <summary>Faz B: zıplama başlangıç hızı (m/s). v0=7.1, g=19.5 → tepe ≈1.29 m.</summary>
+        public const float JumpVel = 7.1f;
         float verticalVel;
+        float jumpBuffer;
+        public bool IsGrounded => Controller != null && Controller.isGrounded;
+        public float VerticalVel => verticalVel;
+        /// <summary>Faz B: son zıplama/fırlatma sonrası ulaşılan en yüksek konum (kare hızından bağımsız tepe ölçümü).</summary>
+        public float PeakY { get; private set; }
         Vector3 horizVel;
         Vector3 impulse;
         float bobPhase;
@@ -48,7 +54,7 @@ namespace Hexwrath.Gameplay
             cc.height = 1.8f;
             cc.radius = 0.38f;
             cc.center = new Vector3(0f, 0.9f, 0f);
-            cc.stepOffset = 0.35f;
+            cc.stepOffset = 0.30f;
             cc.slopeLimit = 50f;
             cc.skinWidth = 0.04f;
             cc.minMoveDistance = 0f;
@@ -109,6 +115,31 @@ namespace Hexwrath.Gameplay
             impulse += new Vector3(velocity.x, 0f, velocity.z);
         }
 
+        /// <summary>Faz B: zıplama isteği (yere basıyorsa hemen, değilse 0.12 sn tampon).</summary>
+        public bool RequestJump()
+        {
+            if (Controller != null && Controller.isGrounded && verticalVel <= 0.5f)
+            {
+                verticalVel = JumpVel;
+                jumpBuffer = 0f;
+                wasGrounded = false;
+                dipVel -= 0.9f;
+                PeakY = transform.position.y;
+                return true;
+            }
+            jumpBuffer = 0.12f;
+            return false;
+        }
+        /// <summary>Faz B: zıplama pedi fırlatması (yatay itme + dikey hız).</summary>
+        public void Launch(Vector3 v)
+        {
+            verticalVel = Mathf.Max(verticalVel, v.y);
+            AddImpulse(new Vector3(v.x, 0f, v.z));
+            wasGrounded = false;
+            PeakY = transform.position.y;
+            PunchFov(3.0f);
+        }
+
         public void Teleport(Vector3 pos, float yawDeg)
         {
             Controller.enabled = false;
@@ -119,6 +150,7 @@ namespace Hexwrath.Gameplay
             verticalVel = 0f;
             horizVel = Vector3.zero;
             impulse = Vector3.zero;
+            PeakY = pos.y;
         }
 
         /// <summary>Büyü atışı geri tepmesi: el animasyonu + FOV nabzı + hafif baş kalkışı.</summary>
@@ -170,11 +202,34 @@ namespace Hexwrath.Gameplay
             horizVel = Vector3.Lerp(horizVel, targetVel, 1f - Mathf.Exp(-14f * dt));
             impulse = Vector3.Lerp(impulse, Vector3.zero, 1f - Mathf.Exp(-6f * dt));
 
-            if (Controller.isGrounded && verticalVel < 0f) verticalVel = -2f;
-            verticalVel += Gravity * dt;
-
-            Vector3 motion = (horizVel + impulse + Vector3.up * verticalVel) * dt;
-            Controller.Move(motion);
+            // Faz B: Space ile zıplama (dokunmatik düğme RequestJump çağırır)
+            var kb = UnityEngine.InputSystem.Keyboard.current;
+            if (kb != null && kb.spaceKey.wasPressedThisFrame) RequestJump();
+            if (jumpBuffer > 0f)
+            {
+                jumpBuffer -= dt;
+                if (Controller.isGrounded && verticalVel <= 0.5f)
+                {
+                    verticalVel = JumpVel;
+                    jumpBuffer = 0f;
+                    wasGrounded = false;
+                    dipVel -= 0.9f;
+                }
+            }
+            // Faz B: dikey entegrasyon alt adımlarla (başsız testte kare süresi ~0,25 sn olunca tek adım Euler
+            // zıplamayı 0,3 m'de kesiyordu; 20 ms'lik adımlar 1,29 m tepeyi her kare hızında korur)
+            float remain = dt;
+            int guard = 0;
+            while (remain > 0.0001f && guard++ < 64)
+            {
+                float h = Mathf.Min(remain, 0.02f);
+                if (Controller.isGrounded && verticalVel < 0f) verticalVel = -2f;
+                verticalVel += Gravity * h;
+                Vector3 motion = (horizVel + impulse + Vector3.up * verticalVel) * h;
+                Controller.Move(motion);
+                if (transform.position.y > PeakY) PeakY = transform.position.y;
+                remain -= h;
+            }
 
             transform.rotation = yawRot;
 

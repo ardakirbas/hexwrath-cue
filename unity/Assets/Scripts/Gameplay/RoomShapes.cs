@@ -20,6 +20,59 @@ namespace Hexwrath.Gameplay
         public bool IsLow => height > 0.01f;
     }
 
+    /// <summary>Yükseltilmiş platform (ada, galeri, kule, köprü, podyum). xMin/zMin/xMax/zMax ayak izi, top = üst y.</summary>
+    public class DeckDef
+    {
+        public float xMin, zMin, xMax, zMax, top;
+        public bool bridge;      // köprü: yan yüzleri ince, altı boş
+        public bool block;       // kule/ada: yan yüzleri dolu taş (0'dan top'a kutu)
+        public DeckDef(float xMin, float zMin, float xMax, float zMax, float top, bool block = true, bool bridge = false)
+        { this.xMin = xMin; this.zMin = zMin; this.xMax = xMax; this.zMax = zMax; this.top = top; this.block = block; this.bridge = bridge; }
+    }
+
+    /// <summary>Rampa / merdiven: eksen boyunca yMin → yMax yükselir. steps = 0 düz rampa, &gt;0 basamak sayısı.</summary>
+    public class RampDef
+    {
+        public float xMin, zMin, xMax, zMax, yMin, yMax;
+        public int axis;         // 0 = x boyunca, 1 = z boyunca
+        public int steps;
+        public RampDef(float xMin, float zMin, float xMax, float zMax, float yMin, float yMax, int axis, int steps = 0)
+        { this.xMin = xMin; this.zMin = zMin; this.xMax = xMax; this.zMax = zMax; this.yMin = yMin; this.yMax = yMax; this.axis = axis; this.steps = steps; }
+        public float SlopeDeg
+        {
+            get
+            {
+                float run = axis == 0 ? (xMax - xMin) : (zMax - zMin);
+                return Mathf.Atan2(Mathf.Abs(yMax - yMin), Mathf.Max(0.01f, run)) * Mathf.Rad2Deg;
+            }
+        }
+    }
+
+    /// <summary>Çukur: xMin/zMin/xMax/zMax ayak izi, depth = zeminden aşağı derinlik.</summary>
+    public class PitDef
+    {
+        public float xMin, zMin, xMax, zMax, depth;
+        public PitDef(float xMin, float zMin, float xMax, float zMax, float depth)
+        { this.xMin = xMin; this.zMin = zMin; this.xMax = xMax; this.zMax = zMax; this.depth = depth; }
+    }
+
+    /// <summary>Zıplama pedi: (x, y, z) yüzey + Launch hız vektörü (x, yukarı, z).</summary>
+    public class JumpPadDef
+    {
+        public float x, y, z;
+        public Vector3 launch;
+        public JumpPadDef(float x, float z, float y, Vector3 launch) { this.x = x; this.y = y; this.z = z; this.launch = launch; }
+    }
+
+    /// <summary>Duvar kenarı: a→b (yön: içeride kalacak şekilde), out = dış normal, inner = çukur içi yan duvar.</summary>
+    public struct WallSeg
+    {
+        public Vector2 a, b, outDir;
+        public bool inner;
+        public float Length => (b - a).magnitude;
+        public Vector2 Mid => (a + b) * 0.5f;
+    }
+
     /// <summary>Bir oda arketipinin tüm ölçü ve yerleşim verisi (saf veri; sahne kurmaz).</summary>
     public class RoomShapeDef
     {
@@ -30,10 +83,10 @@ namespace Hexwrath.Gameplay
         public float gateHalfWidth = 1.9f, gateHeight = 4.2f;
         public List<PillarDef> pillars = new List<PillarDef>();
         public List<Vector3> braziers = new List<Vector3>();   // alev küpü merkezi (y = 2.4)
-        public List<Vector3> spawns = new List<Vector3>();     // düşman doğuş noktaları
+        public List<Vector3> spawns = new List<Vector3>();     // düşman doğuş noktaları (y korunur)
         public List<Vector2> fragmentSlots = new List<Vector2>(); // anahtar parçası yuvaları
         public Vector2 pedestalAnchor = new Vector2(0f, 5.4f); // kaide sırası merkezi (x, z)
-        public Vector2 exitPos = new Vector2(4.6f, 4.2f);      // çıkış kaidesi (çapa göre)
+        public Vector2 exitPos = new Vector2(4.6f, 4.2f);      // çıkış kaidesi
         public List<Vector2> stones = new List<Vector2>();     // fırlatılabilir taşlar (x, z)
         public float ringSize = 10.6f;                          // RitualRing çapı (0 = yok)
         public float runeCircle = 15f;                          // zemindeki büyük rün çemberi (0 = yok)
@@ -41,47 +94,166 @@ namespace Hexwrath.Gameplay
         /// <summary>Oda ışık ölçeği: küçük hizmet odaları gün ışığını doldurmasın diye ana ışık + dolgu + ortam + ocak kısılır.</summary>
         public float lightScale = 1f;
 
+        // ── Faz B: çokgen ayak izi + dikeylik ──────────────────────────────────────
+        /// <summary>Dolu dikdörtgenler (xMin,zMin,xMax,zMax). Boşsa ayak izi halfX/halfZ dikdörtgeni.</summary>
+        public List<Rect> cells;
+        /// <summary>Düzgün çokgen ayak izi (CCW, içeride kalacak yönde). Boşsa cells/dikdörtgen kullanılır.</summary>
+        public List<Vector2> outline;
+        /// <summary>Kapı merkezleri (K, D, G, B). Boşsa varsayılan dikdörtgen kenar ortaları.</summary>
+        public Vector2[] doorPos = new Vector2[4];
+        /// <summary>Işık/rün/sektör merkezi (L gibi asimetrik odalarda kayar).</summary>
+        public Vector2 center = Vector2.zero;
+        public List<DeckDef> decks = new List<DeckDef>();
+        public List<RampDef> ramps = new List<RampDef>();
+        public List<PitDef> pits = new List<PitDef>();
+        public List<JumpPadDef> pads = new List<JumpPadDef>();
+        /// <summary>En düşük zemin y (mermi ölüm sınırı).</summary>
+        public float pitFloor = 0f;
+        /// <summary>Düşmana kapalı / zor ulaşılır yükseltilmiş bölge var → doğuş havuzunda menzilli pay ≥%40.</summary>
+        public bool upperShelter;
+        /// <summary>Açık Avlu: kemeraltı çatı yüksekliği (0 = yok) ve gökyüzü düzlemi yüksekliği.</summary>
+        public float arcadeRoof = 0f, skyHeight = 0f;
+
         public float Width => halfX * 2f;
         public float Depth => halfZ * 2f;
         public float Diagonal => Mathf.Sqrt(Width * Width + Depth * Depth);
         public bool HasDoor(DoorSide s) => doors[(int)s];
         public bool IsCombatShape => (int)shape <= (int)RoomShape.OpenCourt;
+        public bool HasCustomFootprint => (cells != null && cells.Count > 0) || (outline != null && outline.Count >= 3);
+
+        /// <summary>Nokta ayak izinin içinde mi (kenar payı yok).</summary>
+        public bool InsideRaw(float x, float z)
+        {
+            // Faz B: çukur odanın zemininin parçasıdır (alçak kot) → ayak izi içi sayılır
+            for (int i = 0; i < pits.Count; i++)
+            {
+                var q = pits[i];
+                if (x >= q.xMin && x <= q.xMax && z >= q.zMin && z <= q.zMax) return true;
+            }
+            if (outline != null && outline.Count >= 3)
+            {
+                // düzgün (dışbükey) çokgen: tüm kenarların aynı tarafında
+                bool neg = false, pos = false;
+                for (int i = 0; i < outline.Count; i++)
+                {
+                    Vector2 a = outline[i], b = outline[(i + 1) % outline.Count];
+                    float cr = (b.x - a.x) * (z - a.y) - (b.y - a.y) * (x - a.x);
+                    if (cr < -0.001f) neg = true; else if (cr > 0.001f) pos = true;
+                    if (neg && pos) return false;
+                }
+                return true;
+            }
+            if (cells != null && cells.Count > 0)
+            {
+                for (int i = 0; i < cells.Count; i++)
+                {
+                    var c = cells[i];
+                    if (x >= c.xMin && x <= c.xMax && z >= c.yMin && z <= c.yMax) return true;
+                }
+                return false;
+            }
+            return Mathf.Abs(x) <= halfX && Mathf.Abs(z) <= halfZ;
+        }
+
+        /// <summary>Faz B: (x,z) noktasındaki zemin yüksekliği (rampa → deck → çukur → 0).</summary>
+        public float GroundY(float x, float z)
+        {
+            for (int i = 0; i < ramps.Count; i++)
+            {
+                var r = ramps[i];
+                if (x >= r.xMin && x <= r.xMax && z >= r.zMin && z <= r.zMax)
+                {
+                    float t = r.axis == 0 ? Mathf.InverseLerp(r.xMin, r.xMax, x) : Mathf.InverseLerp(r.zMin, r.zMax, z);
+                    return Mathf.Lerp(r.yMin, r.yMax, t);
+                }
+            }
+            for (int i = 0; i < decks.Count; i++)
+            {
+                var d = decks[i];
+                if (x >= d.xMin && x <= d.xMax && z >= d.zMin && z <= d.zMax) return d.top;
+            }
+            for (int i = 0; i < pits.Count; i++)
+            {
+                var q = pits[i];
+                if (x >= q.xMin && x <= q.xMax && z >= q.zMin && z <= q.zMax) return -q.depth;
+            }
+            return 0f;
+        }
+        public bool InFootprint(Vector3 p) => InsideRaw(p.x, p.z);
+
+        /// <summary>Kenarlardan `margin` içeride mi (nokta + 4 komşu ayak izi içinde).</summary>
+        public bool InBounds(Vector3 p, float margin = 0.3f)
+        {
+            if (!InsideRaw(p.x, p.z)) return false;
+            if (margin <= 0f) return true;
+            return InsideRaw(p.x + margin, p.z) && InsideRaw(p.x - margin, p.z)
+                && InsideRaw(p.x, p.z + margin) && InsideRaw(p.x, p.z - margin);
+        }
+        public float ClampX(float x, float margin = 1.5f) => Mathf.Clamp(x, -halfX + margin, halfX - margin);
+        public float ClampZ(float z, float margin = 1.5f) => Mathf.Clamp(z, -halfZ + margin, halfZ - margin);
+
+        /// <summary>Ayak izinin alanı (çokgen → ayakkabı bağı; hücreler → toplam).</summary>
+        public float FootprintArea
+        {
+            get
+            {
+                if (outline != null && outline.Count >= 3)
+                {
+                    float a = 0f;
+                    for (int i = 0; i < outline.Count; i++)
+                    {
+                        Vector2 p = outline[i], q = outline[(i + 1) % outline.Count];
+                        a += p.x * q.y - q.x * p.y;
+                    }
+                    return Mathf.Abs(a) * 0.5f;
+                }
+                if (cells != null && cells.Count > 0)
+                {
+                    float a = 0f;
+                    for (int i = 0; i < cells.Count; i++) { var c = cells[i]; a += c.width * c.height; }
+                    return a;
+                }
+                return Width * Depth;
+            }
+        }
 
         /// <summary>Yürünebilir alan (sütun/blok tabanları düşülmüş) — düşman kapasitesi bundan çıkar.</summary>
         public float WalkArea
         {
             get
             {
-                float a = Width * Depth;
+                float a = FootprintArea;
+                for (int i = 0; i < pits.Count; i++) { var p = pits[i]; a -= (p.xMax - p.xMin) * (p.zMax - p.zMin); }
                 for (int i = 0; i < pillars.Count; i++) a -= pillars[i].size * pillars[i].size;
-                return a;
+                return Mathf.Max(16f, a);
             }
         }
 
         /// <summary>Bu odada aynı anda yaşayabilecek düşman sayısı: clamp(walkArea/110, 4, 10).</summary>
         public int Capacity => Mathf.Clamp(Mathf.RoundToInt(WalkArea / 110f), 4, 10);
 
-        /// <summary>Oyuncu girişi: güney duvarının 2.5 m kuzeyi, kuzeye (+z) bakar.</summary>
-        public Vector3 SpawnPoint => new Vector3(0f, 0.1f, -halfZ + 2.5f);
+        /// <summary>Oyuncu girişi: güney kapısının 2.5 m kuzeyi, kuzeye (+z) bakar.</summary>
+        public Vector3 SpawnPoint => new Vector3(doorPos[(int)DoorSide.South].x, 0.1f, doorPos[(int)DoorSide.South].y + 2.5f);
         public const float SpawnYaw = 0f;
-
-        public bool InBounds(Vector3 p, float margin = 0.3f) =>
-            Mathf.Abs(p.x) <= halfX - margin && Mathf.Abs(p.z) <= halfZ - margin;
-        public float ClampX(float x, float margin = 1.5f) => Mathf.Clamp(x, -halfX + margin, halfX - margin);
-        public float ClampZ(float z, float margin = 1.5f) => Mathf.Clamp(z, -halfZ + margin, halfZ - margin);
 
         /// <summary>Oda tohumuna göre deterministik parça yuvası.</summary>
         public Vector2 FragmentSlot(int seed)
         {
-            if (fragmentSlots.Count == 0) return new Vector2(0f, halfZ - 2.2f);
+            if (fragmentSlots.Count == 0) return new Vector2(center.x, halfZ - 2.2f);
             return fragmentSlots[Mathf.Abs(seed) % fragmentSlots.Count];
         }
 
-        static int Quadrant(Vector3 p) => (p.x >= 0f ? 1 : 0) + (p.z >= 0f ? 2 : 0);
+        /// <summary>Merkeze göre sektör (0 = KD, 1 = KB, 2 = GB, 3 = GD).</summary>
+        public int Sector(Vector3 p)
+        {
+            float dx = p.x - center.x, dz = p.z - center.y;
+            if (dx >= 0f) return dz >= 0f ? 0 : 3;
+            return dz >= 0f ? 1 : 2;
+        }
 
         /// <summary>
-        /// Doğuş noktalarından `total` tanesini seçer: karıştırır, çeyreklere dengeli dağıtır
-        /// (bir çeyreğe yığılma olmaz). İstenen sayı nokta sayısını aşarsa tümü döner.
+        /// Doğuş noktalarından `total` tanesini seçer: karıştırır, sektörlere dengeli dağıtır
+        /// (bir sektöre yığılma olmaz). İstenen sayı nokta sayısını aşarsa tümü döner.
         /// </summary>
         public List<Vector3> PickSpawns(System.Random rng, int total)
         {
@@ -102,15 +274,143 @@ namespace Hexwrath.Gameplay
                 for (int i = 0; i < order.Count; i++)
                 {
                     if (used[i]) continue;
-                    int q = Quadrant(order[i]);
+                    int q = Sector(order[i]);
                     if (counts[q] < bestCount) { bestCount = counts[q]; best = i; }
                 }
                 if (best < 0) break;
                 used[best] = true;
-                counts[Quadrant(order[best])]++;
+                counts[Sector(order[best])]++;
                 result.Add(order[best]);
             }
             return result;
+        }
+
+        // ── Duvar kenarları (ayak izinden türetilir, önbelleklenir) ────────────────
+        List<WallSeg> segCache;
+
+        /// <summary>Dış sınır duvar kenarları (kapılar dahil) ve çukur içi yan duvarlar.</summary>
+        public List<WallSeg> WallSegments
+        {
+            get
+            {
+                if (segCache != null) return segCache;
+                segCache = BuildSegments();
+                return segCache;
+            }
+        }
+
+        List<WallSeg> BuildSegments()
+        {
+            var res = new List<WallSeg>();
+            if (outline != null && outline.Count >= 3)
+            {
+                for (int i = 0; i < outline.Count; i++)
+                {
+                    Vector2 a = outline[i], b = outline[(i + 1) % outline.Count];
+                    Vector2 d = b - a;
+                    Vector2 n = new Vector2(a.y - b.y, b.x - a.x).normalized;
+                    res.Add(new WallSeg { a = a, b = b, outDir = n, inner = false });
+                }
+                return res;
+            }
+            if (cells != null && cells.Count > 0)
+            {
+                // ham kenarlar: dışa doğru 0,35 m ileride ayak izi içinde kalan kenar iç (çukur) duvarıdır
+                var outer = new List<WallSeg>();
+                var inner = new List<WallSeg>();
+                for (int ci = 0; ci < cells.Count; ci++)
+                {
+                    var c = cells[ci];
+                    AddEdge(c.xMin, c.yMin, c.xMax, c.yMin, new Vector2(0, -1), ci, outer, inner); // güney
+                    AddEdge(c.xMax, c.yMin, c.xMax, c.yMax, new Vector2(1, 0), ci, outer, inner);   // doğu
+                    AddEdge(c.xMax, c.yMax, c.xMin, c.yMax, new Vector2(0, 1), ci, outer, inner);   // kuzey
+                    AddEdge(c.xMin, c.yMax, c.xMin, c.yMin, new Vector2(-1, 0), ci, outer, inner);  // batı
+                }
+                MergeCollinear(outer, false, res);
+                MergeCollinear(inner, true, res);
+                return res;
+            }
+            // dikdörtgen
+            float hx = halfX, hz = halfZ;
+            res.Add(new WallSeg { a = new Vector2(-hx, hz), b = new Vector2(hx, hz), outDir = new Vector2(0, 1) });
+            res.Add(new WallSeg { a = new Vector2(hx, hz), b = new Vector2(hx, -hz), outDir = new Vector2(1, 0) });
+            res.Add(new WallSeg { a = new Vector2(hx, -hz), b = new Vector2(-hx, -hz), outDir = new Vector2(0, -1) });
+            res.Add(new WallSeg { a = new Vector2(-hx, -hz), b = new Vector2(-hx, hz), outDir = new Vector2(-1, 0) });
+            return res;
+        }
+
+        void AddEdge(float x0, float z0, float x1, float z1, Vector2 outDir, int cellIdx, List<WallSeg> outer, List<WallSeg> inner)
+        {
+            float mx = (x0 + x1) * 0.5f + outDir.x * 0.35f, mz = (z0 + z1) * 0.5f + outDir.y * 0.35f;
+            // komşu hücreyle paylaşılan dikiş → kenar değil
+            for (int i = 0; i < cells.Count; i++)
+            {
+                if (i == cellIdx) continue;
+                var c = cells[i];
+                if (mx >= c.xMin && mx <= c.xMax && mz >= c.yMin && mz <= c.yMax) return;
+            }
+            bool hole = false;
+            for (int i = 0; i < pits.Count; i++)
+            {
+                var p = pits[i];
+                if (mx >= p.xMin && mx <= p.xMax && mz >= p.zMin && mz <= p.zMax) { hole = true; break; }
+            }
+            var seg = new WallSeg { a = new Vector2(x0, z0), b = new Vector2(x1, z1), outDir = outDir, inner = hole };
+            if (hole) inner.Add(seg); else outer.Add(seg);
+        }
+
+        /// <summary>Aynı doğru üzerindeki komşu kenarları birleştirir (4 yönlü, eksen hizalı).</summary>
+        static void MergeCollinear(List<WallSeg> raw, bool inner, List<WallSeg> res)
+        {
+            if (raw.Count == 0) return;
+            raw.Sort((p, q) =>
+            {
+                int k = Key(p.outDir).CompareTo(Key(q.outDir));
+                if (k != 0) return k;
+                float lp = p.a.x * p.outDir.x + p.a.y * p.outDir.y, lq = q.a.x * q.outDir.x + q.a.y * q.outDir.y;
+                if (Mathf.Abs(lp - lq) > 0.01f) return lp.CompareTo(lq);
+                return TMin(p).CompareTo(TMin(q));
+            });
+            int i = 0;
+            while (i < raw.Count)
+            {
+                var cur = raw[i];
+                float line = cur.a.x * cur.outDir.x + cur.a.y * cur.outDir.y;
+                Vector2 tan = new Vector2(cur.outDir.y, -cur.outDir.x);
+                float t0 = TMin(cur), t1 = TMax(cur);
+                int j = i + 1;
+                while (j < raw.Count)
+                {
+                    var nx = raw[j];
+                    float nl = nx.a.x * nx.outDir.x + nx.a.y * nx.outDir.y;
+                    if (Key(nx.outDir) != Key(cur.outDir) || Mathf.Abs(nl - line) > 0.01f) break;
+                    if (TMin(nx) > t1 + 0.01f) break;
+                    t1 = Mathf.Max(t1, TMax(nx));
+                    j++;
+                }
+                Vector2 a = cur.outDir * line + tan * t0;
+                Vector2 b = cur.outDir * line + tan * t1;
+                res.Add(new WallSeg { a = a, b = b, outDir = cur.outDir, inner = inner });
+                i = j;
+            }
+        }
+
+        static int Key(Vector2 d)
+        {
+            if (d.y > 0.5f) return 0;    // kuzey
+            if (d.x > 0.5f) return 1;    // doğu
+            if (d.y < -0.5f) return 2;   // güney
+            return 3;                    // batı
+        }
+        static float TMin(WallSeg s)
+        {
+            Vector2 tan = new Vector2(s.outDir.y, -s.outDir.x);
+            return Mathf.Min(Vector2.Dot(s.a, tan), Vector2.Dot(s.b, tan));
+        }
+        static float TMax(WallSeg s)
+        {
+            Vector2 tan = new Vector2(s.outDir.y, -s.outDir.x);
+            return Mathf.Max(Vector2.Dot(s.a, tan), Vector2.Dot(s.b, tan));
         }
     }
 
@@ -127,8 +427,8 @@ namespace Hexwrath.Gameplay
         }
         public static RoomShapeDef Get(int s) => Get((RoomShape)Mathf.Clamp(s, 0, Table.Length - 1));
 
-        /// <summary>Bu turda geometrisi kurulmuş savaş arketipleri.</summary>
-        public static bool IsImplemented(RoomShape s) => s == RoomShape.Square || s == RoomShape.LongHall || s == RoomShape.PillarForest;
+        /// <summary>Bu turda geometrisi kurulmuş savaş arketipleri (Faz B: 12'nin tamamı).</summary>
+        public static bool IsImplemented(RoomShape s) => (int)s <= (int)RoomShape.OpenCourt;
 
         /// <summary>Kat bandı: 0 K1, 1 K2–3, 2 K4–5, 3 K6–7, 4 K8–9, 5 döngü+.</summary>
         public static int Band(int floor, int loop)
@@ -145,21 +445,9 @@ namespace Hexwrath.Gameplay
         /// <summary>Bandın şekil ağırlıkları (RoomShape sırasıyla 0–11).</summary>
         public static float[] WeightsFor(int floor, int loop) => Weights[Band(floor, loop)];
 
-        /// <summary>
-        /// Faz A taban ağırlığı: bandın tablosunda kurulmamış arketiplerin payı (ör. K8–9'da Kare=0) kurulmuş
-        /// üçlüye dağıtılır; böylece ileri katlarda da oda çeşitliliği korunur (bandın kendi ağırlıkları eklenir).
-        /// Faz B'de arketipler kuruldukça bu taban sıfıra çekilir.
-        /// </summary>
-        public static float FallbackWeight(RoomShape s)
-        {
-            switch (s)
-            {
-                case RoomShape.Square: return 18f;
-                case RoomShape.LongHall: return 22f;
-                case RoomShape.PillarForest: return 22f;
-                default: return 0f;
-            }
-        }
+        /// <summary>Faz B: tüm arketipler kuruldu, taban ağırlığı kalmadı (tablo tek başına dağıtır).</summary>
+        public static float FallbackWeight(RoomShape s) => 0f;
+
         public static float WeightOf(RoomShape s, int floor, int loop)
         {
             int i = (int)s;
@@ -186,31 +474,41 @@ namespace Hexwrath.Gameplay
             t[(int)RoomShape.Square] = Square();
             t[(int)RoomShape.LongHall] = LongHall();
             t[(int)RoomShape.PillarForest] = PillarForest();
+            t[(int)RoomShape.LShape] = LShape();
+            t[(int)RoomShape.CenterPit] = CenterPit();
+            t[(int)RoomShape.Cross] = Cross();
+            t[(int)RoomShape.Terraces] = Terraces();
+            t[(int)RoomShape.Octagon] = Octagon();
+            t[(int)RoomShape.Gallery] = Gallery();
+            t[(int)RoomShape.BridgeChasm] = BridgeChasm();
+            t[(int)RoomShape.CathedralNave] = CathedralNave();
+            t[(int)RoomShape.OpenCourt] = OpenCourt();
             t[(int)RoomShape.Start] = Start();
             t[(int)RoomShape.Service] = Service();
             t[(int)RoomShape.Warden] = Warden();
-            // Henüz kurulmamış arketipler (Faz B): adları ve ölçüleri şimdiden dursun, ağırlıkları 0.
-            t[(int)RoomShape.LShape] = Placeholder(RoomShape.LShape, "L Avlu", 26f, 26f, 9.5f);
-            t[(int)RoomShape.CenterPit] = Placeholder(RoomShape.CenterPit, "Çukur Salon", 34f, 34f, 9.5f);
-            t[(int)RoomShape.Cross] = Placeholder(RoomShape.Cross, "Haç Salon", 34f, 34f, 9.5f);
-            t[(int)RoomShape.Terraces] = Placeholder(RoomShape.Terraces, "Teraslar", 36f, 32f, 11f);
-            t[(int)RoomShape.Octagon] = Placeholder(RoomShape.Octagon, "Sekizgen", 32f, 32f, 10f);
-            t[(int)RoomShape.Gallery] = Placeholder(RoomShape.Gallery, "Galeri", 44f, 30f, 11f);
-            t[(int)RoomShape.BridgeChasm] = Placeholder(RoomShape.BridgeChasm, "Köprü", 46f, 32f, 11f);
-            t[(int)RoomShape.CathedralNave] = Placeholder(RoomShape.CathedralNave, "Nef", 44f, 40f, 13f);
-            t[(int)RoomShape.OpenCourt] = Placeholder(RoomShape.OpenCourt, "Avlu", 46f, 40f, 12f);
+            for (int i = 0; i < t.Length; i++) InitDoors(t[i]);
             return t;
         }
 
-        static RoomShapeDef Placeholder(RoomShape s, string name, float hx, float hz, float h)
+        /// <summary>Kapı merkezleri: verilmemişse dikdörtgen kenar ortaları; kolları olan şekillerde açıkça yazılır.</summary>
+        static void InitDoors(RoomShapeDef d)
         {
-            var d = new RoomShapeDef { shape = s, nameTr = name, halfX = hx, halfZ = hz, height = h };
-            for (int i = 0; i < 4; i++) d.doors[i] = true;
-            return d;
+            if (d == null) return;
+            bool any = false;
+            for (int s = 0; s < 4; s++) if (d.doorPos[s].sqrMagnitude > 0.0001f) any = true;
+            if (!any)
+            {
+                d.doorPos[0] = new Vector2(0f, d.halfZ);
+                d.doorPos[1] = new Vector2(d.halfX, 0f);
+                d.doorPos[2] = new Vector2(0f, -d.halfZ);
+                d.doorPos[3] = new Vector2(-d.halfX, 0f);
+            }
         }
 
         static Vector3 Br(float x, float z) => new Vector3(x, 2.4f, z);
         static Vector3 Sp(float x, float z) => new Vector3(x, 0.05f, z);
+        static Vector3 SpY(float x, float z, float y) => new Vector3(x, y, z);
+        static Rect R(float xMin, float zMin, float xMax, float zMax) => Rect.MinMaxRect(xMin, zMin, xMax, zMax);
 
         static RoomShapeDef Square()
         {
@@ -287,11 +585,384 @@ namespace Hexwrath.Gameplay
             return d;
         }
 
+        // ── Faz B: 9 yeni arketip ────────────────────────────────────────────────────
+
+        /// <summary>4 L Biçimi: 46×38 ayak izi, iki dikdörtgen koldan oluşur; sektör merkezi iç köşeye kayar.</summary>
+        static RoomShapeDef LShape()
+        {
+            var d = new RoomShapeDef
+            {
+                shape = RoomShape.LShape, nameTr = "L Avlu", halfX = 23f, halfZ = 19f, height = 9.5f,
+                ringSize = 12f, runeCircle = 16f, lightScale = 1.0f, center = new Vector2(-8f, -8f)
+            };
+            for (int i = 0; i < 4; i++) d.doors[i] = true;
+            d.cells = new List<Rect> { R(-23f, -19f, 23f, -3f), R(-23f, -3f, -3f, 19f) };
+            d.doorPos[0] = new Vector2(-12f, 19f);
+            d.doorPos[1] = new Vector2(23f, -11f);
+            d.doorPos[2] = new Vector2(-12f, -19f);
+            d.doorPos[3] = new Vector2(-23f, 8f);
+            d.pillars.Add(new PillarDef(-16f, -11f, 1.8f, 0f, true));
+            d.pillars.Add(new PillarDef(16f, -11f, 1.8f, 0f, true));
+            d.pillars.Add(new PillarDef(-12f, 2f, 1.8f, 0f, true));
+            d.pillars.Add(new PillarDef(0f, -16f, 2.4f, 2.4f));
+            d.pillars.Add(new PillarDef(-19f, 10f, 2.4f, 2.4f));
+            d.braziers.Add(Br(-14.7f, -10.1f));
+            d.braziers.Add(Br(14.7f, -10.1f));
+            d.braziers.Add(Br(-11.3f, 0.2f));
+            d.braziers.Add(Br(-20.5f, 16.6f));
+            d.braziers.Add(Br(-4.5f, 16.6f));
+            // 12 doğuş, sektör başına 3
+            d.spawns.AddRange(new[]
+            {
+                Sp(0, -6.5f), Sp(8, -6.5f), Sp(-6, 4),              // KD
+                Sp(-15, 4), Sp(-15.5f, 12.5f), Sp(-9, 13),         // KB
+                Sp(8, -12), Sp(16, -15), Sp(20, -6),                // GD
+                Sp(-12, -11.5f), Sp(-20, -16), Sp(-19, -12.5f)       // GB
+            });
+            d.fragmentSlots.AddRange(new[] { new Vector2(-21f, -17f), new Vector2(21f, -17f), new Vector2(-21f, 17f), new Vector2(0f, -17f) });
+            d.stones.AddRange(new[] { new Vector2(-4f, -10f), new Vector2(4f, -10f), new Vector2(0f, -6f), new Vector2(-16f, 8f) });
+            d.pedestalAnchor = new Vector2(-12.5f, 15.5f);
+            d.exitPos = new Vector2(-8f, 13f);
+            d.BossSpawn = new Vector3(-12f, 0.05f, 8f);
+            return d;
+        }
+
+        /// <summary>5 Merkez Çukur: 40×40, çukur 16×22 × −1,5; güney/kuzey basamak, doğu/batı rampa (17°).</summary>
+        static RoomShapeDef CenterPit()
+        {
+            var d = new RoomShapeDef
+            {
+                shape = RoomShape.CenterPit, nameTr = "Çukur Salon", halfX = 20f, halfZ = 20f, height = 11f,
+                ringSize = 0f, runeCircle = 0f, lightScale = 1.05f, pitFloor = -1.5f, upperShelter = false
+            };
+            for (int i = 0; i < 4; i++) d.doors[i] = true;
+            // çukur x∈[−8;8], z∈[−11;11] + rampa boşlukları x∈[±8;±13], z∈[−2;2]
+            d.cells = new List<Rect>
+            {
+                R(-20f, -20f, 20f, -11f), R(-20f, 11f, 20f, 20f),
+                R(-20f, -11f, -13f, 11f), R(-13f, -11f, -8f, -2f), R(-13f, 2f, -8f, 11f),
+                R(13f, -11f, 20f, 11f), R(8f, -11f, 13f, -2f), R(8f, 2f, 13f, 11f)
+            };
+            d.pits.Add(new PitDef(-8f, -11f, 8f, 11f, 1.5f));
+            d.pits.Add(new PitDef(-13f, -2f, -8f, 2f, 1.5f));
+            d.pits.Add(new PitDef(8f, -2f, 13f, 2f, 1.5f));
+            d.ramps.Add(new RampDef(-6f, -11f, 6f, -8f, 0f, -1.5f, 1, 5));      // güney basamak bandı (iner)
+            d.ramps.Add(new RampDef(-6f, 8f, 6f, 11f, -1.5f, 0f, 1, 5));        // kuzey basamak bandı (çıkar)
+            d.ramps.Add(new RampDef(8f, -2f, 13f, 2f, 0f, -1.5f, 0));           // doğu rampası
+            d.ramps.Add(new RampDef(-13f, -2f, -8f, 2f, -1.5f, 0f, 0));         // batı rampası
+            float[] px = { -15f, 15f }, pz = { -15f, 15f };
+            foreach (float x in px) foreach (float z in pz)
+            {
+                d.pillars.Add(new PillarDef(x, z, 2.0f, 0f, true));
+                Vector3 dir = new Vector3(-x, 0f, -z).normalized;
+                d.braziers.Add(Br(x + dir.x * 1.7f, z + dir.z * 1.7f));
+            }
+            d.pillars.Add(new PillarDef(-14f, 7f, 2.6f, 2.4f));
+            d.pillars.Add(new PillarDef(14f, -7f, 2.6f, 2.4f));
+            d.spawns.AddRange(new[]
+            {
+                SpY(-4, 4, -1.45f), SpY(4, 4, -1.45f), SpY(0, 6, -1.45f),
+                SpY(-4, -4, -1.45f), SpY(4, -4, -1.45f), SpY(0, -6, -1.45f),
+                SpY(-6, 0, -1.45f), SpY(6, 0, -1.45f),
+                Sp(-16, -18), Sp(16, -18), Sp(-16, 18), Sp(16, 18)
+            });
+            d.fragmentSlots.AddRange(new[] { new Vector2(-18f, -18f), new Vector2(18f, -18f), new Vector2(-18f, 18f), new Vector2(18f, 18f) });
+            d.stones.AddRange(new[] { new Vector2(-16f, -6f), new Vector2(16f, 6f), new Vector2(-10f, -17f), new Vector2(10f, -17f) });
+            d.pedestalAnchor = new Vector2(0f, 16.5f);
+            d.exitPos = new Vector2(4.6f, 13.5f);
+            d.BossSpawn = new Vector3(0f, 0.05f, 14f);
+            return d;
+        }
+
+        /// <summary>6 Haç: 44×44; 28×28 merkez + 4 kol (12 geniş × 8 derin); merkez 8×8 podyum +0,6.</summary>
+        static RoomShapeDef Cross()
+        {
+            var d = new RoomShapeDef
+            {
+                shape = RoomShape.Cross, nameTr = "Haç Salon", halfX = 22f, halfZ = 22f, height = 11f,
+                ringSize = 0f, runeCircle = 0f, lightScale = 1.05f
+            };
+            for (int i = 0; i < 4; i++) d.doors[i] = true;
+            d.cells = new List<Rect>
+            {
+                R(-14f, -14f, 14f, 14f),
+                R(-6f, 14f, 6f, 22f), R(-6f, -22f, 6f, -14f), R(14f, -6f, 22f, 6f), R(-22f, -6f, -14f, 6f)
+            };
+            d.decks.Add(new DeckDef(-6f, -6f, 6f, 6f, 0.3f));
+            d.decks.Add(new DeckDef(-5f, -5f, 5f, 5f, 0.6f));
+            float[] px = { -10f, 10f }, pz = { -10f, 10f };
+            foreach (float x in px) foreach (float z in pz)
+            {
+                d.pillars.Add(new PillarDef(x, z, 2.2f, 0f, true));
+                Vector3 dir = new Vector3(-x, 0f, -z).normalized;
+                d.braziers.Add(Br(x + dir.x * 1.8f, z + dir.z * 1.8f));
+            }
+            d.braziers.Add(Br(0f, 0f));   // podyum üstündeki mangal
+            d.spawns.AddRange(new[]
+            {
+                Sp(4, 16), Sp(10, 4), Sp(5, 9), Sp(12, 5),          // KD
+                Sp(-4, 16), Sp(-10, 4), Sp(-5, 9), Sp(-12, 5),      // KB
+                Sp(4, -16), Sp(10, -4), Sp(5, -9), Sp(12, -5),      // GD
+                Sp(-4, -16), Sp(-10, -4), Sp(-5, -9), Sp(-12, -5)   // GB
+            });
+            d.fragmentSlots.AddRange(new[] { new Vector2(0f, 19.5f), new Vector2(19.5f, 0f), new Vector2(-19.5f, 0f), new Vector2(0f, -19.5f) });
+            d.stones.AddRange(new[] { new Vector2(-3f, 8f), new Vector2(3f, 8f), new Vector2(-3f, -8f), new Vector2(3f, -8f) });
+            d.pedestalAnchor = new Vector2(10.5f, 4.5f);
+            d.exitPos = new Vector2(8.5f, 1.5f);
+            d.BossSpawn = new Vector3(0f, 0.05f, 16f);
+            return d;
+        }
+
+        /// <summary>7 Platformlu Teras: 38×34; iki ada +1,5 (rampalarla), kuzey uçlarında kule +3,0, 2 zıplama pedi.</summary>
+        static RoomShapeDef Terraces()
+        {
+            var d = new RoomShapeDef
+            {
+                shape = RoomShape.Terraces, nameTr = "Teraslar", halfX = 19f, halfZ = 17f, height = 11f,
+                ringSize = 12f, runeCircle = 16f, lightScale = 1.05f, upperShelter = true
+            };
+            for (int i = 0; i < 4; i++) d.doors[i] = true;
+            d.decks.Add(new DeckDef(6f, -9f, 12f, 9f, 1.5f));
+            d.decks.Add(new DeckDef(-12f, -9f, -6f, 9f, 1.5f));
+            d.decks.Add(new DeckDef(8f, 5f, 12f, 9f, 3.0f));
+            d.decks.Add(new DeckDef(-12f, 5f, -8f, 9f, 3.0f));
+            d.ramps.Add(new RampDef(7.5f, -14f, 10.5f, -9f, 0f, 1.5f, 1));
+            d.ramps.Add(new RampDef(-10.5f, -14f, -7.5f, -9f, 0f, 1.5f, 1));
+            d.pads.Add(new JumpPadDef(3.5f, 12f, 0f, new Vector3(6.0f, 11.6f, -4.5f)));
+            d.pads.Add(new JumpPadDef(-3.5f, 12f, 0f, new Vector3(-6.0f, 11.6f, -4.5f)));
+            float[] px = { -13.5f, 13.5f }, pz = { -9f, 9f };
+            foreach (float x in px) foreach (float z in pz)
+            {
+                d.pillars.Add(new PillarDef(x, z, 1.8f, 0f, true));
+                Vector3 dir = new Vector3(-x, 0f, -z).normalized;
+                d.braziers.Add(Br(x + dir.x * 1.6f, z + dir.z * 1.6f));
+            }
+            d.spawns.AddRange(new[]
+            {
+                Sp(3, 6), Sp(-3, 6), Sp(4, 13), Sp(-4, 13),          // kuzey zemin
+                Sp(3, -6), Sp(-3, -6), Sp(4, -12), Sp(-4, -12),      // güney zemin
+                SpY(9, 0, 1.55f), SpY(-9, 0, 1.55f), SpY(9, -7, 1.55f), SpY(-9, -7, 1.55f)   // adalar
+            });
+            d.fragmentSlots.AddRange(new[] { new Vector2(-17f, -15f), new Vector2(17f, -15f), new Vector2(-17f, 15f), new Vector2(17f, 15f) });
+            d.stones.AddRange(new[] { new Vector2(0f, 2f), new Vector2(0f, -2f), new Vector2(-3f, -8f), new Vector2(3f, 8f) });
+            d.pedestalAnchor = new Vector2(9.5f, 14.5f);
+            d.exitPos = new Vector2(5.5f, 13f);
+            d.BossSpawn = new Vector3(0f, 0.05f, 8f);
+            return d;
+        }
+
+        /// <summary>8 Sekizgen Rotunda: karşılıklı kenarlar 42 (apothem 21), r=18'de 8 sütun, merkez disk +0,3.</summary>
+        static RoomShapeDef Octagon()
+        {
+            var d = new RoomShapeDef
+            {
+                shape = RoomShape.Octagon, nameTr = "Sekizgen Rotunda", halfX = 21f, halfZ = 21f, height = 11.5f,
+                ringSize = 0f, runeCircle = 0f, lightScale = 1.05f
+            };
+            for (int i = 0; i < 4; i++) d.doors[i] = true;
+            const float v = 8.70f, e = 21f;
+            d.outline = new List<Vector2>
+            {
+                new Vector2(v, e), new Vector2(e, v), new Vector2(e, -v), new Vector2(v, -e),
+                new Vector2(-v, -e), new Vector2(-e, -v), new Vector2(-e, v), new Vector2(-v, e)
+            };
+            d.doorPos[0] = new Vector2(0f, 21f);
+            d.doorPos[1] = new Vector2(21f, 0f);
+            d.doorPos[2] = new Vector2(0f, -21f);
+            d.doorPos[3] = new Vector2(-21f, 0f);
+            d.decks.Add(new DeckDef(-3.5f, -3.5f, 3.5f, 3.5f, 0.3f));
+            for (int k = 0; k < 8; k++)
+            {
+                float a = (22.5f + 45f * k) * Mathf.Deg2Rad;
+                float x = 18f * Mathf.Sin(a), z = 18f * Mathf.Cos(a);
+                bool brazier = k == 0 || k == 1 || k == 2 || k == 7;
+                d.pillars.Add(new PillarDef(x, z, 1.8f, 0f, brazier));
+                if (brazier)
+                {
+                    Vector3 dir = new Vector3(-x, 0f, -z).normalized;
+                    d.braziers.Add(Br(x + dir.x * 1.6f, z + dir.z * 1.6f));
+                }
+            }
+            d.spawns.AddRange(new[]
+            {
+                Sp(6, 12), Sp(12, 6), Sp(3, 15), Sp(15, 3),
+                Sp(-6, 12), Sp(-12, 6), Sp(-3, 15), Sp(-15, 3),
+                Sp(6, -12), Sp(12, -6), Sp(3, -15), Sp(15, -3),
+                Sp(-6, -12), Sp(-12, -6), Sp(-3, -15), Sp(-15, -3)
+            });
+            d.fragmentSlots.AddRange(new[] { new Vector2(15f, 13f), new Vector2(-15f, 13f), new Vector2(-15f, -13f), new Vector2(15f, -13f) });
+            d.stones.AddRange(new[] { new Vector2(-5f, 2f), new Vector2(5f, 2f), new Vector2(0f, -5f), new Vector2(0f, 7f) });
+            d.pedestalAnchor = new Vector2(11f, 11f);
+            d.exitPos = new Vector2(7.5f, 7.5f);
+            d.BossSpawn = new Vector3(0f, 0.05f, 12f);
+            return d;
+        }
+
+        /// <summary>9 İki Katlı Galeri: 42×32; kuzeyde iki galeri +3,4 (altında 6 sütun), yan duvarlarda 11 basamaklı merdiven.</summary>
+        static RoomShapeDef Gallery()
+        {
+            var d = new RoomShapeDef
+            {
+                shape = RoomShape.Gallery, nameTr = "İki Katlı Galeri", halfX = 21f, halfZ = 16f, height = 12.5f,
+                ringSize = 12f, runeCircle = 16f, lightScale = 1.05f, upperShelter = true
+            };
+            for (int i = 0; i < 4; i++) d.doors[i] = true;
+            d.decks.Add(new DeckDef(-19f, 10f, -6f, 16f, 3.4f));
+            d.decks.Add(new DeckDef(6f, 10f, 19f, 16f, 3.4f));
+            d.ramps.Add(new RampDef(-21f, 6f, -18f, 10f, 0f, 3.4f, 1, 11));
+            d.ramps.Add(new RampDef(18f, 6f, 21f, 10f, 0f, 3.4f, 1, 11));
+            d.pads.Add(new JumpPadDef(17f, -11f, 0f, new Vector3(0.5f, 12.0f, 1.5f)));
+            d.pads.Add(new JumpPadDef(-17f, -11f, 0f, new Vector3(-0.5f, 12.0f, 1.5f)));
+            float[] px = { -17f, -12.5f, -8f, 8f, 12.5f, 17f };
+            foreach (float x in px) d.pillars.Add(new PillarDef(x, 13f, 1.6f, 0f, Mathf.Abs(x) > 16f));
+            d.braziers.Add(Br(-19.5f, 4.5f));
+            d.braziers.Add(Br(19.5f, 4.5f));
+            d.braziers.Add(Br(-3.2f, 13f));
+            d.braziers.Add(Br(3.2f, 13f));
+            d.spawns.AddRange(new[]
+            {
+                Sp(3, 4), Sp(-3, 4), Sp(9, 2), Sp(-9, 2),                 // kuzey yarı
+                Sp(3, -4), Sp(-3, -4), Sp(12, -8), Sp(-12, -8),           // güney yarı
+                SpY(-15, 14.7f, 3.45f), SpY(-10.5f, 14.7f, 3.45f), SpY(10.5f, 14.7f, 3.45f), SpY(15, 14.7f, 3.45f)   // galeri
+            });
+            d.fragmentSlots.AddRange(new[] { new Vector2(-19f, -14f), new Vector2(19f, -14f), new Vector2(0f, -14f), new Vector2(12f, -14f) });
+            d.stones.AddRange(new[] { new Vector2(0f, 2f), new Vector2(0f, -2f), new Vector2(-6f, -10f), new Vector2(6f, -10f) });
+            d.pedestalAnchor = new Vector2(10.5f, -12.5f);
+            d.exitPos = new Vector2(5.5f, -10.5f);
+            d.BossSpawn = new Vector3(0f, 0.05f, 4f);
+            return d;
+        }
+
+        /// <summary>10 Köprülü Uçurum: 48×30; uçurum x∈[−12;12], z∈[−5;5] × −3,5; iki köprü, batı rampası, çukurda zıplama pedi.</summary>
+        static RoomShapeDef BridgeChasm()
+        {
+            var d = new RoomShapeDef
+            {
+                shape = RoomShape.BridgeChasm, nameTr = "Köprülü Uçurum", halfX = 24f, halfZ = 15f, height = 12f,
+                ringSize = 0f, runeCircle = 0f, lightScale = 1.05f, pitFloor = -3.5f
+            };
+            for (int i = 0; i < 4; i++) d.doors[i] = true;
+            d.cells = new List<Rect>
+            {
+                R(-24f, -15f, 24f, -5f), R(-24f, 5f, 24f, 15f),
+                R(-24f, -5f, -12f, 5f), R(12f, -5f, 24f, 5f)
+            };
+            d.pits.Add(new PitDef(-12f, -5f, 12f, 5f, 3.5f));
+            d.decks.Add(new DeckDef(-2.5f, -5f, 2.5f, 5f, 0f, false, true));
+            d.decks.Add(new DeckDef(6f, -5f, 9.5f, 5f, 0f, false, true));
+            d.ramps.Add(new RampDef(-11f, -5f, -7.5f, 5f, -3.5f, 0f, 1));
+            d.pads.Add(new JumpPadDef(-4.5f, 0f, -3.5f, new Vector3(0f, 12.5f, 6.0f)));
+            float[] px = { -18f, 18f }, pz = { -10f, 10f };
+            foreach (float x in px) foreach (float z in pz)
+            {
+                d.pillars.Add(new PillarDef(x, z, 2.0f, 0f, true));
+                Vector3 dir = new Vector3(-x, 0f, -z).normalized;
+                d.braziers.Add(Br(x + dir.x * 1.7f, z + dir.z * 1.7f));
+            }
+            d.spawns.AddRange(new[]
+            {
+                Sp(8, 8), Sp(-8, 8), SpY(0, 3, 0.05f), SpY(7.75f, 2, 0.05f),
+                Sp(8, -8), Sp(-8, -8), SpY(0, -3, 0.05f), SpY(7.75f, -2, 0.05f),
+                SpY(-5, 2, -3.45f), SpY(-5, -2, -3.45f)
+            });
+            d.fragmentSlots.AddRange(new[] { new Vector2(-20f, -12f), new Vector2(20f, -12f), new Vector2(-20f, 12f), new Vector2(20f, 12f) });
+            d.stones.AddRange(new[] { new Vector2(8f, 8f), new Vector2(8f, -8f), new Vector2(-8f, 8f), new Vector2(-8f, -8f) });
+            d.pedestalAnchor = new Vector2(9.5f, 12.5f);
+            d.exitPos = new Vector2(4.6f, 10.5f);
+            d.BossSpawn = new Vector3(0f, 0.05f, 10f);
+            return d;
+        }
+
+        /// <summary>11 Katedral Nefi: 52×26, H 13; z=±7'de 12 sütun, 12,4 m boş orta nef.</summary>
+        static RoomShapeDef CathedralNave()
+        {
+            var d = new RoomShapeDef
+            {
+                shape = RoomShape.CathedralNave, nameTr = "Katedral Nefi", halfX = 26f, halfZ = 13f, height = 13f,
+                ringSize = 12f, runeCircle = 18f, lightScale = 1.0f
+            };
+            for (int i = 0; i < 4; i++) d.doors[i] = true;
+            float[] px = { -21f, -14f, -7f, 7f, 14f, 21f };
+            foreach (float x in px)
+            {
+                for (int k = -1; k <= 1; k += 2)
+                {
+                    bool brazier = Mathf.Abs(x) < 20f;
+                    d.pillars.Add(new PillarDef(x, 7f * k, 1.6f, 0f, brazier));
+                    if (brazier)
+                    {
+                        Vector3 dir = new Vector3(0f, 0f, -k).normalized;
+                        d.braziers.Add(Br(x + dir.x * 1.5f, 7f * k + dir.z * 1.5f));
+                    }
+                }
+            }
+            d.spawns.AddRange(new[]
+            {
+                Sp(3, 3), Sp(10, 3), Sp(17, 3), Sp(23, 4),      // KD
+                Sp(-3, 3), Sp(-10, 3), Sp(-17, 3), Sp(-23, 4),  // KB
+                Sp(3, -3), Sp(10, -3), Sp(17, -3), Sp(23, -4),  // GD
+                Sp(-3, -3), Sp(-10, -3), Sp(-17, -3), Sp(-23, -4) // GB
+            });
+            d.fragmentSlots.AddRange(new[] { new Vector2(24f, 11f), new Vector2(-24f, 11f), new Vector2(-24f, -11f), new Vector2(24f, -11f) });
+            d.stones.AddRange(new[] { new Vector2(-3f, 0f), new Vector2(3f, 0f), new Vector2(0f, 5f), new Vector2(0f, -5f) });
+            d.pedestalAnchor = new Vector2(9.5f, 10.5f);
+            d.exitPos = new Vector2(4.6f, 8.5f);
+            d.BossSpawn = new Vector3(0f, 0.05f, 8f);
+            return d;
+        }
+
+        /// <summary>12 Açık Avlu: 52×42; 6 m kemeraltı (çatı 5,5), 40×30 açık avlu, 22 m'de gökyüzü düzlemi, ortada dikilitaş.</summary>
+        static RoomShapeDef OpenCourt()
+        {
+            var d = new RoomShapeDef
+            {
+                shape = RoomShape.OpenCourt, nameTr = "Açık Avlu", halfX = 26f, halfZ = 21f, height = 22f,
+                ringSize = 0f, runeCircle = 0f, lightScale = 1.1f, arcadeRoof = 5.5f, skyHeight = 22f
+            };
+            for (int i = 0; i < 4; i++) d.doors[i] = true;
+            // kemeraltı iç kenarında sütunlar (kare 1,0; ~5–6 m aralık)
+            float[] xs = { -18f, -12f, -6f, 6f, 12f, 18f };   // x=0 kapı aksı boş (güney/kuzey kapılarının önü açık)
+            foreach (float x in xs)
+            {
+                d.pillars.Add(new PillarDef(x, 15f, 1.0f, 5.5f));
+                d.pillars.Add(new PillarDef(x, -15f, 1.0f, 5.5f));
+            }
+            float[] zs = { -10f, -5f, 5f, 10f };               // z=0 doğu/batı kapı aksı boş
+            foreach (float z in zs)
+            {
+                d.pillars.Add(new PillarDef(20f, z, 1.0f, 5.5f));
+                d.pillars.Add(new PillarDef(-20f, z, 1.0f, 5.5f));
+            }
+            // ortada 4×4 kırık dikilitaş
+            d.pillars.Add(new PillarDef(-1f, -1f, 2.0f, 6.0f));
+            d.pillars.Add(new PillarDef(1f, -1f, 2.0f, 6.0f));
+            d.pillars.Add(new PillarDef(-1f, 1f, 2.0f, 6.0f));
+            d.pillars.Add(new PillarDef(1f, 1f, 2.0f, 5.2f));
+            d.braziers.Add(Br(-17f, -12f));
+            d.braziers.Add(Br(17f, -12f));
+            d.braziers.Add(Br(-17f, 12f));
+            d.braziers.Add(Br(17f, 12f));
+            d.braziers.Add(Br(-23f, 0f));
+            d.braziers.Add(Br(23f, 0f));
+            d.spawns.AddRange(new[]
+            {
+                Sp(8, 5), Sp(15, 5), Sp(8, 11), Sp(15, 11),
+                Sp(-8, 5), Sp(-15, 5), Sp(-8, 11), Sp(-15, 11),
+                Sp(8, -5), Sp(15, -5), Sp(8, -11), Sp(15, -11),
+                Sp(-8, -5), Sp(-15, -5), Sp(-8, -11), Sp(-15, -11)
+            });
+            d.fragmentSlots.AddRange(new[] { new Vector2(23f, 18f), new Vector2(-23f, 18f), new Vector2(-23f, -18f), new Vector2(23f, -18f) });
+            d.stones.AddRange(new[] { new Vector2(-6f, 0f), new Vector2(6f, 0f), new Vector2(0f, 6f), new Vector2(0f, -6f) });
+            d.pedestalAnchor = new Vector2(9.5f, 18f);
+            d.exitPos = new Vector2(4.6f, 16.5f);
+            d.BossSpawn = new Vector3(0f, 0.05f, 10f);
+            return d;
+        }
+
         static RoomShapeDef Start()
         {
             var d = new RoomShapeDef { shape = RoomShape.Start, nameTr = "Başlangıç Hücresi", halfX = 12f, halfZ = 12f, height = 9f, ringSize = 6f, runeCircle = 12f, lightScale = 0.92f };
             // Giriş odasının güney kapısı yoktur; graf 1–3 ileri bağ verebildiği için K, D, B kapı yuvaları açıktır
-            // (bağsız yanlar kapalı kapı olarak çizilir — spec "yalnız K kapısı" tek çıkışlı graf varsayar).
             d.doors[(int)DoorSide.North] = true; d.doors[(int)DoorSide.East] = true; d.doors[(int)DoorSide.West] = true;
             d.braziers.AddRange(new[] { Br(-9.6f, 9.6f), Br(9.6f, 9.6f), Br(-9.6f, -9.6f), Br(9.6f, -9.6f) });
             d.stones.AddRange(new[] { new Vector2(-7f, -3f), new Vector2(7f, -3f) });

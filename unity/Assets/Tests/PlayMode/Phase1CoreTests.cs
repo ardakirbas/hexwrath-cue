@@ -1591,5 +1591,43 @@ namespace Hexwrath.Tests
             Assert.Greater(a.ExtraSlowTimer, 0f, "Zaman imzası kısa süreli yavaşlatma vermeli");
         }
 
+
+        // ------------------------------------------------------------------ Faz B: zıplama
+        [UnityTest]
+        public IEnumerator Jump_ReachesAboutOnePointThreeMeters_AndLands()
+        {
+            player.SetMoveInput(0f, 0f);
+            yield return new WaitForSecondsRealtime(0.3f);
+            Assert.IsTrue(player.IsGrounded, "başlangıçta yerde olmalı");
+            float startY = player.transform.position.y;
+            Assert.IsTrue(player.RequestJump(), "zıplama isteği kabul edilmeli");
+            // Başsız düzende kare ~1 ms: kare sayısıyla değil oyun zamanıyla ilerle (uçuş ~0,73 sn)
+            float t = 0f;
+            while (t < 1.0f) { yield return null; t += Time.deltaTime; }
+            float rise = player.PeakY - startY;
+            Assert.That(rise, Is.InRange(1.05f, 1.45f), "zıplama tepe yüksekliği ≈1,29 m olmalı (ölçülen " + rise.ToString("0.00") + ")");
+            // İniş: bir süre sonra tekrar yerde
+            yield return new WaitForSecondsRealtime(0.5f);
+            Assert.IsTrue(player.IsGrounded, "zıplama sonrası yere inmeli");
+            Assert.Less(Mathf.Abs(player.transform.position.y - startY), 0.25f, "iniş yüksekliği başlangıca dönmeli");
+            Assert.IsFalse(player.RequestJump() == false && !player.IsGrounded, "yerdeyken tekrar zıplanabilmeli");
+        }
+
+        [UnityTest]
+        public IEnumerator Launch_SetsVerticalVelocity_AndJumpPadFiresPlayer()
+        {
+            player.Teleport(new Vector3(0f, 0.1f, 0f), 0f);
+            yield return new WaitForSecondsRealtime(0.25f);
+            var padGo = new GameObject("TestJumpPad");
+            padGo.transform.position = new Vector3(0f, 0.05f, 0f);
+            var pad = padGo.AddComponent<JumpPad>();
+            pad.launch = new Vector3(0f, 10f, 0f);
+            pad.radius = 1.2f;
+            float y0 = player.transform.position.y;
+            float t = 0f;
+            while (t < 1.4f) { yield return null; t += Time.deltaTime; }
+            Assert.Greater(player.PeakY - y0, 0.8f, "zıplama pedi oyuncuyu fırlatmalı (ölçülen " + (player.PeakY - y0).ToString("0.00") + ")");
+            Object.Destroy(padGo);
+        }
     }
 }

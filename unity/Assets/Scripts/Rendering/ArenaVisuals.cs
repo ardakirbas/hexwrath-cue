@@ -53,7 +53,7 @@ namespace Hexwrath.Rendering
         // Kalibrasyon (ölçüm sonrası): reçete tablosu başlangıç değerleri; T2 albedo değişimi sonrası
         // hedef bantlara (medyan 45–55, p90 ≥110, koyu <8, orta ton ≥55, hale 18–25, >220 <0,5) çekmek için
         // ölçek. 1 = reçete değeri.
-        public static float CalKey = 0.62f, CalFill = 1.0f, CalAmb = 1.42f, CalSpot = 0.08f, CalContrast = 0.55f, CalExp = -0.05f, CalGround = 2.6f;
+        public static float CalKey = 0.62f, CalFill = 1.0f, CalAmb = 1.42f, CalSpot = 0.08f, CalContrast = 0.55f, CalExp = -0.05f, CalGround = 3.3f;
 
         // Işık reçetesi (docs/art/lighting-recipe.md §1): taş soğuk-nötr kalır, odaya rengi ışık verir.
         // Her biyomun tek hâkim tonu var: ana ışık + sis + Trilight ortam aynı aileden, ocak/okulus ona karşıt aksan.
@@ -220,8 +220,18 @@ namespace Hexwrath.Rendering
             switch (bossKind)
             {
                 case (int)Hexwrath.Enemies.BossKind.Colossus: return 0.61f;
-                case (int)Hexwrath.Enemies.BossKind.Sovereign: return 0.83f;
+                case (int)Hexwrath.Enemies.BossKind.Sovereign: return 0.76f;
                 case (int)Hexwrath.Enemies.BossKind.Warden: return 0.74f;
+                default: return 1f;
+            }
+        }
+        /// <summary>Boss türü başına vurgu (okulus/ocak/rün) ek çarpanı: koyu biyomlu bosslar (Colossus, Sovereign) daha çok vurgu alır.</summary>
+        static float BossAccentExtra(int bossKind)
+        {
+            switch (bossKind)
+            {
+                case (int)Hexwrath.Enemies.BossKind.Colossus: return 1.3f;
+                case (int)Hexwrath.Enemies.BossKind.Sovereign: return 1.22f;
                 default: return 1f;
             }
         }
@@ -379,6 +389,22 @@ namespace Hexwrath.Rendering
             // Duvar rün şeritleri — oda ölçüsünden türetilir (kuzey, doğu, batı duvarları)
             var def = arena.Shape;
             float hx = def != null ? def.halfX : 15f, hz = def != null ? def.halfZ : 15f;
+            // Faz B: poligon/L/çukur ayak izlerinde dikdörtgen duvar şeritleri boşluğa taşar → yalnız zemin çemberleri
+            if (def != null && def.HasCustomFootprint)
+            {
+                float circle0 = def.runeCircle;
+                if (circle0 > 0.1f)
+                {
+                    var c0 = AddRuneQuad("RuneCircle_Floor", new Vector3(def.center.x, 0.02f, def.center.y), new Vector2(circle0, circle0), Quaternion.Euler(90f, 0f, 0f), 1f, true);
+                    if (c0 != null) c0.name = "RuneCircle_Floor";
+                }
+                if (def.doors[(int)DoorSide.South])
+                {
+                    Vector2 dp = def.doorPos[(int)DoorSide.South];
+                    AddRuneQuad("RuneCircle_Portal", new Vector3(dp.x, 0.025f, dp.y + 1.8f), new Vector2(4.4f, 4.4f), Quaternion.Euler(90f, 0f, 0f), 1f, true);
+                }
+                return;
+            }
             float runeY = Mathf.Clamp((def != null ? def.height : 9.5f) * 0.67f, 5.2f, 7.2f);
             float stripW = Mathf.Min(8.5f, Mathf.Max(3.5f, hx - 5.5f));
             float stripX = hx - stripW * 0.5f - 0.9f;
@@ -653,6 +679,8 @@ namespace Hexwrath.Rendering
             if (arena == null || arena.Shape == null || arena.GeoRoot == null || palette.vfxAdditive == null) return;
             var def = arena.Shape;
             float hx = def.halfX, hz = def.halfZ, H = def.height;
+            // Faz B: ışık rigi oda ayak izinin merkezine oturur (L/çukur/haç odalarında köşeye kaymasın)
+            Vector3 co = new Vector3(def.center.x, 0f, def.center.y);
             float dia = Mathf.Clamp(Mathf.Min(hx, hz) * 0.9f, 4.5f, 7f);   // reçete §2: okulus halkası 5–7 m
 
             // 1) Okulus halkası — tavanda yatay quad (aşağı bakar), yavaş döner + nabız atar
@@ -660,7 +688,7 @@ namespace Hexwrath.Rendering
             ogo.name = "LightOculus";
             var oc = ogo.GetComponent<Collider>(); if (oc != null) Destroy(oc);
             ogo.transform.SetParent(arena.GeoRoot, false);
-            ogo.transform.position = new Vector3(0f, H - 0.35f, 0f);
+            ogo.transform.position = co + new Vector3(0f, H - 0.35f, 0f);
             ogo.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
             ogo.transform.localScale = new Vector3(dia, dia, 1f);
             oculusMat = new Material(palette.vfxAdditive);
@@ -675,16 +703,16 @@ namespace Hexwrath.Rendering
             // 2) Huzme konisi — okulusun altında tavandan zemine dikey quad (Y ekseninde kameraya döner)
             float shaftH = H - 0.45f;
             float shaftW = dia * 0.62f;
-            MakeShaft("LightShaft_Main", new Vector3(0f, shaftH * 0.5f + 0.05f, 0f), shaftW, shaftH, LightTex("shaft_cone"), 0.15f);
+            MakeShaft("LightShaft_Main", co + new Vector3(0f, shaftH * 0.5f + 0.05f, 0f), shaftW, shaftH, LightTex("shaft_cone"), 0.15f);
             // 3) Eğik tanrı ışını — köşeden 28° eğimle ikinci huzme (reçete §2: 7–10 m, alfa 0,15–0,25)
-            MakeShaft("LightShaft_Godray", new Vector3(-hx * 0.42f, shaftH * 0.5f + 0.05f, -hz * 0.38f), shaftW * 0.85f, shaftH * 0.95f, LightTex("shaft_godray"), 0.10f);
+            MakeShaft("LightShaft_Godray", co + new Vector3(-hx * 0.42f, shaftH * 0.5f + 0.05f, -hz * 0.38f), shaftW * 0.85f, shaftH * 0.95f, LightTex("shaft_godray"), 0.10f);
 
             // 4) Cookie'li spot ışıkları — biyoma göre desen (katedral fan, mahzen/asit ızgara, çan kulesi/zaman pencere)
             for (int k = 0; k < 2; k++)
             {
                 var lgo = new GameObject("LightCookie_" + k);
                 lgo.transform.SetParent(arena.GeoRoot, false);
-                lgo.transform.position = new Vector3(k == 0 ? 0f : hx * 0.18f, H - 0.6f, k == 0 ? 0f : -hz * 0.12f);
+                lgo.transform.position = co + new Vector3(k == 0 ? 0f : hx * 0.18f, H - 0.6f, k == 0 ? 0f : -hz * 0.12f);
                 lgo.transform.rotation = Quaternion.Euler(k == 0 ? 90f : 76f, k == 0 ? 0f : 28f, 0f);
                 var l = lgo.AddComponent<Light>();
                 l.type = LightType.Spot;
@@ -704,7 +732,7 @@ namespace Hexwrath.Rendering
             pgo.name = "LightPool";
             var pc = pgo.GetComponent<Collider>(); if (pc != null) Destroy(pc);
             pgo.transform.SetParent(arena.GeoRoot, false);
-            pgo.transform.position = new Vector3(0f, 0.035f, 0f);
+            pgo.transform.position = co + new Vector3(0f, 0.035f, 0f);
             pgo.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
             float poolDia = Mathf.Clamp(Mathf.Min(hx, hz) * 1.5f, 8f, 20f);
             pgo.transform.localScale = new Vector3(poolDia, poolDia, 1f);
@@ -758,7 +786,7 @@ namespace Hexwrath.Rendering
                 var l = cookieLights[i];
                 if (l == null) continue;
                 l.color = theme.key;
-                l.intensity = 18f * ls * CalSpot;
+                l.intensity = 18f * ls * CalSpot * (bossLit ? 1.6f : 1f);
             }
             if (poolMat != null)
             {
@@ -1023,13 +1051,15 @@ namespace Hexwrath.Rendering
 
             // Mangal ışıkları / haleler
             float ls = (arena != null ? arena.LightScale : 1f) * (bossLit ? BossLightMul * BossExtra(bossLitKind) : 1f);
+            // Dalga 7: boss odasında ana/dolgu kısılırken vurgu ışıkları (okulus/ocak/spot) açılır → p90 yükselir, medyan sabit kalır
+            float accentLs = (arena != null ? arena.LightScale : 1f) * (bossLit ? BossLightMul * BossAccentMul * BossAccentExtra(bossLitKind) : 1f);
             for (int i = 0; i < brazierLights.Count; i++)
             {
                 if (brazierLights[i] == null) continue;
                 // Reçete §1: ocak rengi = tema aksanı; şiddet/menzil tema değeri (sabit kor lerp'i kaldırıldı).
                 brazierLights[i].color = theme.brazier;
                 brazierLights[i].range = theme.accentRange;
-                brazierBaseIntensity[i] = theme.accentIntensity * ls;
+                brazierBaseIntensity[i] = theme.accentIntensity * accentLs * (bossLit ? BossBrazierMul : 1f);
                 brazierLights[i].intensity = brazierBaseIntensity[i];
             }
             for (int i = 0; i < haloMaterials.Count; i++)
@@ -1067,8 +1097,8 @@ namespace Hexwrath.Rendering
             if (colorAdj != null)
             {
                 colorAdj.colorFilter.Override(Color.white);
-                colorAdj.postExposure.Override(theme.exposure + CalExp);
-                colorAdj.contrast.Override(theme.contrast * CalContrast);
+                colorAdj.postExposure.Override(theme.exposure + CalExp + (bossLit ? BossExpCut : 0f));
+                colorAdj.contrast.Override(theme.contrast * CalContrast * (bossLit ? BossContrastMul : 1f));
                 colorAdj.saturation.Override(theme.saturation);
             }
             if (vignette != null) vignette.color.Override(Color.Lerp(new Color(0.02f, 0.01f, 0.03f), theme.fog * 2.2f, 0.6f));
@@ -1091,7 +1121,7 @@ namespace Hexwrath.Rendering
             float amb = ls * CalAmb * (theme.ambGain > 0f ? theme.ambGain : 1f);
             RenderSettings.ambientSkyColor = theme.sky * amb;
             RenderSettings.ambientEquatorColor = theme.equator * amb;
-            RenderSettings.ambientGroundColor = theme.ground * (amb * CalGround);   // CalGround: tavan (aşağı bakan yüz) köşeleri kaldırır, merkez/köşe oranını 1,3–1,8'e çeker
+            RenderSettings.ambientGroundColor = theme.ground * (amb * CalGround * (bossLit ? BossGroundMul : 1f));   // CalGround: tavan (aşağı bakan yüz) köşeleri kaldırır, merkez/köşe oranını 1,3–1,8'e çeker
             RenderSettings.ambientLight = theme.equator * amb;
             if (arena != null)
             {
@@ -1107,8 +1137,18 @@ namespace Hexwrath.Rendering
                     arena.fillLight.intensity = theme.fillIntensity * ls * CalFill;
                 }
             }
-            ApplyLightRig(ls);
+            ApplyLightRig(accentLs);
         }
+        /// <summary>Dalga 7: boss odası vurgu ışığı çarpanı (okulus halkası, huzmeler, spot dolgu, zemin havuzu, ocaklar).</summary>
+        public static float BossAccentMul = 2.2f;
+        /// <summary>Dalga 7: boss odasında pozlama kısma (EV) ve kontrast çarpanı — medyanı 45–55'e geri çekerken p90'ı açar.</summary>
+        public static float BossExpCut = -0.30f;
+        public static float BossContrastMul = 1.3f;
+        /// <summary>Dalga 7: boss odasında zemin (tavan alt yüzü) ortam tonu çarpanı — CalGround üstüne biner, koyu%'yi düşürür.</summary>
+        public static float BossGroundMul = 2.2f;
+        /// <summary>Dalga 7: boss odasında rün kuşağı/çemberi emissive çarpanı ve ocak ek çarpanı — p90'ı yukarı çeker, medyanı oynatmaz.</summary>
+        public static float BossRuneMul = 2.0f;
+        public static float BossBrazierMul = 1.5f;
 
         Material runeCircleMat;
         static readonly string[] AmbienceNames = { "amb_cathedral_loop", "amb_crypt_loop", "amb_belltower_loop", "amb_bonebridges_loop", "amb_acid_loop", "amb_time_loop" };
@@ -1176,15 +1216,16 @@ namespace Hexwrath.Rendering
             if (arena != null && arena.keyLight != null)
                 arena.keyLight.intensity = baseKeyIntensity * (Time.unscaledTime < keyDimUntil ? keyDimMul : 1f);
             float t = Time.unscaledTime;
+            float rBoost = runeBoostCur * (bossLit ? BossRuneMul : 1f);
             if (runeAdditiveMat != null)
             {
                 float pulse = 0.78f + 0.22f * Mathf.Sin(t * 2.0f) + 0.06f * Mathf.Sin(t * 6.7f);
-                runeAdditiveMat.SetColor("_BaseColor", new Color(theme.rune.r, theme.rune.g, theme.rune.b, 1f) * (pulse * runeBoostCur));
+                runeAdditiveMat.SetColor("_BaseColor", new Color(theme.rune.r, theme.rune.g, theme.rune.b, 1f) * (pulse * rBoost));
             }
             if (runeCircleMat != null)
             {
                 float pulse = 0.95f + 0.24f * Mathf.Sin(t * 1.3f + 1.2f) + 0.06f * Mathf.Sin(t * 5.1f);
-                runeCircleMat.SetColor("_BaseColor", new Color(theme.rune.r, theme.rune.g, theme.rune.b, 1f) * (pulse * runeBoostCur));
+                runeCircleMat.SetColor("_BaseColor", new Color(theme.rune.r, theme.rune.g, theme.rune.b, 1f) * (pulse * rBoost));
             }
             // §18g: boss mührü rün rengiyle nabız atar (0,55 + 0,25×pulse); öfke/faz 2'de 1,3 kat
             if (bossArenaOn && bossSealMat != null)
@@ -1196,7 +1237,7 @@ namespace Hexwrath.Rendering
             {
                 if (runeBands[i] == null) continue;
                 float pulse = 2.6f + 0.8f * Mathf.Sin(t * 2.0f + i * 0.7f);   // reçete §3.5: rün kuşağı odak değil (1,7× taban)
-                runeBandMaterials[i].SetColor("_EmissionColor", theme.rune * (pulse * runeBoostCur));
+                runeBandMaterials[i].SetColor("_EmissionColor", theme.rune * (pulse * rBoost));
             }
             for (int i = 0; i < brazierLights.Count; i++)
             {

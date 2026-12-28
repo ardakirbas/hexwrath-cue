@@ -228,30 +228,50 @@ namespace Hexwrath.Gameplay
                 kr.SetParent(GeoRoot, false);
                 kitRoot = kr;
             }
-            // Zemin (üst yüzey y = 0)
-            // Tavan (projeksiyonları içeride tutar; gölge atmaz — L1)
-            if (kitOk)
+            // ── Zemin: hücreler (L, Haç, Çukur, Köprü, Avlu) ya da tek dikdörtgen ──
+            if (def.cells != null && def.cells.Count > 0)
+            {
+                for (int i = 0; i < def.cells.Count; i++)
+                {
+                    var c = def.cells[i];
+                    float cx = (c.xMin + c.xMax) * 0.5f, cz = (c.yMin + c.yMax) * 0.5f, w = c.width, d = c.height;
+                    if (kitOk)
+                    {
+                        MakeColliderBox("Floor_" + i, new Vector3(cx, -0.5f, cz), new Vector3(w, 1f, d), ArenaSurfaceKind.Floor, 1f, p.groundPhys);
+                        GeometryKit.FloorGrid(kitRoot, w, d, 0f, false, kitSeed + i * 7, cx, cz);
+                    }
+                    else MakeBox("Floor_" + i, new Vector3(cx, -0.5f, cz), new Vector3(w, 1f, d), p.floor, ArenaSurfaceKind.Floor, 1f, true, p.groundPhys);
+                }
+            }
+            else if (kitOk)
             {
                 MakeColliderBox("Floor", new Vector3(0f, -0.5f, 0f), new Vector3(hx * 2f + 2f, 1f, hz * 2f + 2f), ArenaSurfaceKind.Floor, 1f, p.groundPhys);
-                MakeColliderBox("Ceiling", new Vector3(0f, H + 0.25f, 0f), new Vector3(hx * 2f + 2f, 0.5f, hz * 2f + 2f), ArenaSurfaceKind.Floor, 1f, p.groundPhys);
                 GeometryKit.FloorGrid(kitRoot, hx * 2f + 2f, hz * 2f + 2f, 0f, false, kitSeed);
-                GeometryKit.FloorGrid(kitRoot, hx * 2f + 2f, hz * 2f + 2f, H + 0.2f, true, kitSeed);
             }
             else
             {
                 MakeBox("Floor", new Vector3(0f, -0.5f, 0f), new Vector3(hx * 2f + 2f, 1f, hz * 2f + 2f), p.floor, ArenaSurfaceKind.Floor, 1f, true, p.groundPhys);
-                var ceilingGo = MakeBox("Ceiling", new Vector3(0f, H + 0.25f, 0f), new Vector3(hx * 2f + 2f, 0.5f, hz * 2f + 2f), p.ceiling, ArenaSurfaceKind.Floor, 1f, true, p.groundPhys);
+            }
+            // ── Tavan (projeksiyonları içeride tutar; gölge atmaz — L1) ──
+            float ceilY = H + 0.2f;
+            if (kitOk)
+            {
+                MakeColliderBox("Ceiling", new Vector3(0f, ceilY + 0.05f, 0f), new Vector3(hx * 2f + 2f, 0.5f, hz * 2f + 2f), ArenaSurfaceKind.Floor, 1f, p.groundPhys);
+                GeometryKit.FloorGrid(kitRoot, hx * 2f + 2f, hz * 2f + 2f, ceilY, true, kitSeed);
+            }
+            else
+            {
+                var ceilingGo = MakeBox("Ceiling", new Vector3(0f, ceilY + 0.05f, 0f), new Vector3(hx * 2f + 2f, 0.5f, hz * 2f + 2f), p.ceiling, ArenaSurfaceKind.Floor, 1f, true, p.groundPhys);
                 foreach (var cr in ceilingGo.GetComponentsInChildren<Renderer>()) cr.shadowCastingMode = ShadowCastingMode.Off;
             }
 
-            // Duvarlar: kapısı olan yön kapı boşluğuyla, olmayan yön sağlam duvar.
-            for (int s = 0; s < 4; s++)
-            {
-                if (def.doors[s]) BuildDoorWall(p, s);
-                else BuildSolidWall(p, s);
-            }
+            // ── Duvarlar: ayak izi kenarlarından (kapılar kenar üzerinde) ──
+            BuildWallsFromSegments(p);
             Gate = Gates[(int)DoorSide.South];
             PortalGlow = DoorGlows[(int)DoorSide.South];
+
+            // ── Dikeylik: çukur tabanı, platform, rampa, zıplama pedi, kemeraltı ──
+            BuildVertical(p);
 
             // Sütunlar / alçak bloklar
             for (int i = 0; i < def.pillars.Count; i++)
@@ -291,7 +311,7 @@ namespace Hexwrath.Gameplay
                 var ring = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
                 ring.name = "RitualRing";
                 ring.transform.SetParent(GeoRoot, false);
-                ring.transform.position = new Vector3(0f, 0.012f, 0f);
+                ring.transform.position = new Vector3(def.center.x, 0.012f, def.center.y);
                 ring.transform.localScale = new Vector3(def.ringSize, 0.012f, def.ringSize);
                 var rc = ring.GetComponent<Collider>();
                 if (rc != null) Destroy(rc);
@@ -307,24 +327,34 @@ namespace Hexwrath.Gameplay
             float bandY = def.gateHeight > 4.25f ? def.gateHeight + 0.8f : 4.2f;
             if (kitOk)
             {
-                for (int s = 0; s < 4; s++)
+                var segs = def.WallSegments;
+                int k = 0;
+                for (int i = 0; i < segs.Count; i++)
                 {
-                    Vector3 outDir = new Vector3(FloorMap.DX[s], 0f, FloorMap.DY[s]);
-                    Vector3 tanDir = new Vector3(FloorMap.DY[s], 0f, FloorMap.DX[s]);
-                    bool ns = s == (int)DoorSide.North || s == (int)DoorSide.South;
-                    float ext = ns ? def.halfZ : def.halfX;
-                    float halfTan = ns ? def.halfX : def.halfZ;
-                    Vector3 face = outDir * ext;
-                    float len = halfTan * 2f + 2f * WallThickness;
+                    var seg = segs[i];
+                    if (seg.inner) continue;
+                    Vector3 outDir = new Vector3(seg.outDir.x, 0f, seg.outDir.y);
+                    Vector3 tanDir = new Vector3(seg.outDir.y, 0f, -seg.outDir.x);
+                    Vector3 face = new Vector3(seg.Mid.x, 0f, seg.Mid.y);
+                    float len = seg.Length + 2f * WallThickness;
                     GeometryKit.BandRun(kitRoot, face, outDir, tanDir, len, bandY, "cv:cornice", kitSeed, 1f);
-                    // Dalga 6: üst duvarda taç kornişi (pilastır başlığı hattı) — tavanla duvar arasındaki düz alanı kapatır
+                    // Dalga 6: üst duvarda taç kornişi (pilastır başlığı hattı)
                     GeometryKit.BandRun(kitRoot, face, outDir, tanDir, len, H - 0.62f, "cv:cornice", kitSeed + 5, 1f);
-                    if (!def.doors[s] && ((s + (int)def.shape) % 2 == 0))
+                    bool doorHere = false;
+                    for (int s = 0; s < 4; s++)
                     {
-                        int fh = ((int)def.shape * 5 + s * 3 + kitSeed) & 3;
+                        if (!def.doors[s]) continue;
+                        Vector2 d = def.doorPos[s] - seg.a;
+                        float off = Vector2.Dot(d, seg.outDir), al = Vector2.Dot(d, new Vector2(tanDir.x, tanDir.z));
+                        if (Mathf.Abs(off) < 0.4f && al > -0.2f && al < seg.Length + 0.2f) doorHere = true;
+                    }
+                    if (!doorHere && (k % 2 == 0))
+                    {
+                        int fh = ((int)def.shape * 5 + k * 3 + kitSeed) & 3;
                         string frieze = fh == 0 ? "cv:relief_frieze_skull" : (fh == 1 ? "cv:relief_frieze_chain" : "cv:relief_frieze_rune");
                         GeometryKit.BandRun(kitRoot, face, outDir, tanDir, len, bandY - 0.98f, frieze, kitSeed, 1f);
                     }
+                    k++;
                 }
                 GeometryKit.CeilingVault(kitRoot, hx, hz, H, kitSeed);
                 GeometryKit.Props(kitRoot, def, kitSeed);
@@ -376,27 +406,6 @@ namespace Hexwrath.Gameplay
             if (kitOk && kitRoot != null) GeometryKit.StaticBatch(kitRoot.gameObject);
         }
 
-        void BuildSolidWall(GreyboxPalette p, int s)
-        {
-            float t = WallThickness;
-            Vector3 outDir = new Vector3(FloorMap.DX[s], 0f, FloorMap.DY[s]);
-            Vector3 tanDir = new Vector3(FloorMap.DY[s], 0f, FloorMap.DX[s]);
-            bool ns = s == (int)DoorSide.North || s == (int)DoorSide.South;
-            float ext = ns ? Shape.halfZ : Shape.halfX;
-            float halfTan = ns ? Shape.halfX : Shape.halfZ;
-            Vector3 center = outDir * (ext + t * 0.5f);
-            float len = halfTan * 2f + 2f * t;
-            if (kitOk)
-            {
-                MakeColliderBox("Wall_" + SideName(s) + "_Solid", center + Vector3.up * (Shape.height * 0.5f), Size(tanDir, len, Shape.height, t), ArenaSurfaceKind.Wall, 1f, p.groundPhys);
-                GeometryKit.WallRun(kitRoot, center, outDir, tanDir, len, Shape.height, kitSeed, s, true);
-            }
-            else
-            {
-                MakeBox("Wall_" + SideName(s) + "_Solid", center + Vector3.up * (Shape.height * 0.5f), Size(tanDir, len, Shape.height, t), p.wall, ArenaSurfaceKind.Wall, 1f, true, p.groundPhys);
-            }
-        }
-
         void BuildAltar(GreyboxPalette p)
         {
             var rootGo = new GameObject("AltarRoot");
@@ -440,81 +449,133 @@ namespace Hexwrath.Gameplay
             rootGo.SetActive(false);
         }
 
-        // ── Kapılar ────────────────────────────────────────────────────────────────
+        // ── Faz B: genelleştirilmiş duvar / dikeylik yardımcıları ────────────────────
 
-        public static string SideName(int s)
+        static Quaternion WallRot(Vector3 outDir) => Quaternion.LookRotation(outDir, Vector3.up);
+
+        GameObject MakeBoxR(string name, Vector3 pos, Quaternion rot, Vector3 size, Material mat, ArenaSurfaceKind kind, float slamMult = 1f, bool collider = true, PhysicsMaterial phys = null)
         {
-            switch (s)
-            {
-                case 0: return "North";
-                case 1: return "East";
-                case 2: return "South";
-                default: return "West";
-            }
+            var go = MakeBox(name, pos, size, mat, kind, slamMult, collider, phys);
+            go.transform.rotation = rot;
+            return go;
         }
 
-        static string SideLetter(int s)
+        GameObject MakeColliderBoxR(string name, Vector3 pos, Quaternion rot, Vector3 size, ArenaSurfaceKind kind, float slamMult, PhysicsMaterial phys)
         {
-            switch (s)
-            {
-                case 0: return "N";
-                case 1: return "E";
-                case 2: return "S";
-                default: return "W";
-            }
+            var go = MakeColliderBox(name, pos, size, kind, slamMult, phys);
+            go.transform.rotation = rot;
+            return go;
         }
 
-        /// <summary>Teğet yönü ve ölçülerden eksen hizalı kutu boyutu üretir.</summary>
-        static Vector3 Size(Vector3 tanDir, float along, float height, float depth)
+        /// <summary>Tek sağlam duvar parçası: merkez (duvar kalınlığı ortası, y=0), uzunluk tan boyunca.</summary>
+        void SolidWallPiece(GreyboxPalette p, Vector3 center, Vector3 outDir, Vector3 tanDir, float len, float yBase, float height, string name, int seed, int side)
         {
-            return new Vector3(Mathf.Abs(tanDir.x) * along + Mathf.Abs(tanDir.z) * depth, height, Mathf.Abs(tanDir.z) * along + Mathf.Abs(tanDir.x) * depth);
-        }
-
-        /// <summary>Bir yönün duvarını kapı boşluğuyla kurar: iki yan duvar + üst lento, kapı kanadı, çerçeve, parıltı, rün işareti.</summary>
-        void BuildDoorWall(GreyboxPalette p, int s)
-        {
-            var def = Shape;
-            float t = WallThickness;
-            float H = def.height;
-            float gateHalf = def.gateHalfWidth, gateH = def.gateHeight;
-            Vector3 outDir = new Vector3(FloorMap.DX[s], 0f, FloorMap.DY[s]);
-            Vector3 tanDir = new Vector3(FloorMap.DY[s], 0f, FloorMap.DX[s]);
-            bool ns = s == (int)DoorSide.North || s == (int)DoorSide.South;
-            float ext = ns ? def.halfZ : def.halfX;
-            float halfTan = ns ? def.halfX : def.halfZ;
-            Vector3 center = outDir * (ext + t * 0.5f);
-            string name = SideName(s);
-            string tag = s == (int)DoorSide.South ? "" : "_" + SideLetter(s);
-            float sideW = halfTan + t - gateHalf;
-            float sideC = gateHalf + sideW * 0.5f;
-            // Duvar: iki yan parça + kapı üstü lento
+            if (len < 0.05f || height < 0.05f) return;
+            Quaternion rot = WallRot(outDir);
+            Vector3 c = center + Vector3.up * (yBase + height * 0.5f);
             if (kitOk)
             {
-                MakeColliderBox("Wall_" + name + "_L", center - tanDir * sideC + Vector3.up * (H * 0.5f), Size(tanDir, sideW, H, t), ArenaSurfaceKind.Wall, 1f, p.groundPhys);
-                MakeColliderBox("Wall_" + name + "_R", center + tanDir * sideC + Vector3.up * (H * 0.5f), Size(tanDir, sideW, H, t), ArenaSurfaceKind.Wall, 1f, p.groundPhys);
-                MakeColliderBox("Wall_" + name + "_Top", center + Vector3.up * ((gateH + H) * 0.5f), Size(tanDir, gateHalf * 2f, H - gateH, t), ArenaSurfaceKind.Wall, 1f, p.groundPhys);
-                GeometryKit.WallRun(kitRoot, center - tanDir * sideC, outDir, tanDir, sideW, H, kitSeed, s * 2 + 11, false);
-                GeometryKit.WallRun(kitRoot, center + tanDir * sideC, outDir, tanDir, sideW, H, kitSeed, s * 2 + 12, false);
-                GeometryKit.WallRun(kitRoot, center, outDir, tanDir, gateHalf * 2f, H - gateH, kitSeed, s * 2 + 13, false, gateH);
+                MakeColliderBoxR(name, c, rot, new Vector3(len, height, WallThickness), ArenaSurfaceKind.Wall, 1f, p.groundPhys);
+                GeometryKit.WallRun(kitRoot, center, outDir, tanDir, len, height, kitSeed + seed, side, true, yBase);
             }
             else
             {
-                MakeBox("Wall_" + name + "_L", center - tanDir * sideC + Vector3.up * (H * 0.5f), Size(tanDir, sideW, H, t), p.wall, ArenaSurfaceKind.Wall, 1f, true, p.groundPhys);
-                MakeBox("Wall_" + name + "_R", center + tanDir * sideC + Vector3.up * (H * 0.5f), Size(tanDir, sideW, H, t), p.wall, ArenaSurfaceKind.Wall, 1f, true, p.groundPhys);
-                MakeBox("Wall_" + name + "_Top", center + Vector3.up * ((gateH + H) * 0.5f), Size(tanDir, gateHalf * 2f, H - gateH, t), p.wall, ArenaSurfaceKind.Wall, 1f, true, p.groundPhys);
+                MakeBoxR(name, c, rot, new Vector3(len, height, WallThickness), p.wall, ArenaSurfaceKind.Wall, 1f, true, p.groundPhys);
             }
+        }
+
+        void SolidSpan(GreyboxPalette p, Vector3 center, Vector3 outDir, Vector3 tanDir, float len, float t0, float t1, string name, int seed, int side)
+        {
+            if (t1 - t0 < 0.05f) return;
+            float e0 = t0 <= 0.001f ? WallThickness * 0.5f : 0f;
+            float e1 = t1 >= len - 0.001f ? WallThickness * 0.5f : 0f;
+            float a = t0 - e0, b = t1 + e1;
+            Vector3 sc = center + tanDir * ((a + b) * 0.5f - len * 0.5f);
+            SolidWallPiece(p, sc, outDir, tanDir, b - a, 0f, Shape.height, name, seed, side);
+        }
+
+        static float DoorAlong(RoomShapeDef def, WallSeg seg, int s, Vector3 tanDir)
+        {
+            Vector2 d = def.doorPos[s] - seg.a;
+            return Vector2.Dot(d, new Vector2(tanDir.x, tanDir.z));
+        }
+
+        /// <summary>Ayak izi kenarlarından duvarları kurar: kapı olan yerde kapı boşluğu + kanat, çukur kenarında çukur duvarı.</summary>
+        void BuildWallsFromSegments(GreyboxPalette p)
+        {
+            var def = Shape;
+            float t = WallThickness;
+            var segs = def.WallSegments;
+            for (int i = 0; i < segs.Count; i++)
+            {
+                var seg = segs[i];
+                Vector3 outDir = new Vector3(seg.outDir.x, 0f, seg.outDir.y);
+                Vector3 tanDir = new Vector3(seg.outDir.y, 0f, -seg.outDir.x);
+                Vector3 edgeMid = new Vector3(seg.Mid.x, 0f, seg.Mid.y);
+                if (seg.inner)
+                {
+                    // çukur yan duvarı: kenardan dolu tarafa doğru, çukur tabanından 0'a
+                    float hh = Mathf.Max(0.3f, -def.pitFloor);
+                    Vector3 c = edgeMid - outDir * (t * 0.5f);
+                    SolidWallPiece(p, c, outDir, tanDir, seg.Length + t * 0.6f, def.pitFloor, hh, "PitWall_" + i, i * 3, 20 + (i & 3));
+                    continue;
+                }
+                Vector3 center = edgeMid + outDir * (t * 0.5f);
+                float len = seg.Length;
+                var doors = new List<int>();
+                for (int s = 0; s < 4; s++)
+                {
+                    if (!def.doors[s]) continue;
+                    Vector2 d = def.doorPos[s] - seg.a;
+                    float off = Vector2.Dot(d, seg.outDir), al = DoorAlong(def, seg, s, tanDir);
+                    if (Mathf.Abs(off) < 0.4f && al > -0.2f && al < len + 0.2f) doors.Add(s);
+                }
+                doors.Sort((x, y) => DoorAlong(def, seg, x, tanDir).CompareTo(DoorAlong(def, seg, y, tanDir)));
+                float cursor = 0f;
+                for (int k = 0; k < doors.Count; k++)
+                {
+                    int s = doors[k];
+                    float td = DoorAlong(def, seg, s, tanDir);
+                    float gw = def.gateHalfWidth;
+                    float a0 = Mathf.Max(0f, td - gw), a1 = Mathf.Min(len, td + gw);
+                    if (a0 > cursor + 0.05f)
+                        SolidSpan(p, center, outDir, tanDir, len, cursor, a0, "Wall_" + SideName(s) + "_L", 0, s * 2 + 11);
+                    Vector3 dc = center + tanDir * ((a0 + a1) * 0.5f - len * 0.5f);
+                    DoorWallPiece(p, s, dc, outDir, tanDir, (a1 - a0) * 0.5f, SideName(s), s == (int)DoorSide.South ? "" : "_" + SideLetter(s));
+                    cursor = a1;
+                }
+                if (cursor < len - 0.05f)
+                    SolidSpan(p, center, outDir, tanDir, len, cursor, len, "Wall_Seg" + i + "_S", i, 30 + (i & 3));
+            }
+        }
+
+        /// <summary>Bir kapı parçası: iki yan duvar + lento + kanat + bronz çerçeve + portal parıltısı + rün işareti.</summary>
+        void DoorWallPiece(GreyboxPalette p, int s, Vector3 center, Vector3 outDir, Vector3 tanDir, float halfLen, string name, string tag)
+        {
+            var def = Shape;
+            float t = WallThickness, H = def.height;
+            float gateHalf = def.gateHalfWidth, gateH = def.gateHeight;
+            Quaternion rot = WallRot(outDir);
+            float sideW = halfLen - gateHalf;
+            float sideC = gateHalf + sideW * 0.5f;
+            if (sideW > 0.05f)
+            {
+                SolidWallPiece(p, center - tanDir * sideC, outDir, tanDir, sideW, 0f, H, "Wall_" + name + "_L", 0, s * 2 + 11);
+                SolidWallPiece(p, center + tanDir * sideC, outDir, tanDir, sideW, 0f, H, "Wall_" + name + "_R", 0, s * 2 + 12);
+            }
+            SolidWallPiece(p, center, outDir, tanDir, gateHalf * 2f, gateH, H - gateH, "Wall_" + name + "_Top", 0, s * 2 + 13);
             // Kapı kanadı (oda temizlenince aşağı kayar)
-            var gateGo = MakeBox("Gate" + tag, center + Vector3.up * (gateH * 0.5f), Size(tanDir, gateHalf * 2f - 0.04f, gateH, 0.5f), p.pillar, ArenaSurfaceKind.Wall, 1f, true, p.groundPhys);
+            var gateGo = MakeBoxR("Gate" + tag, center + Vector3.up * (gateH * 0.5f), rot, new Vector3(gateHalf * 2f - 0.04f, gateH, 0.5f), p.pillar, ArenaSurfaceKind.Wall, 1f, true, p.groundPhys);
             var gate = gateGo.AddComponent<GateController>();
             gate.Init(gateGo.transform.position, gateH + 0.2f);
             Gates[s] = gate;
             // Bronz çerçeve (oda tarafına 0.34 m taşar)
             Vector3 frameC = center - outDir * 0.34f;
-            MakeBox("GateFrame_" + name + "_L", frameC - tanDir * (gateHalf + 0.16f) + Vector3.up * (gateH * 0.5f), Size(tanDir, 0.32f, gateH + 0.34f, 0.34f), p.trim, ArenaSurfaceKind.Wall, 1f, false);
-            MakeBox("GateFrame_" + name + "_R", frameC + tanDir * (gateHalf + 0.16f) + Vector3.up * (gateH * 0.5f), Size(tanDir, 0.32f, gateH + 0.34f, 0.34f), p.trim, ArenaSurfaceKind.Wall, 1f, false);
-            MakeBox("GateFrame_" + name + "_Top", frameC + Vector3.up * (gateH + 0.17f), Size(tanDir, gateHalf * 2f + 0.64f, 0.34f, 0.34f), p.trim, ArenaSurfaceKind.Wall, 1f, false);
+            MakeBoxR("GateFrame_" + name + "_L", frameC - tanDir * (gateHalf + 0.16f) + Vector3.up * (gateH * 0.5f), rot, new Vector3(0.32f, gateH + 0.34f, 0.34f), p.trim, ArenaSurfaceKind.Wall, 1f, false);
+            MakeBoxR("GateFrame_" + name + "_R", frameC + tanDir * (gateHalf + 0.16f) + Vector3.up * (gateH * 0.5f), rot, new Vector3(0.32f, gateH + 0.34f, 0.34f), p.trim, ArenaSurfaceKind.Wall, 1f, false);
+            MakeBoxR("GateFrame_" + name + "_Top", frameC + Vector3.up * (gateH + 0.17f), rot, new Vector3(gateHalf * 2f + 0.64f, 0.34f, 0.34f), p.trim, ArenaSurfaceKind.Wall, 1f, false);
             // Portal parıltısı (kapı açılınca yanar) — sıcak altın/kor tonu
-            var glow = MakeBox("PortalGlow" + tag, center - outDir * 0.48f + Vector3.up * (gateH * 0.5f), Size(tanDir, gateHalf * 2f - 0.3f, gateH - 0.3f, 0.06f), p.fx, ArenaSurfaceKind.Wall, 1f, false);
+            var glow = MakeBoxR("PortalGlow" + tag, center - outDir * 0.48f + Vector3.up * (gateH * 0.5f), rot, new Vector3(gateHalf * 2f - 0.3f, gateH - 0.3f, 0.06f), p.fx, ArenaSurfaceKind.Wall, 1f, false);
             var glowRenderer = glow.GetComponent<Renderer>();
             if (glowRenderer != null && p.fx != null)
             {
@@ -533,12 +594,12 @@ namespace Hexwrath.Gameplay
             }
             glow.SetActive(false);
             DoorGlows[s] = glow;
-            // Hedef oda rün işareti (kapının üstünde, odaya bakar; dört yön için ayrı dönüş)
+            // Hedef oda rün işareti (kapının üstünde, odaya bakar)
             var sign = GameObject.CreatePrimitive(PrimitiveType.Quad);
             sign.name = "DoorSign_" + name;
             sign.transform.SetParent(GeoRoot, false);
             sign.transform.position = center - outDir * 0.62f + Vector3.up * (gateH + 1.05f);
-            sign.transform.rotation = Quaternion.Euler(0f, s * 90f, 0f);
+            sign.transform.rotation = Quaternion.Euler(0f, Mathf.Atan2(outDir.x, outDir.z) * Mathf.Rad2Deg, 0f);
             sign.transform.localScale = new Vector3(0.95f, 0.95f, 1f);
             var sc = sign.GetComponent<Collider>();
             if (sc != null) Destroy(sc);
@@ -553,6 +614,162 @@ namespace Hexwrath.Gameplay
             sign.SetActive(false);
         }
 
+        /// <summary>Dikeylik: çukur tabanı, platformlar (ada/galeri/kule/köprü/podyum), rampa/merdiven, zıplama pedi, kemeraltı.</summary>
+        void BuildVertical(GreyboxPalette p)
+        {
+            var def = Shape;
+            // Çukur tabanları
+            for (int i = 0; i < def.pits.Count; i++)
+            {
+                var pt = def.pits[i];
+                float cx = (pt.xMin + pt.xMax) * 0.5f, cz = (pt.zMin + pt.zMax) * 0.5f, w = pt.xMax - pt.xMin, d = pt.zMax - pt.zMin;
+                float top = -pt.depth;
+                if (kitOk)
+                {
+                    MakeColliderBox("PitFloor_" + i, new Vector3(cx, top - 0.5f, cz), new Vector3(w, 1f, d), ArenaSurfaceKind.Floor, 1f, p.groundPhys);
+                    GeometryKit.FloorGrid(kitRoot, w, d, top, false, kitSeed + 401 + i * 23, cx, cz);
+                }
+                else MakeBox("PitFloor_" + i, new Vector3(cx, top - 0.5f, cz), new Vector3(w, 1f, d), p.floor, ArenaSurfaceKind.Floor, 1f, true, p.groundPhys);
+            }
+            // Platformlar
+            for (int i = 0; i < def.decks.Count; i++)
+            {
+                var dk = def.decks[i];
+                float cx = (dk.xMin + dk.xMax) * 0.5f, cz = (dk.zMin + dk.zMax) * 0.5f, w = dk.xMax - dk.xMin, d = dk.zMax - dk.zMin;
+                float slab = dk.block ? Mathf.Max(0.2f, dk.top) : 0.5f;
+                float yc = dk.top - slab * 0.5f;
+                if (kitOk)
+                {
+                    MakeColliderBox("Deck_" + i, new Vector3(cx, yc, cz), new Vector3(w, slab, d), ArenaSurfaceKind.Floor, 1f, p.groundPhys);
+                    GeometryKit.FloorGrid(kitRoot, w, d, dk.top, false, kitSeed + 511 + i * 31, cx, cz);
+                    DeckSides(dk, slab, kitSeed + i * 17);
+                }
+                else MakeBox("Deck_" + i, new Vector3(cx, yc, cz), new Vector3(w, slab, d), p.floor, ArenaSurfaceKind.Floor, 1f, true, p.groundPhys);
+            }
+            // Rampa / merdiven
+            for (int i = 0; i < def.ramps.Count; i++)
+            {
+                var rp = def.ramps[i];
+                float cx = (rp.xMin + rp.xMax) * 0.5f, cz = (rp.zMin + rp.zMax) * 0.5f;
+                float wx = rp.xMax - rp.xMin, wz = rp.zMax - rp.zMin;
+                float run = rp.axis == 0 ? wx : wz;
+                float width = rp.axis == 0 ? wz : wx;
+                float dy = rp.yMax - rp.yMin;
+                if (rp.steps > 0)
+                {
+                    int n = rp.steps;
+                    float rise = dy / n, stepLen = run / n;
+                    float baseY = Mathf.Min(rp.yMin, rp.yMax) - 0.4f;
+                    for (int k = 0; k < n; k++)
+                    {
+                        float yTop = rp.yMin + rise * (k + 1);
+                        float mid = (rp.axis == 0 ? rp.xMin : rp.zMin) + stepLen * (k + 0.5f);
+                        float bx = rp.axis == 0 ? mid : cx, bz = rp.axis == 0 ? cz : mid;
+                        float sx = rp.axis == 0 ? stepLen : width, sz = rp.axis == 0 ? width : stepLen;
+                        float hh = Mathf.Max(0.2f, yTop - baseY);
+                        if (kitOk)
+                        {
+                            MakeColliderBox("Step_" + i + "_" + k, new Vector3(bx, yTop - hh * 0.5f, bz), new Vector3(sx, hh, sz), ArenaSurfaceKind.Floor, 1f, p.groundPhys);
+                            GeometryKit.FloorGrid(kitRoot, sx, sz, yTop, false, kitSeed + 601 + k * 3, bx, bz);
+                        }
+                        else MakeBox("Step_" + i + "_" + k, new Vector3(bx, yTop - hh * 0.5f, bz), new Vector3(sx, hh, sz), p.floor, ArenaSurfaceKind.Floor, 1f, true, p.groundPhys);
+                    }
+                }
+                else
+                {
+                    float ang = Mathf.Atan2(dy, run) * Mathf.Rad2Deg;
+                    float L = Mathf.Sqrt(run * run + dy * dy);
+                    Quaternion rot = rp.axis == 0 ? Quaternion.Euler(0f, 0f, ang) : Quaternion.Euler(-ang, 0f, 0f);
+                    Vector3 topMid = new Vector3(cx, (rp.yMin + rp.yMax) * 0.5f, cz);
+                    Vector3 center = topMid + rot * new Vector3(0f, -0.2f, 0f);
+                    Vector3 size = rp.axis == 0 ? new Vector3(L, 0.4f, width) : new Vector3(width, 0.4f, L);
+                    if (kitOk) MakeColliderBoxR("Ramp_" + i, center, rot, size, ArenaSurfaceKind.Floor, 1f, p.groundPhys);
+                    MakeBoxR("RampVis_" + i, center, rot, size, p.floor, ArenaSurfaceKind.Floor, 1f, false);
+                }
+            }
+            // Zıplama pedleri
+            for (int i = 0; i < def.pads.Count; i++)
+            {
+                var pd = def.pads[i];
+                var padGo = MakeBox("JumpPad_" + i, new Vector3(pd.x, pd.y + 0.07f, pd.z), new Vector3(1.7f, 0.14f, 1.7f), p.fx, ArenaSurfaceKind.Floor, 1f, false);
+                var jp = padGo.AddComponent<JumpPad>();
+                jp.launch = pd.launch;
+                jp.radius = 0.95f;
+                var lgo = new GameObject("JumpPadLight_" + i);
+                lgo.transform.SetParent(GeoRoot, false);
+                lgo.transform.position = new Vector3(pd.x, pd.y + 0.8f, pd.z);
+                var l = lgo.AddComponent<Light>();
+                l.type = LightType.Point;
+                l.color = new Color(0.55f, 0.75f, 1f);
+                l.intensity = 4.5f;
+                l.range = 5f;
+                l.shadows = LightShadows.None;
+            }
+            // Açık Avlu kemeraltı (çatı 5,5; iç avlu açık)
+            if (def.arcadeRoof > 0.01f) BuildArcade(p);
+        }
+
+        void DeckSides(DeckDef dk, float slab, int seed)
+        {
+            float yBase = dk.top - slab, h = slab;
+            float cx = (dk.xMin + dk.xMax) * 0.5f, cz = (dk.zMin + dk.zMax) * 0.5f, w = dk.xMax - dk.xMin, d = dk.zMax - dk.zMin;
+            float t = 0.5f;
+            GeometryKit.WallRun(kitRoot, new Vector3(cx, 0f, dk.zMax + t * 0.5f), new Vector3(0f, 0f, 1f), new Vector3(1f, 0f, 0f), w + 2f * t, h, seed, 0, false, yBase);
+            GeometryKit.WallRun(kitRoot, new Vector3(dk.xMax + t * 0.5f, 0f, cz), new Vector3(1f, 0f, 0f), new Vector3(0f, 0f, -1f), d + 2f * t, h, seed, 1, false, yBase);
+            GeometryKit.WallRun(kitRoot, new Vector3(cx, 0f, dk.zMin - t * 0.5f), new Vector3(0f, 0f, -1f), new Vector3(-1f, 0f, 0f), w + 2f * t, h, seed, 2, false, yBase);
+            GeometryKit.WallRun(kitRoot, new Vector3(dk.xMin - t * 0.5f, 0f, cz), new Vector3(-1f, 0f, 0f), new Vector3(0f, 0f, 1f), d + 2f * t, h, seed, 3, false, yBase);
+        }
+
+        /// <summary>Açık Avlu: 6 m kemeraltı çatısı (4 şerit) + iç kenarda korniş.</summary>
+        void BuildArcade(GreyboxPalette p)
+        {
+            var def = Shape;
+            float y = def.arcadeRoof;
+            float hx = def.halfX, hz = def.halfZ, ix = 20f, iz = 15f;
+            var strips = new List<Rect>
+            {
+                Rect.MinMaxRect(-hx, iz, hx, hz), Rect.MinMaxRect(-hx, -hz, hx, -iz),
+                Rect.MinMaxRect(-hx, -iz, -ix, iz), Rect.MinMaxRect(ix, -iz, hx, iz)
+            };
+            for (int i = 0; i < strips.Count; i++)
+            {
+                var c = strips[i];
+                float cx = (c.xMin + c.xMax) * 0.5f, cz = (c.yMin + c.yMax) * 0.5f, w = c.width, d = c.height;
+                MakeColliderBox("ArcadeRoof_" + i, new Vector3(cx, y + 0.25f, cz), new Vector3(w, 0.5f, d), ArenaSurfaceKind.Floor, 1f, p.groundPhys);
+                GeometryKit.FloorGrid(kitRoot, w, d, y, true, kitSeed + 701 + i * 13, cx, cz);
+            }
+            // iç kenar kirişi (kemer hattı)
+            GeometryKit.BandRun(kitRoot, new Vector3(0f, 0f, iz), new Vector3(0f, 0f, -1f), new Vector3(-1f, 0f, 0f), ix * 2f, y - 0.3f, "cv:cornice", kitSeed + 7, 1.2f);
+            GeometryKit.BandRun(kitRoot, new Vector3(0f, 0f, -iz), new Vector3(0f, 0f, 1f), new Vector3(1f, 0f, 0f), ix * 2f, y - 0.3f, "cv:cornice", kitSeed + 7, 1.2f);
+            GeometryKit.BandRun(kitRoot, new Vector3(ix, 0f, 0f), new Vector3(-1f, 0f, 0f), new Vector3(0f, 0f, -1f), iz * 2f, y - 0.3f, "cv:cornice", kitSeed + 7, 1.2f);
+            GeometryKit.BandRun(kitRoot, new Vector3(-ix, 0f, 0f), new Vector3(1f, 0f, 0f), new Vector3(0f, 0f, 1f), iz * 2f, y - 0.3f, "cv:cornice", kitSeed + 7, 1.2f);
+        }
+
+        public static string SideName(int s)
+        {
+            switch (s)
+            {
+                case 0: return "North";
+                case 1: return "East";
+                case 2: return "South";
+                default: return "West";
+            }
+        }
+        static string SideLetter(int s)
+        {
+            switch (s)
+            {
+                case 0: return "N";
+                case 1: return "E";
+                case 2: return "S";
+                default: return "W";
+            }
+        }
+        /// <summary>Teğet yönü ve ölçülerden eksen hizalı kutu boyutu üretir.</summary>
+        static Vector3 Size(Vector3 tanDir, float along, float height, float depth)
+        {
+            return new Vector3(Mathf.Abs(tanDir.x) * along + Mathf.Abs(tanDir.z) * depth, height, Mathf.Abs(tanDir.z) * along + Mathf.Abs(tanDir.x) * depth);
+        }
         static readonly Dictionary<RoomKind, Material> doorSignCache = new Dictionary<RoomKind, Material>();
         static Material doorLockMat;
 
@@ -646,10 +863,11 @@ namespace Hexwrath.Gameplay
             for (int s = 0; s < 4; s++)
             {
                 if (!def.doors[s]) continue;
-                float along = pos.x * FloorMap.DX[s] + pos.z * FloorMap.DY[s];
-                float lateral = pos.x * FloorMap.DY[s] + pos.z * FloorMap.DX[s];
-                float ext = (s == (int)DoorSide.North || s == (int)DoorSide.South) ? def.halfZ : def.halfX;
-                if (along > ext - 0.8f && Mathf.Abs(lateral) < PortalHalfWidth) return s;
+                Vector2 dp = def.doorPos[s];
+                float rx = pos.x - dp.x, rz = pos.z - dp.y;
+                float along = rx * FloorMap.DX[s] + rz * FloorMap.DY[s];
+                float lateral = rx * FloorMap.DY[s] + rz * FloorMap.DX[s];
+                if (along > -0.8f && Mathf.Abs(lateral) < PortalHalfWidth) return s;
             }
             return -1;
         }
@@ -671,7 +889,8 @@ namespace Hexwrath.Gameplay
         {
             var def = Shape;
             if (def == null || !def.doors[(int)DoorSide.South]) return false;
-            return Mathf.Abs(pos.x) < PortalHalfWidth && pos.z < -(def.halfZ - 0.5f);
+            Vector2 dp = def.doorPos[(int)DoorSide.South];
+            return Mathf.Abs(pos.x - dp.x) < PortalHalfWidth && pos.z < dp.y + 0.5f;
         }
 
         public bool IsNearAltar(Vector3 pos)

@@ -12,6 +12,15 @@ namespace Hexwrath.Tests
             yield return RoomShape.Square;
             yield return RoomShape.LongHall;
             yield return RoomShape.PillarForest;
+            yield return RoomShape.LShape;
+            yield return RoomShape.CenterPit;
+            yield return RoomShape.Cross;
+            yield return RoomShape.Terraces;
+            yield return RoomShape.Octagon;
+            yield return RoomShape.Gallery;
+            yield return RoomShape.BridgeChasm;
+            yield return RoomShape.CathedralNave;
+            yield return RoomShape.OpenCourt;
             yield return RoomShape.Start;
             yield return RoomShape.Service;
             yield return RoomShape.Warden;
@@ -29,9 +38,10 @@ namespace Hexwrath.Tests
                 Assert.IsTrue(sh == RoomShape.Start || sh == RoomShape.Service || sh == RoomShape.Warden || RoomShapes.IsImplemented(sh), tag + " kurulmuş sayılmalı");
                 Assert.GreaterOrEqual(d.halfX, 8f, tag + " genişlik");
                 Assert.GreaterOrEqual(d.height, 8f, tag + " yükseklik");
-                // Oyuncu güneyde doğar, kuzeye bakar
+                // Oyuncu güney kapısının 2.5 m kuzeyinde doğar, kuzeye bakar (Faz B: kapı konumu şekle göre değişir)
                 Vector3 sp = d.SpawnPoint;
-                Assert.AreEqual(0f, sp.x, 0.001f, tag + " doğuş x");
+                Assert.AreEqual(d.doorPos[(int)DoorSide.South].x, sp.x, 0.001f, tag + " doğuş x = güney kapısı");
+                Assert.AreEqual(d.doorPos[(int)DoorSide.South].y + 2.5f, sp.z, 0.001f, tag + " doğuş z = kapı + 2.5 m");
                 Assert.Less(sp.z, 0f, tag + " doğuş güney yarımda");
                 Assert.IsTrue(d.InBounds(sp, 0.5f), tag + " doğuş sınır içinde");
                 Assert.AreEqual(0f, RoomShapeDef.SpawnYaw, 0.001f, tag + " doğuş yönü kuzey");
@@ -52,7 +62,7 @@ namespace Hexwrath.Tests
                 {
                     Assert.LessOrEqual(Mathf.Abs(pl.x) + pl.size * 0.5f, d.halfX + 0.01f, tag + " sütun x sınırı");
                     Assert.LessOrEqual(Mathf.Abs(pl.z) + pl.size * 0.5f, d.halfZ + 0.01f, tag + " sütun z sınırı");
-                    float dsp = Mathf.Sqrt(pl.x * pl.x + (pl.z - sp.z) * (pl.z - sp.z));
+                    float dsp = Mathf.Sqrt((pl.x - sp.x) * (pl.x - sp.x) + (pl.z - sp.z) * (pl.z - sp.z));
                     Assert.Greater(dsp, pl.size * 0.72f + 0.8f, tag + " sütun doğuşu kapatmaz");
                 }
                 // Mangallar duvar içinde değil, yerden yüksek

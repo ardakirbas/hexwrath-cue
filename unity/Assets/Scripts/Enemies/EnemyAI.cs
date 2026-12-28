@@ -196,6 +196,9 @@ namespace Hexwrath.Enemies
             if (clockCd > 0f) clockCd -= dt;
 
             Vector3 torsoPos = ragdoll.TorsoPosition;
+            // Faz B: düşmanın bastığı zemin kotu (rampa/deck/çukur) — ragdoll yayı buna göre yükselir
+            var roomShape = Phase1Bootstrap.Instance != null && Phase1Bootstrap.Instance.Arena != null ? Phase1Bootstrap.Instance.Arena.Shape : null;
+            if (roomShape != null) ragdoll.FloorY = roomShape.GroundY(torsoPos.x, torsoPos.z);
             Vector3 toPlayer = player.transform.position - torsoPos;
             toPlayer.y = 0f;
             float dist = toPlayer.magnitude;
@@ -655,6 +658,7 @@ namespace Hexwrath.Enemies
         void ResolveBoss(Vector3 dirToPlayer, float dist)
         {
             Vector3 torsoPos = ragdoll.TorsoPosition;
+            bool sameLevel = Mathf.Abs(player.transform.position.y - ragdoll.FloorY) <= 2.0f; // Faz B: boss slam dikey payı
             ragdoll.SetTelegraph(0f);
             ragdoll.AttackSnap(ragdoll.Boss == BossKind.Colossus ? 6.5f : 7.5f);
             if (bossAttack == 0)
@@ -675,7 +679,7 @@ namespace Hexwrath.Enemies
                 }
                 Phase1Bootstrap.Shake(0.55f);
                 Sfx.PlayAt(SfxId.BossSlam, slamPoint, 0.95f);
-                if (dist < radius + 0.3f) combat?.ReceiveEnemyAttack(slamDmg, torsoPos, ragdoll, 9f);
+                if (sameLevel && dist < radius + 0.3f) combat?.ReceiveEnemyAttack(slamDmg, torsoPos, ragdoll, 9f);
                 attackCooldown = ragdoll.Enraged ? 1.15f : 1.55f;
                 // §18c: Asit Kolosu faz 2'de her slam yerinde Asit Havuzu (r 2,2 m, 8 sn, saniyede 5);
                 // slam sonrası 2,0 sn göğüs çekirdeği açık (hasar ×1,6, zırh sayılmaz) ve havuzlar söner.
@@ -731,7 +735,7 @@ namespace Hexwrath.Enemies
                 }
                 Phase1Bootstrap.Shake(0.65f);
                 Sfx.PlayAt(SfxId.BossSlam, torsoPos, 0.95f, 0.9f);
-                if (dist < 7.9f) combat?.ReceiveEnemyAttack(32f, torsoPos, ragdoll, 11f, false);
+                if (sameLevel && dist < 7.9f) combat?.ReceiveEnemyAttack(32f, torsoPos, ragdoll, 11f, false);
                 attackCooldown = ragdoll.Enraged ? 1.15f : 1.6f;
                 if (!ragdoll.Dead)
                 {
@@ -1038,6 +1042,8 @@ namespace Hexwrath.Enemies
 
             float reach = attackRange + 1.1f;
             if (dist > reach) return; // oyuncu kaçtı
+            // Faz B: dikey ayrım — çukur/teras katmanları arasında melee vurmaz
+            if (Mathf.Abs(player.transform.position.y - ragdoll.FloorY) > 1.2f) return;
             // Ön koni kontrolü
             Vector3 dirNow = dist > 0.01f ? toPlayer / dist : dirToPlayer;
             if (Vector3.Dot(dirNow, dirToPlayer) < 0.1f) return;

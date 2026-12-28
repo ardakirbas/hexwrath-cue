@@ -73,10 +73,12 @@ namespace Hexwrath.Rendering
         }
 
         /// <summary>Biyom tonu: kit materyallerine tema taş/bronz tonu uygular (ışık reçetesiyle aynı tek hâkim ton).</summary>
+        public static int CurrentTheme { get; private set; }
         public static void ApplyTheme(int themeIndex)
         {
             Load();
             if (asset == null) return;
+            CurrentTheme = Mathf.Clamp(themeIndex, 0, 5);
             var themes = ArenaVisuals.Themes;
             if (themes == null || themes.Length == 0) return;
             int n = themes.Length;
@@ -167,7 +169,7 @@ namespace Hexwrath.Rendering
         // ── Zemin / tavan ────────────────────────────────────────────────────────────
 
         /// <summary>4 m döşemelerle zemin (topY = üst yüzey) ya da tavan (ceiling = true, topY = tavan alt yüzeyi).</summary>
-        public static void FloorGrid(Transform parent, float width, float depth, float topY, bool ceiling, int seed)
+        public static void FloorGrid(Transform parent, float width, float depth, float topY, bool ceiling, int seed, float cx = 0f, float cz = 0f)
         {
             Load();
             if (asset == null) return;
@@ -178,8 +180,8 @@ namespace Hexwrath.Rendering
             {
                 for (int iz = 0; iz < nz; iz++)
                 {
-                    float x = -width * 0.5f + wx * (ix + 0.5f);
-                    float z = -depth * 0.5f + wz * (iz + 0.5f);
+                    float x = cx - width * 0.5f + wx * (ix + 0.5f);
+                    float z = cz - depth * 0.5f + wz * (iz + 0.5f);
                     int h = Hash(seed + (ceiling ? 977 : 0), ix * 31 + iz, nx * 7 + nz);
                     float r = (h & 0xFFFF) / 65535f;
                     bool edge = ix == 0 || iz == 0 || ix == nx - 1 || iz == nz - 1;
@@ -293,36 +295,96 @@ namespace Hexwrath.Rendering
             public float Float() { return (Next(65536)) / 65535f; }
         }
 
-        /// <summary>Odaya 4–6 prop kümesi koyar (fıçı, sandık, sancak, zincir, moloz, sarmaşık, kaide). Collider yok.</summary>
+        /// <summary>Biyoma göre prop küme tipi havuzu (Dalga 7: kare başına 8–15 küme, arketip + biyom çeşitliliği).</summary>
+        static int[] TypePool(RoomShapeDef def, int theme)
+        {
+            // biyom imza tipleri: 15 buz, 14 kök/sarmaşık, 12 lahit, 13 rün kaidesi, 11 kafes, 16 sancak sırası, 17 mum
+            int b1 = theme == 2 ? 15 : (theme == 4 ? 14 : (theme == 3 ? 12 : (theme == 5 ? 13 : (theme == 1 ? 11 : 16))));
+            int b2 = theme == 2 ? 15 : (theme == 4 ? 14 : (theme == 3 ? 17 : (theme == 5 ? 13 : (theme == 1 ? 17 : 17))));
+            switch (def.shape)
+            {
+                case RoomShape.CathedralNave: return new[] { 16, 16, 17, 4, 4, 8, 5, 2, b1, b2 };
+                case RoomShape.OpenCourt: return new[] { 8, 8, 14, 4, 3, 17, 5, b1, b2, 13 };
+                case RoomShape.Cross: return new[] { 13, 13, 17, 4, 4, 10, 3, b1, b2, 16 };
+                case RoomShape.Octagon: return new[] { 4, 4, 13, 17, 8, 5, 10, b1, b2, 12 };
+                case RoomShape.BridgeChasm: return new[] { 10, 10, 11, 3, 3, 5, 7, b1, b2, 4 };
+                case RoomShape.CenterPit: return new[] { 3, 3, 10, 0, 0, 7, 4, b1, b2, 17 };
+                case RoomShape.LShape: return new[] { 0, 0, 1, 1, 2, 3, 4, 5, 10, b1, b2 };
+                case RoomShape.Gallery: return new[] { 16, 5, 7, 11, 3, 0, 4, b1, b2, 17 };
+                case RoomShape.Terraces: return new[] { 5, 8, 3, 10, 17, 4, 7, b1, b2, 1 };
+                case RoomShape.Service: return new[] { 0, 0, 1, 1, 2, 2, 3, 17, 7, b1 };
+                default: return new[] { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 17, b1, b2 };
+            }
+        }
+
+        static bool InDeckOrPit(RoomShapeDef def, float x, float z)
+        {
+            for (int i = 0; i < def.decks.Count; i++)
+            {
+                var dk = def.decks[i];
+                if (x >= dk.xMin - 0.6f && x <= dk.xMax + 0.6f && z >= dk.zMin - 0.6f && z <= dk.zMax + 0.6f) return true;
+            }
+            for (int i = 0; i < def.pits.Count; i++)
+            {
+                var pt = def.pits[i];
+                if (x >= pt.xMin - 0.8f && x <= pt.xMax + 0.8f && z >= pt.zMin - 0.8f && z <= pt.zMax + 0.8f) return true;
+            }
+            for (int i = 0; i < def.ramps.Count; i++)
+            {
+                var rp = def.ramps[i];
+                if (x >= rp.xMin - 0.8f && x <= rp.xMax + 0.8f && z >= rp.zMin - 0.8f && z <= rp.zMax + 0.8f) return true;
+            }
+            for (int i = 0; i < def.pads.Count; i++)
+            {
+                var pd = def.pads[i];
+                if ((pd.x - x) * (pd.x - x) + (pd.z - z) * (pd.z - z) < 2.2f * 2.2f) return true;
+            }
+            return false;
+        }
+
+        /// <summary>Odaya 8–15 prop kümesi koyar (arketip + biyoma göre çeşit: fıçı, sandık, sancak, zincir, moloz, sarmaşık, kaide, kırık sütun, kafes, lahit, rün kaidesi, buz, sancak sırası, mum). Collider yok.</summary>
         public static void Props(Transform parent, RoomShapeDef def, int seed)
         {
             Load();
             if (asset == null || def == null) return;
-            float hx = def.halfX, hz = def.halfZ;
             var rng = new Rng(seed * 7919 + 17);
             var cands = new List<Anchor>();
-            for (int s = 0; s < 4; s++)
+            var segs = def.WallSegments;
+            for (int si = 0; si < segs.Count; si++)
             {
-                Vector3 outDir = new Vector3(FloorMap.DX[s], 0f, FloorMap.DY[s]);
-                Vector3 tanDir = new Vector3(FloorMap.DY[s], 0f, FloorMap.DX[s]);
-                bool ns = s == 0 || s == 2;
-                float ext = ns ? hz : hx;
-                float halfTan = ns ? hx : hz;
-                float lo = -(halfTan - 2.4f), hi = halfTan - 2.4f;
-                if (hi <= lo + 1f) continue;
-                int m = Mathf.Max(2, Mathf.RoundToInt((hi - lo) / 5.5f));
+                var seg = segs[si];
+                if (seg.inner) continue;
+                float len = seg.Length;
+                if (len < 3.2f) continue;
+                Vector3 outDir = new Vector3(seg.outDir.x, 0f, seg.outDir.y);
+                Vector3 tanDir = new Vector3(seg.outDir.y, 0f, -seg.outDir.x);
+                float lo = -len * 0.5f + 2.2f, hi = len * 0.5f - 2.2f;
+                if (hi <= lo + 0.8f) continue;
+                int m = Mathf.Max(1, Mathf.RoundToInt((hi - lo) / 5.2f));
+                Vector3 mid = new Vector3(seg.Mid.x, 0f, seg.Mid.y);
                 for (int k = 0; k < m; k++)
                 {
                     float t = Mathf.Lerp(lo, hi, (k + 0.5f) / m);
-                    if (def.doors[s] && Mathf.Abs(t) < def.gateHalfWidth + 2.4f) continue;
-                    Vector3 face = outDir * ext + tanDir * t;
-                    if (NearPillar(def, face, 2.7f)) continue;
-                    if (new Vector2(face.x - ArenaBuilder.AltarPoint.x, face.z - ArenaBuilder.AltarPoint.z).magnitude < 3.6f) continue;
-                    if (NearStones(def, face, 2.2f)) continue;
+                    Vector3 face = mid + tanDir * t;
+                    // kapı önü
+                    bool nearDoor = false;
+                    for (int s = 0; s < 4; s++)
+                    {
+                        if (!def.doors[s]) continue;
+                        float dx = face.x - def.doorPos[s].x, dz = face.z - def.doorPos[s].y;
+                        if (dx * dx + dz * dz < (def.gateHalfWidth + 2.6f) * (def.gateHalfWidth + 2.6f)) { nearDoor = true; break; }
+                    }
+                    if (nearDoor) continue;
+                    Vector3 inward = -outDir;
+                    Vector3 basePos = face + inward * 1.3f;
+                    if (!def.InBounds(basePos, 1.0f)) continue;
+                    if (InDeckOrPit(def, basePos.x, basePos.z)) continue;
+                    if (NearPillar(def, face, 2.7f) || NearPillar(def, basePos, 2.4f)) continue;
+                    if (new Vector2(basePos.x - ArenaBuilder.AltarPoint.x, basePos.z - ArenaBuilder.AltarPoint.z).magnitude < 3.6f) continue;
+                    if (NearStones(def, basePos, 2.2f)) continue;
                     if (NearBraziers(def, face, 1.8f)) continue;
-                    // doğuş noktaları (güney/kuzey ortası) yakınına koyma
-                    if (new Vector2(face.x, face.z).magnitude < 5.0f) continue;
-                    cands.Add(new Anchor { face = face, outDir = outDir, tanDir = tanDir, side = s });
+                    if (new Vector2(face.x - def.SpawnPoint.x, face.z - def.SpawnPoint.z).magnitude < 4.5f) continue;
+                    cands.Add(new Anchor { face = face, outDir = outDir, tanDir = tanDir, side = si });
                 }
             }
             if (cands.Count == 0) return;
@@ -331,17 +393,18 @@ namespace Hexwrath.Rendering
                 int j = rng.Next(i + 1);
                 var tmp = cands[i]; cands[i] = cands[j]; cands[j] = tmp;
             }
-            int count = Mathf.Clamp(Mathf.RoundToInt(cands.Count * 0.42f), 4, 6);
+            int count = Mathf.Clamp(Mathf.RoundToInt(cands.Count * 0.62f), 8, 15);
             count = Mathf.Min(count, cands.Count);
+            var pool = TypePool(def, CurrentTheme);
             int placed = 0;
             var used = new List<Vector3>();
             for (int i = 0; i < cands.Count && placed < count; i++)
             {
                 var a = cands[i];
                 bool tooClose = false;
-                for (int u = 0; u < used.Count; u++) if ((used[u] - a.face).sqrMagnitude < 30f) { tooClose = true; break; }
+                for (int u = 0; u < used.Count; u++) if ((used[u] - a.face).sqrMagnitude < 22f) { tooClose = true; break; }
                 if (tooClose) continue;
-                int type = (placed % 2 == 0) ? rng.Next(5) : 5 + rng.Next(5);
+                int type = pool[rng.Next(pool.Length)];
                 PlaceCluster(parent, a, type, seed + placed * 13);
                 used.Add(a.face);
                 placed++;
@@ -428,8 +491,53 @@ namespace Hexwrath.Rendering
                     Add(parent, "cv:ivy", face + Vector3.up * 0.15f, q, Vector3.one * 0.85f, KitMat.Carved);
                     Add(parent, "cv:broken_block", face + inward * 1.05f, qb, Vector3.one * 0.55f, KitMat.Carved);
                     break;
-                default: // arma sancağı
+                case 9: // arma sancağı
                     Add(parent, "kk:banner_shield_red", face + Vector3.up * 3.2f, q, Vector3.one * 0.8f, KitMat.Banner);
+                    break;
+                case 10: // kırık sütun yığını
+                    Add(parent, "cv:column_plinth", b + tan * 0.6f, qa, new Vector3(0.9f, 0.9f, 0.9f), KitMat.Carved);
+                    Add(parent, "kk:pillar", b + tan * 0.6f + Vector3.up * 0.5f, q, new Vector3(0.8f, 0.55f, 0.8f), KitMat.Wall);
+                    Add(parent, "kk:pillar", b - tan * 0.5f + inward * 0.55f + Vector3.up * 0.36f, qb, new Vector3(0.7f, 0.5f, 0.7f), KitMat.Wall);
+                    Add(parent, "cv:broken_block", b - tan * 1.2f + inward * 0.35f, qa, Vector3.one * 0.6f, KitMat.Carved);
+                    Add(parent, "cv:rubble_pile", b + inward * 0.6f + tan * 0.15f, q, Vector3.one * 0.55f, KitMat.Carved);
+                    break;
+                case 11: // zincirli kafes
+                    Add(parent, "kk:barrier", b + tan * 0.4f, q, new Vector3(0.85f, 0.9f, 0.85f), KitMat.Prop);
+                    Add(parent, "cv:chain", b + tan * 0.4f + Vector3.up * 2.6f, qa, new Vector3(0.8f, 1.2f, 0.8f), KitMat.Carved);
+                    Add(parent, "kk:keyring_hanging", face + Vector3.up * 4.4f + tan * 1.4f, q, Vector3.one * 0.85f, KitMat.Prop);
+                    break;
+                case 12: // lahit / mezar taşı
+                    Add(parent, "cv:statue_plinth", b, q, new Vector3(1.15f, 0.62f, 0.8f), KitMat.Carved);
+                    Add(parent, "cv:broken_block", b + Vector3.up * 0.72f, q, new Vector3(1.0f, 0.4f, 0.7f), KitMat.Carved);
+                    Add(parent, "kk:candle_lit", b + tan * 1.15f, qa, Vector3.one * 0.8f, KitMat.Prop, false, false);
+                    break;
+                case 13: // rün kaidesi
+                    Add(parent, "cv:statue_plinth", b, q, Vector3.one * 0.8f, KitMat.Carved);
+                    Add(parent, "cv:relief_frieze_rune", face + Vector3.up * 2.0f, q, new Vector3(0.75f, 0.75f, 1f), KitMat.Carved);
+                    Add(parent, "kk:candle_triple", b + Vector3.up * 1.02f, qa, Vector3.one * 0.8f, KitMat.Prop, false, false);
+                    break;
+                case 14: // sarkan kök / sarmaşık duvarı
+                    Add(parent, "cv:ivy", face + Vector3.up * 0.1f, q, new Vector3(1.1f, 1.1f, 0.9f), KitMat.Carved);
+                    Add(parent, "cv:ivy", face + tan * 1.5f + Vector3.up * 2.4f, qa, new Vector3(0.9f, 1.2f, 0.9f), KitMat.Carved);
+                    Add(parent, "cv:ivy", face - tan * 1.4f + Vector3.up * 0.1f, qb, new Vector3(0.95f, 0.9f, 0.9f), KitMat.Carved);
+                    Add(parent, "cv:rubble_pile", b + inward * 0.5f, q, Vector3.one * 0.55f, KitMat.Carved);
+                    break;
+                case 15: // buz kütlesi
+                    Add(parent, "cv:ice_outcrop", b + tan * 0.5f, qa, Vector3.one * 0.85f, KitMat.Carved);
+                    Add(parent, "cv:ice_stalagmite", b - tan * 0.9f + inward * 0.4f, q, new Vector3(0.8f, 1.1f, 0.8f), KitMat.Carved);
+                    Add(parent, "cv:ice_stalactite", face + Vector3.up * 5.6f + tan * 1.2f, q, new Vector3(0.8f, 1.2f, 0.8f), KitMat.Carved, false, false);
+                    break;
+                case 16: // sancak sırası
+                    Add(parent, "kk:banner_patternA_red", face + Vector3.up * 3.1f + tan * 1.5f, q, Vector3.one * 0.85f, KitMat.Banner);
+                    Add(parent, "kk:banner_shield_red", face + Vector3.up * 3.15f, q, Vector3.one * 0.85f, KitMat.Banner);
+                    Add(parent, "kk:banner_patternA_red", face + Vector3.up * 3.1f - tan * 1.5f, q, Vector3.one * 0.85f, KitMat.Banner);
+                    Add(parent, "kk:candle_triple", b + Vector3.up * 0.0f, q, Vector3.one * 0.85f, KitMat.Prop, false, false);
+                    break;
+                default: // mum kümesi
+                    Add(parent, "kk:candle_triple", b + tan * 0.5f, q, Vector3.one * 0.9f, KitMat.Prop, false, false);
+                    Add(parent, "kk:candle_triple", b - tan * 0.45f + inward * 0.25f, qa, Vector3.one * 0.75f, KitMat.Prop, false, false);
+                    Add(parent, "kk:candle_lit", b - tan * 1.1f, qb, Vector3.one * 0.85f, KitMat.Prop, false, false);
+                    Add(parent, "kk:chest_gold", b + inward * 0.9f + tan * 0.15f, q, Vector3.one * 0.55f, KitMat.Prop);
                     break;
             }
         }

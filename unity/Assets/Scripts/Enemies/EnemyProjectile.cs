@@ -83,7 +83,11 @@ namespace Hexwrath.Enemies
             var bshape = Phase1Bootstrap.Instance != null && Phase1Bootstrap.Instance.Arena != null ? Phase1Bootstrap.Instance.Arena.Shape : null;
             float bx = (bshape != null ? bshape.halfX : ArenaBuilder.HalfSize) - 0.3f;
             float bz = (bshape != null ? bshape.halfZ : ArenaBuilder.HalfSize) - 0.3f;
-            if (Mathf.Abs(pos.x) > bx || Mathf.Abs(pos.z) > bz || pos.y < 0.05f)
+            bool outOfRoom = bshape != null && bshape.HasCustomFootprint
+                ? !bshape.InFootprint(pos)
+                : (Mathf.Abs(pos.x) > bx || Mathf.Abs(pos.z) > bz);
+            float ground = bshape != null ? bshape.GroundY(pos.x, pos.z) : 0f;
+            if (outOfRoom || pos.y < ground - 0.05f)
             {
                 Sfx.PlayAt(SfxId.Impact, pos, 0.35f, 1.3f);
                 Destroy(gameObject);

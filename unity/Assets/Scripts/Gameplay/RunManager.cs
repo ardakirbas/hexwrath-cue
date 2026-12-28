@@ -649,7 +649,7 @@ namespace Hexwrath.Gameplay
                 {
                     pos = spawnPts[i % spawnPts.Count];
                     if (i >= spawnPts.Count) pos += new Vector3((i / spawnPts.Count) * 1.1f, 0f, 0f);
-                    pos.y = 0.05f;
+                    // Faz B: spawn yüksekliği korunur (çukur −1.45, teras/galeri +1.55 / +3.45)
                 }
                 else
                 {
@@ -676,6 +676,28 @@ namespace Hexwrath.Gameplay
                     if (k == EnemyKind.BoneCaller) callers++;
                     if (def.Has(KindFlags.EliteRole)) eliteRoles.Add(k);
                     slots.Add(new SpawnSlot { kind = k, pos = pos, affix = -1 });
+                }
+            }
+
+            // Faz B: dikeylikli odalarda (teras/galeri) menzilli ya da uçan payı en az %40
+            if (shape != null && shape.upperShelter && slots.Count > 0)
+            {
+                var rangedPool = new List<EnemyKind>();
+                for (int i = 0; i < kinds.Count; i++) AddRanged(rangedPool, kinds[i]);
+                for (int i = 0; i < guestKinds.Count; i++) AddRanged(rangedPool, guestKinds[i]);
+                if (rangedPool.Count > 0)
+                {
+                    int have = 0;
+                    for (int i = 0; i < slots.Count; i++) if (IsRanged(slots[i].kind)) have++;
+                    int want = Mathf.CeilToInt(slots.Count * 0.4f);
+                    for (int i = 0; i < slots.Count && have < want; i++)
+                    {
+                        var sl = slots[i];
+                        if (sl.group != 0 || IsRanged(sl.kind)) continue;
+                        sl.kind = rangedPool[(int)(rng.NextFloat() * rangedPool.Count)];
+                        slots[i] = sl;
+                        have++;
+                    }
                 }
             }
 
@@ -710,8 +732,25 @@ namespace Hexwrath.Gameplay
                 // §6c: Kemik Sürüsü yuvası doğarken sürü sesi (grup başına bir kez)
                 if (sl.kind == EnemyKind.BoneSwarm && sl.group != 0 && sl.group != lastSwarmGroup) { lastSwarmGroup = sl.group; Sfx.PlayNamed("enemy_swarm_1", 0.7f); }
                 var e = Boot.SpawnEnemyKind(sl.kind, sl.pos, sl.elite, sl.affix, sl.group);
-                if (e != null) e.ScaleHp(scale * loopHp);
+                if (e != null)
+                {
+                    if (shape != null) e.FloorY = shape.GroundY(sl.pos.x, sl.pos.z);
+                    e.ScaleHp(scale * loopHp);
+                }
             }
+        }
+
+        static bool IsRanged(EnemyKind k)
+        {
+            var d = EnemyKinds.Get(k);
+            return d.Has(KindFlags.Flying) || d.archetype == EnemyArchetype.Caster;
+        }
+        static void AddRanged(List<EnemyKind> pool, EnemyKind k)
+        {
+            var d = EnemyKinds.Get(k);
+            if (!IsRanged(k)) return;
+            if (d.Has(KindFlags.SummonChannel) || d.Has(KindFlags.Swarm)) return;
+            if (!pool.Contains(k)) pool.Add(k);
         }
 
         /// <summary>

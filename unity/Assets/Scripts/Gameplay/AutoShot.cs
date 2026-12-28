@@ -1198,6 +1198,20 @@ namespace Hexwrath.Gameplay
 
         /// <summary>§21d #8: savaş HUD'ı — (1) düşman can barı ekranın üst %14'üne girince aşağı kırpılıyor mu (vp.y ≤ 0,86),
         /// (2) H1 kıvılcım + H5 0,08 sn flaş vuruş anında, (3) aşılanmış ağır vuruş yayı (0,04 m şerit, %60 opak, 0,12 sn).</summary>
+        /// <summary>Dikey odalar için kuş bakışı: konum (mutlak y) + yaw + pitch — katmanlar kadraja girsin.</summary>
+        static bool OverviewView(RoomShape s, out Vector3 pos, out float yaw, out float pitch)
+        {
+            pos = Vector3.zero; yaw = 0f; pitch = 0f;
+            switch (s)
+            {
+                case RoomShape.CenterPit: pos = new Vector3(0f, 6.5f, -19.5f); yaw = 0f; pitch = 19f; return true;
+                case RoomShape.Terraces: pos = new Vector3(0f, 6.5f, -16f); yaw = 0f; pitch = 15f; return true;
+                case RoomShape.Gallery: pos = new Vector3(0f, 7.5f, -15f); yaw = 0f; pitch = 13f; return true;
+                case RoomShape.BridgeChasm: pos = new Vector3(0f, 6.5f, -14f); yaw = 0f; pitch = 21f; return true;
+                case RoomShape.OpenCourt: pos = new Vector3(0f, 8.5f, -20f); yaw = 0f; pitch = 11f; return true;
+            }
+            return false;
+        }
         /// <summary>Oda arketipleri: her şekli kendi doğuş noktasından, boş ve iki düşmanla çeker.</summary>
         IEnumerator RoomShots()
         {
@@ -1205,8 +1219,19 @@ namespace Hexwrath.Gameplay
             boot.SetAutoWaves(false);
             if (boot.Rooms != null) boot.Rooms.AutoAdvance = false;
             boot.ClearEnemies();
-            var shapes = new[] { RoomShape.Start, RoomShape.Square, RoomShape.LongHall, RoomShape.PillarForest, RoomShape.Service, RoomShape.Warden };
-            string[] names = { "start", "square", "longhall", "pillarforest", "service", "warden" };
+            // Dalga 7: eski 6 oda + Faz B'nin 9 yeni arketipi (her birinden boş + 3 düşmanlı kare)
+            var shapes = new[]
+            {
+                RoomShape.Start, RoomShape.Square, RoomShape.LongHall, RoomShape.PillarForest, RoomShape.Service, RoomShape.Warden,
+                RoomShape.LShape, RoomShape.Cross, RoomShape.Octagon, RoomShape.CathedralNave, RoomShape.OpenCourt,
+                RoomShape.CenterPit, RoomShape.Terraces, RoomShape.Gallery, RoomShape.BridgeChasm
+            };
+            string[] names =
+            {
+                "start", "square", "longhall", "pillarforest", "service", "warden",
+                "lshape", "cross", "octagon", "nave", "court",
+                "pit", "terraces", "gallery", "bridge"
+            };
             for (int i = 0; i < shapes.Length; i++)
             {
                 boot.ClearEnemies();
@@ -1222,6 +1247,26 @@ namespace Hexwrath.Gameplay
                 yield return new WaitForSecondsRealtime(0.8f);
                 Shot("room_" + names[i] + "_2.png");
                 yield return new WaitForSecondsRealtime(0.3f);
+                // Dikeylik: çukur/teras/galeri/köprü/avlu için köşeden çapraz genel görünüm (katmanlar kadraja girsin)
+                Vector3 view; float vyaw, vpitch;
+                if (OverviewView(shapes[i], out view, out vyaw, out vpitch))
+                {
+                    boot.ClearEnemies();
+                    if (boot.Player != null)
+                    {
+                        // Kuş bakışı: oyuncu denetleyicisi kısa süre durur (yerçekimi yok), kamera yukarıdan bakar
+                        var pc = boot.Player;
+                        pc.enabled = false;
+                        pc.transform.position = view;
+                        pc.transform.rotation = Quaternion.Euler(0f, vyaw, 0f);
+                        pc.CameraPivot.localPosition = new Vector3(0f, 1.66f, 0f);
+                        pc.CameraPivot.localRotation = Quaternion.Euler(vpitch, 0f, 0f);
+                    }
+                    yield return new WaitForSecondsRealtime(0.55f);
+                    Shot("room_" + names[i] + "_3.png");
+                    yield return new WaitForSecondsRealtime(0.25f);
+                    if (boot.Player != null) boot.Player.enabled = true;
+                }
             }
             Debug.Log("[Hexwrath] AutoShot rooms done.");
         }
