@@ -275,7 +275,7 @@ namespace Hexwrath.Rendering
         bool bossArenaOn;
 
         /// <summary>Boss odası: zemin çemberi boss_seal_broken.png olur (17,5 m), kuzey duvarına biyom kemeri eklenir.</summary>
-        public void SetBossArena(bool on, int themeIdx)
+        public void SetBossArena(bool on, int themeIdx, string bossArch = null)
         {
             bossArenaOn = on;
             Renderer floorCircle = null;
@@ -299,30 +299,38 @@ namespace Hexwrath.Rendering
                 floorCircle.sharedMaterial = bossSealMat;
                 floorCircle.transform.localScale = new Vector3(17.5f, 17.5f, 1f);
             }
-            if (bossArchQuad == null && runeAdditiveMat != null)
+            // §18g/8. adım: boss odasında biyom kemeri yerine boss'a özel kemer (arch_boss_warden|colossus|sovereign)
+            if (runeAdditiveMat != null)
             {
-                int ti = ((themeIdx % ArchNames.Length) + ArchNames.Length) % ArchNames.Length;
-                Texture2D arch = Resources.Load<Texture2D>("Art/Env/Arch/" + ArchNames[ti]);
+                string archName = string.IsNullOrEmpty(bossArch) ? null : "arch_boss_" + bossArch;
+                Texture2D arch = string.IsNullOrEmpty(archName) ? null : Resources.Load<Texture2D>("Art/Env/Arch/" + archName);
+                if (arch == null)
+                {
+                    int ti = ((themeIdx % ArchNames.Length) + ArchNames.Length) % ArchNames.Length;
+                    arch = Resources.Load<Texture2D>("Art/Env/Arch/" + ArchNames[ti]);
+                }
                 if (arch != null)
                 {
-                    var go = GameObject.CreatePrimitive(PrimitiveType.Quad);
-                    go.name = "BossArch";
-                    var col = go.GetComponent<Collider>(); if (col != null) Destroy(col);
-                    go.transform.SetParent(arena.Root, false);
-                    go.transform.position = new Vector3(0f, 4.6f, ArenaBuilder.HalfSize - 0.06f);
-                    go.transform.rotation = Quaternion.identity;
-                    go.transform.localScale = new Vector3(3.2f, 3.2f, 1f);
+                    if (bossArchQuad == null)
+                    {
+                        var go = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                        go.name = "BossArch";
+                        var col = go.GetComponent<Collider>(); if (col != null) Destroy(col);
+                        go.transform.SetParent(arena.Root, false);
+                        go.transform.position = new Vector3(0f, 4.6f, ArenaBuilder.HalfSize - 0.06f);
+                        go.transform.rotation = Quaternion.identity;
+                        go.transform.localScale = new Vector3(3.2f, 3.2f, 1f);
+                        var mr = go.GetComponent<MeshRenderer>();
+                        mr.shadowCastingMode = ShadowCastingMode.Off;
+                        mr.receiveShadows = false;
+                        bossArchQuad = go.transform;
+                    }
                     if (bossArchMat == null) { bossArchMat = new Material(runeAdditiveMat); bossArchMat.name = "BossArchMat"; }
                     bossArchMat.SetTexture("_BaseMap", arch);
-                    var mr = go.GetComponent<MeshRenderer>();
-                    mr.sharedMaterial = bossArchMat;
-                    mr.shadowCastingMode = ShadowCastingMode.Off;
-                    mr.receiveShadows = false;
-                    bossArchQuad = go.transform;
+                    bossArchQuad.GetComponent<MeshRenderer>().sharedMaterial = bossArchMat;
                 }
             }
         }
-
         // ── Mangal haleleri (eklemeli billboard) + ışık referansları ───────────────
 
         void BuildBrazierHalos()

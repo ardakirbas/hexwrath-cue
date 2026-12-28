@@ -135,7 +135,7 @@ namespace Hexwrath.UI
             var scaler = go.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920f, 1080f);
-            scaler.matchWidthOrHeight = 0.5f;
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand; // 16:10 (1280×800) ve 844×390 gibi oranlarda tuval en az 1920×1080 referansını korur, içerik taşmaz
             go.AddComponent<GraphicRaycaster>();
             var hub = go.AddComponent<HubScreen>();
             hub.canvas = c;
@@ -158,7 +158,7 @@ namespace Hexwrath.UI
             root = r.gameObject;
 
             // Arka plan
-            var bg = UiFactory.MakeImage("Backdrop", r, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero, UiTheme.Hex("#0a080c"), null, true);
+            var bg = UiFactory.MakeImage("Backdrop", r, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero, UiTheme.Hex("#0b090e"), null, true);
             bg.rectTransform.offsetMin = Vector2.zero;
             bg.rectTransform.offsetMax = Vector2.zero;
             UiTheme.C(r, "CenterGlow", 960f, 470f, 2600f, 1500f, new Color(0.16f, 0.12f, 0.135f, 1f), UiTheme.GlowSprite);

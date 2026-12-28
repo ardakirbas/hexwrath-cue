@@ -81,7 +81,7 @@ namespace Hexwrath.Enemies
             Add(m, "Ghost Skull", "Ghost_Main", "1b1520", null, 0.00f);
             Add(m, "Ghost Skull", "Ghost_Secondary", "d4ccb8", "5ef2ff", 0.20f);
             // Parse #2: KayKit şövalye ve kapüşonlu suikastçı tek dokulu (knight_texture / rogue_texture) → tabloya eklendi
-            Add(m, "Knight", "knight_texture", "5a3d2a", null, 0.00f);
+            Add(m, "Knight", "knight_texture", "3a2e27", null, 0.00f); // Parse #2: sıcak kahve tek kütle → soğuk koyu zırh
             Add(m, "Rogue_Hooded", "rogue_texture", "3a2430", "8c1f2b", 0.10f);
             Add(m, "Rat", "Grey", "2c2024", null, 0.00f);
             Add(m, "Rat", "Pink", "8c1f2b", "d92638", 0.30f);
@@ -95,8 +95,8 @@ namespace Hexwrath.Enemies
             Add(m, "Snake", "Teeth", "d4ccb8", null, 0.00f);
             Add(m, "Snake", "Purple", "1b1520", "8ef02c", 0.30f);
             // Parse #3: şapka kütlesi tek renk bej kalıyordu → daha koyu bronz şapka, gövde bazalt (141018), Orc_Main gövde parçası 1b1520
-            Add(m, "Mushroom King", "MushroomKing_Main", "141018", null, 0.00f);
-            Add(m, "Mushroom King", "MushroomKing_Secondary", "6b4a33", null, 0.00f);
+            Add(m, "Mushroom King", "MushroomKing_Main", "2a2028", null, 0.00f); // Parse: 141018 karanlık odada gövdeyi görünmez yapıyordu
+            Add(m, "Mushroom King", "MushroomKing_Secondary", "7d5a3e", null, 0.00f);
             Add(m, "Mushroom King", "Orc_Main", "1b1520", null, 0.00f);
             Add(m, "Mushroom King", "Eye_White", "8ef02c", "8ef02c", 0.45f);
             Add(m, "Mushroom King", "Eye_Black", "050406", "8ef02c", 0.35f);

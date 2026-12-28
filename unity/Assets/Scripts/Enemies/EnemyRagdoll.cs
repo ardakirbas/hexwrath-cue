@@ -1518,6 +1518,8 @@ namespace Hexwrath.Enemies
         void AfterKindBody()
         {
             if (HealthBar != null && Def != null) HealthBar.transform.localScale = Vector3.one * Mathf.Clamp(Def.height / 1.8f, 0.55f, 1.45f);
+            // Boss barı: 1,55× büyütülür + daha parlak ton (SS 86'da 12 m'den 40 px kalıyordu, okunmuyordu)
+            if (HealthBar != null && IsBoss) { HealthBar.transform.localScale = Vector3.one * 1.55f; HealthBar.SetBossStyle(); }
             if (IsElite) BuildEliteMark();
         }
 

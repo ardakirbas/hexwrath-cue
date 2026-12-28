@@ -23,6 +23,7 @@ namespace Hexwrath.UI
 
         // ── Tek tema paleti (palette.json) ─────────────────────────────────────────
         static readonly Color BgDeep = Hex("#0b090e");
+        static readonly CultureInfo TrTr = new CultureInfo("tr-TR");
         static readonly Color PanelCol = Hex("#141018");
         static readonly Color Panel2 = Hex("#1b1520");
         static readonly Color Ink = Hex("#f0e9dd");
@@ -95,7 +96,7 @@ namespace Hexwrath.UI
             var scaler = canvasGo.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(RefW, RefH);
-            scaler.matchWidthOrHeight = 0.5f;
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand; // 16:10 (1280×800) ve 844×390 gibi oranlarda tuval en az 1920×1080 referansını korur, içerik taşmaz
             canvasGo.AddComponent<GraphicRaycaster>();
 
             var ui = canvasGo.AddComponent<CraftWheelUi>();
@@ -647,7 +648,7 @@ namespace Hexwrath.UI
             float cd = form.cooldown * SpellData.FormBoonCooldownMult(combat.FormBoons[(int)active.form]) * RunMods.CooldownMult;
             float dmg = form.baseDamage * SpellData.FormBoonPower(combat.FormBoons[(int)active.form]) * RunMods.DamageMult;
             TLText(summaryRoot, "Stats", 16f, 46f, 740f, 26f,
-                "BEKLEME " + cd.ToString("0.00", CultureInfo.InvariantCulture) + " sn    HASAR " + Mathf.RoundToInt(dmg) + "    SAVURMA " + form.baseForce.ToString("0.0", CultureInfo.InvariantCulture)
+                "BEKLEME " + cd.ToString("0.00", TrTr) + " sn    HASAR " + Mathf.RoundToInt(dmg) + "    SAVURMA " + form.baseForce.ToString("0.0", TrTr)
                 + "    USTALIK F" + combat.FormBoons[(int)active.form] + "/M" + combat.SealBoons[(int)active.seal]
                 + (SpellData.IsRealSeal(active.seal) ? "" : "    MÜHÜR YOK"), 15, Muted, false);
 
@@ -695,8 +696,8 @@ namespace Hexwrath.UI
             float cd = form.cooldown * SpellData.FormBoonCooldownMult(combat.FormBoons[(int)active.form]) * RunMods.CooldownMult;
             float dmg = form.baseDamage * SpellData.FormBoonPower(combat.FormBoons[(int)active.form]) * RunMods.DamageMult;
             MakeStatBar(112f, "HASAR", Mathf.Clamp01(dmg / 70f), Mathf.RoundToInt(dmg).ToString());
-            MakeStatBar(142f, "SAVURMA", Mathf.Clamp01(form.baseForce / 30f), form.baseForce.ToString("0.0", CultureInfo.InvariantCulture));
-            MakeStatBar(172f, "BEKLEME", Mathf.Clamp01(cd / 1.4f), cd.ToString("0.00", CultureInfo.InvariantCulture) + " sn");
+            MakeStatBar(142f, "SAVURMA", Mathf.Clamp01(form.baseForce / 30f), form.baseForce.ToString("0.0", TrTr));
+            MakeStatBar(172f, "BEKLEME", Mathf.Clamp01(cd / 1.4f), cd.ToString("0.00", TrTr) + " sn");
 
             TLText(previewRoot, "Boon", 184f, 208f, 720f, 22f, "USTALIK · Form F" + combat.FormBoons[(int)active.form] + " · Mühür M" + combat.SealBoons[(int)active.seal], 14, A(Muted, 0.9f));
             string sig = SpellSignatures.IsApocalypse(active) ? "» " + SpellSignatures.ApocalypseName + " — imza büyüsü (derin sub-bass)"

@@ -502,9 +502,9 @@ namespace Hexwrath.Gameplay
         }
 
         /// <summary>§18g: boss odası giydirmesi (zemin mührü + mimari kemer). themeIdx = CurrentTheme.</summary>
-        public void SetBossArena(bool on, int themeIdx)
+        public void SetBossArena(bool on, int themeIdx, string bossArch = null)
         {
-            if (Visuals != null) Visuals.SetBossArena(on, themeIdx);
+            if (Visuals != null) Visuals.SetBossArena(on, themeIdx, bossArch);
         }
         void ApplyAtmosphere()
         {

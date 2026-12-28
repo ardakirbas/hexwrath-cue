@@ -310,7 +310,7 @@ namespace Hexwrath.Gameplay
             {
                 arena.ApplyTheme(Floor);
                 // §18g: boss odasında zemin mührü (boss_seal_broken) + biyom kemeri
-                arena.SetBossArena(room.kind == RoomKind.Boss, arena.CurrentTheme);
+                arena.SetBossArena(room.kind == RoomKind.Boss, arena.CurrentTheme, room.kind == RoomKind.Boss ? BossKindForFloor(Floor).ToString().ToLowerInvariant() : null);
                 arena.SetAltarVisible(false);
                 arena.ResetAllDoors();
                 arena.ConfigureDoors(Map, room);

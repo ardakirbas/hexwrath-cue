@@ -441,7 +441,7 @@ namespace Hexwrath.Gameplay
             for (int i = 0; i < 3; i++)
             {
                 boot.ClearEnemies();
-                if (boot.Arena != null) { boot.Arena.ApplyTheme(floors[i]); boot.Arena.SetBossArena(true, boot.Arena.CurrentTheme); }
+                if (boot.Arena != null) { boot.Arena.ApplyTheme(floors[i]); boot.Arena.SetBossArena(true, boot.Arena.CurrentTheme, tags[i]); }
                 if (boot.Player != null) { boot.Player.Teleport(new Vector3(0f, 0.1f, 7.4f), 180f); boot.Player.Pitch = 6f; }
                 var boss = EnemyRagdoll.CreateBoss(boot.Palette, kinds[i], new Vector3(0f, 0.05f, -3.4f), -1f);
                 if (boss == null) continue;

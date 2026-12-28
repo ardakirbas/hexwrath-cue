@@ -17,6 +17,7 @@ namespace Hexwrath.Enemies
         float width = 0.9f;
         float height = 0.11f;
         float lastRatio = -1f;
+        float emitMul = 0.62f; // boss barı daha parlak okunur (Byte #9)
         bool hidden;
         Transform weak;
         bool weakOn;
@@ -60,7 +61,7 @@ namespace Hexwrath.Enemies
                 // Byte #1: sahne ışıkları kor-turuncu olduğu için ışık alan bar #e20d04'e kayıyordu → bar kendi kendine ışır
                 // (_BaseColor siyah, renk yalnız emission'dan); böylece #e04945 → #8c1f2b tonu ışıktan bağımsız kalır.
                 if (bar.fillMat.HasProperty("_BaseColor")) bar.fillMat.SetColor("_BaseColor", Color.black);
-                if (bar.fillMat.HasProperty("_EmissionColor")) { bar.fillMat.EnableKeyword("_EMISSION"); bar.fillMat.SetColor("_EmissionColor", HpHigh.linear * 0.62f); }
+                if (bar.fillMat.HasProperty("_EmissionColor")) { bar.fillMat.EnableKeyword("_EMISSION"); bar.fillMat.SetColor("_EmissionColor", HpHigh.linear * bar.emitMul); }
                 fR.sharedMaterial = bar.fillMat;
             }
             else if (palette != null) fR.sharedMaterial = palette.hpBarFill;
@@ -90,6 +91,13 @@ namespace Hexwrath.Enemies
         }
 
         /// <summary>Zayıflık penceresi (parry / çekirdek açık / donmuş) açıkken altın çizgiyi gösterir.</summary>
+        /// <summary>Boss barı: daha parlak ton (koyu kor ışığında okunur).</summary>
+        public void SetBossStyle()
+        {
+            emitMul = 0.88f;
+            lastRatio = -1f;
+            if (fillMat != null && fillMat.HasProperty("_EmissionColor")) fillMat.SetColor("_EmissionColor", HpHigh.linear * emitMul);
+        }
         public void SetWeak(bool on)
         {
             if (weak == null || weakOn == on) return;
@@ -113,7 +121,7 @@ namespace Hexwrath.Enemies
             float w = Mathf.Max(0.001f, full * ratio);
             fill.localScale = new Vector3(w, height * 0.72f, 1f);
             fill.localPosition = new Vector3(-(full - w) * 0.5f, 0f, -0.01f);
-            if (fillMat != null && fillMat.HasProperty("_EmissionColor")) fillMat.SetColor("_EmissionColor", Color.Lerp(HpLow.linear, HpHigh.linear, ratio) * 0.62f);
+            if (fillMat != null && fillMat.HasProperty("_EmissionColor")) fillMat.SetColor("_EmissionColor", Color.Lerp(HpLow.linear, HpHigh.linear, ratio) * emitMul);
         }
 
         /// <summary>Çubuğu konumlandırır ve kamera düzlemine paralel hizalar.</summary>

@@ -94,10 +94,11 @@ namespace Hexwrath.Gameplay
 
                 plate = new Material(srcMat);
                 plate.name = "ViewmodelPlate";
-                if (plate.HasProperty("_BaseColor")) plate.SetColor("_BaseColor", new Color(0.42f, 0.325f, 0.21f, 1f));
+                // Parse (SS 73/74): sağ el silahı karanlık odada düz koyu gri blok gibi kalıyordu; taban biraz açıldı + düşük öz ışıma
+                if (plate.HasProperty("_BaseColor")) plate.SetColor("_BaseColor", new Color(0.46f, 0.355f, 0.23f, 1f));
                 if (plate.HasProperty("_Metallic")) plate.SetFloat("_Metallic", 0.35f);
-                if (plate.HasProperty("_Smoothness")) plate.SetFloat("_Smoothness", 0.36f);
-                if (plate.HasProperty("_EmissionColor")) { plate.EnableKeyword("_EMISSION"); plate.SetColor("_EmissionColor", Color.black); }
+                if (plate.HasProperty("_Smoothness")) plate.SetFloat("_Smoothness", 0.40f);
+                if (plate.HasProperty("_EmissionColor")) { plate.EnableKeyword("_EMISSION"); plate.SetColor("_EmissionColor", new Color(0.46f, 0.355f, 0.23f) * 0.10f); }
             }
 
             // Ön kol + bilek zırhı

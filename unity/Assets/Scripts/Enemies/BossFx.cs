@@ -246,7 +246,7 @@ namespace Hexwrath.Enemies
                     float ang = Mathf.Atan2(v, u);
                     float wob = 0.05f * Mathf.Sin(ang * 5f + 1.3f) + 0.035f * Mathf.Sin(ang * 9f + 0.4f) + 0.02f * Mathf.Sin(ang * 13f + 2.1f);
                     float edge = 0.84f + wob;
-                    float a = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(edge - 0.26f, edge, r));
+                    float a = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(edge - 0.17f, edge, r));
                     float cloud = 0.80f + 0.20f * Mathf.Sin(u * 7.1f + 0.6f) * Mathf.Sin(v * 6.3f + 1.1f);
                     px[y * n + x] = new Color32(255, 255, 255, (byte)(Mathf.Clamp01(a * cloud) * 255f));
                 }

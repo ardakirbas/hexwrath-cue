@@ -58,7 +58,7 @@ namespace Hexwrath.UI
             var scaler = go.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920f, 1080f);
-            scaler.matchWidthOrHeight = 0.5f;
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand; // 16:10 (1280×800) ve 844×390 gibi oranlarda tuval en az 1920×1080 referansını korur, içerik taşmaz
             go.AddComponent<GraphicRaycaster>();
             var ms = go.AddComponent<MenuScreens>();
             ms.canvas = c;
@@ -158,7 +158,7 @@ namespace Hexwrath.UI
             UiTheme.Fill(verOuter.transform, "Stone", UiTheme.A(UiTheme.BgDeep, 0.8f), UiTheme.Round(18), 1.5f);
             UiFactory.MakeText("Text", verOuter.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 1f), new Vector2(70f, 34f), "v0.1", 14, UiTheme.Muted, TextAnchor.MiddleCenter, false);
 
-            var toggle = UiFactory.MakeImage("CornerSoundToggle", start, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-24f, 22f), new Vector2(196f, 38f), UiTheme.A(UiTheme.Bronze, 0.45f), UiTheme.Round(19), true);
+            var toggle = UiFactory.MakeImage("CornerSoundToggle", start, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-24f, 30f), new Vector2(196f, 38f), UiTheme.A(UiTheme.Bronze, 0.45f), UiTheme.Round(19), true);
             UiTheme.Fill(toggle.transform, "Stone", UiTheme.A(UiTheme.BgDeep, 0.8f), UiTheme.Round(18), 1.5f);
             cornerSoundText = UiFactory.MakeText("Label", toggle.transform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(18f, 1f), new Vector2(130f, 34f), "SES: AÇIK", 14, UiTheme.Ink, TextAnchor.MiddleLeft, true);
             cornerTrack = UiFactory.MakeImage("Track", toggle.transform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-13f, 0.5f), new Vector2(40f, 20f), UiTheme.ChipSelBg, UiTheme.Round(10), false);
