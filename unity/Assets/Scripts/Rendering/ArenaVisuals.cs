@@ -52,7 +52,7 @@ namespace Hexwrath.Rendering
         // Kalibrasyon (ölçüm sonrası): reçete tablosu başlangıç değerleri; T2 albedo değişimi sonrası
         // hedef bantlara (medyan 45–55, p90 ≥110, koyu <8, orta ton ≥55, hale 18–25, >220 <0,5) çekmek için
         // ölçek. 1 = reçete değeri.
-        public static float CalKey = 0.70f, CalFill = 1.0f, CalAmb = 1.28f, CalSpot = 0.08f, CalContrast = 0.55f, CalExp = -0.05f, CalGround = 2.0f;
+        public static float CalKey = 0.62f, CalFill = 1.0f, CalAmb = 1.42f, CalSpot = 0.08f, CalContrast = 0.55f, CalExp = -0.05f, CalGround = 2.6f;
 
         // Işık reçetesi (docs/art/lighting-recipe.md §1): taş soğuk-nötr kalır, odaya rengi ışık verir.
         // Her biyomun tek hâkim tonu var: ana ışık + sis + Trilight ortam aynı aileden, ocak/okulus ona karşıt aksan.

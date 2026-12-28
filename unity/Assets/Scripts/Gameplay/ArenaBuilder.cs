@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
+using Hexwrath.Rendering;
 
 namespace Hexwrath.Gameplay
 {
@@ -29,6 +30,9 @@ namespace Hexwrath.Gameplay
         public Transform Root { get; private set; }
         /// <summary>Oda geometrisi + görsel yardımcılar (rünler, haleler, parçacıklar) bu kökün altında; şekil değişince yenilenir.</summary>
         public Transform GeoRoot { get; private set; }
+        Transform kitRoot;
+        bool kitOk;
+        int kitSeed;
         public Volume PostVolume { get; private set; }
         public Hexwrath.Rendering.ArenaVisuals Visuals { get; private set; }
         public GateController Gate { get; private set; }
@@ -194,15 +198,51 @@ namespace Hexwrath.Gameplay
             return go;
         }
 
+        /// <summary>Yalnız collider + yüzey işareti (görseli GeometryKit koyar).</summary>
+        GameObject MakeColliderBox(string name, Vector3 pos, Vector3 size, ArenaSurfaceKind kind, float slamMult, PhysicsMaterial phys)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(GeoRoot, false);
+            go.transform.position = pos;
+            go.transform.localScale = size;
+            var col = go.AddComponent<BoxCollider>();
+            if (phys != null) col.material = phys;
+            var surf = go.AddComponent<ArenaSurface>();
+            surf.kind = kind;
+            surf.slamDamageMult = slamMult;
+            Surfaces.Add(surf);
+            return go;
+        }
+
         void BuildShape(GreyboxPalette p)
         {
             var def = Shape;
             float hx = def.halfX, hz = def.halfZ, H = def.height;
+            // Geometri kiti (KayKit + oyma): kit varsa düz kutular yalnız collider olur, görsel modüller gelir.
+            kitOk = GeometryKit.Ready;
+            kitSeed = 1337 + (int)def.shape * 97 + Mathf.RoundToInt(hx) * 7 + Mathf.RoundToInt(hz) * 13;
+            kitRoot = null;
+            if (kitOk)
+            {
+                var kr = new GameObject("KitRoot").transform;
+                kr.SetParent(GeoRoot, false);
+                kitRoot = kr;
+            }
             // Zemin (üst yüzey y = 0)
-            MakeBox("Floor", new Vector3(0f, -0.5f, 0f), new Vector3(hx * 2f + 2f, 1f, hz * 2f + 2f), p.floor, ArenaSurfaceKind.Floor, 1f, true, p.groundPhys);
             // Tavan (projeksiyonları içeride tutar; gölge atmaz — L1)
-            var ceilingGo = MakeBox("Ceiling", new Vector3(0f, H + 0.25f, 0f), new Vector3(hx * 2f + 2f, 0.5f, hz * 2f + 2f), p.ceiling, ArenaSurfaceKind.Floor, 1f, true, p.groundPhys);
-            foreach (var cr in ceilingGo.GetComponentsInChildren<Renderer>()) cr.shadowCastingMode = ShadowCastingMode.Off;
+            if (kitOk)
+            {
+                MakeColliderBox("Floor", new Vector3(0f, -0.5f, 0f), new Vector3(hx * 2f + 2f, 1f, hz * 2f + 2f), ArenaSurfaceKind.Floor, 1f, p.groundPhys);
+                MakeColliderBox("Ceiling", new Vector3(0f, H + 0.25f, 0f), new Vector3(hx * 2f + 2f, 0.5f, hz * 2f + 2f), ArenaSurfaceKind.Floor, 1f, p.groundPhys);
+                GeometryKit.FloorGrid(kitRoot, hx * 2f + 2f, hz * 2f + 2f, 0f, false, kitSeed);
+                GeometryKit.FloorGrid(kitRoot, hx * 2f + 2f, hz * 2f + 2f, H + 0.2f, true, kitSeed);
+            }
+            else
+            {
+                MakeBox("Floor", new Vector3(0f, -0.5f, 0f), new Vector3(hx * 2f + 2f, 1f, hz * 2f + 2f), p.floor, ArenaSurfaceKind.Floor, 1f, true, p.groundPhys);
+                var ceilingGo = MakeBox("Ceiling", new Vector3(0f, H + 0.25f, 0f), new Vector3(hx * 2f + 2f, 0.5f, hz * 2f + 2f), p.ceiling, ArenaSurfaceKind.Floor, 1f, true, p.groundPhys);
+                foreach (var cr in ceilingGo.GetComponentsInChildren<Renderer>()) cr.shadowCastingMode = ShadowCastingMode.Off;
+            }
 
             // Duvarlar: kapısı olan yön kapı boşluğuyla, olmayan yön sağlam duvar.
             for (int s = 0; s < 4; s++)
@@ -219,14 +259,30 @@ namespace Hexwrath.Gameplay
                 var pd = def.pillars[i];
                 if (pd.IsLow)
                 {
-                    MakeBox("PillarLow_" + i, new Vector3(pd.x, pd.height * 0.5f, pd.z), new Vector3(pd.size, pd.height, pd.size), p.pillar, ArenaSurfaceKind.Pillar, 1.25f, true, p.groundPhys);
-                    MakeBox("PillarLowCap_" + i, new Vector3(pd.x, pd.height + 0.09f, pd.z), new Vector3(pd.size + 0.3f, 0.18f, pd.size + 0.3f), p.trim, ArenaSurfaceKind.Pillar, 1.25f, false);
+                    if (kitOk)
+                    {
+                        MakeColliderBox("PillarLow_" + i, new Vector3(pd.x, pd.height * 0.5f, pd.z), new Vector3(pd.size, pd.height, pd.size), ArenaSurfaceKind.Pillar, 1.25f, p.groundPhys);
+                        GeometryKit.LowPillar(kitRoot, new Vector3(pd.x, 0f, pd.z), pd.size, pd.height, kitSeed + i * 17);
+                    }
+                    else
+                    {
+                        MakeBox("PillarLow_" + i, new Vector3(pd.x, pd.height * 0.5f, pd.z), new Vector3(pd.size, pd.height, pd.size), p.pillar, ArenaSurfaceKind.Pillar, 1.25f, true, p.groundPhys);
+                        MakeBox("PillarLowCap_" + i, new Vector3(pd.x, pd.height + 0.09f, pd.z), new Vector3(pd.size + 0.3f, 0.18f, pd.size + 0.3f), p.trim, ArenaSurfaceKind.Pillar, 1.25f, false);
+                    }
                     continue;
                 }
-                MakeBox("Pillar_" + i, new Vector3(pd.x, H * 0.5f, pd.z), new Vector3(pd.size, H, pd.size), p.pillar, ArenaSurfaceKind.Pillar, 1.25f, true, p.groundPhys);
+                if (kitOk)
+                {
+                    MakeColliderBox("Pillar_" + i, new Vector3(pd.x, H * 0.5f, pd.z), new Vector3(pd.size, H, pd.size), ArenaSurfaceKind.Pillar, 1.25f, p.groundPhys);
+                    GeometryKit.Column(kitRoot, new Vector3(pd.x, 0f, pd.z), pd.size, H, kitSeed + i * 31);
+                }
+                else
+                {
+                    MakeBox("Pillar_" + i, new Vector3(pd.x, H * 0.5f, pd.z), new Vector3(pd.size, H, pd.size), p.pillar, ArenaSurfaceKind.Pillar, 1.25f, true, p.groundPhys);
+                }
                 MakeBox("PillarBand_" + i + "_A", new Vector3(pd.x, 2.7f, pd.z), new Vector3(pd.size + 0.07f, 0.18f, pd.size + 0.07f), p.brazier, ArenaSurfaceKind.Pillar, 1.25f, false);
                 MakeBox("PillarBand_" + i + "_B", new Vector3(pd.x, Mathf.Min(6.3f, H - 2f), pd.z), new Vector3(pd.size + 0.07f, 0.18f, pd.size + 0.07f), p.brazier, ArenaSurfaceKind.Pillar, 1.25f, false);
-                MakeBox("PillarCap_" + i, new Vector3(pd.x, H - 0.35f, pd.z), new Vector3(pd.size + 0.4f, 0.45f, pd.size + 0.4f), p.trim, ArenaSurfaceKind.Pillar, 1.25f, false);
+                if (!kitOk) MakeBox("PillarCap_" + i, new Vector3(pd.x, H - 0.35f, pd.z), new Vector3(pd.size + 0.4f, 0.45f, pd.size + 0.4f), p.trim, ArenaSurfaceKind.Pillar, 1.25f, false);
             }
 
             // Merkez ritüel kaidesi (çarpışmasız dekor; rün çemberi üzerinde parlar)
@@ -249,10 +305,34 @@ namespace Hexwrath.Gameplay
 
             // Duvarlarda yatay trim kuşak (derinlik hissi). Yüksek kapılı odada kuşak kapının üstüne çıkar.
             float bandY = def.gateHeight > 4.25f ? def.gateHeight + 0.8f : 4.2f;
-            MakeBox("WallBand_North", new Vector3(0f, bandY, hz - 0.03f), new Vector3(hx * 2f, 0.22f, 0.08f), p.trim, ArenaSurfaceKind.Wall, 1f, false);
-            MakeBox("WallBand_South", new Vector3(0f, bandY, -hz + 0.03f), new Vector3(hx * 2f, 0.22f, 0.08f), p.trim, ArenaSurfaceKind.Wall, 1f, false);
-            MakeBox("WallBand_East", new Vector3(hx - 0.03f, bandY, 0f), new Vector3(0.08f, 0.22f, hz * 2f), p.trim, ArenaSurfaceKind.Wall, 1f, false);
-            MakeBox("WallBand_West", new Vector3(-hx + 0.03f, bandY, 0f), new Vector3(0.08f, 0.22f, hz * 2f), p.trim, ArenaSurfaceKind.Wall, 1f, false);
+            if (kitOk)
+            {
+                for (int s = 0; s < 4; s++)
+                {
+                    Vector3 outDir = new Vector3(FloorMap.DX[s], 0f, FloorMap.DY[s]);
+                    Vector3 tanDir = new Vector3(FloorMap.DY[s], 0f, FloorMap.DX[s]);
+                    bool ns = s == (int)DoorSide.North || s == (int)DoorSide.South;
+                    float ext = ns ? def.halfZ : def.halfX;
+                    float halfTan = ns ? def.halfX : def.halfZ;
+                    Vector3 face = outDir * ext;
+                    float len = halfTan * 2f + 2f * WallThickness;
+                    GeometryKit.BandRun(kitRoot, face, outDir, tanDir, len, bandY, "cv:cornice", kitSeed, 1f);
+                    if (!def.doors[s] && ((s + (int)def.shape) % 2 == 0))
+                    {
+                        int fh = ((int)def.shape * 5 + s * 3 + kitSeed) & 3;
+                        string frieze = fh == 0 ? "cv:relief_frieze_skull" : (fh == 1 ? "cv:relief_frieze_chain" : "cv:relief_frieze_rune");
+                        GeometryKit.BandRun(kitRoot, face, outDir, tanDir, len, bandY - 0.98f, frieze, kitSeed, 1f);
+                    }
+                }
+                GeometryKit.Props(kitRoot, def, kitSeed);
+            }
+            else
+            {
+                MakeBox("WallBand_North", new Vector3(0f, bandY, hz - 0.03f), new Vector3(hx * 2f, 0.22f, 0.08f), p.trim, ArenaSurfaceKind.Wall, 1f, false);
+                MakeBox("WallBand_South", new Vector3(0f, bandY, -hz + 0.03f), new Vector3(hx * 2f, 0.22f, 0.08f), p.trim, ArenaSurfaceKind.Wall, 1f, false);
+                MakeBox("WallBand_East", new Vector3(hx - 0.03f, bandY, 0f), new Vector3(0.08f, 0.22f, hz * 2f), p.trim, ArenaSurfaceKind.Wall, 1f, false);
+                MakeBox("WallBand_West", new Vector3(-hx + 0.03f, bandY, 0f), new Vector3(0.08f, 0.22f, hz * 2f), p.trim, ArenaSurfaceKind.Wall, 1f, false);
+            }
 
             // Ocaklar: kor ışığı (gölgesiz point light — mobil için ucuz), oda başına en fazla 8 ışık.
             Color brazierColor = new Color(1f, 0.66f, 0.38f);
@@ -290,6 +370,7 @@ namespace Hexwrath.Gameplay
 
             // Ritüel sunağı (yalnızca sunak odasında görünür; şu an hep kapalı)
             BuildAltar(p);
+            if (kitOk && kitRoot != null) GeometryKit.StaticBatch(kitRoot.gameObject);
         }
 
         void BuildSolidWall(GreyboxPalette p, int s)
@@ -301,7 +382,16 @@ namespace Hexwrath.Gameplay
             float ext = ns ? Shape.halfZ : Shape.halfX;
             float halfTan = ns ? Shape.halfX : Shape.halfZ;
             Vector3 center = outDir * (ext + t * 0.5f);
-            MakeBox("Wall_" + SideName(s) + "_Solid", center + Vector3.up * (Shape.height * 0.5f), Size(tanDir, halfTan * 2f + 2f * t, Shape.height, t), p.wall, ArenaSurfaceKind.Wall, 1f, true, p.groundPhys);
+            float len = halfTan * 2f + 2f * t;
+            if (kitOk)
+            {
+                MakeColliderBox("Wall_" + SideName(s) + "_Solid", center + Vector3.up * (Shape.height * 0.5f), Size(tanDir, len, Shape.height, t), ArenaSurfaceKind.Wall, 1f, p.groundPhys);
+                GeometryKit.WallRun(kitRoot, center, outDir, tanDir, len, Shape.height, kitSeed, s, true);
+            }
+            else
+            {
+                MakeBox("Wall_" + SideName(s) + "_Solid", center + Vector3.up * (Shape.height * 0.5f), Size(tanDir, len, Shape.height, t), p.wall, ArenaSurfaceKind.Wall, 1f, true, p.groundPhys);
+            }
         }
 
         void BuildAltar(GreyboxPalette p)
@@ -395,9 +485,21 @@ namespace Hexwrath.Gameplay
             float sideW = halfTan + t - gateHalf;
             float sideC = gateHalf + sideW * 0.5f;
             // Duvar: iki yan parça + kapı üstü lento
-            MakeBox("Wall_" + name + "_L", center - tanDir * sideC + Vector3.up * (H * 0.5f), Size(tanDir, sideW, H, t), p.wall, ArenaSurfaceKind.Wall, 1f, true, p.groundPhys);
-            MakeBox("Wall_" + name + "_R", center + tanDir * sideC + Vector3.up * (H * 0.5f), Size(tanDir, sideW, H, t), p.wall, ArenaSurfaceKind.Wall, 1f, true, p.groundPhys);
-            MakeBox("Wall_" + name + "_Top", center + Vector3.up * ((gateH + H) * 0.5f), Size(tanDir, gateHalf * 2f, H - gateH, t), p.wall, ArenaSurfaceKind.Wall, 1f, true, p.groundPhys);
+            if (kitOk)
+            {
+                MakeColliderBox("Wall_" + name + "_L", center - tanDir * sideC + Vector3.up * (H * 0.5f), Size(tanDir, sideW, H, t), ArenaSurfaceKind.Wall, 1f, p.groundPhys);
+                MakeColliderBox("Wall_" + name + "_R", center + tanDir * sideC + Vector3.up * (H * 0.5f), Size(tanDir, sideW, H, t), ArenaSurfaceKind.Wall, 1f, p.groundPhys);
+                MakeColliderBox("Wall_" + name + "_Top", center + Vector3.up * ((gateH + H) * 0.5f), Size(tanDir, gateHalf * 2f, H - gateH, t), ArenaSurfaceKind.Wall, 1f, p.groundPhys);
+                GeometryKit.WallRun(kitRoot, center - tanDir * sideC, outDir, tanDir, sideW, H, kitSeed, s * 2 + 11, false);
+                GeometryKit.WallRun(kitRoot, center + tanDir * sideC, outDir, tanDir, sideW, H, kitSeed, s * 2 + 12, false);
+                GeometryKit.WallRun(kitRoot, center, outDir, tanDir, gateHalf * 2f, H - gateH, kitSeed, s * 2 + 13, false, gateH);
+            }
+            else
+            {
+                MakeBox("Wall_" + name + "_L", center - tanDir * sideC + Vector3.up * (H * 0.5f), Size(tanDir, sideW, H, t), p.wall, ArenaSurfaceKind.Wall, 1f, true, p.groundPhys);
+                MakeBox("Wall_" + name + "_R", center + tanDir * sideC + Vector3.up * (H * 0.5f), Size(tanDir, sideW, H, t), p.wall, ArenaSurfaceKind.Wall, 1f, true, p.groundPhys);
+                MakeBox("Wall_" + name + "_Top", center + Vector3.up * ((gateH + H) * 0.5f), Size(tanDir, gateHalf * 2f, H - gateH, t), p.wall, ArenaSurfaceKind.Wall, 1f, true, p.groundPhys);
+            }
             // Kapı kanadı (oda temizlenince aşağı kayar)
             var gateGo = MakeBox("Gate" + tag, center + Vector3.up * (gateH * 0.5f), Size(tanDir, gateHalf * 2f - 0.04f, gateH, 0.5f), p.pillar, ArenaSurfaceKind.Wall, 1f, true, p.groundPhys);
             var gate = gateGo.AddComponent<GateController>();
@@ -610,6 +712,7 @@ namespace Hexwrath.Gameplay
                 fillLight.color = Color.Lerp(ThemeDir[t], new Color(0.35f, 0.42f, 0.75f), 0.65f);
             }
             if (Visuals != null) Visuals.ApplyTheme(t);
+            GeometryKit.ApplyTheme(t);
         }
 
         /// <summary>§18g: boss odası giydirmesi (zemin mührü + mimari kemer). themeIdx = CurrentTheme.</summary>
