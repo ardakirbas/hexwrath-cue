@@ -153,10 +153,11 @@ namespace Hexwrath.UI
         {
             var band = GradientSprite;
             float half = width * 0.5f - diamond;
-            var l = UiTheme.TL(parent, "DivL", cx - width * 0.5f, y, half, 2f, c, band);
-            l.rectTransform.localScale = new Vector3(1f, 1f, 1f);
+            // Sol parça: merkezden dışa doğru solar (aynalanmış gradyan); sağ parça: merkezden sağa doğru solar
+            var l = UiTheme.TL(parent, "DivL", cx - diamond, y, half, 2f, c, band);
+            l.rectTransform.localScale = new Vector3(-1f, 1f, 1f);
             var r = UiTheme.TL(parent, "DivR", cx + diamond, y, half, 2f, c, band);
-            r.rectTransform.localScale = new Vector3(-1f, 1f, 1f);
+            r.rectTransform.localScale = new Vector3(1f, 1f, 1f);
             if (diamond > 0f) Diamond(parent, "DivDia", cx, y + 1f, diamond * 1.5f, c);
         }
 

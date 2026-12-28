@@ -242,7 +242,7 @@ namespace Hexwrath.UI
         /// 12'li çember filigranı: üç eş merkezli halka, elmas çerçeve, 12 yuva ve çapraz çentikler.
         /// (cx, cy) ebeveynin SOL-ÜST köşesine göre merkez; opacity taban alfalara çarpan (1 = run sonu, ~1.7 = başlangıç).
         /// </summary>
-        public static RectTransform Sigil(Transform parent, string name, float cx, float cy, float size, float opacity = 1f)
+        public static RectTransform Sigil(Transform parent, string name, float cx, float cy, float size, float opacity = 1f, float tickMul = 1f)
         {
             var root = UiFactory.Rect(name, parent, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0.5f, 0.5f), new Vector2(cx, -cy), new Vector2(size, size));
             float half = size * 0.5f;
@@ -260,11 +260,11 @@ namespace Hexwrath.UI
                 float rad = size * 0.44f;
                 float x = half + Mathf.Cos(ang) * rad, y = half + Mathf.Sin(ang) * rad;
                 C(root, "Slot" + i, x, y, size * 0.06f, size * 0.06f, A(BronzeLight, 0.22f * opacity), RingSprite);
-                C(root, "SlotFill" + i, x, y, size * 0.046f, size * 0.046f, A(BgDeep, 0.9f), UiFactory.Circle);
+                C(root, "SlotFill" + i, x, y, size * 0.046f, size * 0.046f, A(BgDeep, Mathf.Clamp01(0.9f * opacity * opacity)), UiFactory.Circle);
             }
             for (int i = 0; i < 4; i++)
             {
-                var tick = C(root, "Tick" + i, half, half, size * 0.52f, size * 0.012f, A(BronzeLight, 0.12f * opacity));
+                var tick = C(root, "Tick" + i, half, half, size * 0.52f, size * 0.010f, A(BronzeLight, 0.12f * opacity * tickMul));
                 tick.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 45f + i * 45f);
             }
             return root;

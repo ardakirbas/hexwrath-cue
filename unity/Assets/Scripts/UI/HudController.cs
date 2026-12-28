@@ -83,6 +83,9 @@ namespace Hexwrath.UI
         Text runEndEyebrow;
         Text runEndSubtitle;
         Image endGlow;
+        Image endTitleGlow;
+        RectTransform runEndPrimaryRect, runEndSecondaryRect, runEndTertiaryRect, runEndPrimaryDia;
+        float runEndButtonsY;
         Image[] runEndTileFrames;
         Image[] runEndTileStones;
         Text[] runEndTileLabels;
@@ -437,7 +440,9 @@ namespace Hexwrath.UI
             // Byte F6: 844×390 (20:9) ekranda HUD tuvali 2337 birime genişliyor, run-end içeriği solda 1920'de kalıp
             // sağda 158 px kara şerit bırakıyordu → içerik 1920×1080 sahne olarak gerilir, dar ekranda yazı ×1,3.
             float endAspect = (float)Screen.width / Mathf.Max(1, Screen.height);
-            UiFactory.FontScale = endAspect > 1.95f ? 1.30f : 1f;
+            bool nar = endAspect > 1.95f;
+            float F = nar ? 1.40f : 1f;
+            UiFactory.FontScale = F;
             var end = UiFactory.Rect("RunEndScreen", root, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
             end.offsetMin = Vector2.zero;
             end.offsetMax = Vector2.zero;
@@ -451,82 +456,115 @@ namespace Hexwrath.UI
             UiTheme.C(end, "CenterGlow", 960f, 470f, 2500f, 1500f, new Color(0.172f, 0.125f, 0.141f, 1f), UiTheme.GlowSprite);
             endGlow = UiTheme.C(end, "EndGlow", 960f, 1180f, 2100f, 900f, UiTheme.A(UiTheme.Red, 0.24f), UiTheme.GlowSprite);
 
-            // Soluk 12'li çember filigranı (başlığın arkasında)
-            UiTheme.Sigil(end, "Sigil", 960f, 420f, 620f);
+            // Soluk 12'li çember filigranı (başlığın arkasında; 15° döndürülmüş → yuvalar eksenlere oturmaz)
+            var sigil = UiTheme.Sigil(end, "Sigil", 960f, 372f, 580f, 0.55f, 0.5f);
+            sigil.localRotation = Quaternion.Euler(0f, 0f, 15f);
 
             // Üst/alt bronz kuşak
             UiFactory.MakeImage("TopBand", end, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(1920f, 9f), UiTheme.A(UiTheme.BronzeLight, 0.62f), UiTheme.HBandSprite, false);
             UiFactory.MakeImage("BottomBand", end, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), Vector2.zero, new Vector2(1920f, 9f), UiTheme.A(UiTheme.BronzeLight, 0.62f), UiTheme.HBandSprite, false);
 
-            runEndEyebrow = UiTheme.TopCenterText(end, "Eyebrow", 232f, 1500f, 26f, "", 15, UiTheme.BronzeLight, true);
-            runEndShadow = UiTheme.TopCenterText(end, "TitleShadow", 282f, 1600f, 132f, "ÖLDÜN", 106, new Color(0.02f, 0.015f, 0.02f, 0.9f), true);
-            runEndTitle = UiTheme.TopCenterText(end, "RunEndTitle", 274f, 1600f, 132f, "ÖLDÜN", 106, UiTheme.Gold, true);
-            UiTheme.RuneLine(end, 960f, 430f, 760f, 0.6f);
-            runEndSubtitle = UiTheme.TopCenterText(end, "RunEndSubtitle", 446f, 1500f, 40f, "", 21, UiTheme.Ink);
+            // Dikey akış: üst etiket → başlık → ◆ çizgi → alt başlık → 6 sütun istatistik → alt satır → kırık → düğmeler → ipucu
+            float eyebrowY = nar ? 156f : 226f;
+            float titleSize = 106f;
+            float tpx = titleSize * F * 1.12f;
+            float titleH = tpx * 1.12f;
+            float titleY = nar ? 190f : 250f;
+            float divY = titleY + titleH + 8f;
+            float subY = divY + 16f;
+            float subH = 32f * F;
+            float statsTop = subY + subH + (nar ? 24f : 40f);
+            float statsH = 230f;
+            float statsBot = statsTop + statsH;
+            float footTop = statsBot + 26f;
+            float shardsY = statsBot + (nar ? 86f : 88f);
+            float buttonsY = shardsY + (nar ? 44f : 50f);
+            runEndButtonsY = buttonsY;
+            float hintY = buttonsY + 68f + (nar ? 20f : 26f);
 
-            // İstatistik paneli: 2×3 karo + alt satır (BÜYÜ / PARRY / ATILMA + imza + daire kırık pilleri)
-            var stats = UiTheme.TopCenterFrame(end, "StatsPanel", 500f, 1200f, 300f, UiTheme.Panel2, UiTheme.A(UiTheme.Bronze, 0.45f));
+            runEndEyebrow = UiTheme.TopCenterText(end, "Eyebrow", eyebrowY, 1500f, 26f, "", 15, UiTheme.BronzeLight, true);
+            endTitleGlow = UiTheme.C(end, "TitleGlow", 960f, titleY + titleH * 0.5f, 1500f, tpx * 2.1f, UiTheme.A(UiTheme.Gold, 0.10f), UiTheme.GlowSprite);
+            runEndShadow = UiTheme.TopCenterText(end, "TitleShadow", titleY + 4f, 1600f, titleH, "ÖLDÜN", 106, new Color(0.02f, 0.015f, 0.02f, 0.9f), true);
+            runEndTitle = UiTheme.TopCenterText(end, "RunEndTitle", titleY, 1600f, titleH, "ÖLDÜN", 106, UiTheme.Gold, true);
+            UiKit.Divider(end, 960f, divY, 760f, UiTheme.A(UiTheme.BronzeLight, 0.62f), 9f);
+            runEndSubtitle = UiTheme.TopCenterText(end, "RunEndSubtitle", subY, 1500f, subH, "", 21, UiTheme.Ink);
+
+            // İstatistikler: kutu yok — iki ince bronz çizgi arasında 6 sütun, arada kısa dikey ayraçlar (asimetrik: solda 360, sağda 1560)
+            const float statsX = 360f, statsW = 1200f, colW = 200f;
+            UiKit.HLine(end, "StatsTopRule", statsX, statsTop, statsW, 1.5f, UiTheme.A(UiTheme.Bronze, 0.42f));
+            UiKit.HLine(end, "StatsBotRule", statsX, statsBot, statsW, 1.5f, UiTheme.A(UiTheme.Bronze, 0.42f));
+            for (int i = 1; i < 6; i++)
+                UiKit.VLine(end, "StatsSep" + i, statsX + colW * i, statsTop + 16f, 1.2f, statsH - 32f, UiTheme.A(UiTheme.Bronze, 0.24f));
             runEndTileFrames = new Image[6];
             runEndTileStones = new Image[6];
             runEndTileLabels = new Text[6];
             runEndTileValues = new Text[6];
+            float labelY = statsTop + 26f, labelH = 22f * F;
+            float valueY = statsTop + 58f, valueH = 66f * F;
             for (int i = 0; i < 6; i++)
             {
-                int col = i % 3, row = i / 3;
-                var tile = UiTheme.TL(stats, "Tile" + i, 24f + col * 388f, 22f + row * 110f, 374f, 96f, UiTheme.A(UiTheme.Bronze, 0.25f), UiTheme.ChipSprite);
-                tile.type = Image.Type.Sliced;
-                var stone = UiTheme.Fill(tile.transform, "Stone", UiTheme.A(UiTheme.BgDeep, 0.62f), UiTheme.ChipSprite, 1.5f);
-                runEndTileFrames[i] = tile;
-                runEndTileStones[i] = stone;
-                runEndTileLabels[i] = UiFactory.MakeText("Label", stone.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 27f), new Vector2(350f, 22f), "", 13, UiTheme.Muted, TextAlignmentOptions.Center, true);
-                runEndTileValues[i] = UiFactory.MakeText("Value", stone.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -12f), new Vector2(350f, 46f), "", 36, UiTheme.Ink, TextAlignmentOptions.Center, true);
+                float cx = statsX + colW * (i + 0.5f);
+                // Yıkama (yalnız ilk sütun altın olunca görünür): radyal ışık, kutu değil
+                runEndTileStones[i] = UiTheme.C(end, "ColWash" + i, cx, statsTop + statsH * 0.5f, 300f, 220f, new Color(1f, 1f, 1f, 0f), UiTheme.GlowSprite);
+                runEndTileLabels[i] = UiKit.Label(end, "ColLabel" + i, cx - colW * 0.5f, labelY, colW, labelH, "", 14f, UiTheme.BronzeLight, true, TextAlignmentOptions.Center, 1f);
+                runEndTileValues[i] = UiKit.Head(end, "ColValue" + i, cx - colW * 0.5f, valueY, colW, valueH, "", 40f, UiTheme.Ink, TextAlignmentOptions.Center);
+                runEndTileFrames[i] = UiKit.HLine(end, "ColAccent" + i, cx - 24f, valueY + valueH + 14f, 48f, 3f, UiTheme.A(UiTheme.Bronze, 0.4f));
             }
-            UiTheme.C(stats, "FootRule", 600f, 241f, 1152f, 1.5f, UiTheme.A(UiTheme.Bronze, 0.28f));
 
-            var foot = UiFactory.Rect("Foot", stats, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 0.5f), new Vector2(0f, -268f), new Vector2(1152f, 40f));
+            // Alt satır: BÜYÜ · PARRY · ATILMA + İMZA + DAİRE KIRIK (kesik köşeli taş etiketler)
+            var foot = UiFactory.Rect("Foot", end, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 0.5f), new Vector2(0f, -(footTop + 18f)), new Vector2(1152f, 40f));
             footStats = UiFactory.MakeText("FootStats", foot, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(420f, 34f), "", 18, UiTheme.Ink, TextAlignmentOptions.Center, true);
 
-            sigPillBg = UiFactory.MakeImage("SigPill", foot, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(300f, 34f), UiTheme.A(UiTheme.Gold, 0.5f), UiTheme.Round(17), false);
-            sigPillBg.type = Image.Type.Sliced;
-            var sigStone = UiTheme.Fill(sigPillBg.transform, "Stone", UiTheme.A(UiTheme.ChipSelBg, 0.92f), UiTheme.Round(17), 1.5f);
-            sigText = UiFactory.MakeText("Text", sigStone.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(280f, 30f), "", 15, UiTheme.Gold, TextAlignmentOptions.Center, true);
+            sigPillBg = UiFactory.MakeImage("SigPill", foot, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(300f, 36f), UiTheme.A(UiTheme.Gold, 0.55f), UiKit.Cut(8, true, false, true, false), false);
+            var sigStone = UiTheme.Fill(sigPillBg.transform, "Stone", UiTheme.A(UiTheme.ChipSelBg, 0.94f), UiKit.Cut(7, true, false, true, false), 1.5f);
+            sigText = UiFactory.MakeText("Text", sigStone.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(280f, 32f), "", 15, UiTheme.Gold, TextAlignmentOptions.Center, true);
             sigPill = sigPillBg.gameObject;
 
-            brokenPillBg = UiFactory.MakeImage("BrokenPill", foot, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(160f, 34f), UiTheme.A(UiTheme.Orange, 0.55f), UiTheme.Round(17), false);
-            brokenPillBg.type = Image.Type.Sliced;
-            var brokenStone = UiTheme.Fill(brokenPillBg.transform, "Stone", UiTheme.A(UiTheme.Hex("#7e2c1c"), 0.85f), UiTheme.Round(17), 1.5f);
-            brokenText = UiFactory.MakeText("Text", brokenStone.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(150f, 30f), "DAİRE KIRIK", 15, UiTheme.OrangeSoft, TextAlignmentOptions.Center, true);
+            brokenPillBg = UiFactory.MakeImage("BrokenPill", foot, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(160f, 36f), UiTheme.A(UiTheme.Orange, 0.55f), UiKit.Cut(8, true, false, true, false), false);
+            var brokenStone = UiTheme.Fill(brokenPillBg.transform, "Stone", UiTheme.A(UiTheme.Hex("#3a1a12"), 0.92f), UiKit.Cut(7, true, false, true, false), 1.5f);
+            brokenText = UiFactory.MakeText("Text", brokenStone.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(150f, 32f), "DAİRE KIRIK", 15, UiTheme.OrangeSoft, TextAlignmentOptions.Center, true);
             brokenPill = brokenPillBg.gameObject;
 
-            // §14b M1–M4: kırık satırı — istatistik paneli ile butonlar arasında, ortada (sayılar altın)
-            runEndShards = UiTheme.TopCenterText(end, "RunEndShards", 806f, 1500f, 30f, "", 20, UiTheme.Ink);
+            // §14b M1–M4: kırık satırı — istatistik ile düğmeler arasında, ortada (sayılar altın)
+            runEndShards = UiTheme.TopCenterText(end, "RunEndShards", shardsY, 1500f, 30f, "", 20, UiTheme.Ink);
 
-            // Butonlar: ortada yan yana (mockup 230x48 @1600 → 270x64 @1920): YENİ RUN · DİRİL/DÖNGÜYE DEVAM · ÇEMBER
-            var primary = UiTheme.TopFrameAt(end, "PrimaryButton", -322f, 848f, 304f, 64f, UiTheme.ChipSelBg, UiTheme.A(UiTheme.Gold, 0.85f), true);
-            var pTap = primary.parent.gameObject.AddComponent<TapButtonWidget>();
-            pTap.onClick = () => { if (rooms != null) rooms.StartNewRun(); };
-            runEndPrimaryLabel = UiFactory.MakeText("Label", primary, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(292f, 56f), "YENİ RUN", 22, UiTheme.Gold, TextAlignmentOptions.Center, true);
+            // Düğmeler: tek altın eylem YENİ RUN (kesik köşeli taş + altın çerçeve + sol altın çubuk), DİRİL ikincil, ÇEMBER düz yazı (kutu değil)
+            const float btnH = 68f, btnGap = 24f, primW = 368f, secW = 300f, terW = 220f;
+            float groupW = primW + btnGap + secW + btnGap + terW;
+            float gx = 960f - groupW * 0.5f;
 
-            var secondary = UiTheme.TopFrameAt(end, "SecondaryButton", 0f, 848f, 304f, 64f, UiTheme.A(UiTheme.Panel, 0.9f), UiTheme.A(UiTheme.Bronze, 0.6f), true);
-            var sTap = secondary.parent.gameObject.AddComponent<TapButtonWidget>();
-            sTap.onClick = () =>
+            var primaryOuter = UiTheme.TL(end, "PrimaryButton", gx, buttonsY, primW, btnH, UiTheme.Gold, UiKit.Cut(12, true, false, true, false), true);
+            UiTheme.Fill(primaryOuter.transform, "Stone", UiTheme.Hex("#241b12"), UiKit.Cut(11, true, false, true, false), 1.5f);
+            UiKit.HLine(primaryOuter.transform, "Bar", 0f, 14f, 5f, btnH - 28f, UiTheme.Gold);
+            runEndPrimaryLabel = UiKit.Label(primaryOuter.transform, "Label", 38f, 0f, primW - 110f, btnH, "YENİ RUN", 24f, UiTheme.Gold, true, TextAlignmentOptions.Left, 12f);
+            runEndPrimaryDia = UiKit.Diamond(primaryOuter.transform, "Dia", primW - 40f, btnH * 0.5f, 13f, UiTheme.Gold).rectTransform;
+            primaryOuter.gameObject.AddComponent<TapButtonWidget>().onClick = () => { if (rooms != null) rooms.StartNewRun(); };
+            runEndPrimaryRect = primaryOuter.rectTransform;
+
+            var secondaryOuter = UiTheme.TL(end, "SecondaryButton", gx + primW + btnGap, buttonsY, secW, btnH, UiTheme.A(UiTheme.Bronze, 0.6f), UiKit.Cut(12, true, false, true, false), true);
+            UiTheme.Fill(secondaryOuter.transform, "Stone", UiTheme.Hex("#15111a"), UiKit.Cut(11, true, false, true, false), 1.5f);
+            UiKit.Diamond(secondaryOuter.transform, "Dia", 38f, btnH * 0.5f, 11f, UiTheme.BronzeLight);
+            runEndSecondaryLabel = UiKit.Label(secondaryOuter.transform, "Label", 60f, 0f, secW - 76f, btnH, "DİRİL", 22f, UiTheme.Ink, true, TextAlignmentOptions.Left, 10f);
+            secondaryOuter.gameObject.AddComponent<TapButtonWidget>().onClick = () =>
             {
                 if (rooms == null) return;
                 if (rooms.Victory) rooms.ContinueAfterVictory();
                 else rooms.ReviveRun();
             };
-            runEndSecondaryLabel = UiFactory.MakeText("Label", secondary, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(292f, 56f), "DİRİL", 20, UiTheme.Ink, TextAlignmentOptions.Center, true);
-            runEndSecondaryObj = secondary.parent.gameObject;
-            runEndSecondaryFrame = secondary.parent.GetComponent<Image>();
+            runEndSecondaryObj = secondaryOuter.gameObject;
+            runEndSecondaryFrame = secondaryOuter;
+            runEndSecondaryRect = secondaryOuter.rectTransform;
 
-            // Üçüncül: ÇEMBER — bronz çerçeve, bronz açık yazı → ölümden hub'a (§11, §14)
-            var tertiary = UiTheme.TopFrameAt(end, "TertiaryButton", 322f, 848f, 304f, 64f, UiTheme.A(UiTheme.Panel, 0.9f), UiTheme.A(UiTheme.Bronze, 0.62f), true);
-            var tTap = tertiary.parent.gameObject.AddComponent<TapButtonWidget>();
-            tTap.onClick = () => { if (HubScreen.Instance != null) HubScreen.Instance.OpenHub(true); };
-            runEndTertiaryLabel = UiFactory.MakeText("Label", tertiary, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(292f, 56f), "ÇEMBER", 20, UiTheme.BronzeLight, TextAlignmentOptions.Center, true);
-            runEndTertiaryObj = tertiary.parent.gameObject;
+            // Üçüncül: ÇEMBER — kutu değil, altı çizili düz yazı düğmesi (hub'a, §11, §14)
+            var terHit = UiFactory.MakeImage("TertiaryButton", end, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(gx + primW + btnGap + secW + btnGap, -buttonsY), new Vector2(terW, btnH), new Color(0f, 0f, 0f, 0f), null, true);
+            runEndTertiaryLabel = UiKit.Label(terHit.transform, "Label", 0f, 4f, terW, 44f, "ÇEMBER", 21f, UiTheme.BronzeLight, true, TextAlignmentOptions.Center, 4f);
+            UiKit.HLine(terHit.transform, "Underline", 42f, 54f, 136f, 2f, UiTheme.A(UiTheme.Gold, 0.65f));
+            UiKit.Diamond(terHit.transform, "Dia", 34f, 55f, 8f, UiTheme.A(UiTheme.Gold, 0.9f));
+            terHit.gameObject.AddComponent<TapButtonWidget>().onClick = () => { if (HubScreen.Instance != null) HubScreen.Instance.OpenHub(true); };
+            runEndTertiaryObj = terHit.gameObject;
+            runEndTertiaryRect = terHit.rectTransform;
 
-            runEndHint = UiTheme.TopCenterText(end, "RunEndHint", 930f, 1500f, 30f, "", 16, UiTheme.A(UiTheme.Muted, 0.85f));
+            runEndHint = UiTheme.TopCenterText(end, "RunEndHint", hintY, 1500f, 30f, "", 16, UiTheme.A(UiTheme.Muted, 0.85f));
 
             UiFactory.FontScale = 1f;
             var ert = (RectTransform)RunEndRoot.transform;
@@ -547,6 +585,7 @@ namespace Hexwrath.UI
             Hexwrath.Audio.Sfx.PlayNamed(victory ? "sting_victory" : "sting_death", 0.70f);
             Color defeatCol = UiTheme.Hex("#e04945");
             if (endGlow != null) endGlow.color = victory ? UiTheme.A(UiTheme.Gold, 0.22f) : UiTheme.A(defeatCol, 0.24f);
+            if (endTitleGlow != null) endTitleGlow.color = victory ? UiTheme.A(UiTheme.Gold, 0.13f) : UiTheme.A(defeatCol, 0.13f);
             if (runEndEyebrow != null) runEndEyebrow.text = UiTheme.SpacedWide(s.Eyebrow);
             string spaced = UiTheme.SpacedWide(s.Title);
             if (runEndTitle != null) { runEndTitle.text = spaced; runEndTitle.color = victory ? UiTheme.Gold : defeatCol; }
@@ -560,8 +599,8 @@ namespace Hexwrath.UI
                     bool gold = i == 0;
                     if (runEndTileLabels[i] != null) runEndTileLabels[i].text = UiTheme.SpacedWide(s.TileLabels[i]);
                     if (runEndTileValues[i] != null) { runEndTileValues[i].text = s.TileValues[i]; runEndTileValues[i].color = gold ? UiTheme.Gold : UiTheme.Ink; }
-                    if (runEndTileFrames[i] != null) runEndTileFrames[i].color = gold ? UiTheme.A(UiTheme.Gold, 0.5f) : UiTheme.A(UiTheme.Bronze, 0.24f);
-                    if (runEndTileStones[i] != null) runEndTileStones[i].color = gold ? UiTheme.A(UiTheme.ChipSelBg, 0.9f) : UiTheme.A(UiTheme.BgDeep, 0.86f);
+                    if (runEndTileFrames[i] != null) runEndTileFrames[i].color = gold ? UiTheme.Gold : UiTheme.A(UiTheme.Bronze, 0.4f);
+                    if (runEndTileStones[i] != null) runEndTileStones[i].color = gold ? UiTheme.A(UiTheme.Gold, 0.11f) : new Color(1f, 1f, 1f, 0f);
                 }
             }
 
@@ -587,17 +626,17 @@ namespace Hexwrath.UI
             if (hasSig && sigPillBg != null && sigText != null)
             {
                 x += gap;
-                sigPillBg.rectTransform.sizeDelta = new Vector2(wSig, 34f);
+                sigPillBg.rectTransform.sizeDelta = new Vector2(wSig, 36f);
                 sigPillBg.rectTransform.anchoredPosition = new Vector2(x + wSig * 0.5f, 0f);
-                sigText.rectTransform.sizeDelta = new Vector2(wSig - 12f, 30f);
+                sigText.rectTransform.sizeDelta = new Vector2(wSig - 12f, 32f);
                 x += wSig;
             }
             if (broken && brokenPillBg != null && brokenText != null)
             {
                 x += gap;
-                brokenPillBg.rectTransform.sizeDelta = new Vector2(wBroken, 34f);
+                brokenPillBg.rectTransform.sizeDelta = new Vector2(wBroken, 36f);
                 brokenPillBg.rectTransform.anchoredPosition = new Vector2(x + wBroken * 0.5f, 0f);
-                brokenText.rectTransform.sizeDelta = new Vector2(wBroken - 12f, 30f);
+                brokenText.rectTransform.sizeDelta = new Vector2(wBroken - 12f, 32f);
                 x += wBroken;
             }
 
@@ -612,6 +651,27 @@ namespace Hexwrath.UI
             if (runEndSecondaryObj != null) runEndSecondaryObj.SetActive(s.ShowSecondary);
             if (runEndTertiaryLabel != null) runEndTertiaryLabel.text = UiTheme.SpacedWide("ÇEMBER");
             if (runEndTertiaryObj != null) runEndTertiaryObj.SetActive(true);
+            // Düğme dizilişi: ikincil yoksa ÇEMBER birincilin yanına kayar, grup yine ortada kalır
+            // Geniş etiketli ikincil ("DÖNGÜYE DEVAM") taşmasın: genişlik ölçülen yazıya göre büyür, grup yeniden ortalanır
+            float wT = 220f;
+            float wP = runEndPrimaryLabel != null ? Mathf.Max(368f, runEndPrimaryLabel.preferredWidth + 132f) : 368f;
+            float wS = runEndSecondaryLabel != null ? Mathf.Max(300f, runEndSecondaryLabel.preferredWidth + 100f) : 300f;
+            if (runEndPrimaryRect != null)
+            {
+                runEndPrimaryRect.sizeDelta = new Vector2(wP, 68f);
+                if (runEndPrimaryLabel != null) runEndPrimaryLabel.rectTransform.sizeDelta = new Vector2(wP - 110f, 68f);
+                if (runEndPrimaryDia != null) runEndPrimaryDia.anchoredPosition = new Vector2(wP - 40f, -34f);
+            }
+            if (runEndSecondaryRect != null)
+            {
+                runEndSecondaryRect.sizeDelta = new Vector2(wS, 68f);
+                if (runEndSecondaryLabel != null) runEndSecondaryLabel.rectTransform.sizeDelta = new Vector2(wS - 76f, 68f);
+            }
+            float groupW = wP + 24f + (s.ShowSecondary ? wS + 24f : 0f) + wT;
+            float gx = 960f - groupW * 0.5f;
+            if (runEndPrimaryRect != null) runEndPrimaryRect.anchoredPosition = new Vector2(gx, -runEndButtonsY);
+            if (runEndSecondaryRect != null) runEndSecondaryRect.anchoredPosition = new Vector2(gx + wP + 24f, -runEndButtonsY);
+            if (runEndTertiaryRect != null) runEndTertiaryRect.anchoredPosition = new Vector2(gx + wP + 24f + (s.ShowSecondary ? wS + 24f : 0f), -runEndButtonsY);
             if (runEndShards != null) runEndShards.text = s.ShardLine;
             if (runEndHint != null) runEndHint.text = s.Hint;
             // T5: ilk ölüm ekranı → "Kırıklar seni güçlendirir" (2,5 sn)
