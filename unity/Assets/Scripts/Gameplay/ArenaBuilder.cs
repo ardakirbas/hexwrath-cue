@@ -268,8 +268,8 @@ namespace Hexwrath.Gameplay
                 var l = lgo.AddComponent<Light>();
                 l.type = LightType.Point;
                 l.color = brazierColor;
-                l.intensity = 22f;
-                l.range = 11f;
+                l.intensity = 16f;   // reçete başlangıcı; Visuals.ApplyTheme tema aksanıyla ezer
+                l.range = 10f;
                 l.shadows = LightShadows.None;
                 if (!Application.isMobilePlatform && (lights == 0 || lights == 2))
                 {
@@ -577,10 +577,13 @@ namespace Hexwrath.Gameplay
         }
 
         /// <summary>G10: sis yoğunluğu = min(tema yoğunluğu, 0.9 / köşegen), taban 0.016; RunMods.FogMult çarpanı.</summary>
+        /// <summary>Şekil ışık ölçeği (küçük oda 0,6 · Muhafız 0,75); Visuals.ApplyTheme uygular.</summary>
+        public float LightScale => Shape != null ? Mathf.Clamp(Shape.lightScale, 0.3f, 1.3f) : 1f;
+
         public float FogDensityForShape(float themeDensity)
         {
             float diag = Shape != null ? Mathf.Max(1f, Shape.Diagonal) : 42.4f;
-            float rho = Mathf.Clamp(Mathf.Min(themeDensity, 0.9f / diag), 0.016f, 1f);
+            float rho = Mathf.Clamp(Mathf.Min(themeDensity, 0.9f / diag), 0.010f, 1f);   // reçete: taban 0,016 → 0,010
             return rho * Mathf.Max(0.2f, Hexwrath.Core.RunMods.FogMult);
         }
 
@@ -591,6 +594,11 @@ namespace Hexwrath.Gameplay
             CurrentTheme = t;
             RenderSettings.fogColor = ThemeFog[t];
             RenderSettings.fogDensity = FogDensityForShape(ThemeFogDensity[t]);
+            // Reçete: ortam Trilight (gök/ekvator/zemin); Visuals.ApplyTheme bunları tema reçetesiyle ezer.
+            RenderSettings.ambientMode = AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = ThemeAmbient[t];
+            RenderSettings.ambientEquatorColor = ThemeAmbient[t] * 0.7f;
+            RenderSettings.ambientGroundColor = ThemeAmbient[t] * 0.4f;
             RenderSettings.ambientLight = ThemeAmbient[t];
             if (keyLight != null)
             {
@@ -617,8 +625,11 @@ namespace Hexwrath.Gameplay
             RenderSettings.fogMode = FogMode.ExponentialSquared;
             RenderSettings.fogDensity = 0.020f;
             RenderSettings.fogColor = new Color(0.169f, 0.141f, 0.188f);
-            RenderSettings.ambientMode = AmbientMode.Flat;
-            RenderSettings.ambientLight = new Color(0.42f, 0.36f, 0.46f) * 0.30f;
+            RenderSettings.ambientMode = AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = new Color(0.42f, 0.36f, 0.46f) * 0.55f;
+            RenderSettings.ambientEquatorColor = new Color(0.42f, 0.36f, 0.46f) * 0.40f;
+            RenderSettings.ambientGroundColor = new Color(0.42f, 0.36f, 0.46f) * 0.22f;
+            RenderSettings.ambientLight = new Color(0.42f, 0.36f, 0.46f) * 0.40f;
             RenderSettings.skybox = null;
             RenderSettings.reflectionIntensity = 0.5f;
 
