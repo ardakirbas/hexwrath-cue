@@ -395,6 +395,9 @@ namespace Hexwrath.Rendering
                 fmr.sharedMaterial = fmat;
                 fmr.shadowCastingMode = ShadowCastingMode.Off;
                 fmr.receiveShadows = false;
+                // Parse/Byte 86: sert kenarlı parlak turuncu dikdörtgen (alev sprite sheet'i opak çiziliyordu) → quad kapatıldı,
+                // alevi MakeFlameParticles + yumuşak hale taşır.
+                fgo.SetActive(false);
                 flameQuads.Add(fgo.transform);
                 flameMaterials.Add(fmat);
             }

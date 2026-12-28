@@ -225,7 +225,7 @@ namespace Hexwrath.UI
             Diamond(r, "TopDiamond", 38f, 44f, 14f, UiTheme.Gold);
             UiTheme.C(r, "TopDiamondGlow", 38f, 44f, 60f, 60f, UiTheme.A(UiTheme.Gold, 0.22f), UiTheme.GlowSprite);
             UiTheme.TLT(r, "TopTitle", 62f, 22f, 420f, 44f, UiTheme.SpacedWide("ÇEMBER"), 30, UiTheme.Gold, true, TextAnchor.MiddleLeft);
-            UiTheme.TLT(r, "TopSub", 300f, 28f, 620f, 34f, "DAİREYİ SEN ÇİZ · 12 DİLİM · KOR KIRIĞI", 14, UiTheme.Muted, false, TextAnchor.MiddleLeft);
+            UiTheme.TLT(r, "TopSub", 350f, 28f, 560f, 34f, "DAİREYİ SEN ÇİZ · 12 DİLİM · KOR KIRIĞI", 14, UiTheme.Muted, false, TextAnchor.MiddleLeft);
 
             var back = UiTheme.TL(r, "BackButton", 1920f - 24f - 196f, 22f, 196f, 46f, UiTheme.A(UiTheme.Bronze, 0.6f), UiTheme.PanelSprite, true);
             back.type = Image.Type.Sliced;
@@ -342,11 +342,11 @@ namespace Hexwrath.UI
             var strip = UiTheme.TL(r, "GoalStrip", RX, 96f, RW, 38f, UiTheme.A(UiTheme.Bronze, 0.30f), UiTheme.ChipSprite);
             strip.type = Image.Type.Sliced;
             var stone = UiTheme.Fill(strip.transform, "Stone", UiTheme.A(UiTheme.Panel, 0.96f), UiTheme.ChipSprite, 1.5f);
-            UiTheme.TLT(stone.transform, "Label", 16f, 9f, 190f, 22f, UiTheme.SpacedWide("BU KOŞU HEDEFİ"), 12, UiTheme.BronzeLight, true, TextAnchor.MiddleLeft);
-            goalText = UiTheme.TLT(stone.transform, "Goal", 214f, 6f, 150f, 26f, "", 16, UiTheme.Ink, true, TextAnchor.MiddleLeft);
-            goalReward = UiTheme.TLT(stone.transform, "Reward", 372f, 6f, 170f, 26f, "", 16, UiTheme.Gold, true, TextAnchor.MiddleLeft);
-            goalRec = UiTheme.TLT(stone.transform, "Rec", 500f, 8f, 410f, 22f, "", 14, UiTheme.Gold, true, TextAnchor.MiddleRight);
-            goalBest = UiTheme.TLT(stone.transform, "Best", 910f, 9f, 210f, 22f, "", 12, UiTheme.Muted, false, TextAnchor.MiddleRight);
+            UiTheme.TLT(stone.transform, "Label", 16f, 9f, 240f, 22f, UiTheme.SpacedWide("BU KOŞU HEDEFİ"), 12, UiTheme.BronzeLight, true, TextAnchor.MiddleLeft);
+            goalText = UiTheme.TLT(stone.transform, "Goal", 268f, 6f, 150f, 26f, "", 16, UiTheme.Ink, true, TextAnchor.MiddleLeft);
+            goalReward = UiTheme.TLT(stone.transform, "Reward", 424f, 6f, 170f, 26f, "", 16, UiTheme.Gold, true, TextAnchor.MiddleLeft);
+            goalRec = UiTheme.TLT(stone.transform, "Rec", 556f, 8f, 356f, 22f, "", 14, UiTheme.Gold, true, TextAnchor.MiddleRight);
+            goalBest = UiTheme.TLT(stone.transform, "Best", 924f, 9f, 196f, 22f, "", 12, UiTheme.Muted, false, TextAnchor.MiddleRight);
         }
 
         // ════════════════════════════════════════════════════════════════════
@@ -358,13 +358,13 @@ namespace Hexwrath.UI
             var panel = (Transform)slicePanel;
             UiFactory.MakeImage("TopBand", panel, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(0f, 4f), UiTheme.A(UiTheme.BronzeLight, 0.40f), UiTheme.HBandSprite);
             sliceTitle = UiTheme.TLT(panel, "Title", 24f, 12f, 640f, 34f, "", 25, UiTheme.Ink, true, TextAnchor.MiddleLeft);
-            sliceSub = UiTheme.TLT(panel, "Sub", 24f, 46f, 700f, 20f, "", 13, UiTheme.Muted, false, TextAnchor.MiddleLeft);
+            sliceSub = UiTheme.TLT(panel, "Sub", 24f, 52f, 700f, 20f, "", 13, UiTheme.Muted, false, TextAnchor.MiddleLeft);
 
             // Sayaç kutusu + O4 üç yuva (sağ üst)
             float bx = RW - 24f - 348f, by = 8f;
             var boxOuter = UiTheme.TL(panel, "ShardBox", bx, by, 348f, 50f, UiTheme.A(UiTheme.BronzeLight, 0.65f), UiTheme.Round(12), true);
             boxOuter.type = Image.Type.Sliced;
-            var boxStone = UiTheme.Fill(boxOuter.transform, "Stone", UiTheme.A(UiTheme.ChipSelBg, 0.55f), UiTheme.Round(11), 1.5f);
+            var boxStone = UiTheme.Fill(boxOuter.transform, "Stone", UiTheme.Hex("#2c1f11"), UiTheme.Round(11), 1.5f);
             shardBox = (RectTransform)boxOuter.transform;
             UiTheme.TLT(boxStone.transform, "Label", 14f, 5f, 120f, 16f, UiTheme.SpacedWide("KOR KIRIĞI"), 10, UiTheme.BronzeLight, true, TextAnchor.MiddleLeft);
             shardValue = UiTheme.TLT(boxStone.transform, "Value", 14f, 17f, 100f, 28f, "◆ 0", 23, UiTheme.Gold, true, TextAnchor.MiddleLeft);
@@ -409,7 +409,7 @@ namespace Hexwrath.UI
 
             rv.btnOuter = UiTheme.TL(outer.transform, "Btn", btnX, btnY, btnW, btnH, UiTheme.A(UiTheme.Gold, 0.85f), UiTheme.Round(9), true);
             rv.btnOuter.type = Image.Type.Sliced;
-            rv.btnStone = UiTheme.Fill(rv.btnOuter.transform, "Stone", UiTheme.A(UiTheme.ChipSelBg, 0.9f), UiTheme.Round(8), 1.5f);
+            rv.btnStone = UiTheme.Fill(rv.btnOuter.transform, "Stone", UiTheme.ChipSelBg, UiTheme.Round(8), 1.5f);
             rv.btnText = UiFactory.MakeText("Label", rv.btnStone.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(btnW, btnH), "OY", kind < 3 ? 15 : 14, UiTheme.Gold, TextAnchor.MiddleCenter, true);
             rv.stateText = UiFactory.MakeText("State", rv.stone.transform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-14f, 0f), new Vector2(btnW, btnH), "", kind < 3 ? 13 : 12, UiTheme.Muted, TextAnchor.MiddleRight, true);
             rv.stateText.gameObject.SetActive(false);
@@ -1041,14 +1041,14 @@ namespace Hexwrath.UI
             if (done)
             {
                 rv.outer.color = UiTheme.A(UiTheme.Gold, 0.85f);
-                rv.stone.color = UiTheme.A(UiTheme.ChipSelBg, 0.75f);
+                rv.stone.color = UiTheme.Hex("#3c2d17");   // Byte e35af96 #3: yarı saydam #3a2a14 altın çerçeveyle karışıp açık bronz görünüyordu → opak koyu
                 rv.numBg.color = UiTheme.Gold;
                 rv.numText.color = UiTheme.Hex("#0b090e");
                 rv.price.color = UiTheme.A(UiTheme.Muted, 0.8f);
                 rv.btnOuter.gameObject.SetActive(false);
                 rv.stateText.gameObject.SetActive(true);
                 rv.stateText.text = forge ? "AÇIK" : "OYULDU";
-                rv.stateText.color = UiTheme.Ink;   // Byte 06edb7e #5: açık altın dolgu üstünde altın yazı 3:1 kalıyordu → koyu mürekkep
+                rv.stateText.color = UiTheme.Gold;   // koyu dolgu (#3c2d17) üstünde altın yazı yüksek kontrast
                 rv.pulseGlow.gameObject.SetActive(false);
                 rv.recMarker.gameObject.SetActive(false);
             }
@@ -1066,7 +1066,7 @@ namespace Hexwrath.UI
                 if (ok)
                 {
                     rv.btnOuter.color = UiTheme.A(UiTheme.Gold, 0.9f);
-                    rv.btnStone.color = UiTheme.A(UiTheme.ChipSelBg, 0.92f);
+                    rv.btnStone.color = UiTheme.ChipSelBg;
                     rv.btnText.color = UiTheme.Gold;
                 }
                 else
@@ -1181,7 +1181,7 @@ namespace Hexwrath.UI
                 if (equipped)
                 {
                     rv.outer.color = UiTheme.Gold;
-                    rv.stone.color = UiTheme.A(UiTheme.ChipSelBg, 0.92f);
+                    rv.stone.color = UiTheme.Hex("#3c2d17");
                     rv.innerLine.color = UiTheme.A(UiTheme.Gold, 0.35f);
                     rv.icon.color = UiTheme.Gold;
                     rv.status.text = "KUŞANILDI";
