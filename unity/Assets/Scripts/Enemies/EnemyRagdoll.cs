@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System;
 using Hexwrath.Audio;
 using Hexwrath.Gameplay;
+using Hexwrath.Rendering;
 using Hexwrath.Spells;
 using UnityEngine;
 
@@ -909,7 +910,7 @@ namespace Hexwrath.Enemies
                 eliteCrown.position = TorsoPosition + Vector3.up * (lift - 0.04f + Mathf.Sin(Time.time * 2.4f) * 0.03f);
                 eliteCrown.rotation = cam.transform.rotation;
             }
-            float kindLift = Kind == EnemyKind.MoldMother ? 0.45f : 0f; // Parse SS 82: etiket taçla üst üste biniyordu
+            float kindLift = Kind == EnemyKind.MoldMother ? 0.14f : 0f; // Parse SS 82: etiket taçla üst üste biniyordu (gövde görünür olunca taç başa indi → küçük pay)
             HealthBar.Face(TorsoPosition + Vector3.up * (lift + (IsElite ? 0.38f : 0f) + kindLift), cam.transform);
             HealthBar.SetWeak(WeakTimer > 0f);
         }
@@ -1501,7 +1502,10 @@ namespace Hexwrath.Enemies
             else if (def.Has(KindFlags.ObjectBody) || def.Has(KindFlags.StaticMine)) StandHeight = h * 0.5f;
             else StandHeight = h * 0.58f;
             ModelStandHeight = StandHeight;
-            barLift = def.Has(KindFlags.Flying) ? def.height * 0.5f + 0.3f : Mathf.Max(0.35f, def.height - StandHeight + 0.25f);
+            // §21d #5: Rün Fıçısı / kristal (nesne gövdeleri) tacı gövde tepesine oturur (eski 0,8 m yukarıda yüzüyordu)
+            barLift = def.Has(KindFlags.Flying) ? def.height * 0.5f + 0.58f
+                : (def.Has(KindFlags.ObjectBody) || def.Has(KindFlags.StaticMine)) ? h * 0.5f + 0.05f
+                : Mathf.Max(0.35f, def.height - StandHeight + 0.25f);
             if (def.shieldHp > 0f) { ShieldMax = def.shieldHp; ShieldHp = ShieldMax; ShieldBroken = false; }
             SwarmGroup = swarmGroup;
             if (def.Has(KindFlags.EliteRole)) { IsElite = true; IsEliteRole = true; }
@@ -1514,6 +1518,9 @@ namespace Hexwrath.Enemies
                 ModelStandHeight = StandHeight;
                 if (affix == 2) { WardMax = 60f; WardHp = WardMax; }
             }
+            // §21d #5: uçan türlerde fiziksel gövde (torso) flightAlt yüksekliğinde; model ise görsel olarak gövdeye
+            // ortalanmalı — eski kod modeli yere koyuyordu (model 0–0,9 m, taç/bar 2,2–2,5 m'de kalıyordu).
+            if (def.Has(KindFlags.Flying)) ModelStandHeight = def.height * 0.5f * (IsElite ? 1.15f : 1f);
         }
         /// <summary>Gövde kurulduktan sonra: elit tacı + sağlık çubuğu ölçeği (Torso/HealthBar artık hazır).</summary>
         void AfterKindBody()
@@ -1562,6 +1569,31 @@ namespace Hexwrath.Enemies
             r.receiveShadows = false;
             quad.transform.localScale = new Vector3(0.62f, 0.62f, 1f);
             eliteCrown = crown.transform;
+            // §21d #5: sıfata özel işaret — tacın altında ikinci billboard (Hızlı 2 çizgi / Patlayıcı nokta / Kalkanlı halka)
+            if (EliteAffix >= 0 && EliteAffix <= 2)
+            {
+                var atex = ProceduralTextures.EliteAffixSprite(EliteAffix);
+                Color ac = EliteAffix == 0 ? Hex("#5ef2ff") : EliteAffix == 1 ? Hex("#ff6429") : Hex("#e6b8ff");
+                var amat = HitSparkFx.MakeMat(atex, ac);
+                if (amat != null)
+                {
+                    amat.name = "EliteAffix" + EliteAffix;
+                    var aq = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                    aq.name = "AffixSprite";
+                    var acol = aq.GetComponent<Collider>(); if (acol != null) Destroy(acol);
+                    aq.transform.SetParent(crown.transform, false);
+                    aq.transform.localPosition = new Vector3(0f, -0.42f, 0f);
+                    aq.transform.localScale = new Vector3(0.30f, 0.30f, 1f);
+                    var ar = aq.GetComponent<MeshRenderer>();
+                    ar.sharedMaterial = amat;
+                    ar.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    ar.receiveShadows = false;
+                }
+            }
+        }
+        static Color Hex(string hex)
+        {
+            return ColorUtility.TryParseHtmlString(hex, out var c) ? c : Color.white;
         }
 
         void OnDestroy()

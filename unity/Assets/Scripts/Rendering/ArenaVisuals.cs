@@ -318,15 +318,18 @@ namespace Hexwrath.Rendering
                         go.name = "BossArch";
                         var col = go.GetComponent<Collider>(); if (col != null) Destroy(col);
                         go.transform.SetParent(arena.Root, false);
-                        go.transform.position = new Vector3(0f, 4.6f, ArenaBuilder.HalfSize - 0.06f);
+                        // §21d #2: kemer alçaltılıp büyütüldü (y 4,6→3,4; 3,2→4,0) ki kapı önünden okunsun
+                        go.transform.position = new Vector3(0f, 3.4f, ArenaBuilder.HalfSize - 0.06f);
                         go.transform.rotation = Quaternion.identity;
-                        go.transform.localScale = new Vector3(3.2f, 3.2f, 1f);
+                        go.transform.localScale = new Vector3(4f, 4f, 1f);
                         var mr = go.GetComponent<MeshRenderer>();
                         mr.shadowCastingMode = ShadowCastingMode.Off;
                         mr.receiveShadows = false;
                         bossArchQuad = go.transform;
                     }
                     if (bossArchMat == null) { bossArchMat = new Material(runeAdditiveMat); bossArchMat.name = "BossArchMat"; }
+                    // §21d #2: arch_boss_* dokuları koyu (med ~#351b20); toplamalı karışımda kaybolmasın diye HDR taban rengi 9×
+                    bossArchMat.SetColor("_BaseColor", new Color(9f, 8.2f, 7.4f, 1f));
                     bossArchMat.SetTexture("_BaseMap", arch);
                     bossArchQuad.GetComponent<MeshRenderer>().sharedMaterial = bossArchMat;
                 }

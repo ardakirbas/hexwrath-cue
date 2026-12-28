@@ -331,7 +331,7 @@ namespace Hexwrath.UI
             var item = UiFactory.Rect("LgItem", panel, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(x, -y), new Vector2(17f + w, 20f));
             var dot = UiTheme.TL(item, "Dot", 0f, 4f, 11f, 11f, c, diamond ? UiTheme.Round(1) : UiFactory.Circle);
             if (diamond) dot.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 45f);
-            UiTheme.TLT(item, "Text", 17f, 0f, w, 20f, label, 12, UiTheme.Muted, false, TextAlignmentOptions.Left);
+            UiTheme.TLT(item, "Text", 17f, 0f, w, 20f, label, 12, UiTheme.A(UiTheme.Ink, 0.86f), false, TextAlignmentOptions.Left);
             x += 17f + w + 18f;
             return item.gameObject;
         }

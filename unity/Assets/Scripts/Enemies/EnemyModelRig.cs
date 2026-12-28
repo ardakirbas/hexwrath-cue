@@ -33,6 +33,9 @@ namespace Hexwrath.Enemies
         float tiltFollow = 1f;
         bool dead;
         float spin;          // ölünce/sersemleyince gövde dönüşüyle gelir
+        string modelName = ""; // §21d #4: animasyon sonrası ölçek doğrulaması günlüğü için
+        float targetHeight;  // §21d #4: animasyon sonrası ölçek doğrulaması için hedef dünya boyu
+        float renormAt = -1f; bool renormDone;
 
         // Playables (Animator'süz klip oynatma)
         PlayableGraph graph;
@@ -57,6 +60,7 @@ namespace Hexwrath.Enemies
 
         void Build(KindDef def)
         {
+            modelName = def.model;
             transform.SetParent(owner.transform, false);
             transform.localScale = Vector3.one;
             transform.localRotation = Quaternion.Euler(0f, yawOffset, 0f);
@@ -88,6 +92,8 @@ namespace Hexwrath.Enemies
 
             // Boy normalizasyonu + pivot (ayak tabanı y=0)
             float targetH = def.height;
+            targetHeight = targetH;
+            renormAt = Time.time + 0.2f; renormDone = false;
             transform.localScale = Vector3.one;
             transform.rotation = Quaternion.identity;
             transform.position = Vector3.zero;
@@ -155,7 +161,10 @@ namespace Hexwrath.Enemies
             if (lit == null) lit = Shader.Find("Standard");
             if (lit == null) { Debug.Log("[Hexwrath] Recolor: lit shader NULL model=" + def.model); return; }
             var rs = GetComponentsInChildren<Renderer>(true);
-            var done = new Dictionary<Material, Material>();
+            // §21d #3: Knight.glb'nin 15 mesh düğümü tek materyali (knight_texture) paylaşıyor; eski önbellek kaynak
+            // materyale göre tekilleştirdiği için tüm parçalar aynı düz kahveye boyanıyordu. Artık anahtar kaynak
+            // materyal + parça rolü (gövde / miğfer / kılıç / kalkan / pelerin); rolü olmayan modellerde davranış aynı.
+            var done = new Dictionary<string, Material>();
             Color body = def.body, armor = def.armor, rune = def.rune;
             int idx = 0, hit = 0, miss = 0;
             string first = "-";
@@ -163,18 +172,20 @@ namespace Hexwrath.Enemies
             foreach (var r in rs)
             {
                 if (r == null) continue;
+                string role = RoleFor(def, r);
                 var mats = r.sharedMaterials;
                 for (int i = 0; i < mats.Length; i++)
                 {
                     var src = mats[i];
                     if (src == null) continue;
-                    if (done.TryGetValue(src, out var cached)) { mats[i] = cached; continue; }
+                    string key = src.name + "#" + role;
+                    if (done.TryGetValue(key, out var cached)) { mats[i] = cached; continue; }
                     // Kaynak doku (varsa) korunur; tablo modellerinde doku yok
                     Texture tex = null;
                     string[] texProps = { "_BaseMap", "baseColorTexture", "_MainTex", "_BaseColorMap" };
                     for (int t = 0; t < texProps.Length && tex == null; t++)
                         if (src.HasProperty(texProps[t])) tex = src.GetTexture(texProps[t]);
-                    Color c; Color emis = Color.black; float ek = 0f; string tag; float sm = 0.18f;
+                    Color c; Color emis = Color.black; float ek = 0f; string tag; float sm = 0.18f; float metal = 0f;
                     if (RecolorTable.TryGet(def.model, src.name, out var te))
                     {
                         // §19b #1: tablo rengi DÜZ renktir — FBX'in gömülü dokusu (mor hayalet, turkuaz mantar) karıştırmasın
@@ -219,13 +230,26 @@ namespace Hexwrath.Enemies
                         }
                         tag = "S"; miss++;
                     }
+                    // §21d #3: Şövalye (Zincir Yüzbaşısı) parça rolleri — soğuk bazalt gövde, bronz miğfer/kalkan, açık bronz kılıç + rün kızılı
+                    if (role != "base")
+                    {
+                        switch (role)
+                        {
+                            case "helmet": c = Hex("#a47c53"); sm = 0.34f; metal = 0.25f; break;
+                            case "blade": c = Hex("#d8b184"); sm = 0.36f; metal = 0.35f; emis = Hex("#e6b8ff"); ek = 0.04f; tag = "R"; break;
+                            case "shield": c = Hex("#a47c53"); sm = 0.32f; metal = 0.25f; break;
+                            case "cape": c = Hex("#5a1a22"); sm = 0.18f; break;
+                            default: c = Hex("#2a2028"); sm = 0.18f; break;
+                        }
+                        tex = null;
+                    }
                     var m = new Material(lit);
                     m.name = src.name + "_Hex";
                     if (tex != null && m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", tex);
                     if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c);
                     if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", sm);
                     if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", sm);
-                    if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0f);
+                    if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", metal);
                     // Negatif ölçekli (aynalanmış) glTF gövdeleri ters yüz olur; çift taraflı çizim görünürlüğü garanti eder (MushroomKing / Ghost_Skull)
                     if (m.HasProperty("_Cull")) m.SetFloat("_Cull", 0f);
                     // Okunabilirlik: gövde rengi karanlık arenada kaybolacak kadar koyuysa (lineer gri < 0,12 —
@@ -246,14 +270,29 @@ namespace Hexwrath.Enemies
                         else { m.DisableKeyword("_EMISSION"); m.SetColor("_EmissionColor", Color.black); }
                     }
                     if (idx == 0) first = "#" + ColorUtility.ToHtmlStringRGB(c) + "(" + tag + ")";
-                    if (detail.Length < 400) detail += src.name + "=#" + ColorUtility.ToHtmlStringRGB(c) + "(" + tag + ") ";
-                    done[src] = m;
+                    if (detail.Length < 400) detail += (role == "base" ? "" : role + ":") + src.name + "=#" + ColorUtility.ToHtmlStringRGB(c) + "(" + tag + ") ";
+                    done[key] = m;
                     mats[i] = m;
                     idx++;
                 }
                 r.sharedMaterials = mats;
             }
             Debug.Log("[Hexwrath] Recolor model=" + def.model + " mats=" + idx + " tablo=" + hit + " sezgi=" + miss + " ilk=" + first + " | " + detail);
+        }
+        // §21d #3: yalnız Şövalye'de parça rolü; diğer modellerde "base" (eski tekilleştirme davranışı korunur)
+        static string RoleFor(KindDef def, Renderer r)
+        {
+            if (def == null || def.model != "Knight") return "base";
+            string n = r.name.ToLowerInvariant();
+            if (n.Contains("sword")) return "blade";
+            if (n.Contains("shield")) return "shield";
+            if (n.Contains("head") || n.Contains("helmet")) return "helmet";
+            if (n.Contains("cape")) return "cape";
+            return "body";
+        }
+        static Color Hex(string hex)
+        {
+            return ColorUtility.TryParseHtmlString(hex, out var c) ? c : Color.gray;
         }
         // Parse #1: bronz/bronz açık/kemik/kan kırmızısı ailesi biraz daha parlak (0.32), rün satırları 0.28, kalanı 0.18
         static bool BronzeAilesi(Color c)
@@ -380,6 +419,14 @@ namespace Hexwrath.Enemies
             transform.position = feet + up * visualRootY;
             transform.rotation = rot;
             if (dead) return;
+            // §21d #4: Küf Anası (MushroomKing.fbx) gibi FBX'lerde bağlama pozu ×100 ölçekli, ama legacy Animation
+            // "Yes" klibi kemiği 0,01 ölçeğe çekiyor → model 3 cm'ye iniyordu (taç havada, gövde görünmez).
+            // Animasyon uygulandıktan ~0,2 sn sonra gerçek sınırlar ölçülür; hedef boydan sapmışsa rig ölçeği düzeltilir.
+            if (!renormDone && renormAt > 0f && Time.time >= renormAt)
+            {
+                renormDone = true;
+                Renormalize();
+            }
             // Klip yoksa hafif prosedürel nefes/salınım
             if (clips.Count == 0)
             {
@@ -391,6 +438,20 @@ namespace Hexwrath.Enemies
         void OnDestroy()
         {
             if (hasGraph && graph.IsValid()) graph.Destroy();
+        }
+        // §21d #4: animasyon oynadıktan sonra gerçek dünya boyu hedeften 2×'ten fazla sapmışsa rig ölçeğini ve ayak pivotunu yeniden hesapla
+        void Renormalize()
+        {
+            if (targetHeight <= 0.01f) return;
+            Bounds b = ComputeBounds(gameObject);
+            float h = b.size.y;
+            if (h < 0.0005f) return;
+            if (h > targetHeight * 0.5f && h < targetHeight * 2f) return;
+            float cur = transform.localScale.x;
+            transform.localScale = Vector3.one * (cur * targetHeight / h);
+            Bounds b2 = ComputeBounds(gameObject);
+            visualRootY = b2.min.y - transform.position.y;
+            Debug.Log("[Hexwrath] Renorm model=" + modelName + " h=" + h.ToString("F3") + " → scale " + cur.ToString("F4") + "→" + transform.localScale.x.ToString("F4") + " vRootY=" + visualRootY.ToString("F2"));
         }
     }
 }

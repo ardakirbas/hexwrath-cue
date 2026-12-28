@@ -330,7 +330,7 @@ namespace Hexwrath.Gameplay
                 var e = tagTargets[i];
                 if (e == null) continue;
                 float h = e.Def != null ? e.Def.height : 1.8f;
-                Vector3 wp = e.TorsoPosition + Vector3.up * (h * 0.45f + 0.25f + ((i % 2 == 0) ? 0f : 0.40f));
+                Vector3 wp = e.TorsoPosition + Vector3.up * (h * 0.62f + 0.55f + ((i % 2 == 0) ? 0f : 0.40f));
                 Vector3 sp = cam.WorldToScreenPoint(wp);
                 if (sp.z <= 0.1f) continue;
                 float x = sp.x, y = Screen.height - sp.y;
@@ -397,7 +397,7 @@ namespace Hexwrath.Gameplay
             boot.SpawnEnemyKind(EnemyKind.MoldMother, new Vector3(4.65f, 0.05f, 2.6f));
             foreach (var e in boot.Enemies) if (e != null && e.AI != null) { e.AI.enabled = false; e.DesiredVelocity = Vector3.zero; }
             tagTargets.Clear(); tagTargets.AddRange(boot.Enemies); tagsOn = true;
-            yield return new WaitForSecondsRealtime(0.85f);
+            yield return new WaitForSecondsRealtime(1.5f);   // doğum halkaları sönsün (yavaş çekimde 0,4 sn oyun süresi uzuyor)
             Shot("kinds_4_lineup.png");
             yield return null;   // yakalama kare sonunda: sonraki duruma geçmeden bekle
             // 5) Küf Anası + Zincir Yüzbaşısı yakın kadraj (viewmodel gizli, ad etiketli)

@@ -352,5 +352,35 @@ namespace Hexwrath.Rendering
                 return new Color(1f, 1f, 1f, a);
             }, false);
         }
+
+        // §21d #5: elit sıfat işaretleri — 0 Hızlı: iki çapraz çizgi, 1 Patlayıcı: nokta, 2 Kalkanlı: halka (renk materyalden gelir)
+        public static Texture2D EliteAffixSprite(int affix)
+        {
+            return Build("hw_affix" + affix, 32, 32, (x, y) =>
+            {
+                float u = (x + 0.5f) / 32f * 2f - 1f;
+                float v = (y + 0.5f) / 32f * 2f - 1f;
+                float a;
+                if (affix == 0)
+                {
+                    // İki paralel çapraz çubuk (45°): q = çubuklara dik uzaklık, t = çubuk boyu
+                    float q = (u + v) * 0.7071f, t = (u - v) * 0.7071f;
+                    float b1 = Mathf.Clamp01(1f - Mathf.Abs(Mathf.Abs(q) - 0.30f) / 0.13f);
+                    float clip = Mathf.Clamp01((0.70f - Mathf.Abs(t)) / 0.10f);
+                    a = Mathf.Min(b1, clip);
+                }
+                else if (affix == 1)
+                {
+                    float r = Mathf.Sqrt(u * u + v * v);
+                    a = Mathf.Clamp01((0.46f - r) / 0.10f);
+                }
+                else
+                {
+                    float r = Mathf.Sqrt(u * u + v * v);
+                    a = Mathf.Clamp01(1f - Mathf.Abs(r - 0.62f) / 0.16f);
+                }
+                return new Color(1f, 1f, 1f, a);
+            }, false);
+        }
     }
 }
