@@ -140,7 +140,7 @@ Açık ✗ (07:40): C17 79 hasar sayısı arkasında tan plaka #fec67e (1,28:1; 
 ## Görsel hedef — Ziggurat 2 seviyesi (Byte · 28 Aralık 21:56)
 
 **Hedef:** Arda görsel faza geçti: ışık, atmosfer, model, doku, silah ve büyü VFX'leri Ziggurat 2 seviyesine; palet ve atmosferik ışık grimdark'a hafif kaydırılarak; düşmanlar bize özgü. Aşağıdaki ölçüler bu hedefin **kabul karnesidir**: her Unity build'inde aynı yöntemle ölçülür, önceki satırla farkı yazılır.
-**Kaynak:** `docs/art/visual-quality-plan.md` §0 (hedef sütunu) + §10 (ölçüm protokolü). `docs/art/ziggurat2-target.md` bu yazım sırasında repoda yok (21:56); geldiğinde hedef sütunu o dosyanın sayılarıyla güncellenecek. Şimdilik hedef = plan §0.
+**Kaynak:** `docs/art/visual-quality-plan.md` §0 (hedef sütunu) + §10 (ölçüm protokolü). `docs/art/ziggurat2-target.md` artık repoda (nihai hedef: medyan 45–60, p90 ≥110, koyu ≤%8, kontrast ≥2,5:1, S 0,55–0,65, >220 <%0,5, 2–3 doygun renk). Dalga 2 hedefi için `docs/brainstorm/karar-ziggurat-grimdark.md` (Yön A): medyan 40–55, p90 ≥110, koyu %10–15, orta ton ≥%55, S 0,45–0,55, sıcak/soğuk %50–60 / %22–30, merkez−kenar ≥+10, hale bandı %18–25.
 **Ölçüm:** `docs/reviews/byte_visual_metrics.py` (PIL, 160×90 BOX örnek, lum = 0.2126R+0.7152G+0.0722B). Kareler: `30d43f5` Linux player, AutoShot 1280×720, bu oturumun `/tmp/bs_*` çıktıları. `--crop` hedef bölge ortalaması, `--door` kapı kutusu, `--contrast` WCAG 2.x oranı.
 
 ### 0. Bugünkü ölçüm — `30d43f5` (değişiklik yok)
@@ -162,11 +162,45 @@ Açık ✗ (07:40): C17 79 hasar sayısı arkasında tan plaka #fec67e (1,28:1; 
 
 Not: H12 kendi hedefimizi (medyan 14–22) Ziggurat 2'nin ham parlaklığına (medyan ~60) çekmek yerine "karanlık ama okunur" bir orta noktada tuttuğumuzu gösteriyor: grimdark kimlik korunur, hedef plan §0'daki sayılardır. Plan §0'daki "düşman↔zemin 1,09:1" ile bugün ölçtüğüm 1,00–1,15 aynı bant; "kırmızı %70" ise bugünkü karelerde %55–57 (F1 dalgası henüz uygulanmamış).
 
-### 1. Dalga 1 sonrası ölçüm (build bekleniyor)
+### 1. Dalga 1 ve Dalga 2 ölçümü (Byte · 28 Aralık 23:35)
 
-Unity Dalga 1'i (L1–L6, F1, F3, U2–U6, F4) uygulayıp yeni Linux build verdiğinde aynı betikle ölçülür; satırlar H1–H11 için "önce → sonra" olarak buraya işlenir. Ölçülecek kare adları sabit: `combat_1_approach`, `kinds_4_lineup`, `boss_1_warden_phase1`, `boss_1_warden_ash_ring`, `boss_2_colossus_phase1`, `boss_3_sovereign_phase1`, `boss_3_sovereign_time_zone`, `hands_1_idle`, `hands_5_left_cast`, `weapon_1_hud`, `hud_2_hit_spark`.
+**Kareler:** Dalga 1 `docs/reviews/wave1/` (5 kare, `docs/reviews/wave1-visual.md`), Dalga 2 `docs/reviews/wave2/` (6 kare, `16e20d9`, `docs/reviews/wave2-visual.md`). Ortak kare adları: `combat_1_approach`, `kinds_4_lineup`, `boss_1_warden_ash_ring`, `hands_1_idle`, `hud_2_hit_spark`; Dalga 2'de ek olarak `boss_1_warden_burn`. Ayrıntılı kare tablosu, gözlem denetimi ve sonraki build kontrol listesi: `docs/reviews/wave2-measure-byte.md`.
 
-**Dalga 1 kabul eşiği (plan §9):** medyan 3–5 → **≥ 14**; %koyu %65 → **≤ %30**; kırmızı %70 → **≤ %15**; p90 ≥ 80 (H2 hedefi ≥ 95'e kademeli); kapı içi 40×40 blok std ≥ 12; dünya emissive >220 < %0,5.
+**İki tanım:** `Syntax` = `docs/brainstorm/ziggurat-vfx-metrics-syntax.py` (tam 1280×720); `160×90` = `byte_visual_metrics.py` yöntemi (Unity'nin `wave2-visual.md` tablosu). Sıcak/soğuk hedefi **Byte geniş tanımı** (S>0,25 V>0,15; sıcak H<65° veya >330°, soğuk 150–290°; Ziggurat 22: 53,2 / 3,1). Yeni ölçümler: **orta ton** = Y′ 40–120 bandının kare yüzdesi (mid40; Ziggurat 67,4), **sıcak/soğuk** = yukarıdaki geniş tanım. Değerler: Dalga 1 → Dalga 2 (6 kare medyanı; aralık parantezde).
+
+| # | Ölçü | Dalga 1 | Dalga 2 | Ziggurat 22 | Hedef | Durum |
+|---|------|---------|---------|-------------|-------|-------|
+| H1 | Medyan parlaklık (Syntax, 1280) | 22,6 (15,9–33,2) | **57,2** (39,1–65,3) | 59,5 | 40–55 | ◐ combat 46,0 ✔ · hud 52,5 ✔ · hands 39,1 sınır · kinds 65,3 ✗ · boss 62,9/61,9 ✗ yüksek |
+| H2 | p90 | 75,0 (60,8–96,1) | **141,1** (126,0–182,3) | 114,7 | ≥110 | ✔ tüm kareler; parlak uç (hud 182,3 · hands 165,3 · kinds 150,9) Ziggurat üstü |
+| H3 | %koyu (Y′<12) | 27,3 (6,8–33,5) | **9,6** (1,9–12,3) | 1,3 | 10–15; nihai ≤8 | ◐ combat 12,3 · hands 11,9 %10–15 içinde ama nihai ≤8 değil; boss 1,9 ✔ |
+| H3b | **Orta ton payı** (Y′ 40–120 %) | 22,2 (14,7–32,8) | **41,3** (30,4–57,7) | 67,4 | ≥55 | ✗ yalnız boss 56,3/57,7 ✔; kinds 39,3 · combat 43,4 · hands 30,7 · hud 30,4 |
+| H3c | Orta ton S (Y′ 25–120 ort S) | 0,57 | **0,47** (0,45–0,49) | 0,62 | 0,45–0,55 | ✔ alt sınırda; Ziggurat'tan 0,15 düşük (renk ışıktan değil boyadan) |
+| H4 | Düşman gövdesi ↔ zemin (WCAG) | 1,00–1,01 | **1,27–1,40** (Mezar Muhafızı kinds: (36,33,53) ↔ (59,54,94) = 1,40) | — | ≥2,0 (nihai 2,5) | ✗ yükseldi ama hedefin yarısı; düşmanlar hâlâ koyu siluet |
+| H5 | Boss karesinde kırmızı (160×90, R>90 & R>2G & R>2B) | 21,9 | **2,4** (burn 2,4) | — | ≤%20 | ✔ vinyet baskısı bitti; Unity'nin gevşek tanımıyla 62,2 → 22,5 (2,5 puan üstte) |
+| H6 | Kapı içi ton çeşitliliği | rölyef ✔ hareket ✗ | — (Dalga 2 karesinde kapı yok) | — | ≥3 ton + hareket | ◐ değişmedi |
+| H7 | >220 kare geneli % | 0,21 (0,17–0,42) | **0,66** (0,27–3,50) | 0,40 | <0,5 | ✗ hands 2,35 · hud 3,50; diğer 4 kare 0,27–0,73 ✔ |
+| H7b | >220 HUD dışı % (y≥120, x<880) | 0,01 | **0,36** (0,17–4,35) | 0,40 | <0,3 (öneri) | ✗ hud 4,35 · hands 2,65; combat 0,39 · kinds 0,34 sınır |
+| H8 | El parlaklığı (ROI 935,690–1010,720) | (82,66,78) | **(80,67,82)** — HUD altında, ölçülemiyor | — | ≥(110,86,68) | ✗ el HUD düğmelerinin altında; `hands_1_idle`'da sol el görünmüyor |
+| H9 | Pala parlaklığı (ROI 1085,330–1110,420) | (55,19,14) | **(78,44,44)** | — | ≥(120,95,70) | ✗ koyu kahve-gri tahta blok; doku/ışık yok |
+| H10 | Doygun renk kovası (S>0,5 V>0,30, ≥%0,8) | 2–3 (kırmızı ağırlıklı) | **3–6** (boss ash 6 · burn 5 · kinds 4 · diğer 3) | 3 | 2–3 | ✗ boss'ta mavi 38,5 + mor 18,0 + magenta 8,3 + kırmızı 27,8; tek baskın renk alanı yok |
+| H11 | Duvar / zemin bölge medyanı | duvar 15,5–31,7 · zemin 15,3–41,7 | **duvar 18,1–112,5 · zemin 55,7–117,7** (kinds duvar (130,108,134) L 112,5 · zemin (119,108,163) 117,7; combat duvar 18,1 · boss zemin 85,3) | — | duvar ≥60 (12 m) · zemin ≥45 | ✔ kinds/boss geçti; combat duvarı 18,1 ✗ (sol üst gölge) |
+| H12 | **Sıcak / soğuk %** (Byte geniş) | 42,5 / 0,5 | **20,7 / 41,5** | 53,2 / 3,1 | 50–60 / 22–30 | ✗ ters döndü: sıcak yarıya indi, soğuk 83 kat arttı. Syntax: 98,2/0,5 → 36,4/42,5; 4/6 karede soğuk > sıcak (combat 26,7/68,3 · kinds 31,9/63,2 · boss 34,9/38,8 + mor 26,3) |
+| H13 | Mor + magenta % (Syntax) | 1,2 | **5,7** (4,6–26,3) | 0,2 | — | ✗ boss karelerinde %26,3 — katedral değil mor büyü salonu |
+| H14 | Merkez − kenar (px, 1280) | +1 (−12…+32) | **+2** (−25…+113) | +16 | ≥+10 | ✗ combat +13 ✔; kinds −25 ✗ · boss −10/−9 ✗; hands +60 · hud +113 aşırı |
+| H15 | Merkez / köşe oranı | 0,65–2,18 | **0,70–2,74** (med 1,00) | 1,53 | 1,3–1,8 | ◐ yalnız combat 1,30 ✔; kinds 0,70 · boss 0,72–0,76 ters; hands 2,22 · hud 2,74 fazla |
+| H16 | Hale bandı % (Y′ 80–165) | 7,8 (6,0–11,2) | **28,0** (20,1–37,0) | 25,2 | 18–25 | ◐ combat 23,4 ✔ · hands 20,1 ✔; kinds 37,0 · boss 30,8–31,6 yüksek |
+| H17 | Glow % (Y′≥165 & V≥0,55) | 1,18 | **5,48** (3,45–14,81) | 2,50 | — | ✗ hud 14,81 · hands 10,05 |
+| H18 | Parlak leke sayısı (≥120 px) | 4 (3–15) | **44** (31–60) | 13 | — | ✗ ışık tek odak değil, her tuş yüzeyi parlıyor |
+| H19 | Detay (Y′ − 3 px gauss std) | 17,5 | **16,5** (14,9–17,2) | 8,6 | ~8,6 | ✗ Ziggurat'ın 2 katı gürültü |
+| H20 | Kenar (Sobel/8) | 5,5 | **7,4** (7,0–8,4) | 4,1 | ~4,1 | ✗ %80 fazla; 160×90 kenar piksel %62,7 (Zig 35,1) · 16×16 yerel std 37,3 (Zig 16,5) |
+
+**160×90 (Unity yöntemi) önce → sonra:** combat 18,0/60,6/%32,1 → **49,9/119,7/%12,1** · kinds 27,2/84,4/%24,1 → **69,7/144,1/%9,0** · boss ash 35,3/69,2/%4,9 → **65,5/124,6/%1,4** · boss burn — → **64,3/119,5/%1,3** · hands 20,7/72,2/%30,1 → **43,6/158,9/%11,0** · hud 25,0/82,4/%26,5 → **56,6/176,0/%8,5**. Unity `%kırmızı`: ash 62,2 → 22,5 · combat 17,4 → 10,8 · kinds 32,2 → 10,4 · hands 28,3 → 14,4 · hud 35,1 → 15,0 (tanım benimkinden gevşek; yön aynı).
+
+**Dalga 2 tek satır:** parlaklık, kontrast ve boss kırmızısı hedefe girdi; renk dengesi tersine döndü (sıcak→soğuk-mor), orta ton bandı boş kaldı, parlak uç HUD/ellerde patladı, doku gürültüsü Ziggurat'ın iki katı. Ayrıntı ve düzeltme yönü: `docs/reviews/wave2-measure-byte.md` §4–§6.
+
+**Gözlem (kareler, kısa):** ① Işık mavi-mora kaymış — duvar/zemin leylak-mor, ocak turuncusu yalnız sütunlarda; katedral "mor büyü salonu" okunuyor. ② Tuğla dokusu net ve kabartmalı ama derzler mor-siyah, yüzey leylak → "boyanmış mor"; hedef soğuk kül #5a6a78. ③ Boss kırmızısı doğru (ince telegraf, vinyet yok); boss gövdesi koyu kütle, altın maskeler + kırmızı gözler okunur. ④ Sağ el pala koyu kahve düz tahta blok, doku/ışık yok; HUD düğmeleri eli kapatıyor; `hands_1_idle` sol üstte koyu kahve büyük kutu. ⑤ HUD: üst orta başlıkta altın "GİRİŞ" satırı "KAT 1 · ODA 1/7 · GİRİŞ"in üstüne biniyor (hands, hud, combat); sağ üst menü koyu duvar/boss bandı üstünde soluk; düşman etiketleri üst üste ("Zincir Yüzbaşısı" → "Küf Anası"); sağ alt etiketler el/pala ile çakışıyor. ⑥ `hud_2_hit_spark` merkezde beyaz-mavi patlama >220 %3,50 — hedefin çok üstünde.
+
+**Dalga 1 kabul eşiği (plan §9, geçmiş kayıt):** medyan 3–5 → ≥ 14; %koyu %65 → ≤ %30; kırmızı %70 → ≤ %15; p90 ≥ 80; kapı içi 40×40 blok std ≥ 12; dünya emissive >220 < %0,5. (Dalga 1: medyan 22,6 ✔ · koyu 27,3 ✔ · p90 75 ✗ · boss kırmızısı 62 → 21,9 ✔.)
 
 ### 2. Bu turda düzeltilmesi gereken ölçüm gözlemleri
 
