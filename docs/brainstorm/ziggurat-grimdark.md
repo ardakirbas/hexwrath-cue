@@ -389,3 +389,119 @@ Ayrıntı: `docs/art/geometry/README.md`, seçki görseli `docs/art/geometry/kay
 **Ölçülemeyenler / açık:** (a) HDR/bloom ayarları kareden çıkarılamaz — yukarıdaki post önerileri hedef dokümanın L6'sı ve Ziggurat'ın çıktı istatistiklerine göre kalibre edilmiş tahminlerdir; (b) FPS ölçülmedi, SSAO/huzme maliyeti gerçek cihazda doğrulanmalı; (c) Dalga 1 karelerinde büyü atışı yok, VFX karşılaştırması sınırlı; (d) kareler JPEG q84 sıkıştırmalı, ince doku ölçüleri hafif etkilenir; (e) >220 bandındaki S değerimiz HUD beyazından etkilenir (oyun içi karelerde HUD var, Ziggurat karelerinin 21'inde HUD yok).
 
 **Betik:** `docs/brainstorm/ziggurat-vfx-metrics-syntax.py` (`python3 …`, `--json` seçeneği; numpy + Pillow + scipy). Tüm sayılar bu betiğin çıktısıdır.
+
+
+---
+
+## Atlas — bağımsız görüş
+
+Kapsam: 22 referans kareyi (`docs/art/references/ziggurat2/`) 3'lü ve 6'lı büyütülmüş kesitlerle inceledim; her karenin merkez bölgesini (HUD hariç: 640×360 ölçekte x 96–544, y 72–288) ölçtüm ve Hexwrath'ın iki durumuyla karşılaştırdım: `30d43f5` (denetim karelerim, `docs/reviews/atlas-evidence/`) ve Dalga 1 (`edc21c5`, `docs/reviews/wave1/`). Gruptaki diğer bölümleri okumadan yazdım; aynı yere varan ve ayrıldığım noktalar ikinci görüşün işi.
+
+### 0. Ölçü tablosu (kısa)
+
+| Ölçü (merkez kırpma, HUD yok) | Ziggurat 2 (22 kare) | Hexwrath `30d43f5` (9 kare) | Hexwrath Dalga 1 `edc21c5` (5 kare) |
+|---|---:|---:|---:|
+| Ortalama parlaklık (luma 0–1) | **0.308** (0.17–0.46) | 0.079 | 0.145 |
+| Koyu piksel (<0.10) | **%6.4** (0–27) | %79.3 | %46.6 |
+| Orta ton (0.15–0.45) | **%69.6** (43–90) | %10.7 | %26.7 |
+| Parlak (≥0.45) | **%16.7** (2.5–56) | %3.3 | %4.8 |
+| Aydınlık nötr yüzey (luma 0.15–0.50, doygunluk <0.55) | **%31.7** (0–76) | %4.4 | %12.0 |
+| Doygunluk ortalaması | 0.60 (0.32–0.93) | 0.72 | ~0.60 |
+| Sıcak ton payı (hue <45° veya >345°) | **%50.9** | — | **%85.6** |
+| Soğuk ton payı (hue 150–270°) | **%26.0** | — | **%1.5** |
+| Üst bant parlaklığı (y 0–60 / 360) | **0.240** (0.12–0.42) | 0.055–0.086 | 0.058–0.124 |
+| Mikro kenar (detay) | 0.045 | 0.039 | 0.045–0.080 |
+| Makro/mikro kenar oranı | 2.06 | 1.79 | 1.43–2.21 |
+
+Okunan tek cümle: Ziggurat karesinin **yaklaşık üçte ikisi aydınlık nötr taş**, %6'sı siyah; bizim Dalga 1'de bile karenin yarısı koyu, aydınlık nötr yüzey %12 ve neredeyse tek bir sıcak renk ailesi (%86) var. Fark "biraz daha ışık" değil, **kaç karede kaç m² taşın görünür olduğu** ve **kaç renk ailesinin birlikte durduğu**.
+
+### 1. Ziggurat 2 karelerinde kaçırdığımız 10 şey
+
+Her madde: referans kare + piksel kanıtı → bizde ölçülen durum → yapılacak.
+
+**1) Üst yarıya ışık taşıyan bir tavan yok; gökyüzü/okulus yok.**
+`steam_12.jpg` üstte açık mavi gökyüzü ve taş mazgallı bir çatı gösteriyor: (640, 15) = `#417293`, (640, 60) = `#4e7c9d`. `steam_20.jpg` üstte eğik pencerelerden içeri ışık alıyor. `steam_16.jpg`'de tüm üst yarı parlayan bir gök cismi: (640, 20) = `#3731b9`, (400, 200) = `#8075ff`. Bizde tavan `WallHeight + 0.25`'te kapalı bir küp (`ArenaBuilder.cs` 157–159), karelerin üst bandı `#000000` (Dalga 1 `combat_1_approach.png` (640, 15) = `#000000`; üst bant luma 0.058). Işık yalnızca yerden/yandan geliyor, yukarıdan gelen bir hiyerarşi yok. **Yap:** tavanı kaldırıp açık gökyüzü ya da kubbe + okulus/clerestory pencereleri; 2–3 emissive pencere ve aşağı bakan spot/ışık huzmesi. Odanın üst üçte biri "karanlık boşluk" olmaktan çıkmalı.
+
+**2) Orta tonlu taş tuvali yok; sadece siyah zemin + parlak aksan var.**
+Ziggurat'ta orta ton %70, koyu %6. `steam_12.jpg` duvar taşı (300, 160) = `#2a3d4e`, (640, 120) = `#2f4155`, kapı çevresi `#655c55`. Dalga 1'in en iyi karesi bile koyu %46.6, orta ton %26.7. Sebep tek bir sayıda saklı değil: duvar albedosu hâlâ kömür (Unity `Resources/Art/Env/Themes/cathedral_wall.png` medyan **37/255**, yeni üretilen `docs/art/surface-textures/out/themes/cathedral_wall.png` medyan **99/255** ama `edc21c5`'te henüz Unity'ye kopyalanmamış, normal haritası bağlı değil, grunge 0 referans), üstüne ortam ışığı `×0.30` (`ArenaVisuals.cs` 730). **Yap:** yeni albedoyu kopyala + normal haritasını bağla; ortam ışığını `×0.55–0.65`'e çıkar; hedef: ortalama luma 0.24–0.30, koyu ≤ %15, orta ton ≥ %55.
+
+**3) Taş soğuk nötr; sıcaklık yalnızca ateşten gelen aksan.**
+Ziggurat'ta sıcak ton %51, soğuk ton %26: taş mavi-gri, ateş/meşale turuncu. `steam_12.jpg` soğuk taş `#2a3d4e` + yeşil sarmaşık + sıcak meşale + kırmızı bayrak aynı karede. `steam_05.jpg` buz mavisi (200, 250) = `#697299` ve ocak alevi (640, 330) = `#f2ad21`. `steam_19.jpg` duvar (640, 120) = `#1e4b20` yeşiliyle asit, ama taş ve iskelet yine nötr gri. Dalga 1'de sıcak ton %85.6, soğuk ton %1.5: kare tamamen kırmızı-turuncu, düşman ve taş aynı renge boyanıyor. **Yap:** taş tabanı soğuk nötr (lit `#5a6a78`, gölge `#2a3644`), sıcak yalnızca meşale/kor/rün; her karede bir ikincil aksan (yeşil patina `#4f8f7a` ya da bayrak kırmızısı `#8e2f2a`, alan < %5).
+
+**4) Ön plan çerçevesi ve 5 derinlik düzlemi yok; oda tek düzlem.**
+`steam_12.jpg` beş düzlem: sol/sağ ön planda kaide üstünde kartal heykelleri (x 0–480 ve 800–1280), orta sahnede rün çemberi, arkada merdiven + kapı, en arkada kale duvarı ve gökyüzü. `steam_20.jpg`: ön plan sütunları, lav hendeği, köprü, uzak kemer, en uzak kapı. Bizim oda 30×30 m kutu (`HalfSize 15`, `WallHeight 9.5`), 4 aynı sütun ±6.8'de (`PillarPositions`), başka hiçbir kütle yok. **Yap:** kamera çerçevesinin sol/sağ kenarına ön plan kütlesi (kaide + heykel, yarım duvar, dev sütun, kemer ayağı), orta mesafeye ada/platform, arkaya yükseltilmiş kapı ve merdiven; en az 3, hedef 5 derinlik düzlemi.
+
+**5) Mimari sözdizimi (kemer, pilaster, korniş, merdiven, korkuluk) hiç yok.**
+`steam_12.jpg`: sivri kemerler, pilasterler, yatay korniş bantları, kapıya çıkan basamaklar, sütun başlıkları. `steam_20.jpg`: iki büyük sütun, üstünde kemer, yanlarda nişler. `steam_14.jpg`: kırık taş merdivenler ve ahşap kirişli duvar. Bizde `ArenaBuilder.cs`'te tüm sahne **19 `MakeBox` çağrısı**: zemin, tavan, 4 sütun + bant + başlık, 4 yatay bant (0.22 m), 4 mangal, duvarlar, kapı, kapı çerçevesi, portal. `ArenaVisuals.cs`'te yalnızca 4 quad (rün, kemer, hale). **Yap:** modüler mimari kit: pilaster, kemer, korniş, basamak, korkuluk, sütun başlığı, niş. Tek düz duvar yerine her duvarın ritmi (pilaster–niş–pilaster) olsun.
+
+**6) Prop ve anlatı kümesi sıfır.**
+`steam_05.jpg`: örs, sandık, fıçı, tavandan sarkan dev zincirler, taş yığınları. `steam_12.jpg`: mezar taşları, kurukafa, sarmaşık, bayraklar. `steam_14.jpg`: merdivende moloz, duvarda yırtık bayrak. `steam_06.jpg`: devrilmiş sütun parçaları, kırık fıçı, taş bloklar. Bizde grep: `crate|barrel|statue|chain|banner|rubble|debris` → 0. **Yap:** prop kiti (zincir, duvar meşalesi, sancak, moloz yığını, sandık, fıçı, kurukafa, kök/sarmaşık) ve her odada 8–15 prop'u **kümeler** halinde yerleştir (tek tek serpiştirme değil): girişin yanına devrilmiş sütun, köşeye sandık+fıçı, tavana zincir. Prop ucuz ve kare başına "yaşanmış yer" hissini en hızlı veren şey.
+
+**7) Yüzey kırılması ve kabartma: doku atılıyor, normal haritası boşta.**
+`steam_19.jpg`: kaya duvarı kırık plakalardan oluşuyor, her plakanın kenarı ışık alıyor; `steam_21.jpg`: duvardan taşan sarmaşık yaprakları gerçek geometri; `steam_14.jpg`: duvardan düşmüş sıva lekeleri. Bizde duvar albedosu medyan 37, `_n.png` dosyaları Resources'ta var ama `Rendering/` altında `_n`/`_BumpMap` referansı yok (yalnızca `HandsModel.cs` 169–172 eldiven normalı bağlıyor), `grunge` 0 referans. **Yap:** yeni albedo (medyan 99) + `_BumpMap = <id>_wall_n` / `_floor_n`, `_BumpScale 0.8`; grunge'ı dünya uzayında iki örneklemle karıştır; üstüne geometrik relief (duvardan 2–6 cm taşan kırık tuğlalar, kabartma friz, çıkıntılı sarmaşık/kök).
+
+**8) Işık kaynağı görünmüyor ve hacim yok.**
+`steam_21.jpg`: tepeden gelen geniş bir ışık huzmesi ve parlayan mermiler; `steam_16.jpg`: kareyi dolduran parlayan hilal; `steam_12.jpg`: duvar meşaleleri ve pencerelerin sıcak ışığı görünür kaynaklardan geliyor. Bizde mangal 0.42 m'lik bir küp (`ArenaBuilder.cs` 211), ışık noktasal, hacimsel ışık yok, gölge mobilde kapalı. **Yap:** görünür ışık kaynağı geometrisi (meşale kafesi, ocak, pencere), URP volumetrik sis ile 1–2 ışık huzmesi, mangal üstüne yumuşak hale + parçacık (zaten var, güçlendir).
+
+**9) Renk hikâyesi: büyük nötr alan + 2–3 küçük renk ailesi.**
+`steam_13.jpg` turuncu sıva + mor-pembe gökyüzü + yeşil sarmaşık; `steam_09.jpg` mor gökyüzü + turuncu pencereler + yeşil asit çayır; `steam_18.jpg` soğuk gri taş + mavi büyü + yeşil-sarı düşman. Doygunluk yüksek (0.60) ama doygun renk **alanın azınlığı**. Bizde Dalga 1'de doygun sıcak renk alanın çoğunluğu (sıcak ton %86). **Yap:** kural: karede tek bir baskın nötr aile (soğuk taş), bir sıcak aksan (ateş/rün, alan %10–20), bir küçük karşıt aksan (%3–8).
+
+**10) Odak ve ölçek hiyerarşisi; ön planda silah/el çerçevesi.**
+`steam_12.jpg`: merkezde parlak mavi rün çemberi (640, 480 = `#3d7292`), onun üstünde karanlık kapı, çevre daha koyu; sağ altta büyük, detaylı bir silah kadrajın ~%30'unu kaplıyor ve ön plan çerçevesi yapıyor. `steam_20.jpg`: kapı 4–6 m, sütunlar 8–10 m, kitap ve el ön planda. Bizde odak yok (yerdeki rün çemberi büyük ve dağınık), silah ince gri bir çubuk, sağ altta dokunmatik butonlar zaten kareyi dolduruyor. **Yap:** her odada tek bir parlak odak (kapı, sunak ya da rün kuyusu) ve çevresinde karanlık çerçeve; silahı daha kalın/detaylı ve kadrajda daha büyük tut; ölçek referansı olarak kapıyı 4.2 m'den 5–6 m'ye, duvarı 12–14 m'ye çıkar (aşağıda).
+
+### 2. Grimdark'ı bu parlak Ziggurat havasına nasıl serpiştiririz
+
+Üç yön ölçtüm; ikisini tam reçeteyle veriyorum, üçüncüsü neden eleniyor onu yazıyorum. Sayılar Ziggurat'ın 22 kare dağılımından ve bizim iki durumumuzdan türetildi.
+
+#### Yön A — "Ziggurat parlaklığı, grimdark ton ve detayda" (önerim)
+
+Parlaklık ve doygunluk Ziggurat tabanında kalır; karanlık hissi **siyahlıkla değil, renk ve yüzeyle** verilir: soluk kemik, kül, pas, yeşil patina, çatlak taş, yıpranmış ahşap, dökülmüş sıva.
+
+Hedef kare ölçüleri:
+- Ortalama luma **0.24–0.30** (Ziggurat 0.308; Dalga 1: 0.145)
+- Koyu (<0.10) **%10–15** (Z 6.4; Dalga 1 %46.6)
+- Orta ton **%60–68**; parlak ≥0.45 **%10–16**
+- Aydınlık nötr yüzey **%25–35** (Z %31.7; Dalga 1 %12)
+- Sıcak ton **%50–60**, soğuk ton **%22–30**
+- Doygunluk ortalaması **0.50–0.58** (Z 0.60'ın bir tık altı: "bir tık kısılmış" payı)
+- Üst bant parlaklığı **≥ 0.15**
+
+Işık ve post reçetesi:
+- **Tavan:** açık gökyüzü ya da kubbe + okulus; tepeden soğuk yönlü ışık `(0.72, 0.82, 1.0)`, şiddet 1.8–2.2, 50° yükseklik; tavan/çatı gölge atsın (L1'in tersi: gölgeyi kapatmak yerine tavanı aç).
+- **Ortam:** soğuk nötr `(0.52, 0.58, 0.66)` × 0.60 (şu an `×0.30`, `ArenaVisuals.cs` 730); Flat ambient yerine açık gökyüzünden gradient ambient.
+- **Dolgu:** soğuk `(0.45, 0.55, 0.80)` × 0.45 (şu an 0.9).
+- **Ateş/meşale:** `#ff8c3a`, 18–24 şiddet, 12–14 m menzil, oda başına 6–10 kaynak; her biri görünür geometrili; titreme ±%12.
+- **Sis:** yoğunluk 0.010–0.014 (şu an tema ×0.72 ≈ 0.020–0.026), renk biyoma göre soğuk `#3a4a5a` (Küllü Katedral), mor-gri `#2b2430` değil.
+- **Post:** pozlama +0.45…+0.55, kontrast 12–16, doygunluk +8…+12, bloom 0.6 / eşik 1.0, vinyet 0.16–0.18.
+- **Malzeme:** yeni albedo (medyan 100–110) üzerine duvar tint **1.05–1.15** (şu an 2.8 eski albedoya göre), zemin 1.0, sütun 1.15, trim 1.0; smoothness taş 0.25–0.35; `_BumpScale` 0.8.
+- **Palet:** taş lit `#5a6a78` / gölge `#2a3644` / harç `#1e2630`; sıcak aksan `#ff9a3c`; ikincil aksan patina `#4f8f7a` veya sancak kırmızısı `#8e2f2a` (≤ %5); kemik `#cfc3a8`, pas `#7a3b24` prop ve trimde.
+- **Grimdark detayı:** yüzeylerde çatlak, kırık tuğla, dökülmüş sıva, moloz; sancaklar yırtık; kurukafa ve zincir; kare başına derin gölgede kalan alan %12–15 (Ziggurat'ın %6'sının iki katı, Dalga 1'in yarısından az). Bu, "parlak Ziggurat" hissini bozmadan tonu koyulaştırır.
+
+Neden bu: Arda'nın yeni yönü "parlaklık ve doygunluk Ziggurat tabanına yakın, aşırı grimdark değil, grimdark ton ve detayda". Ayrıca kendi denetimimde (P0-1) karanlığın doğrudan bir **oynanabilirlik hatası** olduğunu ölçtüm: `30d43f5`'te düşman gövdesi `#0A0809`'a düşüyordu ve ekranda yalnızca can barları kalıyordu. Yön A bunu iki taraftan çözer: dünya orta tona çıkar, düşman silueti soğuk taşın üstünde koyu kalır.
+
+#### Yön B — "Grimdark taban, Ziggurat ışığı"
+
+Taban karanlık kalır (ortalama luma 0.16–0.20, koyu %25–35), Ziggurat'ın parlaklığı yalnızca ışık huzmeleri, emissive rünler ve büyü VFX'iyle gelir: tepeden 2–3 keskin hacimsel huzme, %10 parlak alan, güçlü bloom.
+
+Hedef: ortalama 0.16–0.20; koyu %25–35; orta ton %40–50; parlak %8–12; doygunluk 0.60–0.65; sıcak/soğuk %45/%35.
+Işık: ortam `×0.35`; ana ışık 0.8; sis 0.020–0.024; meşale 24–28; pozlama +0.25; kontrast 22; vinyet 0.30; hacimsel huzme spot 3 adet.
+Artıları: mevcut Hexwrath kimliğine en yakın, en az değişiklikle en dramatik kareler (boss odaları, tapınak derinliği). Eksileri: (1) Arda'nın "parlaklık Ziggurat tabanı" isteğinin belirgin altında kalır; (2) karanlıkta düşman okunabilirliği sorunu tekrar eder; (3) Ziggurat'ın kare başına %70 orta tonu bizde %40–50'de kalır, "doku ve detay" görünmez — grimdark detayı karanlıkta kaybolur.
+
+#### Yön C — "Bölge bazlı karışım" (elenen üçüncü)
+
+Savaş odaları Yön A, boss ve ritüel odaları Yön B. Tutarsızlık yaratır, aynı katta iki farklı oyun hissi doğurur, ayrıca iki ayrı ışık bütçesini de test etmek gerekir. Tek bir yön seçilip ona göre sanat yönü kilitlenmeli.
+
+**Kararım:** **Yön A**, grimdark payı bir tık koyu (ortalama luma 0.26–0.28, koyu %12–15, doygunluk 0.55). Yön B'nin hacimsel huzmeleri ve güçlü emissive rünleri Yön A'nın içine aksan olarak alınır. Böylece Ziggurat'ın parlaklık tabanı korunur, Hexwrath'ın tonu taşın altından (renk, yıpranma, prop, siluet) değil, taşın kendisinden okunur.
+
+### 3. Geometri yaklaşımı, oda ölçüleri ve seed'li üretim (Arda'nın yeni önceliği için not)
+
+Arda 22:43'te önceliği geometri kitinden önce **devasa oda ölçüleri, kat yapısı ve seed'li rastgele oda/kat üretimine** çevirdi. Bu iş için ölçümden çıkan somut girdiler:
+
+- **Bugünkü oda:** 30×30 m (`HalfSize 15`), duvar 9.5 m, kapı 3.8×4.2 m, 4 sütun ±6.8'de. Ayak izi Ziggurat'la yarışır ama **hacim** yarışmaz: Ziggurat karelerinde görünen tavan yüksekliği 10–14 m, kapı 4–6 m, heykel/kaide 3–5 m. Ölçü yalnızca taban değil, dikey katman.
+- **Önerilen oda sınıfları:** S 30×30 (giriş, öğretici, sunak), M 36×36 (normal savaş), L 44×44 (elit/çoklu dalga), XL 52×52 (boss, nadir), geçit 12×12. Tavan yüksekliği 12–14 m (S hariç), kapı 5–6 m. Savaş odası başına 3–5 derinlik düzlemi: ön plan kütlesi → savaş alanı → yükseltilmiş kapı/sunak → uzak duvar.
+- **Oda arketipleri (veri olarak):** `nef` (iki sıra sütun, ortada halı/şerit, uzakta yükseltilmiş kapı), `avlu` (açık merkez, çevrede arkad), `köprü` (ortada platform, yanlarda hendek: lav/asit/boşluk), `katmanlı` (basamaklarla çıkan galeri, iki seviye), `sunak` (yükseltilmiş dais + çember), `kule` (köşe kuleleri, merdiven). Her arketip bir "soket tablosu" taşır: sütun yerleri, prop yuvaları, ışık yuvaları, düşman doğuş noktaları, ödül kaidesi yuvası. Geometri kiti ve seed'li üretim bu tabloya bağlanır; arketip değişince oda silueti değişir.
+- **Seed'li üretimde çeşitlilik:** seed → oda arketipi (ağırlıklı) + prop paleti + ışık rengi + 1 "hikâye kümesi" (ör. girişin yanında devrilmiş sütun, köşede sunak, tavanda zincir). Aynı arketip iki kez seçilirse farklı prop paleti ve farklı odak noktası gelsin; ilk katta aynı arketip en fazla 2 kez.
+- **Okunabilirlik bütçesi (kare başına):** mimari modül 12–20, prop 8–15 (kümeli), ışık kaynağı 6–10, derinlik düzlemi 3–5, parlak odak 1. Oda doluluk oranı (yürünebilir alan) %60–70; ön plan kütlesi kameranın sol/sağ kenarını kapatacak ama düşmanları gizlemeyecek (oyuncunun etrafında 4 m yarıçap boş).
+- **İlk 10 dakika için:** giriş odası `nef` arketipi + açık kapıdan görünen parlak rün halkası (P0-2'deki bej portal sorununun geometrik çözümü: kapıyı çerçeve, basamak ve ışık halkasıyla çerçevele).
+
+Bu not, geometri kiti başladığında arketip başına hangi modüllerin gerekli olacağını da belirler: pilaster, kemer, korniş, basamak, korkuluk, sütun başı, kaide, heykel bloğu, duvar meşalesi, zincir, sancak, moloz, sandık, fıçı, kök/sarmaşık.
