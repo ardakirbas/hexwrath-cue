@@ -116,6 +116,72 @@ namespace Hexwrath.Enemies
         }
     }
 
+    /// <summary>
+    /// Tek kare billboard VFX quad'ı (parry altın halkası vb.): ölçek ve alfa ömür boyu doğrusal geçer,
+    /// her karede kameraya döner. Sprites/Default materyali ile çizilir; bitince kendi materyalini yok eder.
+    /// </summary>
+    public class SpriteQuadFx : MonoBehaviour
+    {
+        Material mat;
+        Color tint = Color.white;
+        Transform cam;
+        float baseSize = 1f, startScale = 1f, endScale = 1f, life, maxLife = 0.25f, startAlpha = 1f, endAlpha = 0f;
+
+        public static SpriteQuadFx Spawn(Texture2D tex, Vector3 pos, Color tint, float baseSize, float startScale, float endScale, float life, float startAlpha, float endAlpha, string name = "VfxSprite")
+        {
+            if (tex == null) return null;
+            var go = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            go.name = name;
+            var c = go.GetComponent<Collider>();
+            if (c != null) Object.Destroy(c);
+            go.transform.position = pos;
+            var r = go.GetComponent<MeshRenderer>();
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            r.receiveShadows = false;
+            var m = HitSparkFx.MakeMat(tex, tint);
+            if (m == null) { Object.Destroy(go); return null; }
+            r.sharedMaterial = m;
+            var fx = go.AddComponent<SpriteQuadFx>();
+            fx.mat = m;
+            fx.tint = tint;
+            fx.baseSize = baseSize;
+            fx.startScale = startScale;
+            fx.endScale = endScale;
+            fx.life = fx.maxLife = Mathf.Max(0.01f, life);
+            fx.startAlpha = startAlpha;
+            fx.endAlpha = endAlpha;
+            fx.cam = Phase1Bootstrap.MainCamera != null ? Phase1Bootstrap.MainCamera.transform : null;
+            fx.Apply(0f);
+            return fx;
+        }
+
+        void Apply(float k)
+        {
+            float s = baseSize * Mathf.Lerp(startScale, endScale, k);
+            transform.localScale = new Vector3(s, s, 1f);
+            if (cam == null && Phase1Bootstrap.MainCamera != null) cam = Phase1Bootstrap.MainCamera.transform;
+            if (cam != null) transform.rotation = cam.rotation;
+            if (mat != null)
+            {
+                Color c = tint;
+                c.a = tint.a * Mathf.Lerp(startAlpha, endAlpha, k);
+                mat.color = c;
+            }
+        }
+
+        void Update()
+        {
+            life -= Time.deltaTime;
+            float k = 1f - Mathf.Clamp01(life / maxLife);
+            Apply(k);
+            if (life <= 0f)
+            {
+                if (mat != null) Destroy(mat);
+                Destroy(gameObject);
+            }
+        }
+    }
+
     public static class HitFeedback
     {
         public static readonly Color Ink = new Color(0.941f, 0.914f, 0.867f, 1f);     // #f0e9dd

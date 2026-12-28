@@ -57,6 +57,53 @@ namespace Hexwrath.Rendering
             return themeFloors[index];
         }
 
+        // ── VFX dokuları (Resources/Art/Vfx) ──────────────────────────────────────
+        static readonly Dictionary<string, Texture2D> vfxTexCache = new Dictionary<string, Texture2D>();
+        static readonly Dictionary<string, Sprite> vfxSpriteCache = new Dictionary<string, Sprite>();
+
+        /// <summary>Art/Vfx altındaki doku (uzantısız ad). Yoksa null.</summary>
+        public static Texture2D VfxTexture(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return null;
+            if (vfxTexCache.TryGetValue(name, out var t)) return t;
+            t = Resources.Load<Texture2D>("Art/Vfx/" + name);
+            vfxTexCache[name] = t;
+            return t;
+        }
+
+        /// <summary>VFX dokusunun tamamını kaplayan sprite (HUD Image'ları için).</summary>
+        public static Sprite VfxSprite(string name)
+        {
+            return VfxCrop(name, 0f, 0f, 1f, 1f);
+        }
+
+        /// <summary>
+        /// VFX dokusunun bir bölümünden sprite üretir (0..1 normalize, sol-alt köşe orijin).
+        /// Örn. damage_vignette_arrow: (0, 0.75, 1, 0.25) = üstteki yay + ok.
+        /// </summary>
+        public static Sprite VfxCrop(string name, float x01, float y01, float w01, float h01)
+        {
+            if (string.IsNullOrEmpty(name)) return null;
+            string key = name + "|" + x01.ToString("0.###") + "|" + y01.ToString("0.###") + "|" + w01.ToString("0.###") + "|" + h01.ToString("0.###");
+            if (vfxSpriteCache.TryGetValue(key, out var sp)) return sp;
+            var tex = VfxTexture(name);
+            if (tex == null) { vfxSpriteCache[key] = null; return null; }
+            var rect = new Rect(x01 * tex.width, y01 * tex.height, w01 * tex.width, h01 * tex.height);
+            sp = Sprite.Create(tex, rect, new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
+            sp.name = name;
+            vfxSpriteCache[key] = sp;
+            return sp;
+        }
+
+        /// <summary>Çok kareli VFX sayfasından tek kare (col: 0..cols-1, row: 0 üst sıra).</summary>
+        public static Sprite VfxFrame(string name, int col, int cols, int row = 0, int rows = 1)
+        {
+            if (cols <= 0 || rows <= 0) return null;
+            float w = 1f / cols, h = 1f / rows;
+            // Doku orijini sol-alt: üst sıra (row 0) en yüksek y'de
+            return VfxCrop(name, col * w, 1f - (row + 1) * h, w, h);
+        }
+
         /// <summary>128px tek renk ikon (essence_/form_ önekli ad). Yoksa null.</summary>
         public static Sprite Icon(string name)
         {

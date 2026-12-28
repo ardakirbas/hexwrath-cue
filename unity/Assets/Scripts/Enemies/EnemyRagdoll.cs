@@ -143,6 +143,10 @@ namespace Hexwrath.Enemies
         bool crumbling;
         Transform eliteCrown;
         public Transform EliteCrown => eliteCrown;
+        // §6c: zayıflık penceresi çatlağı (weakness_crack_1..3.png) — gövdenin önünde kameraya dönük billboard
+        GameObject weakCrackGo;
+        Material weakCrackMat;
+        float weakCrackAlpha;
 
         /// <summary>Duran Kum Saati eseri: parry sonrası düşmanı kısa süre %60 yavaşlatır.</summary>
         public float ExtraSlowTimer;
@@ -743,8 +747,58 @@ namespace Hexwrath.Enemies
             }
         }
 
+        void UpdateWeakCrack()
+        {
+            Camera cam = Phase1Bootstrap.MainCamera;
+            if (cam == null) return;
+            if (WeakTimer > 0f && !Dead)
+            {
+                if (weakCrackGo == null)
+                {
+                    var tex = Resources.Load<Texture2D>("Art/Vfx/weakness_crack_" + UnityEngine.Random.Range(1, 4));
+                    if (tex == null) return;
+                    weakCrackGo = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                    weakCrackGo.name = "WeakCrack";
+                    var col = weakCrackGo.GetComponent<Collider>();
+                    if (col != null) Destroy(col);
+                    weakCrackMat = HitSparkFx.MakeMat(tex, new Color(1f, 1f, 1f, 0f));
+                    var mr = weakCrackGo.GetComponent<MeshRenderer>();
+                    if (mr != null && weakCrackMat != null)
+                    {
+                        mr.sharedMaterial = weakCrackMat;
+                        mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                        mr.receiveShadows = false;
+                    }
+                    weakCrackGo.SetActive(false);
+                }
+                weakCrackAlpha = Mathf.MoveTowards(weakCrackAlpha, 1f, Time.deltaTime / 0.08f);
+            }
+            else if (weakCrackAlpha > 0f)
+            {
+                weakCrackAlpha = Mathf.MoveTowards(weakCrackAlpha, 0f, Time.deltaTime / 0.15f);
+            }
+            if (weakCrackGo == null) return;
+            if (weakCrackAlpha <= 0.01f)
+            {
+                if (weakCrackGo.activeSelf) weakCrackGo.SetActive(false);
+                return;
+            }
+            if (!weakCrackGo.activeSelf) weakCrackGo.SetActive(true);
+            float sc = Mathf.Max(0.85f, transform.lossyScale.x);
+            float size = (IsBoss ? 1.9f : 0.9f) * sc;
+            weakCrackGo.transform.localScale = new Vector3(size, size, 1f);
+            Vector3 torso = TorsoPosition;
+            Vector3 toCam = cam.transform.position - torso;
+            toCam.y = 0f;
+            Vector3 dir = toCam.sqrMagnitude > 0.001f ? toCam.normalized : transform.forward;
+            weakCrackGo.transform.position = torso + Vector3.up * (0.12f * sc) + dir * (0.42f * sc);
+            weakCrackGo.transform.rotation = cam.transform.rotation;
+            float pulse = 0.925f + 0.075f * Mathf.Sin(Time.time * 4f * Mathf.PI);   // 2 Hz nabız
+            if (weakCrackMat != null) weakCrackMat.color = new Color(1f, 1f, 1f, pulse * weakCrackAlpha);
+        }
         void LateUpdate()
         {
+            UpdateWeakCrack();
             UpdateFlash();
             UpdateArmorVisuals();
             if (HealthBar == null || Dead) return;
@@ -1412,6 +1466,7 @@ namespace Hexwrath.Enemies
 
         void OnDestroy()
         {
+            if (weakCrackGo != null) { if (weakCrackMat != null) Destroy(weakCrackMat); Destroy(weakCrackGo); }
             if (HealthBar != null) Destroy(HealthBar.gameObject);
             if (Phase1Bootstrap.Instance != null) Phase1Bootstrap.Instance.NotifyEnemyRemoved(this);
         }

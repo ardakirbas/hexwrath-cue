@@ -28,6 +28,7 @@ namespace Hexwrath.Gameplay
         Transform iconT;
         Vector3 iconBase;
         float phase;
+        Material beamMat;          // §6c: kaideden yükselen ışık sütunu (pedestal_beam.png, çapraz iki quad)
         GreyboxPalette pal;
         GameObject chosenRing;
 
@@ -98,6 +99,38 @@ namespace Hexwrath.Gameplay
                 iconRenderer.receiveShadows = false;
             }
 
+            // §6c: pedestal_beam.png — tabanı halka olan yükselen ışık sütunu (çapraz iki quad, katkılı, tint = öz rengi)
+            Texture beamTex = GameArt.VfxTexture("pedestal_beam");
+            if (beamTex != null)
+            {
+                beamMat = IconMaterial(beamTex, new Color(color.r, color.g, color.b, 0.8f));
+                if (beamMat != null)
+                {
+                    // Katkılı karışım: sütun zemini aydınlatır, koyu leke bırakmaz
+                    beamMat.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
+                    beamMat.SetInt("_DstBlend", (int)BlendMode.One);
+                    beamMat.SetInt("_ZWrite", 0);
+                    beamMat.renderQueue = 3100;
+                    for (int bi = 0; bi < 2; bi++)
+                    {
+                        var beam = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                        beam.name = "PedestalBeam" + bi;
+                        var bc = beam.GetComponent<Collider>();
+                        if (bc != null) Destroy(bc);
+                        beam.transform.SetParent(transform, false);
+                        beam.transform.localPosition = new Vector3(0f, 1.15f, 0f);
+                        beam.transform.localRotation = Quaternion.Euler(0f, bi * 90f, 0f);
+                        beam.transform.localScale = new Vector3(1.35f, 2.4f, 1f);
+                        var bmr2 = beam.GetComponent<MeshRenderer>();
+                        if (bmr2 != null)
+                        {
+                            bmr2.sharedMaterial = beamMat;
+                            bmr2.shadowCastingMode = ShadowCastingMode.Off;
+                            bmr2.receiveShadows = false;
+                        }
+                    }
+                }
+            }
             // Işık
             var lgo = new GameObject("PedestalLight");
             lgo.transform.SetParent(transform, false);
@@ -184,6 +217,12 @@ namespace Hexwrath.Gameplay
             if (cam != null) iconT.rotation = Quaternion.LookRotation(iconT.position - cam.transform.position, Vector3.up);
             iconT.localPosition = iconBase + Vector3.up * (Mathf.Sin(t * 1.9f) * 0.04f);
             if (available && glowLight != null) glowLight.intensity = 1.4f + Mathf.Sin(t * 2.6f) * 0.3f;
+            if (beamMat != null)
+            {
+                // Nefes alan alfa (0,62–0,82); seçilmeyen kaidede söner (~0,18)
+                float a = available ? 0.72f + 0.10f * Mathf.Sin(t * 2.2f) : 0.18f;
+                beamMat.color = new Color(tint.r, tint.g, tint.b, a);
+            }
         }
 
         static Material EmissiveMaterial(GreyboxPalette p, Color c, float strength)

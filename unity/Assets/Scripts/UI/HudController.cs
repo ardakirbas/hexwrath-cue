@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Hexwrath.Core;
 using Hexwrath.Gameplay;
 using Hexwrath.Magic;
+using Hexwrath.Rendering;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -42,6 +43,11 @@ namespace Hexwrath.UI
         GameObject promptRoot;
         Image vignette;
         float emberVignette;
+        // §6c: hasar yönü oku — ekranın kenarında hasarın geldiği yöne döner (0,7 sn, alfa 0,9→0)
+        RectTransform damageDirRoot;
+        Image damageArrow;
+        float damageArrowTimer;
+        const float DamageArrowDur = 0.7f;
         Image crosshair;
         Image hitmarker;
         Image hpFill;
@@ -112,6 +118,19 @@ namespace Hexwrath.UI
                 new Color(0.8f, 0.06f, 0.06f, 0f), null, false);
             vignette.rectTransform.offsetMin = Vector2.zero;
             vignette.rectTransform.offsetMax = Vector2.zero;
+            // §6c: hasar yönü katmanı — tüm ekranı kaplayan dönen kök + üst-orta ok (damage_vignette_arrow.png üst şerit)
+            var ddGo = new GameObject("DamageDirRoot", typeof(RectTransform));
+            damageDirRoot = ddGo.GetComponent<RectTransform>();
+            damageDirRoot.SetParent(root, false);
+            damageDirRoot.anchorMin = Vector2.zero; damageDirRoot.anchorMax = Vector2.one;
+            damageDirRoot.pivot = new Vector2(0.5f, 0.5f);
+            damageDirRoot.anchoredPosition = Vector2.zero;
+            damageDirRoot.offsetMin = Vector2.zero; damageDirRoot.offsetMax = Vector2.zero;
+            var arrowTex = GameArt.VfxTexture("damage_vignette_arrow");
+            Sprite arrowSprite = arrowTex != null ? GameArt.VfxCrop("damage_vignette_arrow", 0f, 0.75f, 1f, 0.25f) : null;
+            damageArrow = UiFactory.MakeImage("DamageArrow", damageDirRoot, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 0.5f),
+                new Vector2(0f, -34f), new Vector2(430f, 108f), new Color(1f, 1f, 1f, 0f), arrowSprite, false);
+            if (damageArrow != null) damageArrow.enabled = false;
 
             // ── Tek tema HUD (mockup preview-hud): sol üst marka + taş CAN paneli + KOR pili ──
             UiTheme.TLT(root, "Brand", 28f, 12f, 560f, 46f, "◆ " + UiTheme.SpacedWide("HEXWRATH"), 30, UiTheme.Gold, true, TextAnchor.UpperLeft);
@@ -612,12 +631,43 @@ namespace Hexwrath.UI
             e.text.color = color;
         }
 
+        /// <summary>§6c: hasar kaynağından ekrana doğru yönü hesaplar ve yön okunu 0,7 sn gösterir.</summary>
+        public void ShowDamageDirection(Vector3 worldSource)
+        {
+            if (damageArrow == null || damageDirRoot == null || player == null) return;
+            Camera cam = Phase1Bootstrap.MainCamera != null ? Phase1Bootstrap.MainCamera : Camera.main;
+            if (cam == null) return;
+            Vector3 d = worldSource - player.transform.position;
+            d.y = 0f;
+            if (d.sqrMagnitude < 0.0001f) return;
+            Vector3 local = cam.transform.InverseTransformDirection(d.normalized);
+            // Kamera ileri = +Z; ekranda sağ = +X. Hasar sağdan geliyorsa ok sağa döner (z ekseni etrafında negatif açı).
+            float ang = Mathf.Atan2(local.x, local.z) * Mathf.Rad2Deg;
+            damageDirRoot.localRotation = Quaternion.Euler(0f, 0f, -ang);
+            damageArrowTimer = DamageArrowDur;
+        }
+
+        void UpdateDamageArrow(float udt)
+        {
+            if (damageArrow == null) return;
+            if (damageArrowTimer > 0f)
+            {
+                damageArrowTimer -= udt;
+                float k = 1f - Mathf.Clamp01(damageArrowTimer / DamageArrowDur);
+                if (!damageArrow.enabled) damageArrow.enabled = true;
+                damageArrow.color = new Color(1f, 1f, 1f, 0.9f * (1f - k * k));
+                damageArrow.rectTransform.anchoredPosition = new Vector2(0f, Mathf.Lerp(-34f, -18f, k));
+            }
+            else if (damageArrow.enabled) damageArrow.enabled = false;
+        }
+
         void LateUpdate()
         {
             float udt = Time.unscaledDeltaTime;
             UpdateBanner(udt);
             UpdateFloating(udt);
             UpdateTip(udt);
+            UpdateDamageArrow(udt);
             if (combat == null || controls == null) return;
 
             // HP

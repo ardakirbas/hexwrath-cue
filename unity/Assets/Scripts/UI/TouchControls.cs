@@ -328,6 +328,8 @@ namespace Hexwrath.UI
         RectTransform rightHandRoot;
         Image rightPulseRing;      // §20b O2: sağ el düğmesinde altın nabız
         float rightPulse;
+        Image defenseParryRing;    // §6c/B2: başarılı parry'de savunma taşında altın halka (0,25 sn, 0,7→1,35)
+        float defenseParryT;
         SpellButtonWidget leftButton;
         SpellButtonWidget rightButton;
         public Text SoundText;
@@ -423,6 +425,10 @@ namespace Hexwrath.UI
             // Mühür taşı: bronz halka + taş disk; iç parıltı ve dış hale duruma göre renklenir (blok/parry/atılma).
             BuildSealStone(root, "DefenseButton", new Vector2(0f, 1f), new Vector2(112f, -336f), 236f,
                 UiTheme.A(UiTheme.Bronze, 0.18f), UiTheme.A(UiTheme.Bronze, 0.26f), out DefenseAura, out DefenseImage, out var defHit, out _);
+            // §6c/B2: parry altın halkası savunma taşının üstünde (parry_ring_gold.png, 0,25 sn ölçek 0,7→1,35)
+            var ctr0 = new Vector2(0.5f, 0.5f);
+            defenseParryRing = UiFactory.MakeImage("ParryRing", defHit.transform, ctr0, ctr0, ctr0, Vector2.zero, Vector2.one * (236f * 1.25f), Color.clear, GameArt.VfxSprite("parry_ring_gold"), false);
+            defenseParryRing.enabled = false;
             var defense = defHit.gameObject.AddComponent<HoldButtonWidget>();
             defense.onDown = () => { if (combat != null) combat.TriggerDefenseDown(); };
             defense.onUp = () => { if (combat != null) combat.TriggerDefenseUp(); };
@@ -590,7 +596,16 @@ namespace Hexwrath.UI
             if (hand == HandSide.Right)
             {
                 // Öz Yükü: taşın üstünde 3 nokta (dolu = yük) ve 3 yükte altın dış halka; katman açıkken görünür.
-                rightChargeRing = UiFactory.MakeImage("ChargeRing", hit.transform, c, c, c, Vector2.zero, Vector2.one * (D * 1.1f), UiTheme.A(UiTheme.Gold, 0.9f), UiTheme.RingSprite, false);
+                // §6c: charge_ring.png dairesel dolgu (Radial360, üstten saat yönü), yük 0→3 iken dolgunun kendisi ilerler
+                rightChargeRing = UiFactory.MakeImage("ChargeRing", hit.transform, c, c, c, Vector2.zero, Vector2.one * (D * 1.12f), UiTheme.A(UiTheme.Gold, 0.9f), GameArt.VfxSprite("charge_ring"), false);
+                if (GameArt.VfxSprite("charge_ring") != null)
+                {
+                    rightChargeRing.type = Image.Type.Filled;
+                    rightChargeRing.fillMethod = Image.FillMethod.Radial360;
+                    rightChargeRing.fillOrigin = (int)Image.Origin360.Top;
+                    rightChargeRing.fillClockwise = true;
+                    rightChargeRing.fillAmount = 0f;
+                }
                 rightChargeRing.enabled = false;
                 // §20b O2: ipucu sırasında sağ el düğmesinde altın nabız halkası
                 rightPulseRing = UiFactory.MakeImage("TipPulseRing", hit.transform, c, c, c, Vector2.zero, Vector2.one * (D * 1.28f), UiTheme.A(UiTheme.Gold, 0.8f), UiTheme.RingSprite, false);
@@ -711,9 +726,21 @@ namespace Hexwrath.UI
             }
             if (rightChargeRing != null)
             {
-                bool full = layer && !flying && combat.EssenceCharges >= 3;
-                if (rightChargeRing.enabled != full) rightChargeRing.enabled = full;
-                if (full) rightChargeRing.color = UiTheme.A(UiTheme.Gold, 0.7f + 0.3f * Mathf.PingPong(Time.unscaledTime * 2.2f, 1f));
+                // §6c: yük varsa halka dolar (yük/3); 3'te tam altın nabız, ara yüklerde kor→altın arası ton
+                int ch = Mathf.Clamp(combat.EssenceCharges, 0, 3);
+                bool full = layer && !flying && ch >= 3;
+                bool ringOn = layer && ch > 0 && !flying;
+                if (rightChargeRing.enabled != ringOn) rightChargeRing.enabled = ringOn;
+                if (ringOn)
+                {
+                    if (rightChargeRing.type == Image.Type.Filled) rightChargeRing.fillAmount = ch / 3f;
+                    Color ember = new Color(1f, 0.55f, 0.24f);
+                    Color gold = new Color(1f, 0.85f, 0.49f);
+                    Color ink = new Color(0.22f, 0.15f, 0.30f);
+                    Color c1 = ch <= 1 ? Color.Lerp(ember, gold, ch / 3f) : ch == 2 ? Color.Lerp(gold, ink, 0.35f) : gold;
+                    float a = full ? 0.7f + 0.3f * Mathf.PingPong(Time.unscaledTime * 2.2f, 1f) : 0.85f;
+                    rightChargeRing.color = new Color(c1.r, c1.g, c1.b, a);
+                }
             }
         }
 
@@ -857,9 +884,27 @@ namespace Hexwrath.UI
             if (hand != HandSide.Right) return;
             rightPulse = Mathf.Max(rightPulse, Mathf.Max(0.1f, duration));
         }
+        /// <summary>§6c/B2: başarılı parry'de savunma taşında 0,25 sn'lik altın halka parlaması.</summary>
+        public void FlashParryRing()
+        {
+            defenseParryT = 0.25f;
+        }
 
         void UpdatePulse()
         {
+            if (defenseParryRing != null)
+            {
+                if (defenseParryT > 0f)
+                {
+                    defenseParryT -= Time.unscaledDeltaTime;
+                    float k = 1f - Mathf.Clamp01(defenseParryT / 0.25f);
+                    defenseParryRing.enabled = true;
+                    float s = Mathf.Lerp(0.7f, 1.35f, k);
+                    defenseParryRing.rectTransform.localScale = new Vector3(s, s, 1f);
+                    defenseParryRing.color = new Color(1f, 1f, 1f, 1f - k);
+                }
+                else if (defenseParryRing.enabled) defenseParryRing.enabled = false;
+            }
             if (rightPulseRing == null) return;
             if (rightPulse > 0f)
             {

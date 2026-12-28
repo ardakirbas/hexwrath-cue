@@ -80,6 +80,7 @@ namespace Hexwrath.UI
         TouchControls controls;
         PlayerCombat combat;
         RectTransform root, wheelDyn, formRoot, sealRoot, summaryRoot, previewRoot, exRoot, relicRoot, dealRoot, handRoot;
+        Image wheelCrack;   // §6e: DAİRE KIRIK çatlak örtüsü (corruption_crack_sheet son kare)
         Text statusText;
         string statusOverride = "";
 
@@ -221,6 +222,9 @@ namespace Hexwrath.UI
             UiFactory.MakeText("CenterTitle", wheel, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0.5f, 0.5f), new Vector2(200f, -192f), new Vector2(240f, 30f), "ÖZ DAİRESİ", 21, Gold, TextAnchor.MiddleCenter, true);
             UiFactory.MakeText("CenterSub", wheel, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0.5f, 0.5f), new Vector2(200f, -220f), new Vector2(240f, 22f), "12 · 6 İSTİSNA", 14, Muted, TextAnchor.MiddleCenter, false);
             wheelDyn = UiFactory.Rect("WheelDynamic", wheel, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), Vector2.zero, new Vector2(400f, 400f));
+            // §6e: çember kırıkken (RunMods.WheelBroken) çatlak örtüsü — corruption_crack_sheet 4. kare (%100 çarpıklaşma)
+            wheelCrack = CImg(wheel, "WheelCrack", 200f, 200f, 400f, 400f, new Color(1f, 1f, 1f, 0.62f), GameArt.VfxFrame("corruption_crack_sheet", 3, 4));
+            if (wheelCrack != null) wheelCrack.enabled = false;
 
             // Durum satırı (çemberin altı)
             statusText = TLText(t, "Status", 18f, 470f, LeftW - 36f, 44f, "", 16, Ink, true, TextAnchor.UpperCenter);
@@ -384,6 +388,7 @@ namespace Hexwrath.UI
 
         void RefreshStatus(CraftedSpell left, CraftedSpell right)
         {
+            if (wheelCrack != null && wheelCrack.enabled != RunMods.WheelBroken) wheelCrack.enabled = RunMods.WheelBroken;
             if (statusText == null) return;
             if (!string.IsNullOrEmpty(statusOverride))
             {

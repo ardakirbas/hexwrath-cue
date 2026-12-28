@@ -511,7 +511,12 @@ namespace Hexwrath.Gameplay
                 yield return new WaitForSecondsRealtime(0.2f);
             }
             RunMods.UnlockLayer(WeaponData.LayerEssenceCharge);
-            if (boot.Combat != null) boot.Combat.AddEssenceCharge(3);
+            // §6c: charge_ring.png dairesel dolgu — 1/3 yükte yarım halka, 3/3'te tam altın halka
+            if (boot.Combat != null) boot.Combat.AddEssenceCharge(1);
+            yield return new WaitForSecondsRealtime(0.4f);
+            Shot("weapon_4a_charge1.png");
+            yield return new WaitForSecondsRealtime(0.15f);
+            if (boot.Combat != null) boot.Combat.AddEssenceCharge(2);
             yield return new WaitForSecondsRealtime(0.4f);
             Shot("weapon_4_charges.png");
             yield return new WaitForSecondsRealtime(0.2f);

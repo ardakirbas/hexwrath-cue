@@ -531,6 +531,9 @@ namespace Hexwrath.Gameplay
                     RingVfx.Spawn(Palette.FxGlow, parryPos, new Color(1f, 0.85f, 0.49f), 0.4f, 3.2f, 0.3f, Player.Forward, 0.16f);
                     FlashLightVfx.Spawn(parryPos, new Color(1f, 0.85f, 0.49f), 16f, 8f, 0.2f);
                 }
+                // §6c/B2: dünyada altın parry halkası (0,25 sn, 0,7→1,35, alfa 1→0) + savunma taşında altın halka
+                Hexwrath.Enemies.SpriteQuadFx.Spawn(Hexwrath.Rendering.GameArt.VfxTexture("parry_ring_gold"), parryPos, Color.white, 1.05f, 0.7f, 1.35f, 0.25f, 1f, 0f, "ParryRingGold");
+                Bootstrap?.Controls?.FlashParryRing();
                 GameFeel.HitStop(0.085f);
                 Bootstrap?.DoShake(0.36f);
                 Bootstrap?.Hud?.ShowBanner("YANKI!", 0.9f);
@@ -589,6 +592,8 @@ namespace Hexwrath.Gameplay
                 RingVfx.Spawn(Palette.FxGlow, parryPos, new Color(1f, 0.85f, 0.49f), 0.4f, 3.0f, 0.28f, Player.Forward, 0.16f);
                 FlashLightVfx.Spawn(parryPos, new Color(1f, 0.85f, 0.49f), 16f, 8f, 0.2f);
             }
+            Hexwrath.Enemies.SpriteQuadFx.Spawn(Hexwrath.Rendering.GameArt.VfxTexture("parry_ring_gold"), parryPos, Color.white, 1.05f, 0.7f, 1.35f, 0.25f, 1f, 0f, "ParryRingGold");
+            Bootstrap?.Controls?.FlashParryRing();
             GameFeel.HitStop(0.07f);
             Bootstrap?.DoShake(0.32f);
             Bootstrap?.Hud?.ShowBanner("YANSITMA!", 0.8f);
@@ -610,6 +615,7 @@ namespace Hexwrath.Gameplay
             Hp = Mathf.Max(0f, Hp - final);
             damageFlash = 1f;
             Player?.HurtFeedback();
+            Bootstrap?.Hud?.ShowDamageDirection(sourcePos);
             Bootstrap?.DoShake(blocking ? 0.18f : 0.45f);
             Bootstrap?.DoFloatText(Player.EyePosition + Vector3.down * 0.45f + Player.Forward * 0.6f, "-" + Mathf.RoundToInt(final), new Color(1f, 0.3f, 0.28f));
             Sfx.Play(SfxId.PlayerHurt, 0.8f);
