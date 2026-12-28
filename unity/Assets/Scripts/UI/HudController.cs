@@ -33,7 +33,13 @@ namespace Hexwrath.UI
         public Text BiomeText;
         public Text BannerText;
         public Text PromptText;
-        public Text EmberText;
+        // Yeniden tasarım: KOR / ESER ayrı sayılar + DAİRE KIRIK uyarısı; CAN sayısı büyük, üst sınır ayrı
+        public Text HpMaxText;
+        public Text KorText;
+        public Text EserText;
+        public Text BrokenText;
+        const float HpStripX = 46f, HpStripW = 470f, HpStripH = 30f, HpFillW = 464f, HpFillH = 24f;
+        static float HpStripY => 42f + 68f * UiKit.NF;
         public bool BannerVisible => bannerTimer > 0f;
         /// <summary>Mini harita kökü ve son çizilen düğüm sayısı (test / ekran görüntüsü).</summary>
         public GameObject MinimapRoot { get; private set; }
@@ -159,50 +165,67 @@ namespace Hexwrath.UI
                 new Vector2(0f, -34f), new Vector2(430f, 108f), new Color(1f, 1f, 1f, 0f), arrowSprite, false);
             if (damageArrow != null) damageArrow.enabled = false;
 
-            // ── Tek tema HUD (mockup preview-hud): sol üst marka + taş CAN paneli + KOR pili ──
-            UiTheme.TLT(root, "Brand", 28f, 12f, 560f, 46f, "◆ " + UiTheme.SpacedWide("HEXWRATH"), 30, UiTheme.Gold, true, TextAlignmentOptions.TopLeft);
-
-            var hpPanel = UiTheme.Frame(root, "HpPanel", 28f, 62f, 440f, 92f);
-            UiTheme.TLT(hpPanel, "CanLabel", 20f, 10f, 160f, 24f, UiTheme.SpacedWide("CAN"), 15, UiTheme.BronzeLight, true, TextAlignmentOptions.TopLeft);
-            HpText = UiTheme.TLT(hpPanel, "HpText", 216f, 8f, 204f, 28f, "100 / 100", 21, UiTheme.Ink, true, TextAlignmentOptions.TopRight);
-            // CAN barı: bronz çerçeveli taş oluk + koyu iç yuva + kor kırmızısı dolgu, üstünde ince parlama,
-            // %25'lik rün çentikleri ve dolgunun ucunda altın kıvılcım.
-            var hpBg = UiTheme.TL(hpPanel, "HpBarBg", 20f, 50f, 400f, 24f, UiTheme.A(UiTheme.Bronze, 0.9f), UiTheme.Round(5));
-            var hpInset = UiTheme.TL(hpBg.transform, "HpInset", 2f, 2f, 396f, 20f, UiTheme.A(UiTheme.BgDeep, 0.94f), UiTheme.Round(4));
-            hpFill = UiTheme.TL(hpInset.transform, "HpFill", 0f, 0f, 396f, 20f, UiTheme.Hex("#e04945"), UiTheme.Round(3));
+            // ── Yeniden tasarım HUD (docs/ui-mockups/redesign/combat_hud_1280x800.png) ──
+            // Kural (1)(3): kutu yok — ince bronz çizgi, kesik şerit, elmas düğüm; marka yazısı yok, sol üstte yalnız CAN.
+            UiKit.Ornament(root, 18f, 16f, 30f, UiTheme.A(UiTheme.BronzeLight, 0.5f));
+            UiKit.Label(root, "CanLabel", 56f, 20f, 160f * UiKit.NF, 26f * UiKit.NF, "CAN", Mathf.RoundToInt(18f * UiKit.NF), UiTheme.BronzeLight, true, TextAlignmentOptions.TopLeft, 7f);
+            HpText = UiKit.Head(root, "HpText", 48f, 42f, 240f * UiKit.NF, 64f * UiKit.NF, "100", Mathf.RoundToInt(54f * UiKit.NF), UiTheme.Ink, TextAlignmentOptions.TopLeft);
+            HpMaxText = UiKit.Label(root, "HpMaxText", 48f + 106f * UiKit.NF, 42f + 28f * UiKit.NF, 140f * UiKit.NF, 30f * UiKit.NF, "/ 100", Mathf.RoundToInt(24f * UiKit.NF), UiTheme.Muted, false, TextAlignmentOptions.TopLeft);
+            // CAN şeridi: sağ ucu 45° kesik, bronz çizgi çerçeve, koyu taş oluk, kor kırmızısı dolgu, 4 dilim çentiği, üstte ince parlama.
+            var hpOuter = UiTheme.TL(root, "HpStrip", HpStripX, HpStripY, HpStripW, HpStripH, UiTheme.A(UiTheme.Bronze, 0.85f), UiKit.Cut(10, false, true, true, false));
+            var hpInset = UiFactory.MakeImage("HpInset", hpOuter.transform, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero, UiTheme.A(UiTheme.BgDeep, 0.95f), UiKit.Cut(9, false, true, true, false), false);
+            hpInset.rectTransform.offsetMin = new Vector2(2f, 2f);
+            hpInset.rectTransform.offsetMax = new Vector2(-2f, -2f);
+            hpFill = UiFactory.MakeImage("HpFill", hpOuter.transform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(3f, -3f), new Vector2(HpFillW, HpFillH),
+                UiTheme.Hex("#e04945"), UiKit.Cut(8, false, true, true, false), false);
             hpFill.type = Image.Type.Filled;
             hpFill.fillMethod = Image.FillMethod.Horizontal;
             hpFill.fillOrigin = (int)Image.OriginHorizontal.Left;
             hpFill.fillAmount = 1f;
             hpFillRect = hpFill.rectTransform;
-            hpShine = UiTheme.TL(hpInset.transform, "HpShine", 0f, 0f, 396f, 7f, new Color(1f, 0.78f, 0.66f, 0.26f), UiTheme.Round(3));
+            hpShine = UiFactory.MakeImage("HpShine", hpOuter.transform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(6f, -4f), new Vector2(HpFillW - 14f, 3f),
+                new Color(1f, 0.80f, 0.70f, 0.24f), null, false);
             hpShine.type = Image.Type.Filled;
             hpShine.fillMethod = Image.FillMethod.Horizontal;
             hpShine.fillOrigin = (int)Image.OriginHorizontal.Left;
             hpShine.fillAmount = 1f;
             for (int i = 1; i <= 3; i++)
-                UiTheme.TL(hpInset.transform, "HpTick" + i, 396f * i / 4f - 1f, 0f, 2f, 20f, UiTheme.A(UiTheme.BgDeep, 0.7f));
-            hpEdge = UiTheme.TL(hpInset.transform, "HpEdge", 0f, 0f, 3f, 20f, UiTheme.A(UiTheme.Gold, 0.9f));
+                UiTheme.TL(hpOuter.transform, "HpTick" + i, 3f + HpFillW * i / 4f - 1f, 3f, 2f, HpFillH, UiTheme.A(UiTheme.BgDeep, 0.78f));
+            hpEdge = UiTheme.TL(hpOuter.transform, "HpEdge", 3f, 3f, 3f, HpFillH, UiTheme.A(UiTheme.Gold, 0.9f));
 
-            var korPill = UiTheme.Frame(root, "KorPill", 28f, 160f, 360f, 42f, false, UiTheme.Panel, UiTheme.A(UiTheme.Bronze, 0.7f));
-            EmberText = UiTheme.CT(korPill, "EmberText", 180f, 21f, 344f, 36f, "◆ KOR 0 · ESER 0", 20, UiTheme.Gold, true);
+            // KOR / ESER: ikon + etiket + sayı — hap yok.
+            UiKit.Icon(root, "essence_fire", 60f, HpStripY + 70f, Mathf.RoundToInt(32f * UiKit.NF), UiTheme.Orange);
+            UiKit.Label(root, "KorLabel", 84f * UiKit.NF, HpStripY + 56f, 70f * UiKit.NF, 28f * UiKit.NF, "KOR", Mathf.RoundToInt(19f * UiKit.NF), UiTheme.BronzeLight, true, TextAlignmentOptions.TopLeft, 6f);
+            KorText = UiKit.Label(root, "KorValue", 146f * UiKit.NF, HpStripY + 51f, 70f * UiKit.NF, 36f * UiKit.NF, "0", Mathf.RoundToInt(30f * UiKit.NF), UiTheme.Ink, true, TextAlignmentOptions.TopLeft);
+            UiKit.Diamond(root, "KorDia", 226f * UiKit.NF, HpStripY + 71f, Mathf.RoundToInt(12f * UiKit.NF), UiTheme.Gold);
+            UiKit.Label(root, "EserLabel", 244f * UiKit.NF, HpStripY + 56f, 80f * UiKit.NF, 28f * UiKit.NF, "ESER", Mathf.RoundToInt(19f * UiKit.NF), UiTheme.BronzeLight, true, TextAlignmentOptions.TopLeft, 6f);
+            EserText = UiKit.Label(root, "EserValue", 308f * UiKit.NF, HpStripY + 51f, 70f * UiKit.NF, 36f * UiKit.NF, "0", Mathf.RoundToInt(30f * UiKit.NF), UiTheme.Ink, true, TextAlignmentOptions.TopLeft);
+            BrokenText = UiKit.Label(root, "BrokenText", 372f * UiKit.NF, HpStripY + 58f, 260f * UiKit.NF, 26f * UiKit.NF, "DAİRE KIRIK", Mathf.RoundToInt(19f * UiKit.NF), UiTheme.Red, true, TextAlignmentOptions.TopLeft, 3f);
+            BrokenText.gameObject.SetActive(false);
 
-            // Üst orta: biyom adı + kat/oda satırı
-            BiomeText = UiTheme.TopCenterText(root, "BiomeName", 18f, 1000f, 42f, "", 30, UiTheme.Gold, true);
-            FloorLabel = UiTheme.TopCenterText(root, "FloorLabel", 62f, 1000f, 30f, "KAT 1 · ODA 1/4 · SAVAŞ", 20, UiTheme.Muted);
+            // Üst orta: biyom adı (Metamorphous, mürekkep) + harf aralıklı kat/oda satırı + çizgi/elmas/3 çentik
+            float nt = UiKit.Narrow ? 1.22f : 1f; // başlık: tuş sırasıyla çakışmayacak punto
+            float subY = 20f + 46f * nt + 6f, decY = subY + 40f * nt;
+            BiomeText = UiFactory.MakeText("BiomeName", root, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -20f), new Vector2(1400f, 56f * nt), "", Mathf.RoundToInt(42 * nt), UiTheme.Ink, TextAlignmentOptions.Top, false);
+            BiomeText.font = UiFactory.DisplayFont;
+            FloorLabel = UiFactory.MakeText("FloorLabel", root, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -subY), new Vector2(1400f, 30f * nt), "KAT 1 · ODA 1/4 · SAVAŞ", Mathf.RoundToInt(20 * nt), UiTheme.Muted, TextAlignmentOptions.Top, false);
+            var tdecor = UiFactory.Rect("TitleDecor", root, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -decY), new Vector2(520f, 26f));
+            UiKit.Divider(tdecor, 260f, 8f, 420f, UiTheme.A(UiTheme.Bronze, 0.8f), 9f);
+            for (int i = -1; i <= 1; i++) UiTheme.TL(tdecor, "Tick" + i, 260f + i * 10f - 1f, 20f, 2f, 7f, UiTheme.A(UiTheme.Bronze, 0.6f));
 
-            // Nişangâh + isabet işareti
-            crosshair = UiFactory.MakeImage("Crosshair", root, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(10f, 10f),
-                new Color(1f, 1f, 1f, 0.8f), UiFactory.Circle, false);
+            // Nişangâh (ince elmas + 4 çentik) + isabet işareti
+            crosshair = UiFactory.MakeImage("Crosshair", root, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(44f, 44f),
+                new Color(1f, 1f, 1f, 0.8f), UiKit.ReticleSprite, false);
             hitmarker = UiFactory.MakeImage("Hitmarker", root, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(34f, 34f),
-                new Color(1f, 0.95f, 0.6f, 0f), UiFactory.Circle, false);
+                new Color(1f, 0.95f, 0.6f, 0f), UiKit.ReticleSprite, false);
 
             // El büyüsü etiketleri kaldırıldı: eller artık yazıyla değil, taşın üstündeki büyü mührüyle (öz ikonu,
             // form rozeti, mühür rozeti) okunuyor; ayrıntılar Büyü Çemberi'nde.
 
-            // Bağlamsal ipucu: taş + bronz çerçeveli ince pil (yazı boşken gizlenir)
-            var promptPill = UiTheme.BottomCenterFrame(root, "PromptPill", 46f, 700f, 46f, UiTheme.Panel, UiTheme.A(UiTheme.Bronze, 0.8f));
-            promptRoot = promptPill.parent.gameObject;
+            // Bağlamsal ipucu: kesik köşe koyu taş + ince bronz çizgi (yazı boşken gizlenir)
+            var promptRootRt = UiFactory.Rect("PromptRoot", root, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 46f), new Vector2(700f, 46f));
+            promptRoot = promptRootRt.gameObject;
+            var promptPill = UiKit.Panel(promptRootRt, "PromptPill", 0f, 0f, 700f, 46f, 10, UiTheme.A(UiTheme.Panel, 0.93f), UiTheme.A(UiTheme.Bronze, 0.8f), false, 2, true, false, true, false);
             PromptText = UiFactory.MakeText("Prompt", promptPill, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(680f, 40f),
                 "", 22, UiTheme.Ember, TextAlignmentOptions.Center, true);
             promptRoot.SetActive(false);
@@ -231,9 +254,11 @@ namespace Hexwrath.UI
 
         void BuildMinimap(Transform root)
         {
-            var inner = UiTheme.Frame(root, "Minimap", 28f, 212f, MapPanelW, MapPanelH, false, UiTheme.A(UiTheme.Panel, 0.985f), UiTheme.A(UiTheme.Bronze, 0.7f));
-            MinimapRoot = inner.parent.gameObject;
-            minimapContent = inner;
+            // Yeniden tasarım: kesik köşe koyu taş + ince bronz çizgi + sağ üst köşe süsü (kutu değil)
+            var panel = UiKit.Panel(root, "Minimap", 46f, HpStripY + 56f + 44f * UiKit.NF, MapPanelW, MapPanelH, 12, UiTheme.A(UiTheme.Panel, 0.96f), UiTheme.A(UiTheme.Bronze, 0.75f));
+            MinimapRoot = panel.gameObject;
+            UiKit.Ornament(panel, MapPanelW - 4f, 4f, 30f, UiTheme.A(UiTheme.BronzeLight, 0.6f), true, false);
+            minimapContent = UiFactory.Rect("MapContent", panel, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2((MapPanelW - MapInnerW) * 0.5f, -(MapPanelH - MapInnerH) * 0.5f), new Vector2(MapInnerW, MapInnerH));
         }
 
         /// <summary>Harita türüne göre ikon kimliği (Byte'ın room_*.png ikonları; yoksa şekil çizilir).</summary>
@@ -380,11 +405,12 @@ namespace Hexwrath.UI
                 }
                 else if (r.kind == RoomKind.Start)
                 {
-                    UiTheme.C(minimapContent, "Node" + i, p.x, p.y, 42f, 42f, plate, UiTheme.Round(14));
+                    UiTheme.C(minimapContent, "Node" + i, p.x, p.y, 42f, 42f, plate, isCur ? UiTheme.DiamondSprite : UiTheme.Round(14));
                 }
                 else
                 {
-                    UiTheme.C(minimapContent, "Node" + i, p.x, p.y, 40f, 40f, plate, UiTheme.Round(9));
+                    // Yeniden tasarım: mevcut oda altın elmas, diğerleri yuvarlatılmış taş
+                    UiTheme.C(minimapContent, "Node" + i, p.x, p.y, isCur ? 46f : 40f, isCur ? 46f : 40f, plate, isCur ? UiTheme.DiamondSprite : UiTheme.Round(9));
                 }
                 if (icon != null)
                     UiTheme.C(minimapContent, "Icon" + i, p.x, p.y, r.kind == RoomKind.Boss ? 36f : 32f, r.kind == RoomKind.Boss ? 36f : 32f, glyph, icon);
@@ -595,9 +621,13 @@ namespace Hexwrath.UI
         // ── Bağlamsal ipucu kutusu (§16) ──────────────────────────────────────────
         void BuildTip(Transform root)
         {
-            var frame = UiTheme.TopCenterFrame(root, "TipBox", 0f, 620f, 42f, UiTheme.A(UiTheme.Panel, 0.92f), UiTheme.A(UiTheme.Gold, 0.85f), false);
-            tipText = UiFactory.MakeText("Text", frame, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(600f, 32f), "", 14, UiTheme.Ink, TextAlignmentOptions.Center, true);
-            tipRoot = frame.parent.gameObject;
+            // Yeniden tasarım: hap değil kesik köşe koyu taş + ince altın çizgi
+            var outer = UiFactory.MakeImage("TipBox", root, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -40f), new Vector2(620f, 42f), UiTheme.A(UiTheme.Panel, 0.94f), UiKit.Cut(9, true, false, true, false), false);
+            var ring = UiFactory.MakeImage("Ring", outer.transform, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero, UiTheme.A(UiTheme.Gold, 0.85f), UiKit.CutRing(9, true, false, true, false, 2), false);
+            ring.rectTransform.offsetMin = Vector2.zero;
+            ring.rectTransform.offsetMax = Vector2.zero;
+            tipText = UiFactory.MakeText("Text", outer.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(600f, 32f), "", 14, UiTheme.Ink, TextAlignmentOptions.Center, true);
+            tipRoot = outer.gameObject;
             tipRoot.SetActive(false);
         }
 
@@ -631,7 +661,11 @@ namespace Hexwrath.UI
 
         public void SetStage(int floor, int room, int roomCount, string kindLabel)
         {
-            if (FloorLabel != null) FloorLabel.text = "KAT " + floor + " · ODA " + room + "/" + roomCount + " · " + kindLabel;
+            if (FloorLabel != null)
+            {
+                FloorLabel.text = "KAT " + floor + " · ODA " + room + "/" + roomCount + " · " + kindLabel;
+                FloorLabel.characterSpacing = 5f;
+            }
         }
 
         public void ShowBanner(string text, float duration)
@@ -746,12 +780,17 @@ namespace Hexwrath.UI
             if (hpShine != null) hpShine.fillAmount = shownHpRatio;
             if (hpEdge != null)
             {
-                hpEdge.rectTransform.anchoredPosition = new Vector2(Mathf.Clamp(396f * shownHpRatio - 1.5f, 0f, 393f), 0f);
+                hpEdge.rectTransform.anchoredPosition = new Vector2(3f + Mathf.Clamp(HpFillW * shownHpRatio - 1.5f, 0f, HpFillW - 3f), -3f);
                 var ec = hpEdge.color;
                 ec.a = shownHpRatio > 0.02f ? 0.9f : 0f;
                 hpEdge.color = ec;
             }
-            if (HpText != null) HpText.text = Mathf.CeilToInt(Mathf.Max(0f, combat.Hp)) + " / " + Mathf.RoundToInt(combat.MaxHp);
+            if (HpText != null) HpText.text = Mathf.CeilToInt(Mathf.Max(0f, combat.Hp)).ToString();
+            if (HpMaxText != null)
+            {
+                string mx = "/ " + Mathf.RoundToInt(combat.MaxHp);
+                if (HpMaxText.text != mx) HpMaxText.text = mx;
+            }
 
             // Vinyet ve nişangâh
             emberVignette = Mathf.Max(0f, emberVignette - udt);
@@ -816,19 +855,24 @@ namespace Hexwrath.UI
             if (rooms == null) rooms = Phase1Bootstrap.Instance != null ? Phase1Bootstrap.Instance.Rooms : null;
             if (rooms != null)
             {
-                if (EmberText != null)
+                int relics = Hexwrath.Core.RunMods.Relics.Count;
+                if (KorText != null)
                 {
-                    int relics = Hexwrath.Core.RunMods.Relics.Count;
-                    string ember = "◆ KOR " + rooms.Embers + "  ·  ESER " + relics + (Hexwrath.Core.RunMods.WheelBroken ? "  ·  DAİRE KIRIK" : "");
-                    if (EmberText.text != ember) EmberText.text = ember;
+                    string kor = rooms.Embers.ToString();
+                    if (KorText.text != kor) KorText.text = kor;
                 }
+                if (EserText != null)
+                {
+                    string eser = relics.ToString();
+                    if (EserText.text != eser) EserText.text = eser;
+                }
+                if (BrokenText != null && BrokenText.gameObject.activeSelf != Hexwrath.Core.RunMods.WheelBroken) BrokenText.gameObject.SetActive(Hexwrath.Core.RunMods.WheelBroken);
                 if (BiomeText != null)
                 {
                     int ti = rooms != null ? ArenaBuilder.ThemeIndex(rooms.Floor) : 0;
                     string[] names = ArenaBuilder.ThemeNames;
                     string bn = names != null && names.Length > 0 ? names[((ti % names.Length) + names.Length) % names.Length] : "";
-                    string spaced = UiTheme.SpacedWide(bn);
-                    if (BiomeText.text != spaced) BiomeText.text = spaced;
+                    if (BiomeText.text != bn) BiomeText.text = bn;
                 }
                 if (minimapContent != null && shownMapVersion != rooms.MapVersion)
                 {

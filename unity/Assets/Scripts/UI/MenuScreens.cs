@@ -460,7 +460,7 @@ namespace Hexwrath.UI
             // Başlangıç ekranı köşe anahtarı
             if (cornerSoundText != null)
             {
-                cornerSoundText.text = muted ? "SES: KAPALI" : "SES: AÇIK";
+                cornerSoundText.text = muted ? "SES KAPALI" : "SES AÇIK";
                 cornerSoundText.color = muted ? UiTheme.Muted : UiTheme.Ink;
             }
             if (cornerTrack != null) cornerTrack.color = muted ? UiTheme.Panel : UiTheme.ChipSelBg;
@@ -471,7 +471,7 @@ namespace Hexwrath.UI
             }
 
             // HUD köşe düğmesi
-            if (controls != null && controls.SoundText != null) controls.SoundText.text = muted ? "SES: KAPALI" : "SES: AÇIK";
+            if (controls != null && controls.SoundText != null) controls.SoundText.text = muted ? "SES KAPALI" : "SES AÇIK";
         }
 
         void ApplySlider(Image fill, RectTransform knob, Image knobOuter, Image knobInner, Text value, float pct, Color fillCol, Color knobOuterCol, Color knobInnerCol)
