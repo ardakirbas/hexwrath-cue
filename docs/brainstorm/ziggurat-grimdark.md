@@ -264,3 +264,128 @@ Ayrıntı: `docs/art/geometry/README.md`, seçki görseli `docs/art/geometry/kay
 2. **KayKit seçkisi (15–20 parça):** duvar, pilastır, sütun, basamak, moloz, kapı boşluğu; atlas kül paletine boyanır. `ArenaBuilder` düz kutu duvarını bunlarla değiştirir.
 3. **Prosedürel blok mesh'i:** KayKit'te olmayan sıva+tuğla+ahşap karkas duvar, sivri kemer, buz çıkıntısı; blok ızgarası 0,5 m × 1 m, ±4 cm.
 4. **Yüzey örtüsü:** derz yosunu, sarmaşık kartları, zemin tozu.
+
+---
+
+## Syntax — ışık, atmosfer, VFX ve post: ölçüm + URP 17.7 teknik dökümü
+
+**Ne ölçtüm, ne görmedim:** Aşağıdaki sayılar `docs/brainstorm/ziggurat-vfx-metrics-syntax.py` betiğinin çıktısıdır (22 kare, 1280×720, tam kare; HUD/eller dahil; sRGB baytları; Y′ = 0.2126R+0.7152G+0.0722B). Aynı betikle `docs/reviews/wave1/` karelerimizi de ölçtüm (5 kare). Kareler pazarlama/inceleme seçkisidir; gerçek oynanış dağılımı değildir. Karelerden **ölçülemeyen** şeyler: gerçek ışık sayısı/yönü, gölge haritası, HDR/bloom ayarı, shader tekniği; bunlar yorum olarak ayrı işaretlendi. Maliyet sayıları da bu makinede ölçülmedi (cihaz yok) — URP 17.7 kaynak kodundan çıkarılmış mühendislik tahminidir.
+
+**Tanımlar (betikte birebir bunlar):**
+- *Işıma %* = Y′ ≥ 165 **ve** HSV V ≥ 0,55 pikseller. Parlak çekirdek + küçük hale vekili.
+- *Hale bandı %* = 80 ≤ Y′ < 165 pikseller. Geniş ışık kütlesi + yüzeyin ışıkla boyanmış orta tonu vekili.
+- *Blob* = 3 px Gaussian sonrası Y′ ≥ 150 olan bağlantılı bileşen (≥ 120 px). Işık kütlesi sayısı/alanı vekili.
+- *Aile payı* = S ≥ 0,40 ve V ≥ 0,25 piksellerde kaba hue ailesi (kırmızı <12° veya ≥330°, turuncu 12–38°, sarı 38–68°, yeşil 68–165°, camgöbeği 165–200°, mavi 200–262°, mor 262–305°).
+- *Merkez/köşe* = orta %50×%50 ortalama Y′ ÷ dört köşe %16,7 kare ortalama Y′.
+- *Orta S* = 25 ≤ Y′ < 120 piksellerde ortalama HSV S.
+
+### 1. Kare başına ölçüm (Ziggurat 2)
+
+| Kare | Med | p90 | p99 | Koyu% | >220% | Işıma% | Hale% | 1. aile | 2. aile | Merkez/Köşe | Blob | Orta S |
+|---|---:|---:|---:|---:|---:|---:|---:|---|---|---:|---:|---:|
+| S01 | 41.8 | 127.2 | 178.4 | 4.9 | 0.04 | 1.53 | 21.4 | turuncu 71% | kırmızı 25% | 1.17 | 17 | 0.83 |
+| S02 | 62.9 | 125.2 | 182.2 | 3.1 | 0.43 | 1.75 | 32.9 | kırmızı 50% | turuncu 26% | 2.06 | 26 | 0.47 |
+| S03 | 64.2 | 113.5 | 164.7 | 1.2 | 0.17 | 0.99 | 29.2 | yeşil 96% | sarı 2% | 2.35 | 8 | 0.58 |
+| S04 | 59.4 | 115.7 | 212.3 | 7.7 | 0.80 | 2.25 | 31.5 | mavi 38% | yeşil 28% | 1.40 | 18 | 0.40 |
+| S05 | 85.1 | 130.6 | 182.5 | 0.6 | 0.17 | 2.27 | 54.4 | mavi 61% | turuncu 25% | 1.58 | 18 | 0.36 |
+| S06 | 84.5 | 128.7 | 181.0 | 0.0 | 0.29 | 4.06 | 55.4 | turuncu 81% | sarı 13% | 1.00 | 24 | 0.66 |
+| S07 | 58.1 | 87.0 | 150.4 | 3.4 | 0.24 | 0.61 | 15.2 | camgöbeği 87% | mavi 10% | 1.33 | 7 | 0.63 |
+| S08 | 67.2 | 106.8 | 193.3 | 0.9 | 0.22 | 2.84 | 27.9 | kırmızı 71% | turuncu 20% | 1.50 | 24 | 0.48 |
+| S09 | 48.4 | 87.7 | 174.6 | 5.2 | 0.15 | 1.26 | 15.9 | yeşil 43% | turuncu 33% | 1.51 | 8 | 0.55 |
+| S10 | 65.2 | 109.1 | 188.3 | 6.4 | 0.38 | 2.03 | 26.6 | mavi 51% | mor 47% | 2.22 | 8 | 0.70 |
+| S11 | 53.1 | 100.8 | 207.3 | 8.3 | 0.56 | 2.97 | 16.7 | sarı 49% | turuncu 42% | 2.11 | 17 | 0.71 |
+| S12 | 48.5 | 95.3 | 156.8 | 4.4 | 0.12 | 0.75 | 15.4 | mavi 70% | turuncu 13% | 2.07 | 12 | 0.42 |
+| S13 | 58.0 | 99.7 | 149.0 | 1.0 | 0.12 | 0.43 | 28.2 | kırmızı 75% | turuncu 25% | 1.13 | 9 | 0.72 |
+| S14 | 44.0 | 115.7 | 211.7 | 12.6 | 0.73 | 3.64 | 18.4 | turuncu 62% | kırmızı 16% | 1.15 | 13 | 0.63 |
+| S15 | 29.2 | 60.7 | 133.2 | 6.7 | 0.01 | 0.20 | 4.7 | turuncu 60% | kırmızı 28% | 1.96 | 3 | 0.76 |
+| S16 | 57.1 | 144.2 | 222.4 | 1.0 | 1.24 | 6.99 | 19.1 | mavi 97% | mor 1% | 2.11 | 6 | 0.69 |
+| S17 | 68.2 | 110.4 | 234.0 | 0.3 | 1.74 | 4.40 | 28.1 | turuncu 76% | kırmızı 17% | 1.51 | 13 | 0.55 |
+| S18 | 57.0 | 113.6 | 219.5 | 0.9 | 0.99 | 2.72 | 23.8 | mavi 50% | turuncu 29% | 2.39 | 8 | 0.31 |
+| S19 | 59.7 | 119.4 | 213.2 | 1.4 | 0.81 | 3.88 | 22.4 | yeşil 92% | camgöbeği 3% | 1.55 | 15 | 0.60 |
+| S20 | 64.6 | 152.2 | 213.8 | 0.0 | 0.45 | 8.94 | 22.3 | turuncu 80% | sarı 19% | 0.60 | 7 | 0.91 |
+| S21 | 94.5 | 156.0 | 226.9 | 0.2 | 1.30 | 7.51 | 58.5 | yeşil 62% | sarı 36% | 1.40 | 22 | 0.62 |
+| S22 | 100.3 | 148.2 | 208.0 | 0.5 | 0.41 | 6.13 | 63.8 | turuncu 62% | sarı 24% | 1.71 | 20 | 0.67 |
+
+**Özet (22 karenin medyanı):** medyan 59,6 · p90 114,7 · p99 190,8 · koyu %1,3 (0–12,6) · >220 %0,40 (0,01–1,74) · ışıma %2,5 (0,2–8,94) · hale bandı %25,2 (4,7–63,8) · orta S 0,62 (0,31–0,91) · merkez/köşe 1,53 (0,60–2,39) · blob medyan 13 (3–26), en büyük blob alanı medyanı %0,96, tepe medyanı 250.
+**Ton bantları (medyan kare, %):** <12: **1,3** · 12–40: 21,1 · 40–80: **45,9** · 80–120: **19,9** · 120–165: 5,5 · 165–220: 1,9 · >220: 0,4. Yani pikselin ~%66'sı 40–120'de.
+**Dalga 1 Hexwrath (5 kare, aynı betik):** medyan 15,9–33,2 · p90 60,8–96,1 · koyu %6,8–33,5 · >220 %0,17–0,42 · ışıma %0,86–1,52 · hale bandı %6,0–11,2 · orta S 0,54–0,66 · merkez/köşe 0,78 (boss) / 0,90 (combat) / 0,65 (kinds) / 1,88 (hands) / 2,18 (hud) · blob 3–15 · ton bantları medyanı: <12: 27,3 · 12–40: 45,3 · 40–80: 15,6 · 80–120: 5,5 · 120–165: 2,6 · 165–220: 0,9 · >220: 0,2.
+
+### 2. Ölçümden çıkan 6 bulgu (ışık / atmosfer / VFX / post)
+
+1. **Eksik olan parlak uç değil, orta ton kütlesi.** Işıma (parlak çekirdek) Ziggurat'ta %2,5, bizde %0,9–1,5: fark ~2×. Hale bandı (80–165) Ziggurat'ta %25,2, bizde %6–11: fark **2,5–4×**. Ton bantlarında 40–120 Ziggurat'ta %66, bizde %21. Yani "daha parlak emissive" değil, "daha geniş yarı-parlak yüzey + daha yüksek ortam tabanı" gerekli. Bu tek başına F3'ü zorlamadan (parlak uç artmadan) kazanılır.
+2. **Doygunluk ışıktan geliyor, parlak uçta beyaza kaçmıyor.** Ziggurat'ta luma bandına göre ortalama S: Y 12–40 → 0,68 · 40–80 → 0,61 · 80–120 → 0,60 · 120–165 → 0,62 · 165–220 → 0,53 · >220 → **0,36**. Bizde: 0,48–0,67 · 0,56–0,67 · 0,58–0,67 · 0,53–0,71 · 0,32–0,54 · >220 → **0,08–0,16**. En parlak piksellerimiz (büyük kısmı HUD yazısı + kılıç parlaması) beyaz; Ziggurat'ın en parlak pikselleri hâlâ renkli. Işık kaynaklarımız ve HUD beyazı ton eşlemesinde doygunluğunu kaybediyor.
+3. **Çekirdek beyazlaşır, renk halkaya taşınır.** En büyük parlak blob'un çekirdeği vs 2–10 px dış halkası: Ziggurat çekirdek S medyanı 0,47, halka 0,55 (halka daha doygun). Yani sıcak bir beyaz çekirdek + renkli hale. Bizde hands/hud karelerinde çekirdek 0,78–0,79, halka 0,90 — ikisi de doygun, beyaz çekirdek yok; ışık "turuncu leke" gibi, "parlayan kaynak" gibi değil.
+4. **Işık kütlesi var ve tek değil.** Ziggurat kare başına medyan 13 parlak blob (3–26), bunların medyan 3'ü %0,2'den büyük; en büyüğü medyan karenin ~%1'i ve tepe Y′ 250. Ayrıca parlak bileşenlerin uzun/ince olanları (iz, şimşek, ışın, parlak kenar) kare başına medyan ~10 (1–34), medyan 36–67 px uzunluk, 4–8 px kalınlık, en uzunlar 100–340 px (S08 izleri 339, S16 disk 733). Bizim Dalga 1 karelerimizde aynı ölçü 6–18 bileşen, 32–42 px uzunluk, 5–6 px kalınlık — **iz kalınlığı/uzunluğu Ziggurat bandında**; eksik olan iz sayısı değil, izlerin arkasındaki aydınlık yüzey. (Not: bu ölçü mimari kenarları da sayar; VFX sayısı değil, üst sınır vekili. Dalga 1 karelerinde büyü atışı yok.)
+5. **Oda tonu her karede tek ama odalar arasında 360°'ye dağılmış.** Doygun piksellerin dairesel ortalama hue'su Ziggurat'ta 22 karede: 17°, 355°, 107°, 194°, 250°, 22°, 191°, 5°, 50°, 266°, 43°, 205°, 5°, 31°, 11°, 246°, 23°, 221°, 125°, 34°, 81°, 28° — kırmızı/turuncu (10 kare), mavi/mor (5), yeşil (3), camgöbeği (3). Bizim 5 karenin tamamı **2°–11°** (kırmızı-turuncu). Bizde sorun "fazla sıcak" değil, "tek ton": katedralin koru bütün odaların tek rengi olmuş. Sıcak odada 1. aile %50–80, 2. aile %15–35; soğuk odada tam tersi.
+6. **F3 eşiği Ziggurat'ın kendi karelerinden sıkı.** `ziggurat2-target.md` F3 "Y′>220 <%0,5" diyor; Ziggurat'ta 22 karenin **8'i** bunu aşıyor (S04 0,80 · S11 0,56 · S14 0,73 · S16 1,24 · S17 1,74 · S18 0,99 · S19 0,81 · S21 1,30) ve aşanların çoğu VFX/büyü anı (S16 disk, S18 ışın, S19 golem gözleri, S21 fener düşmanları, S17 ateş topları). Bizim Dalga 1 karelerimiz 0,17–0,42 ile zaten altında. **Öneri:** F3'ü tipik savaş karesinde <%0,5 tut; büyü/patlama karesini ayrı raporla (geçici üst sınır <%1,5). F3'ü sıkılaştırmak yanlış yön olur; eksik orta tonda.
+
+### 3. Ziggurat'ın ışık kaynakları, hacim ve yüzeye vuruş (gözlem + teknik çıkarım)
+
+**Renkli ışık kaynakları (karede görünen kaynak → taşan renk):**
+- **Mum/şamdan/duvar kandili:** S10 duvar kandilleri (mor odayı sıcak noktalarla kırar), S20 nef mumları, S03 solda küçük duvar kandili. Küçük nokta ışık + sıcak küçük hale.
+- **Fener/lamba direği:** S13 sağ üst duvar feneri (kırmızı sokağın tek sıcak kaynağı, kırmızı sisin içinde), S17 sokak lambası + 3 ateş topu düşman, S21 iki fener düşmanı (güçlü hale, yeşil ortamı sıcak sarıya kırar).
+- **Ocak/lav/kanal:** S05 ortada ocak (soğuk buz odasının tek sıcak kütlesi), S06 sol duvar ocağı, S01/S20 lav (S20 hale %22,3, ışıma %8,94 — en yüksek iki değer), S09 asit havuzu (yeşil, suda yansımalı), S12 zeminde camgöbeği halka.
+- **Kristal:** S04 turkuaz kristal + örs (soğuk camgöbeği hale, sıcak ocakla çift ton), S19 kristal örs.
+- **Büyü/düşman ışıması:** S06 büyücünün beyaz-yeşil göğüs ışıması, S14 turkuaz hayalet (aşağı akan ışık şelalesi), S16 mor-beyaz disk, S10 boss asasından yukarı mavi ışın, S18 asadan camgöbeği ışın, S02 mor patlama.
+
+**Hacim (ölçüm: hale bandı %4,7–63,8, medyan 25,2; gözlem):**
+- S03: tepeden eğik **yeşil ışık huzmeleri** (tozlu havada görünür shaft), suda yansıma — gerçek volumetrik ışık görünümü.
+- S20: lav kanallarının **sıcak halesi** bütün nefi dolduruyor; kırık çatıdan inen açık huzme; taşlar turuncu geri yansıtıyor.
+- S22: üstten altın ışık huzmeleri + altın toz/sis; S16: diskin kendisi hacim gibi; S05: ocak üstünde hafif duman; S21: fenerlerin çevresinde sıcak hale + yeşil sarmaşık ışığı.
+
+**Büyü yüzeye nasıl vuruyor (gözlem):**
+- S08: ışıklı ince izler (yeşil, sarı, mavi, pembe) kaldırım taşlarının üstüne düşüyor; taşlar izlerin rengini geri yansıtıyor, ortada pembe-mavi patlama + yere yayılan mavi bulut + kıvılcım yıldızları.
+- S18: camgöbeği ışın asanın ucundan çıkıp düşmana ulaşıyor; ışın boyunca açık mavi hale ve çevre taşlara mavi yansıma; S10: mor ışık şeritleri zeminde süpürme gibi; S14: hayaletten aşağı akan turkuaz şelale ve zeminde yeşil parlak iz.
+- **Çıkarım (tahmin):** renk yüzeye iki yolla iniyor: (a) gerçek nokta ışık (taşın rengi değişiyor), (b) eklemeli çarpışma parlaması/hale (iz ucunda ve yere değdiği yerde). Yani "büyü ışığı" yalnız partikül değil, ışık + yüzey cevabı.
+
+### 4. URP 17.7'de hangi teknik, hangi maliyetle (bu projenin gerçek ayarları)
+
+**Doğrulanan mevcut durum (kaynak; satır numaraları `edc21c5` itibarıyladır, Unity o sırada bu dosyaları düzenlemekte olduğundan kayabilir):** Unity 6000.7.1f1 · URP 17.7.0 (`unity/Packages/manifest.json`). `Mobile_Renderer.asset:48` ve `PC_Renderer.asset:56` → `m_RenderingMode: 2` (**Forward+**; L7 uygulanmış). `Mobile_RPAsset.asset`: HDR açık (`m_SupportsHDR: 1`, `m_HDRColorBufferPrecision: 0` = R11G11B10 32-bit), MSAA 1, render scale 0,8, ek ışık gölgesi **kapalı** (mobil), gölge mesafesi 28 / 2 kademe, `m_AdditionalLightsPerObjectLimit: 4`, `m_SupportsLightCookies: 1`, `m_SupportsLightLayers: 1`, renk derecelendirme LDR (`m_ColorGradingMode: 0`). Forward+ küme yapısı sayesinde nesne başına 4 ışık sınırı kalkar; görünür ek ışık tavanı mobilde **32**, masaüstünde 256 (`ShaderConfig.cs:19`, `UniversalRenderPipeline.cs:252–262`). `Mobile_Renderer.asset:29` → `m_RendererFeatures: []` (mobilde SSAO/decal yok). `PC_Renderer.asset` yalnız **SSAO** açık (Intensity 0,4 · Radius 0,3 · Downsample 0 · Source 1 · AfterOpaque 0). Post runtime'da `ArenaBuilder.cs:561–575` ACES ton eşleme + bloom 0,85/1,05/0,62 + pozlama 0,4 + kontrast 14 + doygunluk 6 ile başlıyor, `ArenaVisuals.HookPostProcessing` (`:529–552`) bunları bloom 0,55 / eşik 1,15 / saçılma 0,50, vinyet 0,22, pozlama 0,14, kontrast 20, doygunluk 4'e çekiyor. `DefaultVolumeProfile.asset:370–378` bloom eşiği 0,9 / yoğunluk 0 / saçılma 0,7.
+
+| Teknik | URP 17.7'de durum | Ne kazandırır | Maliyet (tahmin) | Karar |
+|---|---|---|---|---|
+| **Orta ton tabanı:** albedo (T1) + ortam ışığı + Trilight ambient | `RenderSettings.ambientMode = Flat`, `ambientLight = lerp(theme.ambient, #6b5c75, 0,55) × 0,30` (`ArenaVisuals.cs:760`) | Hale bandı %6–11 → %20–25; köşe 24–42 → ≥40 (Ziggurat köşe medyanı 51,5, en düşük 23,4) | **0 GPU** | **Şimdi.** Flat ambient'ı Trilight'a çevir: gök = biyom ana rengi ×0,45, ufuk ×0,34, zemin ×0,20. Koyu taban #1a161c (Byte E8). |
+| **Ana ışık odayı boyasın** | `keyLight.color = Lerp(theme.key, (0.60,0.70,0.95), 0,48)` (`:766`), şiddet ×1,5 | Ziggurat'ta parlak %20 R−B: sıcak odalarda +50…+186, soğuklarda −8…−95. Bizde +61…+107 (sıcak), soğuk oda yok. Ana ışık katedralde de maviye çekiliyor → taş mor-gri, tek sıcak nokta ocak | 0 GPU | **Şimdi.** Sıcak biyomda lerp 0,48 → 0,15–0,25 (katedral/mahzen/kemik/altın), soğuk biyomda 0,60–0,70 (çan kulesi, zaman). Katedral ana rengi #FFDBBD hedef dokümanla aynı. |
+| **Dolgu (rim) ışığı** | `fillLight` (0,40,0,48,0,78) 0,9, gölgesiz (`:772–773`) | Düşman sırtında soğuk kenar; gölgelerin içi siyaha düşmesin | 0 GPU (yönlü, gölgesiz) | Şimdi. 0,9 → 0,55–0,65; soğuk biyomda 0,9 kalsın. |
+| **Ocak ışığı** | 4 ocak, (1; 0,55; 0,26), **22 şiddet / 11 m**, ±%12 titreme (`ArenaBuilder.cs:217–219`) | Sıcak aksan; ama kare başına kırmızı-turuncu tek aile olunca her oda aynı tonda | Forward+ ek ışık maliyeti ışık başına piksel; 4 ışık hafif | Şimdi: şiddet 22 → 14–16, menzil 11 → 10–12. Renk (1; 0,55; 0,26) → biyom aksan rengi (ör. katedral #FF8C42, mahzen #D17A55, çan #DD995B, asit #A8D54A ikinci aile, zaman #C49CDE). |
+| **Görünür ışık kütlesi** (her odada 1 büyük emissive odak) | Var: mangal küpü 0,42 m + hale quad 2,5–3,0 m + 4 kareli alev billboard'u (`ArenaVisuals.cs:351–395`) | En büyük parlak blob medyan %0,96 (~8850 px); tepe 250. Bizde blob medyan 3–15, en büyüğü küçük | 1–2 eklemeli quad + 1 emissive mesh | Şimdi: her odada tek büyük odak (sunak, ocak, kristal, kemer içi ışık). Hale quad'ı 2,6 → 3,4–4,0 m ama alfa düşük (doygunluk değil genişlik). |
+| **Bloom** | Açık; eşik 1,15 · yoğunluk 0,55 · saçılma 0,50 · renk `Lerp(white, rune, 0,22)` (`:539–542, 753`); `clamp` varsayılan 65472 | Parlak çekirdek çevresinde hale; ışıma %2,5 hedefi | 5–6 blur geçişi, yarım/çeyrek çözünürlük: ~0,2–0,4 ms (720p sınıfı) | Şimdi: saçılma 0,50 → 0,58–0,62 (hale genişler, parlaklık artmadan); `bloom.clamp` = 6–8 (firefly/patlamayı keser); `tint` nötr sıcak (#FFF0E4), tema rünüyle boyamayı bırak. Eşik 1,15 kalsın: rün 1,7× ve kemer 4× geçer, pedestal 1,2× sınırda kalır. |
+| **Ton eşleme** | ACES (`ArenaBuilder.cs:571`) | ACES parlak uçları hızla beyaza çeker ve tonu sarıya kaydırır; Ziggurat'ın parlak ucu renkli (S@>220 = 0,36) | 0 GPU | **Dene:** `TonemappingMode.Neutral` (URP 17'de var). Beyaz çekirdek + renkli hale ayrımını ACES'ten iyi korur; >220 bandındaki S 0,08–0,16 → 0,30+ hedefi. Tek satır, geri alınabilir. |
+| **Renk derecelendirme HDR** | `m_ColorGradingMode: 0` (LDR) | HDR tamponla doğru kontrast/doygunluk; bloom sonrası bant azalır | İhmal edilebilir | Şimdi: `Mobile_RPAsset.asset` `m_ColorGradingMode: 1` (HDR) yap. |
+| **SSAO** | PC'de açık (0,4 / 0,3), mobilde yok | **Derinlik hissinin en ucuz kaynağı:** blok araları, sütun dibi, kemer içi, prop-zemin birleşimi kararır. Ziggurat'ın "tuğla tuğla" okunması büyük ölçüde bu temas gölgelerinden geliyor | Mobil: DepthNormals ön geçişi + yarım çözünürlük AO: ~0,5–1,0 ms (Mali sınıfı, tahmin) | **Koşullu dene:** `Mobile_Renderer.asset`'e SSAO ekle: Downsample 1 (yarım), Intensity 0,65–0,8, Radius 0,45–0,6, Source Depth, AfterOpaque 0; PC'de Intensity 0,4 → 0,7, Radius 0,3 → 0,5. POCO X8 Pro'da FPS ölç; düşerse kapat, yerine mesh bevel + normal haritası. |
+| **Işık cookie'si** | Destek açık (`m_SupportsLightCookies: 1`), kodda hiç kullanılmıyor | Spot ışığa doku (parmaklık/pencere/kafes deseni) → taşta desenli ışık; sahte hacimsel huzme için zemin | Işık başına 1 doku örneği; ihmal edilebilir | **Evet, 1–2 ışıkta:** kırık çatı açıklığından inen spot (S20/S22) + kafes/mazgal altı spot. 128² gri cookie yeterli. |
+| **Sahte ışık huzmesi** (koni/quad + eklemeli gradyan + yumuşak partikül) | Yok; eklemeli materyal `palette.vfxAdditive` (URP Particles/Unlit) zaten var | S03 yeşil huzme, S20 çatı ışığı, S22 altın toz; "hacim" hissi gerçek volumetrik maliyeti olmadan | 1–4 şeffaf çizim çağrısı; **overdraw** mobilde asıl maliyet. Eklemeli alan ≤ %18 (VFX paketim §4) | **Evet:** her odada en çok 2 huzme (biri ana odak üstünde), uzun dar üçgen/koni mesh, tepeden alta doğru alfa gradyanı, depth-fade (soft particle) ile geometriye yumuşak girsin; toz partikülü huzme içinde. |
+| **Gerçek volumetrik sis** | URP 17.7'de `VolumetricFogRendererFeature` var **ama** tüm dosyaları `#if VOLUMETRIC_FOG` arkasında (`Runtime/RendererFeatures/Fog/*.cs:1`); pakette bu makroyu tanımlayan bir versionDefine/asmdef bulunamadı | Gerçek ışık saçılması | Voxelizasyon + ray-march compute: mobilde ağır (tahmin: 2–5 ms+ ve ısı) | **Hayır (mobil).** PC'de bile deneysel; RenderSettings sis + sahte huzme + hale yeterli. |
+| **Decal** | `DecalRendererFeature` var; iki renderer'da da kapalı | Zemine çatlak, yosun, is, kan izi; büyük ölçekli yüzey örtüsü | DBuffer ek geçiş + derinlik; ~0,3–0,8 ms (tahmin) | **Hayır (şimdilik).** Aynı işi alfa karışımlı quad + mesh ile yap (Pedestal/Zone quad deseni zaten var). |
+| **Ek nokta ışıkları (büyü)** | `FlashLightVfx` 10–12 şiddet, 5–6 m, 0,1–0,14 sn (`SpellEffects.cs:132,145,156…`); mermi ışığı 6–9; totem 14/8 m | Büyünün yüzeye vurması (S18 ışın boyunca mavi yansıma) | Forward+ 32 görünür ışığa kadar; ışık başına piksel | Şimdi: VFX paketimdeki gibi 5–9'a indir; **ekle:** isabet anında yüzeye yönlü eklemeli parlama quad'ı (0,12–0,18 sn, radial glow, vuruş normaline dik) — ışık + yüzey cevabı birlikte. |
+| **Işık katmanları** | Destek açık (`m_SupportsLightLayers: 1`) | El/silah ışığının sahne ışıklarından ayrılması (V1) | 0 | Şimdi değil, V1 ile. |
+| **HDR tampon hassasiyeti** | R11G11B10 (`m_HDRColorBufferPrecision: 0`) | Mavi kanal hassasiyeti düşük → mor/mavi odalarda bant (URP dokümanı da uyarıyor) | 64-bit tampon mobilde pahalı | Mobilde 0 kalsın; **Zaman Çöküğü ve Çan Kulesi karelerinde bant aranmalı.** PC'de 1 (R16G16B16A16) açılabilir. |
+| **Ekran alanı lens flare** | `ScreenSpaceLensFlare` override var (17.7) | — | Orta | Hayır; Ziggurat'ta yok, grimdark'a yabancı. |
+
+### 5. Grimdark ışık dengesi önerisi (ana / dolgu / aksan)
+
+**Hedef sayılar (ölçümden, Byte F ile aynı bant):** medyan 50–55 · p90 ≥ 110 · koyu <12 ≤ %8 · orta ton (40–120) ≥ %55 · **hale bandı (80–165) %18–25** (şu an 6–11) · ışıma (≥165 & V≥0,55) %2–4 (şu an 0,9–1,5) · >220 tipik karede <%0,5, büyü karesinde <%1,5 · orta S 0,45–0,55 · doygun aile 2–3 (1 baskın + 1–2 yardımcı) · merkez/köşe 1,3–1,8 · köşe medyanı ≥ 40 sRGB · parlak %20 R−B: sıcak oda +50…+120, soğuk oda −30…−80.
+
+**Oran (sıcak biyom: katedral, mahzen, kemik köprüleri; "bir tık kısılmış grimdark"):**
+- Ana yönlü ışık: biyom ana rengi (#FFDBBD katedral), şiddet 1,15–1,3, gölgeli — **pay ~1,0**. Karedeki tonu bu belirler.
+- Soğuk dolgu/rim: #667AC7, şiddet 0,55–0,65 — **pay ~0,35**. Yalnız kenar çizer; ortamı maviye boğmaz.
+- Sıcak aksan (ocak/şamdan/odak): #FF8C42, 14–16 şiddet / 10–12 m, 4 ocak + 1 büyük emissive odak — **pay ~0,7** (yerel, kare alanının %15'ini geçmez).
+- Ortam (Trilight): gök biyom×0,45 · ufuk ×0,34 · zemin ×0,20 — koyu taban #1a161c'un altına inmez. Bu, Flat ×0,30'a göre en büyük tek "orta ton" katkısı ve **0 GPU**.
+- Renkli büyü ışığı: 5–9 şiddet, 0,1–0,18 sn — 2. aile olarak (sıcak odaya camgöbeği/mor büyü = F5'in izin verdiği 2–3 aile).
+
+**Soğuk biyom (çan kulesi, zaman):** ana #CFE0FF 1,0–1,1 · dolgu #667AC7 0,9 · aksan ocak #DD995B 16–18 · buz rünü #6BD6EA ikincil; Ziggurat S05'in "soğuk kütle + tek sıcak ocak" tarifi. **Asit:** ana yeşil-gri, aksan #A8D54A, ocak ikinci sıcak aile (S09).
+
+**Neden Yön A (Ordis) + bu sayılar:** Ziggurat'ta doygunluk taşın kendi renginden değil (taş S 0,36–0,51, Parse §1), ışıktan geliyor; ama ışık da "nötr beyaz" değil, odanın tonuyla boyanmış (parlak %20 R−B +50…+186 / −8…−95). Yani grimdark dozu = taşı az doygun soğuk-kül tut, ışığı doygun ve **tek renkli** kullan, ortamı yükselt (köşe siyah olmasın), koyu tabanı #1a161c yap, parlak ucu (F3) kıs, genişliği (hale) aç. Bu Arda'nın "aşırı grimdark değil, bir tık kısabiliriz" dediği dozun ışık tarafıdır.
+
+### 6. Bizde hangi mevcut ışık/VFX/post satırı değişecek (kod değişmedi; yol haritası)
+
+1. `ArenaVisuals.cs:760` Flat ambient → Trilight; `:766` ana ışık soğuk lerp 0,48 → biyom başına 0,15–0,25 (sıcak) / 0,6–0,7 (soğuk); `:772–773` dolgu 0,9 → 0,6.
+2. `ArenaBuilder.cs:218–219` ocak 22/11 → 14–16/10–12 ve biyom aksan rengi; `ArenaVisuals.cs:351–395` hale quad 2,6 → 3,4–4,0 m (alfa düşük).
+3. `ArenaVisuals.cs:539–542, 753` bloom saçılma 0,50 → 0,58–0,62, `bloom.clamp` 6–8, `tint` nötr; `ArenaBuilder.cs:571` ACES → Neutral (test); `Mobile_RPAsset.asset` `m_ColorGradingMode` 0 → 1.
+4. Yeni: `Mobile_Renderer.asset` SSAO (yarım çözünürlük, 0,7 / 0,5) — koşullu, FPS ölçülü; PC SSAO 0,4/0,3 → 0,7/0,5.
+5. Yeni: her odada 1 büyük emissive odak + en çok 2 sahte huzme (koni, eklemeli, depth-fade) + 1–2 cookie'li spot (çatı açıklığı). Kod yeri: `ArenaVisuals.BuildBrazierHalos` yanına `BuildLightShafts`.
+6. `SpellFxLibrary`/`SpellEffects`: ışık 5–9 (paketim §1), isabet yüzey parlaması quad'ı; `RingVfx` genişlik 0,14 → 0,20; zincir hattı ve izler yeni `ess_*_trail` dokuları (`7d145bc`, `docs/vfx/spell-vfx-package.md` §6).
+
+**Ölçülemeyenler / açık:** (a) HDR/bloom ayarları kareden çıkarılamaz — yukarıdaki post önerileri hedef dokümanın L6'sı ve Ziggurat'ın çıktı istatistiklerine göre kalibre edilmiş tahminlerdir; (b) FPS ölçülmedi, SSAO/huzme maliyeti gerçek cihazda doğrulanmalı; (c) Dalga 1 karelerinde büyü atışı yok, VFX karşılaştırması sınırlı; (d) kareler JPEG q84 sıkıştırmalı, ince doku ölçüleri hafif etkilenir; (e) >220 bandındaki S değerimiz HUD beyazından etkilenir (oyun içi karelerde HUD var, Ziggurat karelerinin 21'inde HUD yok).
+
+**Betik:** `docs/brainstorm/ziggurat-vfx-metrics-syntax.py` (`python3 …`, `--json` seçeneği; numpy + Pillow + scipy). Tüm sayılar bu betiğin çıktısıdır.
