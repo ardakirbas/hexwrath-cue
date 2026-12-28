@@ -5,7 +5,6 @@ using Hexwrath.Audio;
 using Hexwrath.Core;
 using Hexwrath.Enemies;
 using Hexwrath.Magic;
-using Hexwrath.Rendering;
 using Hexwrath.UI;
 using UnityEngine;
 
@@ -102,9 +101,6 @@ namespace Hexwrath.Gameplay
                     break;
                 case "kinds":
                     yield return KindShots();
-                    break;
-                case "style":
-                    yield return StyleShots();
                     break;
                 case "boss":
                     yield return BossShots();
@@ -434,80 +430,6 @@ namespace Hexwrath.Gameplay
             if (vmR != null) foreach (var r in vmR) if (r != null) r.enabled = true;
             Debug.Log("[Hexwrath] AutoShot kinds done. enemies=" + boot.Enemies.Count);
         }
-        /// <summary>Deneysel stil katmanı (Borderlands + grimdark): aynı kadrajda önce/sonra + FPS ölçümü.</summary>
-        IEnumerator StylePair(string name)
-        {
-            StyleLayer.Enabled = true;
-            yield return new WaitForSecondsRealtime(0.45f);
-            Shot(name + "_sonra.png");
-            yield return new WaitForSecondsRealtime(0.35f);
-            StyleLayer.Enabled = false;
-            yield return new WaitForSecondsRealtime(0.45f);
-            Shot(name + "_once.png");
-            yield return new WaitForSecondsRealtime(0.35f);
-            StyleLayer.Enabled = true;
-            yield return new WaitForSecondsRealtime(0.45f);
-        }
-
-        IEnumerator StyleFps(bool on, string label)
-        {
-            StyleLayer.Enabled = on;
-            yield return new WaitForSecondsRealtime(0.7f);
-            int frames = 0; float t = 0f;
-            while (frames < 120 && t < 3f) { t += Time.unscaledDeltaTime; frames++; yield return null; }
-            Debug.Log("[Hexwrath] Style perf " + label + ": " + (frames / Mathf.Max(t, 1e-4f)).ToString("F1") + " fps, frames=" + frames + ", styleRenderers=" + StyleLayer.ConvertedRenderers + ", styleMats=" + StyleLayer.ConvertedMaterials);
-        }
-
-        IEnumerator StyleShots()
-        {
-            PrepareShowcase();
-            if (boot.Arena != null) boot.Arena.ApplyTheme(1);
-            yield return new WaitForSecondsRealtime(0.4f);
-            // 1) Savaş odası: aynı kadraj, stil açık/kapalı
-            boot.ClearEnemies();
-            boot.SpawnEnemy(EnemyArchetype.Brute, new Vector3(0.6f, 0.05f, 1.8f));
-            boot.SpawnEnemy(EnemyArchetype.Runner, new Vector3(-2.4f, 0.05f, 2.4f));
-            boot.SpawnEnemy(EnemyArchetype.Caster, new Vector3(2.9f, 0.05f, 0.6f));
-            foreach (var e in boot.Enemies) if (e != null && e.AI != null) { e.AI.enabled = false; e.DesiredVelocity = Vector3.zero; }
-            yield return new WaitForSecondsRealtime(0.7f);
-            yield return StylePair("style_1_combat");
-            yield return StyleFps(true, "combat_on");
-            yield return StyleFps(false, "combat_off");
-            StyleLayer.Enabled = true;
-            // 2) Kinds dizilimi (KindShots ile aynı yerleşim)
-            boot.ClearEnemies();
-            if (boot.Player != null) { boot.Player.Teleport(new Vector3(0.6f, 0.1f, 8.6f), 180f); boot.Player.Pitch = 3f; }
-            boot.SpawnEnemyKind(EnemyKind.Seer, new Vector3(-4.4f, 0.05f, -1.0f));
-            boot.SpawnEnemyKind(EnemyKind.BoneCaller, new Vector3(-2.6f, 0.05f, -1.2f));
-            boot.SpawnEnemyKind(EnemyKind.Arbalest, new Vector3(-0.8f, 0.05f, -1.0f));
-            boot.SpawnEnemyKind(EnemyKind.MoldMother, new Vector3(1.4f, 0.05f, -1.0f));
-            boot.SpawnEnemyKind(EnemyKind.ChainCaptain, new Vector3(3.9f, 0.05f, -0.9f));
-            boot.SpawnEnemyKind(EnemyKind.AshBat, new Vector3(-4.4f, 0.05f, 1.7f));
-            boot.SpawnEnemyKind(EnemyKind.RuneBarrel, new Vector3(-2.8f, 0.05f, 1.8f));
-            boot.SpawnEnemyKind(EnemyKind.FrostCrystal, new Vector3(-1.2f, 0.05f, 1.7f));
-            boot.SpawnEnemyKind(EnemyKind.GraveGuard, new Vector3(0.5f, 0.05f, 1.8f));
-            boot.SpawnEnemyKind(EnemyKind.SilentAssassin, new Vector3(2.2f, 0.05f, 1.8f));
-            boot.SpawnEnemyKind(EnemyKind.BoneSwarm, new Vector3(3.6f, 0.05f, 1.7f), false, -1, 4242);
-            boot.SpawnEnemyKind(EnemyKind.BoneSwarm, new Vector3(4.3f, 0.05f, 2.0f), false, -1, 4242);
-            boot.SpawnEnemyKind(EnemyKind.BoneSwarm, new Vector3(3.9f, 0.05f, 2.3f), false, -1, 4242);
-            boot.SpawnEnemyKind(EnemyKind.Mushnub, new Vector3(2.6f, 0.05f, 0.5f));
-            boot.SpawnEnemyKind(EnemyKind.Mushnub, new Vector3(1.1f, 0.05f, 0.4f));
-            foreach (var e in boot.Enemies) if (e != null && e.AI != null) { e.AI.enabled = false; e.DesiredVelocity = Vector3.zero; }
-            yield return new WaitForSecondsRealtime(0.8f);
-            yield return StylePair("style_2_kinds");
-            // 3) Birinci şahıs el + pala yakın plan (brute karşısında)
-            boot.ClearEnemies();
-            if (boot.Player != null) { boot.Player.Teleport(new Vector3(0.6f, 0.1f, 5.2f), 180f); boot.Player.Pitch = 8f; }
-            boot.SpawnEnemy(EnemyArchetype.Brute, new Vector3(0.9f, 0.05f, 2.8f));
-            foreach (var e in boot.Enemies) if (e != null && e.AI != null) { e.AI.enabled = false; e.DesiredVelocity = Vector3.zero; }
-            yield return new WaitForSecondsRealtime(0.7f);
-            yield return StylePair("style_3_el_pala");
-            yield return StyleFps(true, "el_pala_on");
-            yield return StyleFps(false, "el_pala_off");
-            StyleLayer.Enabled = true;
-            Debug.Log("[Hexwrath] AutoShot style done. renderers=" + StyleLayer.ConvertedRenderers + " mats=" + StyleLayer.ConvertedMaterials);
-        }
-
         /// <summary>§18: üç boss — 1. faz, 2. faz geçişi (banner) ve imza hamlelerinin VFX'i.</summary>
         IEnumerator BossShots()
         {
