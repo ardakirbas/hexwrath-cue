@@ -202,7 +202,7 @@ namespace Hexwrath.Gameplay
             // Sütun dibi ocakları: kor ışığı (gölgesiz point light — mobil için ucuz).
             // Işık havuzları küçük tutulur: zemin loş kalır, rünler ve düşman siperleri öne çıkar.
             // L4: ocak ışığı 10 → 16, menzil 8,5 → 10, ocak içe 1,15 → 1,6 m (ışık havuzları merkeze ulaşır).
-            Color brazierColor = new Color(1f, 0.55f, 0.26f);
+            Color brazierColor = new Color(1f, 0.66f, 0.38f);
             for (int i = 0; i < PillarPositions.Length; i++)
             {
                 Vector2 pp = PillarPositions[i];

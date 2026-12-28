@@ -43,7 +43,8 @@ namespace Hexwrath.Enemies
         public static readonly Color BossHigh = new Color(1f, 0.478f, 0.2f);
         public static readonly Color AcidCol = new Color(0.56f, 0.94f, 0.17f);
         public static readonly Color TimeCol = new Color(0.9f, 0.72f, 1f);
-        public static readonly Color EmberCol = new Color(1f, 0.42f, 0.18f);
+        // Dalga 2: kor tonu 0,42/0,18 → 0,56/0,30 (altın-kor); Kül Halkası kırmızı taşması %62 → ≤%20 hedefi.
+        public static readonly Color EmberCol = new Color(1f, 0.62f, 0.36f);
 
         static readonly List<BossZone> zones = new List<BossZone>();
         public static readonly List<BossRingWave> rings = new List<BossRingWave>();
@@ -103,9 +104,9 @@ namespace Hexwrath.Enemies
                 var fc = fill.GetComponent<Collider>(); if (fc != null) UnityEngine.Object.Destroy(fc);
                 fill.transform.position = new Vector3(floor.x, 0.05f, floor.z);
                 fill.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
-                fill.transform.localScale = new Vector3(radius * 2.1f, radius * 2.1f, 1f);
+                fill.transform.localScale = new Vector3(radius * 1.9f, radius * 1.9f, 1f);
                 var fmr = fill.GetComponent<MeshRenderer>();
-                var fm = HitSparkFx.MakeAlphaMat(BossZone.SoftDiscTex(), new Color(AshFillCol.r, AshFillCol.g, AshFillCol.b, 0.30f));
+                var fm = HitSparkFx.MakeAlphaMat(BossZone.SoftDiscTex(), new Color(AshFillCol.r * 0.55f, AshFillCol.g * 0.62f, AshFillCol.b * 0.72f, 0.12f));
                 fm.name = "AshFillMat";
                 fmr.sharedMaterial = fm;
                 fmr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -123,8 +124,9 @@ namespace Hexwrath.Enemies
             if (boot == null) yield break;
             if (boot.Palette != null)
             {
-                RingVfx.Spawn(boot.Palette.FxGlow, floor + Vector3.up * 0.04f, EmberCol, 0.4f, radius, 0.35f, Vector3.up, 0.2f);
-                FlashLightVfx.Spawn(floor + Vector3.up * 0.6f, EmberCol, 12f, 7f, 0.2f);
+                RingVfx.Spawn(boot.Palette.FxGlow, floor + Vector3.up * 0.04f, EmberCol, 0.4f, radius, 0.35f, Vector3.up, 0.12f);
+                // Dalga 2: patlama flaşı (12 şiddet / 7 menzil) kaldırıldı — yakın zemini kırmızıya boğuyordu (kare %62 → ≤%20).
+                // Patlama yine okunur: genişleyen kor halkası + yanma izi diski kalıyor.
             }
             Sfx.PlayNamed("enemy_explode_1", 0.6f, 1.15f);
             if (boot.Player != null && boot.Combat != null)
@@ -145,8 +147,9 @@ namespace Hexwrath.Enemies
             if (boss != null && boss.Phase2) col = Color.Lerp(col, BossHigh, 0.5f);
             if (boot.Palette != null)
             {
-                RingVfx.Spawn(boot.Palette.FxGlow, floor, col, r0, r1, duration, Vector3.up, 0.34f);
-                RingVfx.Spawn(boot.Palette.FxGlow, floor + Vector3.up * 0.02f, col, r0, r1, duration, Vector3.up, 0.12f);
+                // Dalga 2: Kül Halkası kırmızı taşması (kare boss_1_warden_ash_ring %62) → şerit 0,34/0,12'den 0,16/0,05'e; telegraf okunur kalır.
+                RingVfx.Spawn(boot.Palette.FxGlow, floor, col, r0, r1, duration, Vector3.up, 0.16f);
+                RingVfx.Spawn(boot.Palette.FxGlow, floor + Vector3.up * 0.02f, col, r0, r1, duration, Vector3.up, 0.05f);
             }
             var go = new GameObject("BossRingWave");
             go.transform.position = floor;
@@ -236,11 +239,12 @@ namespace Hexwrath.Enemies
                 go.transform.localScale = new Vector3(radius * 2.1f, radius * 2.1f, 1f);
                 var mr = go.GetComponent<MeshRenderer>();
                 bool acid = kind == BossZoneKind.Acid;
-                // F1: yanma izi artık alfa karışımlı (additive değil) — #c8531f, %30; asit/zaman toplamalı kalır.
+                // F1: yanma izi alfa karışımlı (additive değil) — #c8531f; Dalga 2: %30 → %15 (kırmızı taşması).
                 Material m;
                 if (kind == BossZoneKind.Burn)
                 {
-                    m = HitSparkFx.MakeAlphaMat(SoftDiscTex(), new Color(BossFx.AshFillCol.r, BossFx.AshFillCol.g, BossFx.AshFillCol.b, 0.30f));
+                    // Dalga 2: yanma izi artık koyu is (kızıl-turuncu ışık değil): #3d1f12, alfa 0,34 — zemin kırmızıya boğulmuyor.
+                    m = HitSparkFx.MakeAlphaMat(SoftDiscTex(), new Color(0.17f, 0.11f, 0.09f, 0.34f));
                     m.name = "BossZoneBurnMat";
                 }
                 else
@@ -348,7 +352,7 @@ namespace Hexwrath.Enemies
             {
                 float k = Mathf.Clamp01(t / Mathf.Max(0.05f, delay));
                 var c = mat.GetColor("_BaseColor");
-                c.a = Mathf.Lerp(0.20f, 0.30f, k) + 0.025f * Mathf.Sin(t * 13f);
+                c.a = Mathf.Lerp(0.08f, 0.12f, k) + 0.010f * Mathf.Sin(t * 13f);
                 mat.SetColor("_BaseColor", c);
             }
             if (t >= delay + 0.3f) Destroy(gameObject);

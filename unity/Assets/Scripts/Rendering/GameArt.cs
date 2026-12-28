@@ -32,6 +32,10 @@ namespace Hexwrath.Rendering
         static readonly Texture2D[] themeFloors = new Texture2D[6];
         static readonly bool[] themeWallTried = new bool[6];
         static readonly bool[] themeFloorTried = new bool[6];
+        static readonly Texture2D[] themeWallNormals = new Texture2D[6];
+        static readonly Texture2D[] themeFloorNormals = new Texture2D[6];
+        static readonly bool[] themeWallNormalTried = new bool[6];
+        static readonly bool[] themeFloorNormalTried = new bool[6];
 
         /// <summary>Biyoma özel duvar dokusu (1024², dikişsiz). Yoksa null → bazalt duvar / prosedürel yedek.</summary>
         public static Texture2D ThemeWall(int index)
@@ -57,6 +61,28 @@ namespace Hexwrath.Rendering
             return themeFloors[index];
         }
 
+        /// <summary>T1/T2: biyoma özel duvar normal haritası (1024², <id>_wall_n). Yoksa null.</summary>
+        public static Texture2D ThemeWallNormal(int index)
+        {
+            if (index < 0 || index >= ThemeIds.Length) return null;
+            if (!themeWallNormalTried[index])
+            {
+                themeWallNormalTried[index] = true;
+                themeWallNormals[index] = Resources.Load<Texture2D>("Art/Env/Themes/" + ThemeIds[index] + "_wall_n");
+            }
+            return themeWallNormals[index];
+        }
+        /// <summary>T1/T2: biyoma özel zemin normal haritası (1024², <id>_floor_n). Yoksa null.</summary>
+        public static Texture2D ThemeFloorNormal(int index)
+        {
+            if (index < 0 || index >= ThemeIds.Length) return null;
+            if (!themeFloorNormalTried[index])
+            {
+                themeFloorNormalTried[index] = true;
+                themeFloorNormals[index] = Resources.Load<Texture2D>("Art/Env/Themes/" + ThemeIds[index] + "_floor_n");
+            }
+            return themeFloorNormals[index];
+        }
         // ── VFX dokuları (Resources/Art/Vfx) ──────────────────────────────────────
         static readonly Dictionary<string, Texture2D> vfxTexCache = new Dictionary<string, Texture2D>();
         static readonly Dictionary<string, Sprite> vfxSpriteCache = new Dictionary<string, Sprite>();

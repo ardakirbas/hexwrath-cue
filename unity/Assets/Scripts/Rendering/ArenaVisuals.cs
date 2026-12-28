@@ -200,6 +200,21 @@ namespace Hexwrath.Rendering
             }
         }
 
+        /// <summary>T2: normal haritası bağla (URP/Lit _BumpMap + _NORMALMAP). tex null ise normal kapatılır.</summary>
+        static void SetNormal(Material m, Texture tex, float scale)
+        {
+            if (m == null || !m.HasProperty("_BumpMap")) return;
+            if (tex == null)
+            {
+                m.SetTexture("_BumpMap", null);
+                m.DisableKeyword("_NORMALMAP");
+                return;
+            }
+            m.SetTexture("_BumpMap", tex);
+            if (m.HasProperty("_BumpScale")) m.SetFloat("_BumpScale", scale);
+            m.EnableKeyword("_NORMALMAP");
+        }
+
         static void SetTint(Material m, Color c, float metallic, float smoothness)
         {
             if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c);
@@ -539,6 +554,12 @@ namespace Hexwrath.Rendering
 
         // ── Tema uygulama ─────────────────────────────────────────────────────────
 
+        // T1/T2 kalibrasyon: yeni albedolar medyan 100 (önce 32–45). Duvar 2,0 · sütun 0,72 · zemin 1,15 (kaide %55) · tavan 0,13.
+        const float WallTint = 2.6f;
+        const float PillarTint = 0.9f;
+        const float FloorTint = 1.45f;
+        const float CeilingTint = 2.2f;
+
         public void ApplyTheme(int index)
         {
             themeIndex = ((index % Themes.Length) + Themes.Length) % Themes.Length;
@@ -557,13 +578,15 @@ namespace Hexwrath.Rendering
                         if (themed != null)
                         {
                             SetTex(s.m, themed, s.tiling);
-                            // L2: duvar tinti 0,86 → 2,2 (albedo kömür seviyesindeydi; 12 m duvar sRGB ≥ 60 hedefi)
-                            SetTint(s.m, Tinted(Color.white, 2.8f), 0f, 0.2f);
+                            // T1/T2: albedo medyanı 32–45 → 100 oldu; tint 2,8 → WallTint (2,0), normal haritası bağlı.
+                            SetTint(s.m, Tinted(Color.white, WallTint), 0f, 0.28f);
+                            SetNormal(s.m, GameArt.ThemeWallNormal(themeIndex), 0.8f);
                         }
                         else
                         {
                             SetTex(s.m, GameArt.Wall ?? ProceduralTextures.StoneWall(themeIndex, theme.stone, theme.mortar), s.tiling);
                             SetTint(s.m, Tinted(theme.stone, 2.15f), 0f, 0.18f);
+                            SetNormal(s.m, null, 0f);
                         }
                         break;
                     }
@@ -571,19 +594,22 @@ namespace Hexwrath.Rendering
                     {
                         // Zemin loş tutulur (GDD: "loş, sisli, güçlü siluet"): kaide zeminden bir tık daha koyu.
                         bool isDais = s.r != null && s.r.gameObject.name.StartsWith("RitualRing");
-                        // L2: zemin 0,58 → 1,0 (kaide bir tık daha koyu)
-                        float bright = isDais ? 0.85f : 1.55f;
-                        float smooth = isDais ? 0.14f : 0.2f;
+                        // T1/T2: yeni albedo (medyan 100) → zemin 1,55'ten FloorTint'e; normal + smoothness 0,34 (kaide 0,30)
+                        float bright = isDais ? FloorTint * 0.55f : FloorTint;
+                        float smooth = isDais ? 0.30f : 0.34f;
                         Texture2D themed = GameArt.ThemeFloor(themeIndex);
                         if (themed != null)
                         {
                             SetTex(s.m, themed, s.tiling);
-                            SetTint(s.m, Tinted(Color.white, bright), 0f, smooth);
+                            // Dalga 2: zemin tinti serin (0,86 · 0,97 · 1,12) — sıcak ışıkta pembe/kırmızı kaymasın (kırmızı piksel %37 → ≤%20).
+                            SetTint(s.m, Tinted(new Color(0.80f, 0.95f, 1.15f), bright), 0f, smooth);
+                            SetNormal(s.m, GameArt.ThemeFloorNormal(themeIndex), 0.8f);
                         }
                         else
                         {
                             SetTex(s.m, GameArt.Floor ?? ProceduralTextures.StoneFloor(themeIndex, theme.stone * 0.92f, theme.mortar), s.tiling);
                             SetTint(s.m, Tinted(theme.stone, 2.0f * (bright / 0.74f)), 0f, smooth);
+                            SetNormal(s.m, null, 0f);
                         }
                         break;
                     }
@@ -593,12 +619,14 @@ namespace Hexwrath.Rendering
                         if (themed != null)
                         {
                             SetTex(s.m, themed, s.tiling);
-                            SetTint(s.m, Tinted(Color.white, 1.0f), 0f, 0.22f);
+                            SetTint(s.m, Tinted(Color.white, PillarTint), 0f, 0.28f);
+                            SetNormal(s.m, GameArt.ThemeWallNormal(themeIndex), 0.8f);
                         }
                         else
                         {
                             SetTex(s.m, GameArt.Wall ?? ProceduralTextures.StoneWall(themeIndex, theme.stone * 1.12f, theme.mortar), s.tiling);
                             SetTint(s.m, Tinted(theme.stone, 2.45f), 0f, 0.2f);
+                            SetNormal(s.m, null, 0f);
                         }
                         break;
                     }
@@ -608,12 +636,15 @@ namespace Hexwrath.Rendering
                         if (themed != null)
                         {
                             SetTex(s.m, themed, s.tiling);
-                            SetTint(s.m, Tinted(Color.white, 0.34f), 0f, 0.12f);
+                            // Tavan karanlık kalır (L1): yeni albedoyla 0,34 → CeilingTint (0,13) aynı ürünü korur.
+                            SetTint(s.m, Tinted(new Color(0.74f, 0.80f, 1.0f), CeilingTint), 0f, 0.12f);
+                            SetNormal(s.m, GameArt.ThemeWallNormal(themeIndex), 0.8f);
                         }
                         else
                         {
                             SetTex(s.m, GameArt.Wall ?? ProceduralTextures.StoneWall(themeIndex, theme.stone * 0.5f, theme.mortar), s.tiling);
                             SetTint(s.m, Tinted(theme.stone, 1.0f), 0f, 0.1f);
+                            SetNormal(s.m, null, 0f);
                         }
                         break;
                     }
@@ -684,7 +715,7 @@ namespace Hexwrath.Rendering
             {
                 if (brazierLights[i] == null) continue;
                 // L4: ocak ışığı artık 16 şiddetinde; sıcak kor tonu (1; 0,55; 0,26) biyom tonuyla harmanlanır.
-                brazierLights[i].color = Color.Lerp(theme.brazier, new Color(1f, 0.55f, 0.26f), 0.5f);
+                brazierLights[i].color = Color.Lerp(theme.brazier, new Color(1f, 0.66f, 0.38f), 0.5f);
                 brazierLights[i].intensity = brazierBaseIntensity[i];
             }
             for (int i = 0; i < haloMaterials.Count; i++)
@@ -733,7 +764,7 @@ namespace Hexwrath.Rendering
                 if (arena.keyLight != null)
                 {
                     // L3/L5: ana ışık soğuk mavi-griye çekilir (Ziggurat: soğuk taş + sıcak ocak); ocaklar tek sıcak kaynak.
-                    arena.keyLight.color = Color.Lerp(theme.key, new Color(0.60f, 0.70f, 0.95f), 0.72f);
+                    arena.keyLight.color = Color.Lerp(theme.key, new Color(0.60f, 0.70f, 0.95f), 0.78f);
                     arena.keyLight.intensity = theme.keyIntensity * 1.5f;   // L1/L2: tavan gölge testi sonrası ana ışık erişimi 2× (zemin/duvar havuzları)
                 }
                 if (arena.fillLight != null)
