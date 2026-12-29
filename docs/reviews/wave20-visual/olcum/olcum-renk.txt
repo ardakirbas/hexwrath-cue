@@ -1,0 +1,44 @@
+# Dalga 20 — renk ölçümü (tam kare, HUD maskesiz): D19 (wave19-visual) → D20 (wave20-visual)
+# S = ortalama HSV doygunluğu (×100) · mavi% = B−R>25 pikseller · turuncu>60% = ton 10–50°, S>0,6, V>0,15 · >90% = S>0,9
+Dosya                      D19 S / mavi% / turuncu>60% / >90%   ->  D20 S / mavi% / turuncu>60% / >90%
+boss_1_warden_ash_ring      54.3    0.3   20.4    6.8   ->   54.3    0.3   19.3    6.9
+boss_1_warden_ash_telegraph  45.7    4.1   21.7   10.0   ->   47.2    4.2   23.9   10.9
+boss_1_warden_burn          53.3    0.3   19.1    4.8   ->   53.2    0.3   18.0    4.7
+boss_1_warden_phase1        41.8    4.1   17.3    7.8   ->   41.2    4.2   15.6    7.5
+boss_1_warden_phase2        41.4    4.1   17.1    6.7   ->   40.8    4.2   15.2    6.4
+boss_2_colossus_acid_pools  63.1    4.1    2.1    4.1   ->   63.2    4.1    1.2    4.7
+boss_2_colossus_core_open   63.0    4.2    1.9    4.1   ->   63.2    4.1    1.2    4.7
+boss_2_colossus_phase1      63.4    2.5    1.8    4.5   ->   63.6    2.4    1.0    5.1
+boss_2_colossus_phase2      63.6    3.5    1.9    5.7   ->   63.8    3.5    1.1    6.4
+boss_3_sovereign_clock_hands  43.4   16.2    4.6    2.6   ->   44.7   16.8    4.7    3.1
+boss_3_sovereign_frozen     42.9   14.0    5.0    2.4   ->   44.9   13.1    5.3    2.8
+boss_3_sovereign_phase1     43.2   16.5    6.1    2.8   ->   43.8   16.4    5.9    3.3
+boss_3_sovereign_phase2     43.0   16.6    5.7    2.9   ->   43.6   16.5    5.6    3.3
+boss_3_sovereign_time_zone  44.4   13.1    5.1    2.5   ->   43.7   16.5    4.8    3.3
+combat_1_approach           59.4    1.3   44.4   10.1   ->   55.2    1.5   40.7    6.6
+combat_3_cast               58.8    1.5   41.7   13.1   ->   55.6    1.7   38.2   10.8
+combat_4_impact             59.1    1.5   43.5    9.2   ->   54.8    1.7   39.9    5.9
+combat_5_spear              55.0    1.5   38.3    8.9   ->   54.5    1.7   29.8   11.0
+hands_1_idle                53.5    1.5   32.0   13.2   ->   50.9    1.7   29.9    7.9
+hands_3_heavy               52.3    2.1   30.5   13.5   ->   49.4    2.3   28.0    7.9
+hands_5_left_cast           51.3    4.5   27.5   13.4   ->   49.8    2.6   28.8    7.9
+hands_block                 53.0    1.9   30.5   12.5   ->   50.0    2.1   27.9    7.0
+kinds_1_all                 61.0    1.3   44.1   15.0   ->   56.8    1.5   39.9    6.2
+kinds_3_elites              60.0    1.3   44.9   13.5   ->   55.7    1.4   40.4    4.9
+kinds_4_lineup              61.6    1.2   47.3   14.5   ->   56.0    1.3   41.4    5.3
+kinds_5_mold_chain          60.7    1.2   45.4   13.2   ->   56.2    1.3   41.2    7.0
+room_bridge_1               42.2    7.6   11.3    4.8   ->   41.2    7.6   10.3    4.5
+room_court_1                57.6   49.7   12.3    6.2   ->   58.6   47.8   12.5   11.6
+room_cross_1                44.2    9.9   12.1    7.4   ->   42.8   10.1   10.0    7.3
+room_gallery_1              44.5    8.8   16.7    6.0   ->   43.9    9.9   15.9    4.1
+room_longhall_1             51.1    3.8   30.8    4.6   ->   45.9    4.2   24.6    3.2
+room_lshape_1               55.8    0.7   33.8    8.2   ->   52.4    0.9   30.4    6.5
+room_nave_1                 56.3    3.0   38.6    9.4   ->   51.6    3.0   32.6    8.3
+room_octagon_1              43.6   12.9   11.3    7.2   ->   41.7   13.3   10.1    6.2
+room_pillarforest_1         43.1    8.8   16.0    5.7   ->   41.1    9.3   13.4    4.9
+room_pit_1                  42.1   13.1    9.0    6.7   ->   41.3   13.1    8.5    6.1
+room_service_1              58.9    1.1   38.8   20.5   ->   52.0    1.0   30.8    9.7
+room_square_1               57.0    1.8   37.8   11.9   ->   50.1    2.2   29.8    8.0
+room_start_1                52.1    3.5   30.3   13.4   ->   49.0    3.8   27.7    9.6
+room_terraces_1             43.8   13.0   15.1    5.6   ->   42.6   13.1   13.2    4.9
+room_warden_1               39.3   10.8    7.9    3.5   ->   38.9   10.1    7.6    3.5
