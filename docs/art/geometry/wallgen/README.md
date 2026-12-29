@@ -188,3 +188,37 @@ python3 previews.py tiles    # sample_tiles_v3.png (8 döşeme + setten kurulu o
 **Unity kopyası (`Models/WallBays/p3_*.obj` + `.meta`, 28 dosya)** — `GeometryKitBuilder.BuildWallBays()` `WallBaysV3/bay3_*.obj` + `WallBays/` içinde `bay_`/`bay3_` önekli olmayan her OBJ'yi `wb:<ad>` anahtarıyla okur; bu yüzden `p3_<ad>` önekli kopyalar **builder değişikliği olmadan** `wb:p3_<ad>` olarak kitte yer alır (vertex color'siz, atlas tonu; `WallBayV3_Themed.mat` / `WallBay_VC`, atlas + normal zaten ortak). Guid'ler `hexwrath-propsv3-2026:<dosya>` md5'i, meta şablonu mevcut `WallBays/*.obj.meta`'dan kopya.
 Kullanım notları: zemin `p3_tile_floor_*` → KayKit `floor_tile_large` yerine 4 m ızgara (`topY − 0,05`, y ölçeği 1); tavan `p3_tile_ceiling_*` → `Quaternion.Euler(180, yaw, 0)` yerine **identity rot** (mesh zaten −y'ye bakar) ve `topY + 0,05`; tonoz kaburgası `sy = (tavanY − 0) / 2,2`; sarkan kafes `p3_cage_hanging` tavan altına, y 0 = tavan düzlemi; `p3_ice_wall`, `p3_root_wall`, `p3_banner_*` duvara z≈0 düzleminden öne bakar.
 **Eksikler:** biyom tint'i (buz/kül/asit) hâlâ materyal `_BaseColor`/atlas tint'inde; tavan ve tonoz parçaları için ayrı collider gerekmez (görsel). Vertex color `out_props/`'ta var, Unity kopyasında yok (WallBay_VC shader'ı `p3_` için de vc okuyabilir ama builder prop'ları src mesh olarak alıyor — istenirse builder'da `p3_` önekine `ApplyBlockColors` koşulu eklenebilir; renkler zaten atlas hücresinden gelir).
+
+## 12. PropsV3b — eksik 11 prop + yenilenen 4 heykel + biyom atlasları (`props_v3b.py`, `make_biome_atlas.py`)
+
+**A) Eksik prop'lar (11 parça, `out_props/<ad>.obj` vc'li + `Models/WallBays/p3_<ad>.obj` vc'siz + meta; tek atlas `wall_atlas_v2.png`, ön +z, duvar z≈0, taban y=0). Önizleme: `sample_props_v3b.png` (tek yüzlü render).**
+
+| parça | üçgen / KB | ölçü (m) | ne |
+|---|---|---|---|
+| `torch_wall` | 412 / 33 | 0,42 × 0,80 × 0,65 | duvara monteli meşale: taş arkalık, demir dirsek + payanda, bakır sepet (z 0,43), 4 alev (y −0,17…0,63) |
+| `torch_stand` | 725 / 54 | 0,60 × 2,54 | ayaklı meşale: sekizgen taş taban, 3 demir ayak, direk (3 boğum halkası), bakır sepet y 1,86–2,10, 5 alev |
+| `weapon_rack` | 1016 / 74 | 1,8 × 2,72 | ahşap arkalık (3 tahta + 3 demir kuşak), 8 kanca; mızrak, kılıç, kalkan (arma + altın çit), miğfer |
+| `stairs_broken` | 272 / 25 | 2,4 × 1,1 × 1,6 | 4 basamak yükselen taş merdiven, sağ üst basamak kırık, yan duvarlar, çatlak, moloz |
+| `window_frame` | 758 / 55 | 1,86 × 2,68 | sivri gotik pencere: denizlik, iki dikme, 14 voussoir (6 yüzlü), kilit taşı, mullion, quatrefoil; vitray **GLASS/GLASS_L** (emissive) + kırmızı/bronz baklava + kurşun kayıtlar |
+| `altar_ornate` | 1048 / 74 | 1,86 × 2,13 | süslü taş sunak: kademeli taban, üç panolu ön yüz (altın rün), köşe sütunları, çıkma tabla + altın halka, arka ikonostasis (3 kulecik + altın madalyon) |
+| `pedestal_carved` | 720 / 48 | 1,2 × 1,05 | sekizgen kademeli heykel kaidesi (pedestal üstü/altı için): bronz kuşaklar, 8 altın/bronz gülce, köşe kabaraları |
+| `capital_cracked` | 638 / 51 | 1,2 × 1,24 | yere devrik kırık sütun başlığı: abaküs, çan, 8 akantus yaprağı (damarlı), kırık boyun, çatlak, moloz |
+| `gate_iron` | 1060 / 69 | 1,6 × 2,70 | demir kapı kanadı: kasa, 7 mızrak uçlu dik çubuk, ara kayıtlar, kıvrım halkalar, madalyon, menteşe kuşakları, kilit plakası |
+| `chain_swag` | 1538 / 93 | 2,2 × 1,73 | duvarda iki kanca arası sarkan zincir (16 bakla, katener) + ortada 3 bakla + bronz damla ağırlık, altın uç |
+| `shield_trophy` | 774 / 54 | 1,2 × 1,92 | duvarda büyük arma kalkanı (1,0 × 1,3; altın çit + gülce + perçin) arkasında çapraz iki kılıç, üstte bronz taç, altta 3 kırmızı püskül |
+
+**B) Yenilenen heykeller (4 parça, ≤3k üçgen; `out_props/statue_*_v2.obj` + `Models/WallBays/p3_statue_*_v2.obj`). Önizleme: `sample_statues_v2.png` (üst: eski, alt: v2, aynı ışık/kamera).**
+| parça | üçgen / KB | ölçü (m) | eskiye göre ne değişti |
+|---|---|---|---|
+| `statue_knight_v2` | 2306 / 175 | 1,42 × 2,77 | kaburgalı göğüs zırhı, 3 katmanlı büyük omuz zırhları + bronz toğma, tassets eteği, dizlik + mahmuz, kırmızı tabard, kova miğfer (vizör yarığı, nefes delikleri, burun siperliği, tepelik, yan boynuzlar), armalı kalkan, ucu yerde kılıç |
+| `statue_king_v2` | 2612 / 203 | 1,4 × 2,95 | sivri alınlıklı yüksek taht + 4 kulecik + altın madalyon, kolçaklar + topuzlar, pelerin, kıvrımlı kaftan, yüz (sakal + saç), 5 uçlu taç (altın toğmeler), altın küre + haç, burgulu asa (elmas + halka) |
+| `statue_angel_v2` | 2374 / 186 | 2,72 × 2,80 | kıvrımlı uzun elbise (6 kıvrım), kemer, korsaj, iki kanat × 3 sıra tüy (13 tüy/kanat: primer/sekonder/örtü), dişli altın hale (12 ışın + iç halka), saçlı yüz, aşağı bakan kılıç |
+| `statue_sphinx_v2` | 1734 / 127 | 1,6 × 1,73 | oturan aslan gövdesi, iki ön pati + pençeler/parmaklar, arka butlar, kıvrık kuyruk, nemes başlık (altın alın bandı + yan şerit kanatlar), yüz, bronz sakal, alın yılanı, yana yatık iki kanat (9 tüy) |
+
+**C) Biyom atlasları (`make_biome_atlas.py` → `out_props/wall_atlas_v2_{ice,ash,acid}.png`, 1024², aynı 8×8 hücre düzeni/UV).**
+Taş, harç, niş, yosun ve soğuk taş (4,7)/(5,0)/(5,1) hücreleri biyom tonuna luma gradyanıyla çevrilir; metal (IRON, IRON_L), ahşap, kemik, cam/vitray (2,4)/(2,5), kor (FIRE/FIRE_D), sancak (RED/RED_L) korunur. `ice`: buz hücreleri daha parlak mavi-beyaz, kor daha sıcak; `ash`: sıcak-kül grisi, kor sıcak; `acid`: buz hücreleri asit yeşili. Önizleme: `sample_biomes_v3.png` (4 atlas × zemin/buz/kök/sütun/mangal/lahit).
+**Unity tek adım reçetesi (script değişikliği yok):**
+1. `Models/WallBays/wall_atlas_v2_{ice,ash,acid}.png` (+ `.meta`, `wall_atlas_v2.png.meta` şablonu; guid'ler: ice `1a0209d07f4e703f0bdf1a09d8a418cb`, ash `5fd41412cb567ab07869f055f0fb8636`, acid `9bc04c9e86a578a0b50eb1ec05fd1c98`).
+2. `Resources/Models/WallBay_VC.mat` kopyasından 3 materyal: `WallBay_VC_Ice/Ash/Acid.mat` — `_BaseMap` ve `_MainTex` ilgili atlasa; `_BumpMap` (c6d43e…) ve `_EmissionMap` (72d6bc…, vitray hücreleri aynı) değişmez.
+3. Biyom oynanırken `wb:p3_*` mesh'lerinin renderer'ına ilgili biyom materyali atanır (mesh başına ayrı dosya yok: `p3_ice_*`, `p3_root_*`, `tile_floor_*` dahil tüm p3 parçaları aynı atlas düzenini kullanır; `root_*` asit, `ice_*` buz, zeminler tüm biyomlar). Bölmeler (`bay3_*`) ayrı atlas kullanmadığından `WallBay_VC` kalır.
+**Winding notu (önemli):** `prims.lathe` (yükselen profil), `prims.tube`, `statues._ring`, `_jag_top`, `_disc` eski çağrılarda **içe bakan** normal üretiyordu; iki yüzlü önizlemede görünmüyordu. Bu turda tüm yeni parçalar `props_v3b.py` içindeki sarmalayıcılarla (işaretli hacme göre ters çevirme) **dışa bakan** üretildi ve tek yüzlü render (`two_sided=False`) ile doğrulandı. **Önceki `p3_*` (PropsV3, `0dc9d81`) parçalarının 14'ünde işaretli hacim negatif** (`brazier_bowl/stand`, `colonnade_broken`, `column_broken/stump`, `ice_cluster/wall`, `root_curtain/wall`, `sarcophagus_cracked`, `tile_ceiling_coffer_a/b`, `shield_trophy` (ince, açık yüzey), `chain_swag` (açık yüzey)): Unity `WallBay_VC` `_Cull: 2` (Back) ile bu parçalarda silindir/koni yüzeyleri içeriden görünür (duvar gibi dıştan bakılan yerlerde arka yüz culled olur → boşluk). Çözüm: `props_v3.py`'de aynı sarmalayıcıların kullanılıp 28 parçanın yeniden üretilmesi ya da prop materyalinde `_Cull: 0` (Off) — Unity tarafı kararı bekleniyor.

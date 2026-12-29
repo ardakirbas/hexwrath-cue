@@ -244,6 +244,85 @@ def tiles():
     print('sample_tiles_v3.png', os.path.getsize(p) // 1024, 'KB', stats_nobg(im))
 
 
+def _hero_light():
+    L = dict(ambient=(0.20, 0.19, 0.22), dir_int=1.25, fill_int=0.5, fog_d=0.0)
+    L['points'] = LIGHT['points']
+    return L
+
+
+def propsb():
+    """sample_props_v3b.png: 11 yeni prop (PropsV3b) tek yuzlu render (culling acik -> dis normaller dogrulanir)."""
+    tex = _tex('wall_atlas_v2.png'); OP = os.path.join(HERE, 'out_props')
+    L = _hero_light()
+    from render_obj import load_obj_col
+    items = [('torch_wall', 0.35, 0.15), ('torch_stand', 0.45, 0.12), ('weapon_rack', 0.22, 0.10), ('stairs_broken', 0.62, 0.22),
+             ('window_frame', 0.25, 0.08), ('altar_ornate', 0.48, 0.14), ('pedestal_carved', 0.5, 0.2), ('capital_cracked', 0.55, 0.2),
+             ('gate_iron', 0.22, 0.08), ('chain_swag', 0.12, 0.10), ('shield_trophy', 0.26, 0.10)]
+    W, H = 380, 380; cols = 4; rows = 3
+    sheet = Image.new('RGB', (W * cols, H * rows), (16, 15, 20)); d = ImageDraw.Draw(sheet); f = ImageFont.truetype(FONT, 14)
+    for i, (n, yaw, pitch) in enumerate(items):
+        r, c = divmod(i, cols); p = os.path.join(OP, n + '.obj')
+        pp, uv, cc = load_obj_col(p); v = pp.reshape(-1, 3); mn = v.min(0); mx = v.max(0); ctr = (mn + mx) / 2; R = np.linalg.norm(mx - mn) / 2
+        ca, sa = math.cos(yaw), math.sin(yaw)
+        eye = ctr + np.array([sa * R * 2.3, pitch * R * 2.0, ca * R * 2.3])
+        im = render([dict(obj=p, M=np.eye(4), tex=tex, two_sided=False)], eye, ctr, W=W, H=H - 22, fov=36, light=L, bg=(17, 16, 22))
+        sheet.paste(im, (c * W, r * H)); d.text((c * W + 8, r * H + H - 22), n, font=f, fill=(230, 220, 200))
+    p = os.path.join(HERE, 'sample_props_v3b.png'); sheet.save(p)
+    print('sample_props_v3b.png', os.path.getsize(p) // 1024, 'KB')
+
+
+def statues_v2():
+    """sample_statues_v2.png: 4 yenilenen heykel (ust: eski, alt: v2) — ayni isik/kamera, tek yuzlu render."""
+    tex = _tex('wall_atlas_v2.png'); OP = os.path.join(HERE, 'out_props'); OUTD = os.path.join(HERE, 'out')
+    L = _hero_light()
+    from render_obj import load_obj_col
+    names = [('statue_sphinx', 'statue_sphinx_v2'), ('statue_knight', 'statue_knight_v2'),
+             ('statue_king', 'statue_king_v2'), ('statue_angel', 'statue_angel_v2')]
+    W, H = 400, 480
+    sheet = Image.new('RGB', (W * 4, H * 2), (16, 15, 20)); d = ImageDraw.Draw(sheet); f = ImageFont.truetype(FONT, 14)
+    for row in range(2):
+        for i, (old, new) in enumerate(names):
+            n = os.path.join(OUTD if row == 0 else OP, (old if row == 0 else new) + '.obj')
+            pp, uv, cc = load_obj_col(n); v = pp.reshape(-1, 3); mn = v.min(0); mx = v.max(0); ctr = (mn + mx) / 2; R = np.linalg.norm(mx - mn) / 2
+            yaw = 0.38
+            eye = ctr + np.array([math.sin(yaw) * R * 2.15, 0.16 * R * 2.0, math.cos(yaw) * R * 2.15])
+            im = render([dict(obj=n, M=np.eye(4), tex=tex, two_sided=False)], eye, ctr, W=W, H=H - 22, fov=36, light=L, bg=(17, 16, 22))
+            sheet.paste(im, (i * W, row * H)); d.text((i * W + 8, row * H + H - 22), ('eski  ' if row == 0 else 'v2  ') + old, font=f, fill=(230, 220, 200))
+    p = os.path.join(HERE, 'sample_statues_v2.png'); sheet.save(p)
+    print('sample_statues_v2.png', os.path.getsize(p) // 1024, 'KB')
+
+
+def biomes():
+    """sample_biomes_v3.png: ayni parcalar 4 atlasla (orijinal / ice / ash / acid) — biyom materyali tek adimla _BaseMap degisir."""
+    OP = os.path.join(HERE, 'out_props')
+    atlases = [('orijinal', os.path.join(HERE, 'out', 'wall_atlas_v2.png')), ('ice', os.path.join(OP, 'wall_atlas_v2_ice.png')),
+               ('ash', os.path.join(OP, 'wall_atlas_v2_ash.png')), ('acid', os.path.join(OP, 'wall_atlas_v2_acid.png'))]
+    L = dict(LIGHT); L['fog_d'] = 0.0
+    from render_obj import load_obj_col
+    W, H = 420, 380
+    sheet = Image.new('RGB', (W * 4, H * 4), (16, 15, 20)); d = ImageDraw.Draw(sheet); f = ImageFont.truetype(FONT, 14)
+    # satir 0: atlas kucuk onizleme; 1-3: parca gruplari
+    for j, (nm, fn) in enumerate(atlases):
+        t = Image.open(fn).convert('RGB').resize((H - 30, H - 30), Image.LANCZOS)
+        sheet.paste(t, (j * W + 10, 24)); d.text((j * W + 8, 4), 'atlas  ' + nm, font=f, fill=(230, 220, 200))
+    rows = [('zemin + buz', [('tile_floor_slab_a', (3.2, 4.2, 5.0), (0, 0, 0)), ('ice_cluster', None, None)]),
+            ('kök + duvar', [('root_wall', None, None), ('column_broken', None, None)]),
+            ('prop', [('brazier_stand', None, None), ('sarcophagus_cracked', None, None)])]
+    for j, (nm, fn) in enumerate(atlases):
+        tex = Image.open(fn).convert('RGB')
+        for r, (lab, parts) in enumerate(rows):
+            for k, (pn, eye, tgt) in enumerate(parts):
+                p = os.path.join(OP, pn + '.obj'); pp, uv, cc = load_obj_col(p)
+                if eye is None:
+                    v = pp.reshape(-1, 3); mn = v.min(0); mx = v.max(0); ctr = (mn + mx) / 2; R = np.linalg.norm(mx - mn) / 2
+                    eye = tuple(ctr + np.array([0.85 * R, 0.34 * R, 2.4 * R])); tgt = tuple(ctr)
+                im = render([dict(obj=p, M=np.eye(4), tex=tex)], eye, tgt, W=W // 2, H=H - 26, fov=40, light=L, bg=(17, 16, 22))
+                sheet.paste(im, (j * W + k * (W // 2), (r + 1) * H))
+                d.text((j * W + k * (W // 2) + 6, (r + 1) * H + H - 22), nm + ' · ' + pn.replace('sarcophagus_cracked', 'sarcophagus').replace('tile_floor_', '').replace('brazier_stand', 'brazier'), font=f, fill=(230, 220, 200))
+    p = os.path.join(HERE, 'sample_biomes_v3.png'); sheet.save(p)
+    print('sample_biomes_v3.png', os.path.getsize(p) // 1024, 'KB')
+
+
 if __name__ == '__main__':
     which = sys.argv[1] if len(sys.argv) > 1 else 'hepsi'
     if which in ('sample', 'hepsi'): sample()
@@ -254,3 +333,6 @@ if __name__ == '__main__':
     if which in ('v3_all', 'hepsi'): v3_all()
     if which in ('props', 'hepsi'): props()
     if which in ('tiles', 'hepsi'): tiles()
+    if which in ('propsb', 'hepsi'): propsb()
+    if which in ('statues_v2', 'hepsi'): statues_v2()
+    if which in ('biomes', 'hepsi'): biomes()
