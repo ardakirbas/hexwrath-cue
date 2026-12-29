@@ -1,0 +1,54 @@
+[cathedral] LUT simülasyonu — HUD maskeli, Dalga 10 kareleri
+  room_nave_1      med 56.5→50.9  p90 149.1→146.3  koyu  2.1→ 2.2  >220 0.22→0.00  orta40 50.7→48.2  hale 25.4→21.6  midS 0.34→0.48  sıcak   99→  69  soğuk    1→  26  yeşil  0.0→ 0.0  mor  0.2→ 4.7
+  room_cross_1     med 57.0→46.9  p90 124.4→116.2  koyu  2.6→ 3.1  >220 1.99→0.00  orta40 58.2→55.4  hale 20.0→18.2  midS 0.35→0.50  sıcak   63→  35  soğuk   37→  62  yeşil  0.0→ 0.0  mor  0.5→ 3.0
+  room_lshape_1    med 61.5→58.4  p90 126.7→120.5  koyu  2.7→ 2.7  >220 0.04→0.00  orta40 59.9→59.2  hale 29.7→25.8  midS 0.32→0.45  sıcak  100→  75  soğuk    0→  17  yeşil  0.0→ 0.0  mor  0.0→ 7.6
+  combat_3_cast    med 55.8→50.9  p90 126.4→123.1  koyu  2.5→ 3.5  >220 0.36→0.00  orta40 56.1→52.2  hale 22.5→19.3  midS 0.37→0.51  sıcak   91→  81  soğuk    8→  12  yeşil  0.0→ 0.0  mor  1.6→ 7.4
+  hands_1_idle     med 58.5→53.6  p90 138.4→131.8  koyu  1.5→ 1.9  >220 0.00→0.00  orta40 52.2→50.1  hale 36.1→33.4  midS 0.34→0.51  sıcak   99→  76  soğuk    0→  22  yeşil  0.0→ 0.0  mor  0.6→ 2.0
+  room_pit_1       med 55.2→46.9  p90 121.7→111.9  koyu  4.6→ 5.3  >220 0.15→0.00  orta40 60.7→58.5  hale 22.0→20.3  midS 0.33→0.48  sıcak   54→  35  soğuk   42→  59  yeşil  0.0→ 0.0  mor  3.4→ 6.2
+  room_octagon_2   med 55.2→45.4  p90 121.4→111.3  koyu  7.9→ 8.2  >220 0.04→0.00  orta40 56.7→55.6  hale 22.8→21.5  midS 0.34→0.50  sıcak   44→  28  soğuk   56→  72  yeşil  0.0→ 0.0  mor  0.0→ 0.8
+
+[crypt] LUT simülasyonu — HUD maskeli, Dalga 10 kareleri
+  room_nave_1      med 56.5→49.0  p90 149.1→142.8  koyu  2.1→ 2.3  >220 0.22→0.00  orta40 50.7→48.1  hale 25.4→21.0  midS 0.34→0.52  sıcak   99→  66  soğuk    1→  21  yeşil  0.0→ 0.0  mor  0.2→12.6
+  room_cross_1     med 57.0→45.6  p90 124.4→111.6  koyu  2.6→ 3.2  >220 1.99→0.00  orta40 58.2→55.0  hale 20.0→17.7  midS 0.35→0.53  sıcak   63→  35  soğuk   37→  60  yeşil  0.0→ 0.0  mor  0.5→ 4.5
+  room_lshape_1    med 61.5→56.1  p90 126.7→116.5  koyu  2.7→ 2.7  >220 0.04→0.00  orta40 59.9→60.0  hale 29.7→23.7  midS 0.32→0.51  sıcak  100→  71  soğuk    0→  10  yeşil  0.0→ 0.0  mor  0.0→19.2
+  combat_3_cast    med 55.8→48.7  p90 126.4→118.4  koyu  2.5→ 3.7  >220 0.36→0.00  orta40 56.1→52.6  hale 22.5→18.1  midS 0.37→0.55  sıcak   91→  80  soğuk    8→   9  yeşil  0.0→ 0.0  mor  1.6→10.9
+  hands_1_idle     med 58.5→51.3  p90 138.4→127.8  koyu  1.5→ 2.1  >220 0.00→0.00  orta40 52.2→50.0  hale 36.1→31.6  midS 0.34→0.55  sıcak   99→  73  soğuk    0→  24  yeşil  0.0→ 0.0  mor  0.6→ 3.0
+  room_pit_1       med 55.2→45.6  p90 121.7→107.4  koyu  4.6→ 5.3  >220 0.15→0.00  orta40 60.7→57.8  hale 22.0→19.6  midS 0.33→0.52  sıcak   54→  36  soğuk   42→  56  yeşil  0.0→ 0.0  mor  3.4→ 7.5
+  room_octagon_2   med 55.2→43.7  p90 121.4→106.7  koyu  7.9→ 8.3  >220 0.04→0.00  orta40 56.7→54.6  hale 22.8→20.6  midS 0.34→0.52  sıcak   44→  29  soğuk   56→  70  yeşil  0.0→ 0.0  mor  0.0→ 1.0
+
+[belltower] LUT simülasyonu — HUD maskeli, Dalga 10 kareleri
+  room_nave_1      med 56.5→50.7  p90 149.1→140.6  koyu  2.1→ 2.6  >220 0.22→0.00  orta40 50.7→47.3  hale 25.4→21.3  midS 0.34→0.53  sıcak   99→  77  soğuk    1→  18  yeşil  0.0→ 0.0  mor  0.2→ 4.5
+  room_cross_1     med 57.0→46.7  p90 124.4→121.4  koyu  2.6→ 3.3  >220 1.99→0.00  orta40 58.2→51.1  hale 20.0→18.5  midS 0.35→0.53  sıcak   63→  49  soğuk   37→  49  yeşil  0.0→ 0.0  mor  0.5→ 2.1
+  room_lshape_1    med 61.5→59.1  p90 126.7→118.2  koyu  2.7→ 2.9  >220 0.04→0.00  orta40 59.9→59.9  hale 29.7→24.6  midS 0.32→0.51  sıcak  100→  92  soğuk    0→   3  yeşil  0.0→ 0.0  mor  0.0→ 5.2
+  combat_3_cast    med 55.8→48.7  p90 126.4→126.2  koyu  2.5→ 4.2  >220 0.36→0.00  orta40 56.1→49.5  hale 22.5→18.8  midS 0.37→0.58  sıcak   91→  88  soğuk    8→   8  yeşil  0.0→ 0.0  mor  1.6→ 3.9
+  hands_1_idle     med 58.5→52.4  p90 138.4→128.5  koyu  1.5→ 2.7  >220 0.00→0.00  orta40 52.2→50.5  hale 36.1→32.9  midS 0.34→0.53  sıcak   99→  97  soğuk    0→   1  yeşil  0.0→ 0.0  mor  0.6→ 1.8
+  room_pit_1       med 55.2→46.7  p90 121.7→117.3  koyu  4.6→ 5.5  >220 0.15→0.00  orta40 60.7→54.2  hale 22.0→20.5  midS 0.33→0.50  sıcak   54→  51  soğuk   42→  43  yeşil  0.0→ 0.0  mor  3.4→ 5.6
+  room_octagon_2   med 55.2→45.0  p90 121.4→117.2  koyu  7.9→ 8.6  >220 0.04→0.00  orta40 56.7→52.1  hale 22.8→21.7  midS 0.34→0.50  sıcak   44→  45  soğuk   56→  54  yeşil  0.0→ 0.0  mor  0.0→ 0.6
+
+[bonebridges] LUT simülasyonu — HUD maskeli, Dalga 10 kareleri
+  room_nave_1      med 56.5→51.3  p90 149.1→146.0  koyu  2.1→ 2.2  >220 0.22→0.00  orta40 50.7→48.4  hale 25.4→21.8  midS 0.34→0.48  sıcak   99→  71  soğuk    1→  24  yeşil  0.0→ 0.0  mor  0.2→ 4.7
+  room_cross_1     med 57.0→47.2  p90 124.4→117.9  koyu  2.6→ 3.1  >220 1.99→0.00  orta40 58.2→55.1  hale 20.0→18.4  midS 0.35→0.49  sıcak   63→  39  soğuk   37→  57  yeşil  0.0→ 0.0  mor  0.5→ 3.7
+  room_lshape_1    med 61.5→59.0  p90 126.7→120.6  koyu  2.7→ 2.7  >220 0.04→0.00  orta40 59.9→59.3  hale 29.7→26.1  midS 0.32→0.45  sıcak  100→  83  soğuk    0→   9  yeşil  0.0→ 0.0  mor  0.0→ 7.7
+  combat_3_cast    med 55.8→51.2  p90 126.4→124.6  koyu  2.5→ 3.5  >220 0.36→0.00  orta40 56.1→52.0  hale 22.5→19.5  midS 0.37→0.51  sıcak   91→  83  soğuk    8→  11  yeşil  0.0→ 0.0  mor  1.6→ 6.1
+  hands_1_idle     med 58.5→53.9  p90 138.4→131.7  koyu  1.5→ 1.9  >220 0.00→0.00  orta40 52.2→50.1  hale 36.1→33.7  midS 0.34→0.50  sıcak   99→  85  soğuk    0→  13  yeşil  0.0→ 0.0  mor  0.6→ 1.9
+  room_pit_1       med 55.2→47.2  p90 121.7→113.6  koyu  4.6→ 5.3  >220 0.15→0.00  orta40 60.7→58.4  hale 22.0→20.5  midS 0.33→0.48  sıcak   54→  40  soğuk   42→  53  yeşil  0.0→ 0.0  mor  3.4→ 6.9
+  room_octagon_2   med 55.2→45.4  p90 121.4→113.1  koyu  7.9→ 8.2  >220 0.04→0.00  orta40 56.7→55.6  hale 22.8→21.7  midS 0.34→0.49  sıcak   44→  33  soğuk   56→  66  yeşil  0.0→ 0.0  mor  0.0→ 0.8
+
+[acidpit] LUT simülasyonu — HUD maskeli, Dalga 10 kareleri
+  room_nave_1      med 56.5→48.8  p90 149.1→138.9  koyu  2.1→ 2.6  >220 0.22→0.00  orta40 50.7→47.9  hale 25.4→20.6  midS 0.34→0.54  sıcak   99→  69  soğuk    1→  22  yeşil  0.0→ 0.0  mor  0.2→ 9.5
+  room_cross_1     med 57.0→44.8  p90 124.4→113.4  koyu  2.6→ 3.4  >220 1.99→0.00  orta40 58.2→50.5  hale 20.0→17.4  midS 0.35→0.54  sıcak   63→  37  soğuk   37→  59  yeşil  0.0→ 0.0  mor  0.5→ 4.1
+  room_lshape_1    med 61.5→56.3  p90 126.7→113.9  koyu  2.7→ 2.9  >220 0.04→0.00  orta40 59.9→60.5  hale 29.7→23.1  midS 0.32→0.52  sıcak  100→  74  soğuk    0→   9  yeşil  0.0→ 0.0  mor  0.0→16.3
+  combat_3_cast    med 55.8→47.2  p90 126.4→120.2  koyu  2.5→ 4.2  >220 0.36→0.00  orta40 56.1→50.0  hale 22.5→17.7  midS 0.37→0.57  sıcak   91→  82  soğuk    8→   9  yeşil  0.0→ 0.0  mor  1.6→ 8.8
+  hands_1_idle     med 58.5→50.2  p90 138.4→124.5  koyu  1.5→ 2.8  >220 0.00→0.00  orta40 52.2→50.0  hale 36.1→31.4  midS 0.34→0.57  sıcak   99→  78  soğuk    0→  20  yeşil  0.0→ 0.0  mor  0.6→ 2.1
+  room_pit_1       med 55.2→44.8  p90 121.7→109.5  koyu  4.6→ 5.6  >220 0.15→0.00  orta40 60.7→52.3  hale 22.0→19.6  midS 0.33→0.53  sıcak   54→  39  soğuk   42→  54  yeşil  0.0→ 0.0  mor  3.4→ 7.3
+  room_octagon_2   med 55.2→42.9  p90 121.4→109.0  koyu  7.9→ 8.6  >220 0.04→0.00  orta40 56.7→50.9  hale 22.8→20.8  midS 0.34→0.54  sıcak   44→  30  soğuk   56→  69  yeşil  0.0→ 0.0  mor  0.0→ 0.9
+
+[timefracture] LUT simülasyonu — HUD maskeli, Dalga 10 kareleri
+  room_nave_1      med 56.5→50.2  p90 149.1→141.6  koyu  2.1→ 2.5  >220 0.22→0.00  orta40 50.7→46.9  hale 25.4→21.3  midS 0.34→0.53  sıcak   99→  75  soğuk    1→  19  yeşil  0.0→ 0.0  mor  0.2→ 6.7
+  room_cross_1     med 57.0→46.3  p90 124.4→120.5  koyu  2.6→ 3.3  >220 1.99→0.00  orta40 58.2→52.4  hale 20.0→18.4  midS 0.35→0.53  sıcak   63→  46  soğuk   37→  50  yeşil  0.0→ 0.0  mor  0.5→ 3.5
+  room_lshape_1    med 61.5→58.5  p90 126.7→118.4  koyu  2.7→ 2.9  >220 0.04→0.00  orta40 59.9→59.5  hale 29.7→24.9  midS 0.32→0.51  sıcak  100→  88  soğuk    0→   3  yeşil  0.0→ 0.0  mor  0.0→ 9.2
+  combat_3_cast    med 55.8→48.8  p90 126.4→125.4  koyu  2.5→ 4.2  >220 0.36→0.00  orta40 56.1→50.1  hale 22.5→18.7  midS 0.37→0.57  sıcak   91→  86  soğuk    8→   8  yeşil  0.0→ 0.0  mor  1.6→ 5.7
+  hands_1_idle     med 58.5→52.5  p90 138.4→128.7  koyu  1.5→ 2.5  >220 0.00→0.00  orta40 52.2→49.8  hale 36.1→33.0  midS 0.34→0.52  sıcak   99→  96  soğuk    0→   2  yeşil  0.0→ 0.0  mor  0.6→ 1.9
+  room_pit_1       med 55.2→46.3  p90 121.7→116.6  koyu  4.6→ 5.5  >220 0.15→0.00  orta40 60.7→55.0  hale 22.0→20.5  midS 0.33→0.50  sıcak   54→  50  soğuk   42→  44  yeşil  0.0→ 0.0  mor  3.4→ 6.9
+  room_octagon_2   med 55.2→44.7  p90 121.4→116.4  koyu  7.9→ 8.6  >220 0.04→0.00  orta40 56.7→53.2  hale 22.8→21.6  midS 0.34→0.50  sıcak   44→  44  soğuk   56→  55  yeşil  0.0→ 0.0  mor  0.0→ 0.9
+

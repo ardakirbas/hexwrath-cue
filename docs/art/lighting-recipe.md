@@ -108,3 +108,7 @@ Mobil-dostu tarif (gerçek volumetrik yok; ışık = 1 emissive odak + 1–2 ekl
 
 ## 4. Bağlandıktan sonra kabul ölçütü (tek kare, aynı betik)
 `python3 docs/brainstorm/ziggurat-vfx-metrics-syntax.py <kare>` her biyomun savaş karesinde: medyan 45–55, p90 ≥ 110, koyu < %8, orta ton ≥ %55, hale bandı ≥ %18, >220 < %0,5, merkez/köşe 1,3–1,8, baskın aile o biyomun ailesi (%50–75) + 1–2 yardımcı, parlak %20 R−B sıcak biyomlarda pozitif / çan ve zaman negatif. Tutmazsa önce ortam zemin rengi ve pozlama (koyu/orta ton), sonra dolgu şiddeti (gölge), en son bloom saçılması (hale bandı) ayarlanır.
+
+---
+## 5. İkinci dalga (Dalga 10 sonrası kalibrasyon)
+**Biyom başına doygunluk ve sıcak/soğuk oranı:** hedef midS **0,45–0,55** · sıcak **%50–60** · soğuk **%22–30** (biyomun karşıt tonu yardımcı; taş nötr kalır). Dalga 10 katedral kareleri (HUD maskeli) 0,32–0,37'den ton LUT'u ile 0,45–0,51'e çıkıyor; >220 patlaması %1,99 → %0,00. Biyom başına tablo, LUT parametreleri, `vitrail_<biyom>` pencereleri, `vitrail_pool`, `spell_spill`, huzme içi toz ve ColorLookup bağlama adımları: **`docs/art/lighting-recipe-wave2.md`** (varlıklar `docs/art/make_light_wave2.py`).
