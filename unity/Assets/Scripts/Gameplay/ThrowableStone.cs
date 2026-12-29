@@ -22,6 +22,7 @@ namespace Hexwrath.Gameplay
         public const float ThrowSpeed = 24f;
         public const float ThrowForce = 16.5f;
 
+        static Material stoneMat;
         public static ThrowableStone Create(GreyboxPalette palette, Vector3 pos, float scale = 1f)
         {
             var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
@@ -30,7 +31,22 @@ namespace Hexwrath.Gameplay
             go.transform.rotation = Random.rotation;
             go.transform.localScale = new Vector3(0.68f, 0.6f, 0.66f) * scale;
             var mr = go.GetComponent<MeshRenderer>();
-            if (mr != null && palette != null) mr.sharedMaterial = palette.stone;
+            // Dalga 15 (Byte D14): Greybox_Stone.mat içinde _Color değişmiş ama URP Lit _BaseColor {0,10, 0,08, 0,12}
+            // kalmış → taşlar kara küre gibiydi. Kaynak asset'e güvenmeden çalışma anında klonlanan taş materyalinde
+            // _BaseColor'ı da garanti et (tüm atılabilir taşlar aynı materyali paylaşır, ek draw call yok).
+            if (mr != null && palette != null)
+            {
+                if (stoneMat == null && palette.stone != null)
+                {
+                    stoneMat = new Material(palette.stone);
+                    stoneMat.name = "StoneThrowable";
+                    if (stoneMat.HasProperty("_BaseColor")) stoneMat.SetColor("_BaseColor", new Color(0.36f, 0.33f, 0.30f, 1f));
+                    if (stoneMat.HasProperty("_Color")) stoneMat.SetColor("_Color", new Color(0.36f, 0.33f, 0.30f, 1f));
+                    if (stoneMat.HasProperty("_Metallic")) stoneMat.SetFloat("_Metallic", 0f);
+                    if (stoneMat.HasProperty("_Smoothness")) stoneMat.SetFloat("_Smoothness", 0.24f);
+                }
+                mr.sharedMaterial = stoneMat != null ? stoneMat : palette.stone;
+            }
             // Byte D11 #1: pürüzsüz küre → düşük frekanslı gürültüyle oyulmuş kaya mesh'i (4 varyant, tek mesh paylaşılır)
             var mf = go.GetComponent<MeshFilter>();
             if (mf != null) mf.sharedMesh = RockMesh(Random.Range(0, 4));

@@ -1,0 +1,51 @@
+== mhud (HUD maskeli)
+--- rooms/room_*_1.png
+room_bridge_1.png              med= 50.1 p90=129.8 dark= 5.8% >220=0.00% mid40=61.2 midS=0.49 sicak= 58 soguk= 40 yesil=  0 mor= 2.1
+room_court_1.png               med= 55.8 p90=134.7 dark= 5.0% >220=0.00% mid40=55.7 midS=0.61 sicak= 26 soguk= 73 yesil=  0 mor= 1.0
+room_cross_1.png               med= 52.1 p90=122.1 dark= 6.5% >220=0.11% mid40=67.2 midS=0.51 sicak= 49 soguk= 50 yesil=  0 mor= 1.0
+room_gallery_1.png             med= 52.1 p90=125.2 dark= 4.5% >220=0.00% mid40=64.5 midS=0.52 sicak= 54 soguk= 45 yesil=  0 mor= 0.9
+room_longhall_1.png            med= 53.7 p90=125.1 dark= 4.3% >220=0.01% mid40=67.1 midS=0.51 sicak= 81 soguk= 16 yesil=  0 mor= 2.6
+room_lshape_1.png              med= 56.2 p90=140.4 dark= 7.8% >220=0.00% mid40=58.5 midS=0.58 sicak= 96 soguk=  1 yesil=  0 mor= 2.8
+room_nave_1.png                med= 54.2 p90=129.3 dark= 6.6% >220=0.00% mid40=61.9 midS=0.56 sicak= 90 soguk=  6 yesil=  0 mor= 3.1
+room_octagon_1.png             med= 48.7 p90= 85.5 dark= 9.4% >220=0.00% mid40=64.7 midS=0.50 sicak= 45 soguk= 54 yesil=  0 mor= 1.2
+room_pillarforest_1.png        med= 51.4 p90=101.5 dark= 5.1% >220=0.03% mid40=67.3 midS=0.52 sicak= 51 soguk= 47 yesil=  0 mor= 1.4
+room_pit_1.png                 med= 50.9 p90= 94.6 dark= 6.3% >220=0.01% mid40=67.6 midS=0.49 sicak= 43 soguk= 56 yesil=  0 mor= 0.8
+room_service_1.png             med= 53.7 p90=141.7 dark= 5.2% >220=0.00% mid40=61.8 midS=0.55 sicak= 76 soguk= 22 yesil=  0 mor= 1.7
+room_square_1.png              med= 51.6 p90=123.6 dark= 7.8% >220=0.00% mid40=63.0 midS=0.51 sicak= 80 soguk= 17 yesil=  0 mor= 2.8
+room_start_1.png               med= 52.2 p90=127.8 dark= 5.5% >220=0.00% mid40=64.2 midS=0.54 sicak= 65 soguk= 33 yesil=  0 mor= 1.5
+room_terraces_1.png            med= 49.7 p90= 96.2 dark= 5.8% >220=0.05% mid40=65.5 midS=0.51 sicak= 46 soguk= 53 yesil=  0 mor= 1.4
+room_warden_1.png              med= 49.0 p90= 94.1 dark= 7.6% >220=0.11% mid40=65.1 midS=0.49 sicak= 46 soguk= 53 yesil=  0 mor= 0.8
+--- kinds/*.png
+kinds_1_all.png                med= 53.4 p90=186.2 dark= 8.4% >220=0.00% mid40=49.5 midS=0.59 sicak= 80 soguk= 18 yesil=  0 mor= 1.2
+kinds_2_all.png                med= 53.4 p90=186.7 dark= 8.4% >220=0.00% mid40=49.5 midS=0.59 sicak= 80 soguk= 18 yesil=  0 mor= 1.2
+kinds_3_elites.png             med= 54.3 p90=186.1 dark= 7.5% >220=0.00% mid40=51.7 midS=0.58 sicak= 80 soguk= 19 yesil=  0 mor= 1.3
+kinds_4_lineup.png             med= 50.3 p90=126.7 dark= 5.6% >220=0.00% mid40=62.5 midS=0.58 sicak= 82 soguk= 17 yesil=  0 mor= 1.1
+kinds_5_mold_chain.png         med= 49.2 p90=113.7 dark= 8.7% >220=0.00% mid40=61.8 midS=0.59 sicak= 81 soguk= 18 yesil=  0 mor= 1.4
+kinds_6_arbalest_aim.png       med= 49.4 p90=107.2 dark= 9.9% >220=0.00% mid40=61.1 midS=0.57 sicak= 78 soguk= 21 yesil=  0 mor= 1.6
+--- boss/*.png
+boss_1_warden_ash_ring.png     med= 51.9 p90=125.2 dark= 0.3% >220=0.29% mid40=72.6 midS=0.53 sicak= 86 soguk=  2 yesil=  0 mor=12.3
+boss_1_warden_ash_telegraph.png med= 53.6 p90=132.1 dark= 2.3% >220=0.54% mid40=63.6 midS=0.46 sicak= 83 soguk= 15 yesil=  0 mor= 2.8
+boss_1_warden_burn.png         med= 51.2 p90=121.7 dark= 0.3% >220=0.30% mid40=73.6 midS=0.51 sicak= 85 soguk=  2 yesil=  0 mor=12.8
+boss_1_warden_phase1.png       med= 50.9 p90=126.4 dark= 2.2% >220=0.51% mid40=65.8 midS=0.45 sicak= 77 soguk= 20 yesil=  0 mor= 2.9
+boss_1_warden_phase2.png       med= 50.4 p90=121.0 dark= 2.2% >220=0.52% mid40=68.6 midS=0.45 sicak= 76 soguk= 21 yesil=  0 mor= 3.0
+boss_2_colossus_acid_pools.png med= 52.8 p90=142.3 dark= 3.8% >220=0.54% mid40=60.7 midS=0.66 sicak=  9 soguk=  0 yesil= 91 mor= 0.0
+boss_2_colossus_core_open.png  med= 52.8 p90=143.5 dark= 4.2% >220=0.49% mid40=60.6 midS=0.66 sicak=  9 soguk=  0 yesil= 91 mor= 0.0
+boss_2_colossus_phase1.png     med= 54.2 p90=148.3 dark= 2.0% >220=0.32% mid40=63.0 midS=0.67 sicak= 11 soguk=  0 yesil= 89 mor= 0.0
+boss_2_colossus_phase2.png     med= 52.8 p90=144.6 dark= 3.4% >220=0.61% mid40=62.2 midS=0.66 sicak=  9 soguk=  0 yesil= 91 mor= 0.0
+boss_3_sovereign_clock_hands.png med= 56.5 p90=150.9 dark= 3.6% >220=0.04% mid40=56.0 midS=0.44 sicak= 48 soguk= 49 yesil=  0 mor= 3.1
+boss_3_sovereign_frozen.png    med= 53.1 p90=144.2 dark= 2.5% >220=0.03% mid40=61.6 midS=0.40 sicak= 46 soguk= 50 yesil=  0 mor= 4.1
+boss_3_sovereign_phase1.png    med= 52.6 p90=135.1 dark= 3.6% >220=0.05% mid40=62.7 midS=0.41 sicak= 45 soguk= 52 yesil=  0 mor= 2.8
+boss_3_sovereign_phase2.png    med= 52.4 p90=135.1 dark= 3.6% >220=0.04% mid40=63.2 midS=0.41 sicak= 42 soguk= 54 yesil=  0 mor= 3.1
+boss_3_sovereign_time_zone.png med= 52.9 p90=156.5 dark= 3.9% >220=0.03% mid40=55.3 midS=0.42 sicak= 46 soguk= 51 yesil=  0 mor= 2.8
+--- combat/*.png
+combat_1_approach.png          med= 54.9 p90=127.2 dark= 6.5% >220=0.02% mid40=63.4 midS=0.59 sicak= 76 soguk= 22 yesil=  0 mor= 2.1
+combat_2_windup.png            med= 53.7 p90=124.7 dark= 6.7% >220=0.01% mid40=64.1 midS=0.60 sicak= 76 soguk= 22 yesil=  0 mor= 1.9
+combat_3_cast.png              med= 56.7 p90=127.6 dark= 6.5% >220=0.03% mid40=63.9 midS=0.62 sicak= 76 soguk= 22 yesil=  0 mor= 2.0
+combat_4_impact.png            med= 54.6 p90=126.0 dark= 6.5% >220=0.03% mid40=63.0 midS=0.58 sicak= 75 soguk= 23 yesil=  0 mor= 2.1
+combat_5_spear.png             med= 55.4 p90=124.8 dark= 6.1% >220=0.02% mid40=65.4 midS=0.58 sicak= 76 soguk= 22 yesil=  0 mor= 2.1
+combat_6_after.png             med= 54.6 p90=125.3 dark= 6.6% >220=0.02% mid40=63.9 midS=0.57 sicak= 75 soguk= 23 yesil=  0 mor= 2.1
+--- hands seçili
+hands_1_idle.png               med= 53.9 p90=135.5 dark= 4.6% >220=0.00% mid40=64.3 midS=0.51 sicak= 82 soguk= 17 yesil=  0 mor= 1.4
+hands_3_heavy.png              med= 53.0 p90=132.6 dark= 4.6% >220=0.00% mid40=64.4 midS=0.51 sicak= 82 soguk= 17 yesil=  0 mor= 1.6
+hands_5_left_cast.png          med= 53.7 p90=130.4 dark= 4.5% >220=0.00% mid40=66.4 midS=0.52 sicak= 83 soguk= 15 yesil=  0 mor= 1.5
+hands_block.png                med= 51.7 p90=131.6 dark= 4.8% >220=0.00% mid40=63.5 midS=0.52 sicak= 81 soguk= 17 yesil=  0 mor= 1.5

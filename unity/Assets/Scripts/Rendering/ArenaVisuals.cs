@@ -55,7 +55,7 @@ namespace Hexwrath.Rendering
         // Kalibrasyon (ölçüm sonrası): reçete tablosu başlangıç değerleri; T2 albedo değişimi sonrası
         // hedef bantlara (medyan 45–55, p90 ≥110, koyu <8, orta ton ≥55, hale 18–25, >220 <0,5) çekmek için
         // ölçek. 1 = reçete değeri.
-        public static float CalKey = 0.61f, CalFill = 1.0f, CalAmb = 1.20f, CalSpot = 0.12f, CalContrast = 0.85f, CalExp = -0.10f, CalGround = 7.0f;   // D13: Parse winding düzeltmesi (tavanlar artık alttan görünüyor) + yeni kaset tonu → ortam 1.47→1.20, EV -0.05→-0.20
+        public static float CalKey = 0.61f, CalFill = 1.00f, CalAmb = 1.20f, CalSpot = 0.12f, CalContrast = 0.85f, CalExp = -0.20f, CalGround = 7.0f;   // D15: LUT v2 + kontrast 0,85→0,72, dolgu 1,0→1,12, pozlama -0,12 (mid40 ve gölge kalkar)   // D13: Parse winding düzeltmesi (tavanlar artık alttan görünüyor) + yeni kaset tonu → ortam 1.47→1.20, EV -0.05→-0.20
         // Dalga 11 (Duvar 3.0): oda ışık ölçeği kısılırken (medyan 45–55) vurgu ışıkları (okulus, huzme, pencere, ocak) geri alınır → p90 ≥110 korunur.
         public static float CalAccent = 2.30f;   // D13: p90 100–109 odaları için vurgu +%9 (LUT revizyonu gelene kadar ikinci kaynak yerine toplu destek)
 
@@ -237,7 +237,7 @@ namespace Hexwrath.Rendering
         bool bossLit;
         int bossLitKind;
         /// <summary>Boss odası kareleri (56–65) oda karelerinin üstündeydi: boss sırasında ışık ×0,88.</summary>
-        public const float BossLightMul = 0.88f;
+        public const float BossLightMul = 0.84f;
         /// <summary>Boss türü başına ek ışık düzeltmesi: her boss odası aynı şekli (Muhafız Avlusu) kullansa da
         /// biyom/atmosfer farkı yüzünden medyanlar ayrışıyor (ölçüm: Colossus +%16, Sovereign −%13). Hedef bant 45–55.</summary>
         static float BossExtra(int bossKind)
@@ -1278,7 +1278,11 @@ namespace Hexwrath.Rendering
             if (wm != null)
             {
                 // Dalga 12: vitray kendi rengini taşır → pencere yalnız alfayı taşır (beyaz)
-                wm.SetColor("_BaseColor", new Color(1f, 1f, 1f, Mathf.Clamp01(baseA * ls * bf)));
+                // Dalga 15: vitray alfasi da vurgu çarpanindan pay alir (yuksek viewAccent'li odalarda pencere kadrajda
+                // parlak p90 tasir; medyana etkisi kucuk). mul=1 → eski deger.
+                float wg = Mathf.Max(1f, mul * 0.42f);
+                if (bossLit) wg = 1f + (wg - 1f) * 0.35f;   // boss odaları: vitray kazancı %35 (medyan 45–55 kalsın)
+                wm.SetColor("_BaseColor", new Color(1f, 1f, 1f, Mathf.Clamp01(baseA * ls * bf * wg)));
             }
             if (hm != null)
             {
@@ -1417,14 +1421,14 @@ namespace Hexwrath.Rendering
             {
                 // Dalga 14: LUT üst ucu sıkıştırdığı için p90'ı medyana dokunmadan kaldırmanın yolu parlaktan taşan hale:
                 // bloom eşiği 1,15 → 1,00, şiddet ×1,35 (yalnız normal odalar; boss >220 bütçesi korunur)
-                theme.bloomIntensity *= 1.20f;
-                theme.bloomThreshold = 1.00f;
+                theme.bloomIntensity *= 1.05f;   // D15 (Byte D14): 1,20/1,00 → 1,05/1,10 (glow 4,3 → hedef ~2,5–3,0)
+                theme.bloomThreshold = 1.10f;
             }
             if (bossLit)
             {
                 // Dalga 14: boss odalarında >220 patlama bütçesi (D13: %0,9–1,3) kontrast/bloom artışıyla bozuldu → boss bloom kısılır
-                theme.bloomIntensity *= 0.86f;
-                theme.bloomThreshold = Mathf.Max(theme.bloomThreshold, 1.22f);
+                theme.bloomIntensity *= 0.40f;   // D15: boss >220 bütçesi (D14: %0,8–1,6) → bloom 0,86→0,40, eşik 1,22→1,35
+                theme.bloomThreshold = Mathf.Max(theme.bloomThreshold, 1.35f);
             }
             if (bossLit && themeIndex == 5)
             {
@@ -1437,8 +1441,8 @@ namespace Hexwrath.Rendering
                 theme.brazier = Desat(theme.brazier, 0.55f);
                 theme.rune = Desat(theme.rune, 0.70f);
                 theme.saturation = 3f;
-                theme.bloomIntensity *= 0.55f;
-                theme.bloomThreshold = 1.52f;
+                theme.bloomIntensity *= 0.38f;   // D15: Sovereign neon (D14: >220 %1,38–1,64) + boss LUT v2 (sat_mul 0,40)
+                theme.bloomThreshold = 1.45f;
             }
 
             for (int i = 0; i < slots.Count; i++)
@@ -1661,9 +1665,16 @@ namespace Hexwrath.Rendering
             if (colorLookup != null)
             {
                 int li = Mathf.Clamp(themeIndex, 0, GameArt.ThemeIds.Length - 1);
-                if (lutCache == null) lutCache = new Texture2D[GameArt.ThemeIds.Length];
-                if (lutCache[li] == null) lutCache[li] = Resources.Load<Texture2D>("Art/Light/lut_" + GameArt.ThemeIds[li]);
-                var lutTex = lutCache[li];
+                // Dalga 15: Sovereign (bossLit && timefracture) için ayrı LUT v2 dosyası (gain 0,91, sat_mul 0,40, sıcak dolgu)
+                bool sovLut = bossLit && themeIndex == 5;
+                int slot = sovLut ? GameArt.ThemeIds.Length : li;
+                if (lutCache == null || lutCache.Length != GameArt.ThemeIds.Length + 1) lutCache = new Texture2D[GameArt.ThemeIds.Length + 1];
+                if (lutCache[slot] == null)
+                {
+                    if (sovLut) lutCache[slot] = Resources.Load<Texture2D>("Art/Light/lut_timefracture_boss");
+                    if (lutCache[slot] == null) lutCache[slot] = Resources.Load<Texture2D>("Art/Light/lut_" + GameArt.ThemeIds[li]);
+                }
+                var lutTex = lutCache[slot];
                 if (lutTex != null && lutTex.height == 32 && lutTex.width == 1024) { colorLookup.texture.Override(lutTex); colorLookup.contribution.Override(1f); }
                 else colorLookup.contribution.Override(0f);
             }

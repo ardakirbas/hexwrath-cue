@@ -1,0 +1,78 @@
+== meas6 (tam kare 160x90)
+--- rooms
+room_bridge_1.png                      med= 53.0 p90=108.6 dark= 3.9%
+room_bridge_2.png                      med= 52.9 p90=108.7 dark= 3.9%
+room_bridge_3.png                      med= 64.3 p90=121.2 dark= 1.9%
+room_court_1.png                       med= 55.1 p90=129.1 dark= 3.6%
+room_court_2.png                       med= 55.0 p90=129.1 dark= 3.6%
+room_court_3.png                       med= 40.3 p90= 94.4 dark= 5.9%
+room_cross_1.png                       med= 54.2 p90=109.0 dark= 5.1%
+room_cross_2.png                       med= 54.1 p90=108.9 dark= 5.1%
+room_gallery_1.png                     med= 53.7 p90=103.1 dark= 2.7%
+room_gallery_2.png                     med= 53.7 p90=104.8 dark= 2.7%
+room_gallery_3.png                     med= 57.7 p90=108.3 dark= 2.5%
+room_longhall_1.png                    med= 54.0 p90=108.2 dark= 3.2%
+room_longhall_2.png                    med= 53.8 p90=103.4 dark= 3.2%
+room_lshape_1.png                      med= 55.1 p90=130.7 dark= 4.8%
+room_lshape_2.png                      med= 53.9 p90=125.0 dark= 4.8%
+room_nave_1.png                        med= 54.2 p90=116.1 dark= 4.3%
+room_nave_2.png                        med= 54.3 p90=118.0 dark= 4.3%
+room_octagon_1.png                     med= 51.2 p90= 86.0 dark= 5.9%
+room_octagon_2.png                     med= 51.2 p90= 86.1 dark= 6.1%
+room_pillarforest_1.png                med= 54.9 p90=100.0 dark= 3.9%
+room_pillarforest_2.png                med= 54.8 p90=100.2 dark= 3.8%
+room_pit_1.png                         med= 55.0 p90= 96.4 dark= 3.7%
+room_pit_2.png                         med= 54.9 p90= 96.5 dark= 3.6%
+room_pit_3.png                         med= 63.9 p90=102.5 dark= 2.9%
+room_service_1.png                     med= 55.2 p90=127.6 dark= 4.3%
+room_service_2.png                     med= 55.0 p90=127.6 dark= 4.2%
+room_square_1.png                      med= 53.7 p90=114.2 dark= 5.6%
+room_square_2.png                      med= 53.7 p90=115.3 dark= 5.6%
+room_start_1.png                       med= 54.3 p90=112.2 dark= 4.5%
+room_start_2.png                       med= 54.8 p90=115.4 dark= 4.5%
+room_terraces_1.png                    med= 51.6 p90= 97.7 dark= 3.4%
+room_terraces_2.png                    med= 51.7 p90= 98.1 dark= 3.2%
+room_terraces_3.png                    med= 60.9 p90=110.2 dark= 3.7%
+room_warden_1.png                      med= 52.5 p90= 94.5 dark= 4.9%
+room_warden_2.png                      med= 52.3 p90= 93.9 dark= 4.8%
+--- kinds
+kinds_1_all.png                        med= 56.2 p90=182.5 dark= 5.3%
+kinds_2_all.png                        med= 56.2 p90=182.5 dark= 5.4%
+kinds_3_elites.png                     med= 57.3 p90=181.8 dark= 4.8%
+kinds_4_lineup.png                     med= 53.1 p90=119.6 dark= 3.4%
+kinds_5_mold_chain.png                 med= 49.1 p90=103.0 dark= 5.5%
+kinds_6_arbalest_aim.png               med= 48.9 p90= 99.4 dark= 6.8%
+--- boss
+boss_1_warden_ash_ring.png             med= 53.2 p90=112.1 dark= 0.5%
+boss_1_warden_ash_telegraph.png        med= 57.6 p90=126.7 dark= 1.6%
+boss_1_warden_burn.png                 med= 52.2 p90=105.7 dark= 0.5%
+boss_1_warden_phase1.png               med= 53.8 p90=119.3 dark= 1.6%
+boss_1_warden_phase2.png               med= 52.5 p90=111.5 dark= 1.5%
+boss_2_colossus_acid_pools.png         med= 54.2 p90=128.2 dark= 2.3%
+boss_2_colossus_core_open.png          med= 54.2 p90=128.9 dark= 2.6%
+boss_2_colossus_phase1.png             med= 55.1 p90=134.1 dark= 1.2%
+boss_2_colossus_phase2.png             med= 53.4 p90=127.4 dark= 2.6%
+boss_3_sovereign_clock_hands.png       med= 56.4 p90=134.8 dark= 2.4%
+boss_3_sovereign_frozen.png            med= 53.4 p90=122.1 dark= 1.8%
+boss_3_sovereign_phase1.png            med= 53.0 p90=118.1 dark= 2.2%
+boss_3_sovereign_phase2.png            med= 52.7 p90=115.1 dark= 2.2%
+boss_3_sovereign_time_zone.png         med= 53.9 p90=138.1 dark= 2.5%
+--- combat
+combat_1_approach.png                  med= 54.0 p90=114.5 dark= 3.8%
+combat_2_windup.png                    med= 53.0 p90=110.2 dark= 4.0%
+combat_3_cast.png                      med= 55.1 p90=115.1 dark= 3.9%
+combat_4_impact.png                    med= 53.8 p90=112.1 dark= 3.8%
+combat_5_spear.png                     med= 54.6 p90=112.3 dark= 3.9%
+combat_6_after.png                     med= 54.1 p90=113.0 dark= 4.0%
+--- hands
+hands_1_idle.png                       med= 52.5 p90=122.9 dark= 4.3%
+hands_2_tap.png                        med= 51.7 p90=114.3 dark= 4.4%
+hands_3_heavy.png                      med= 52.7 p90=120.4 dark= 4.2%
+hands_4_heavy_late.png                 med= 52.8 p90=115.3 dark= 4.2%
+hands_5_left_cast.png                  med= 52.8 p90=117.0 dark= 4.1%
+hands_block.png                        med= 51.6 p90=116.0 dark= 4.7%
+hands_slash1_30.png                    med= 53.6 p90=120.5 dark= 4.2%
+hands_slash1_50.png                    med= 52.4 p90=119.5 dark= 4.2%
+hands_slash2_30.png                    med= 53.8 p90=122.6 dark= 4.2%
+hands_slash2_50.png                    med= 52.8 p90=115.2 dark= 4.4%
+hands_walk.png                         med= 52.5 p90=120.2 dark= 4.2%

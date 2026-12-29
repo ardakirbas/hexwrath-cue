@@ -151,6 +151,7 @@ namespace Hexwrath.Gameplay
         {
             if (skin == null || skin.sharedMaterials == null || skin.sharedMaterials.Length < 2) return;
             Material plate = skin.sharedMaterials[1];
+            Material steel = extraSteel != null ? extraSteel : plate;
             var map = new Dictionary<string, Transform>();
             foreach (var t in GetComponentsInChildren<Transform>(true)) if (!map.ContainsKey(t.name)) map[t.name] = t;
             for (int side = 0; side < 2; side++)
@@ -170,23 +171,45 @@ namespace Hexwrath.Gameplay
                 cuff.transform.rotation = Quaternion.FromToRotation(Vector3.up, dir);
                 cuff.transform.localScale = new Vector3(0.118f, 0.026f, 0.118f) / ps;
                 // İkinci ince bronz kuşak (manşetin kenarı)
-                var cuff2 = MakePrim(PrimitiveType.Cylinder, "ManşetKenar" + sfx, plate, wr);
+                var cuff2 = MakePrim(PrimitiveType.Cylinder, "ManşetKenar" + sfx, steel, wr);
                 cuff2.transform.position = wr.position - dir * 0.008f;
                 cuff2.transform.rotation = Quaternion.FromToRotation(Vector3.up, dir);
-                cuff2.transform.localScale = new Vector3(0.104f, 0.010f, 0.104f) / ps;
-                // Boğum plakası: işaret–serçe boğumları arasında tek bronz çubuk
-                var fr = side == 0 ? fingerL : fingerR;
-                if (fr == null || fr[1][0] == null || fr[4][0] == null) continue;
-                Vector3 a = fr[1][0].position, b = fr[4][0].position;
-                Vector3 mid = (a + b) * 0.5f;
-                Vector3 ax = a - b;
-                float len = ax.magnitude;
-                if (len < 1e-4f) continue;
-                ax /= len;
-                var kn = MakePrim(PrimitiveType.Cube, "BoğumPlaka" + sfx, plate, wr);
-                kn.transform.position = mid;
-                kn.transform.rotation = Quaternion.LookRotation(Vector3.Cross(ax, dir), ax);
-                kn.transform.localScale = new Vector3(0.030f, len * 1.08f, 0.052f) / ps;
+                cuff2.transform.localScale = new Vector3(0.110f, 0.012f, 0.110f) / ps;
+                // Dalga 15: boğum kubbeleri. İlk eklem kemikleri (Index1/Middle1/Ring1/Pinky1) tek noktada çakışık ama
+                // İKİNCİ eklemler (Index2/Middle2/Ring2/Pinky2) yumruğun sırtında ayrı ayrı duruyor (adım ~2,4 cm) →
+                // dört çelik boğum kubbesi bu kemiklere bağlanır; yumruk pürüzsüz top gibi görünmez.
+                string[] kb = { "Index2", "Middle2", "Ring2", "Pinky2" };
+                foreach (var bn in kb)
+                {
+                    Transform bt;
+                    if (!map.TryGetValue(bn + sfx, out bt) || bt == null) continue;
+                    Vector3 outN = bt.position - wr.position;
+                    if (outN.sqrMagnitude < 1e-8f) continue;
+                    outN.Normalize();
+                    var kn = MakePrim(PrimitiveType.Sphere, "Boğum_" + bn + sfx, plate, bt);
+                    float kps = Mathf.Max(1e-5f, bt.lossyScale.x);
+                    kn.transform.position = bt.position + outN * 0.020f;
+                    kn.transform.rotation = Quaternion.identity;
+                    kn.transform.localScale = Vector3.one * (0.040f / kps);
+                    if (side == 0) Debug.Log("[Hands] boğum " + bn + " dünya=" + bt.position.ToString("F3") + " ölçek=" + kps.ToString("F3") + " yön=" + outN.ToString("F2"));
+                }
+                // Boğum sırtı çubuğu (bronz/çelik kuşak): dört boğumun üstünden geçen ince plaka
+                Transform k0, k3;
+                if (map.TryGetValue("Index2" + sfx, out k0) && map.TryGetValue("Pinky2" + sfx, out k3) && k0 != null && k3 != null)
+                {
+                    Vector3 ax = k3.position - k0.position;
+                    float alen = ax.magnitude;
+                    if (alen > 1e-4f)
+                    {
+                        Vector3 mid = (k0.position + k3.position) * 0.5f;
+                        Vector3 outM = mid - wr.position; outM.Normalize();
+                        var bar = MakePrim(PrimitiveType.Cube, "BoğumSırtı" + sfx, plate, wr);
+                        bar.transform.position = mid + outM * 0.010f;
+                        bar.transform.rotation = Quaternion.LookRotation(outM, ax.normalized);
+                        bar.transform.localScale = new Vector3(0.030f, alen * 1.25f, 0.018f) / ps;
+                        if (side == 0) Debug.Log("[Hands] boğum sırtı uzunluk=" + alen.ToString("F3") + " merkez=" + mid.ToString("F3"));
+                    }
+                }
             }
         }
         GameObject MakePrim(PrimitiveType type, string nm, Material mat, Transform parent)
@@ -368,20 +391,18 @@ namespace Hexwrath.Gameplay
             Material src = palette != null ? (palette.player != null ? palette.player : palette.fx) : null;
             if (src == null) return null;
             var gtex = Resources.Load<Texture2D>("Art/Surfaces/glove_leather");
-            var ptex = Resources.Load<Texture2D>("Art/Surfaces/plate_hammered");
             if (gtex != null) gtex.wrapMode = TextureWrapMode.Repeat;
-            if (ptex != null) ptex.wrapMode = TextureWrapMode.Repeat;
-            // Parse dokuları: eldiven = açık çatlaklı deri (glove_leather), plaka = dövme bronz (plate_hammered),
-            // kol = koyu deri (aynı doku koyu tint). Emission = doku × düşük ton → karanlık odada detay okunur.
-            // Tonlar ayrışsın: eldiven açık gri-bej deri, plaka koyu çelik-bronz (metalik), kol neredeyse siyah deri.
-            // Dalga 14: ten tonu okunur (0.215 → 0.36), emission ×2,5 → parmak araları ve deri dokusu karede seçilir;
-            // plaka sıcak bronz (metalik 0.45, smooth 0.52) koldan ayrışır.
+            // Dalga 15: "leopar benekli kol"un kaynağı plate_hammered.png (turuncu-tan üzerine koyu yuvarlak çukurlar)
+            // idi; ön kol (LowerArm) + manşet/boğum bu materyali kullanıyordu. Plaka ve kol artık dokusuz, düz
+            // soğuk koyu kahve-gri deri/bez (benek yok); yalnız eldiven ince çatlaklı deri (glove_leather) dokusunu korur.
+            // Parmak boğumları ve manşet kenarı için ayrı soğuk çelik materyali (koyu kol üstünde okunur ayrım).
             var glove = PartMat(src, "HandsGlove", gtex, new Color(0.36f, 0.30f, 0.25f), 0f, 0.18f, new Color(0.85f, 0.74f, 0.62f) * 0.050f, 2.4f);
-            var plate = PartMat(src, "HandsPlate", ptex, new Color(0.62f, 0.50f, 0.36f), 0.45f, 0.52f, new Color(0.86f, 0.76f, 0.60f) * 0.060f, 1.3f);
-            var sleeve = PartMat(src, "HandsSleeve", gtex, new Color(0.15f, 0.125f, 0.11f), 0.04f, 0.16f, new Color(0.72f, 0.64f, 0.56f) * 0.016f, 1.6f);
+            var plate = PartMat(src, "HandsPlate", null, new Color(0.215f, 0.172f, 0.152f), 0.08f, 0.12f, new Color(0.62f, 0.49f, 0.41f) * 0.042f, 1.5f);
+            var sleeve = PartMat(src, "HandsSleeve", null, new Color(0.158f, 0.132f, 0.120f), 0.04f, 0.12f, new Color(0.56f, 0.48f, 0.42f) * 0.030f, 1.5f);
+            extraSteel = PartMat(src, "HandsKnuckle", null, new Color(0.46f, 0.47f, 0.50f), 0.55f, 0.44f, new Color(0.72f, 0.76f, 0.86f) * 0.062f, 1.2f);
             return new[] { glove, plate, sleeve };
         }
-
+        Material extraSteel;
         Material PartMat(Material src, string name, Texture2D tex, Color tint, float metallic, float smooth, Color emission, float bump)
         {
             var m = new Material(src);
@@ -395,11 +416,18 @@ namespace Hexwrath.Gameplay
                 if (m.HasProperty("_MainTex")) m.SetTexture("_MainTex", tex);
                 if (m.HasProperty("_BaseMap")) m.SetTextureScale("_BaseMap", Vector2.one);
             }
+            else if (tex == null)
+            {
+                // Kaynak materyalin dokusunu devralma: düz renk (beyaz harita)
+                if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", Texture2D.whiteTexture);
+                if (m.HasProperty("_MainTex")) m.SetTexture("_MainTex", Texture2D.whiteTexture);
+            }
             if (m.HasProperty("_EmissionColor"))
             {
                 m.EnableKeyword("_EMISSION");
                 m.SetColor("_EmissionColor", emission);
                 if (tex != null && m.HasProperty("_EmissionMap")) m.SetTexture("_EmissionMap", tex);
+                else if (tex == null && m.HasProperty("_EmissionMap")) m.SetTexture("_EmissionMap", Texture2D.whiteTexture);
             }
             if (m.HasProperty("_BumpMap"))
             {
@@ -422,9 +450,9 @@ namespace Hexwrath.Gameplay
             palaBladeTex.name = "PalaBladeSteel";
             palaBladeTex.wrapMode = TextureWrapMode.Clamp;
             var px = new Color[W * H];
-            Color body = new Color(0.44f, 0.36f, 0.29f);      // D14: bronz-çelik gövde (ahşap damarı gibi okunmasın)
-            Color bodyDark = new Color(0.27f, 0.22f, 0.18f);
-            Color steel = new Color(0.68f, 0.65f, 0.58f);     // açık çelik (D13: daha az sarı)
+            Color body = new Color(0.33f, 0.33f, 0.35f);      // D15: soğuk bronz-çelik gövde (sıcak kahve okunuyordu)
+            Color bodyDark = new Color(0.19f, 0.195f, 0.21f);
+            Color steel = new Color(0.74f, 0.75f, 0.77f);     // D15: soğuk açık çelik ağız
             for (int y = 0; y < H; y++)
             {
                 float v = y / (float)(H - 1);
@@ -443,7 +471,7 @@ namespace Hexwrath.Gameplay
                     c.a = 1f;
                     px[y * W + x] = c;
                     if (palaEdgeEmit == null) palaEdgeEmit = new Color[W * H];
-                    palaEdgeEmit[y * W + x] = Color.Lerp(new Color(0.04f, 0.03f, 0.02f), new Color(0.92f, 0.88f, 0.80f), edge);
+                    palaEdgeEmit[y * W + x] = Color.Lerp(new Color(0.03f, 0.03f, 0.035f), new Color(0.88f, 0.90f, 0.94f), edge);
                 }
             }
             palaBladeTex.SetPixels(px);
@@ -521,8 +549,8 @@ namespace Hexwrath.Gameplay
                     var bm = new Material(src);
                     bm.name = "KorPalaBlade";
                     if (bm.HasProperty("_BaseColor")) bm.SetColor("_BaseColor", Color.white);
-                    if (bm.HasProperty("_Metallic")) bm.SetFloat("_Metallic", 0.34f);   // D14: yarı metalik bronz-çelik
-                    if (bm.HasProperty("_Smoothness")) bm.SetFloat("_Smoothness", 0.50f);
+                    if (bm.HasProperty("_Metallic")) bm.SetFloat("_Metallic", 0.48f);   // D15: soğuk yarı metalik bronz-çelik
+                    if (bm.HasProperty("_Smoothness")) bm.SetFloat("_Smoothness", 0.46f);
                     if (btex != null && bm.HasProperty("_BaseMap"))
                     {
                         bm.SetTexture("_BaseMap", btex);
@@ -532,14 +560,14 @@ namespace Hexwrath.Gameplay
                     {
                         bm.EnableKeyword("_EMISSION");
                         // blade_pala sağ kenarı = parlak ağız → emission haritası olarak aynı doku: yalnız ağız/çentik parlar
-                        bm.SetColor("_EmissionColor", new Color(0.88f, 0.86f, 0.82f) * 0.19f);
+                        bm.SetColor("_EmissionColor", new Color(0.80f, 0.84f, 0.92f) * 0.17f);
                         if (palaEdgeEmitTex != null && bm.HasProperty("_EmissionMap")) bm.SetTexture("_EmissionMap", palaEdgeEmitTex);
                     }
                     var gtex = Resources.Load<Texture2D>("Art/Surfaces/glove_leather");
                     if (gtex != null) gtex.wrapMode = TextureWrapMode.Repeat;
                     gm = new Material(src);
                     gm.name = "KorPalaGrip";
-                    if (gm.HasProperty("_BaseColor")) gm.SetColor("_BaseColor", new Color(0.44f, 0.33f, 0.24f, 1f));
+                    if (gm.HasProperty("_BaseColor")) gm.SetColor("_BaseColor", new Color(0.22f, 0.185f, 0.165f, 1f));
                     if (gm.HasProperty("_Metallic")) gm.SetFloat("_Metallic", 0f);
                     if (gm.HasProperty("_Smoothness")) gm.SetFloat("_Smoothness", 0.20f);
                     if (gtex != null && gm.HasProperty("_BaseMap"))
@@ -548,7 +576,7 @@ namespace Hexwrath.Gameplay
                         if (gm.HasProperty("_MainTex")) gm.SetTexture("_MainTex", gtex);
                         if (gm.HasProperty("_BaseMap")) gm.SetTextureScale("_BaseMap", new Vector2(2f, 2f));
                     }
-                    if (gm.HasProperty("_EmissionColor")) { gm.EnableKeyword("_EMISSION"); gm.SetColor("_EmissionColor", new Color(0.9f, 0.66f, 0.44f) * 0.05f); if (gtex != null && gm.HasProperty("_EmissionMap")) gm.SetTexture("_EmissionMap", gtex); }
+                    if (gm.HasProperty("_EmissionColor")) { gm.EnableKeyword("_EMISSION"); gm.SetColor("_EmissionColor", new Color(0.62f, 0.60f, 0.62f) * 0.03f); if (gtex != null && gm.HasProperty("_EmissionMap")) gm.SetTexture("_EmissionMap", gtex); }
                     if (gm.HasProperty("_BumpMap")) { gm.EnableKeyword("_NORMALMAP"); gm.SetTexture("_BumpMap", GloveNormalTexture()); if (gm.HasProperty("_BumpScale")) gm.SetFloat("_BumpScale", 1.4f); }
                     int sc = mr.sharedMaterials.Length;
                     if (sc >= 2) mr.sharedMaterials = new[] { bm, gm };
@@ -626,7 +654,7 @@ namespace Hexwrath.Gameplay
             if (len < 1e-5f) return;
             gripWrapDone = true;
             Vector3 c = (gripMin + gripMax) * 0.5f;
-            float r = Mathf.Max(gripMax.x - gripMin.x, gripMax.z - gripMin.z) * 0.5f * 1.12f;
+            float r = Mathf.Max(gripMax.x - gripMin.x, gripMax.z - gripMin.z) * 0.5f * 1.24f;
             float h = len / 14f;
             for (int i = 0; i < 5; i++)
             {

@@ -588,6 +588,7 @@ namespace Hexwrath.Gameplay
         IEnumerator KindShots()
         {
             PrepareShowcase();
+            if (boot.Arena != null && boot.Arena.Visuals != null) { boot.Arena.Visuals.showcaseMul = 0.98f; boot.Arena.Visuals.showcaseAccentMul = 1.12f; }
             yield return null;
             if (boot.Arena != null) boot.Arena.ApplyTheme(0);   // §19b denetim: karanlık tema 4 yerine sıcak biyom (modeller okunur)
             if (boot.Player != null) { boot.Player.Teleport(new Vector3(0.6f, 0.1f, 8.6f), 180f); boot.Player.Pitch = 3f; }

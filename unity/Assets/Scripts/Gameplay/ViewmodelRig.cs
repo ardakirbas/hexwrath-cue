@@ -89,7 +89,7 @@ namespace Hexwrath.Gameplay
             string er = System.Environment.GetEnvironmentVariable("HEX_VMRIM");
             if (!string.IsNullOrEmpty(er) && float.TryParse(er, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float rv)) vmBaseRim = rv;
             vmKey = MakeViewLight("VmKey", new Vector3(0.30f, 0.22f, 0.06f), new Color(1f, 0.90f, 0.78f), vmBaseKey, 1.15f);
-            vmRim = MakeViewLight("VmRim", new Vector3(-0.42f, 0.30f, -0.10f), new Color(0.45f, 0.64f, 1f), vmBaseRim, 1.0f);
+            vmRim = MakeViewLight("VmRim", new Vector3(-0.42f, 0.30f, -0.10f), new Color(0.60f, 0.71f, 0.94f), vmBaseRim, 1.0f);
         }
         Light MakeViewLight(string nm, Vector3 localPos, Color c, float intensity, float range)
         {
