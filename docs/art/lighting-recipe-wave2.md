@@ -5,6 +5,7 @@
 1. Orta ton doygunluğu `midS` 0,35 → **0,45–0,55** (biyom aksan/vitray rengi doygun, taş nötr).
 2. Oda başına sıcak/soğuk oranı: **sıcak %50–60 · soğuk %22–30** (court %93 soğuk, nave %99 sıcak uçta).
 3. Pencere patlaması: `room_cross_1` HUD dışı >220 **%2,29**, `boss_1_warden_phase1` **%5,38** → vitray emissive tepe + bloom kısılacak.
+**GÜNCEL SÜRÜM — LUT revizyonu v2 (29 Ara 2026, Dalga 13 `5ed0531` sonrası):** Aşağıdaki §1 LUT parametre tablosu ve §1'deki Dalga 10 sayıları **v1 arşividir**. Bağlanacak güncel parametreler, D13 kalibrasyonu, Sovereign boss LUT'u ve Dalga 14 (CalContrast 0,85) tahminleri **§9**'dadır. Vitray, leke, toz ve büyü lekesi varlıkları değişmedi.
 **Varlık betiği:** `docs/art/make_light_wave2.py` (çıktı: `unity/Assets/Resources/Art/Light/` 14 PNG + 14 `.meta`, önizleme `docs/art/lighting-preview/wave2/`).
 **Ölçüm notu:** Aşağıdaki "Dalga 10" sayıları bu turda kendi betiğimle, **HUD maskeli** (HUD ScreenSpaceOverlay, LUT'tan etkilenmez; bölgeler: `(0,0,350,210) (0,0,1280,78) (930,0,1280,80) (895,350,1280,720) (0,690,1280,720)`) ve `docs/brainstorm/ziggurat-vfx-metrics-syntax.py` tanımlarıyla (doygun piksel S≥0,40 & V≥0,25; sıcak = kırmızı+turuncu+sarı, soğuk = camgöbeği+mavi) ölçüldü. Byte'ın tam kare sayılarından HUD farkı kadar ayrışır. Ham çıktı: `docs/art/lighting-preview/wave2/lut_simulation.txt`.
 
@@ -23,7 +24,7 @@ Hedef tek satır: **midS 0,45–0,55 · sıcak %50–60 · soğuk %22–30** (bi
 | **Asit Kuyusu** `acidpit` | — | — | 0,50–0,57 | yeşil aile baskın (karelerde katedral olduğu için yeşil 0) | asit yeşili/sarı doygun (`vib 0.90`), gölgeye soğuk camgöbeği |
 | **Zaman Çöküğü** `timefracture` | — | — | 0,50–0,57 | lila/mor baskın, soğuk dolgu | lila-mor doygun (`purple_guard 0.55`), gölgeye sıcak şeftali dolgu |
 
-**LUT parametreleri** (`make_light_wave2.py: LUT_PARAMS`; uygulama sırası: gain → luma tepe dizgini → canlılık (vibrance) → split-tone dolgu):
+**LUT parametreleri — v1 (ARŞİV; güncel set §9):** (`make_light_wave2.py` içinde `LUT_V1` olarak durur; uygulama sırası: gain → luma tepe dizgini → canlılık (vibrance) → split-tone dolgu):
 
 | Biyom | gain | ht / ceil | vib | sat_warm | purple_guard | fill_amt | fill_mul (R,G,B) |
 |---|---|---|---|---|---|---|---|
@@ -120,7 +121,7 @@ LUT court'u çeviremiyor (kare katedral biyomunda, oda açık avlu). `room_court
 
 ## 7. ColorLookup (ton LUT'u) bağlama
 
-**LUT dosyaları:** `lut_cathedral.png`, `lut_crypt.png`, `lut_belltower.png`, `lut_bonebridges.png`, `lut_acidpit.png`, `lut_timefracture.png` — **1024×32**, 32 dilim yatayda B ekseni, her dilim 32×32 (u = R, v = G), x = B·32 + R, y_tex = G (PNG satırı = 31 − G; betikte doğrulandı: doku→apply_lut en büyük hata 0,002 = 8-bit yuvarlama).
+**LUT dosyaları (7 dosya):** `lut_cathedral.png`, `lut_crypt.png`, `lut_belltower.png`, `lut_bonebridges.png`, `lut_acidpit.png`, `lut_timefracture.png` + **`lut_timefracture_boss.png`** (Sovereign arenası, yeni; ayrıntı §9.4) — **1024×32**, 32 dilim yatayda B ekseni, her dilim 32×32 (u = R, v = G), x = B·32 + R, y_tex = G (PNG satırı = 31 − G; betikte doğrulandı: doku→apply_lut en büyük hata 0,002 = 8-bit yuvarlama).
 **Import (`.meta` hazır):** `sRGBTexture 0` (linear) · `textureCompression 0` (RGBA32, sıkıştırma yok) · `enableMipMap 0` · `wrapU/V 0` (clamp) · `filterMode 1` (bilinear) · `maxTextureSize 1024` · `textureType 0` · `alphaIsTransparency 0`. URP `ColorLookup.ValidateLUT` (`ColorLookup.cs`): `height == 32`, `width == 32*32`, sRGB-biçimli **olmamalı**. `.meta` silinip yeniden import edilirse bu ayarlar kaybolur → Inspector'da "sRGB (Color Texture)" kapatılmalı, "Generate Mip Maps" kapatılmalı, "Compression: None".
 **Kod (`ArenaVisuals.cs`):**
 1. `HookPostProcessing` (`:1255–1283`) sonuna: `if (!prof.TryGet(out ColorLookup lut)) lut = prof.Add<ColorLookup>(true);` — mevcut `Tonemapping` (ACES, `ArenaBuilder.cs:1044`) kalır.
@@ -129,7 +130,7 @@ LUT court'u çeviremiyor (kare katedral biyomunda, oda açık avlu). `room_court
 4. HUD (ScreenSpaceOverlay) URP post'un öncesinde çizildiği için LUT'tan etkilenmez — simülasyonda da HUD maskelendi.
 5. Render hattı `Mobile_RPAsset` LDR (`m_ColorGradingMode 0`), `lutSize 32` → dosya birebir uyumlu. PC_RPAsset de 32.
 
-**Not (sıra):** URP'de `Tonemapping (ACES) → sRGB'ye çevir → ApplyLut2D → lineer`. LUT sRGB uzayında uygulanır; bu yüzden simülasyon da sRGB değerler üzerinde yapıldı. Bloom ton eşlemeden sonra, LUT'tan etkilenmez; patlama kontrolü için §2'deki bloom eşiği/clamp değişiklikleri birlikte uygulanmalı.
+**Not (sıra, düzeltildi):** URP `UberPost.shader` (satır ~274, `Common.hlsl ApplyColorGrading`, LDR): `postExposure → ACES ton eşleme → linear→sRGB → kullanıcı LUT'u (ApplyLut2D, sRGB uzayında) → sRGB→linear → iç LUT (ColorAdjustments: kontrast log uzayında `(logC−0,5)·z+0,5`, sonra linear'da luma tabanlı doygunluk; `LutBuilderLdr.shader`) → sRGB çıkış`. **Bloom kullanıcı LUT'undan ÖNCE** eklenir; yani LUT parlak hale piksellerini de sıkıştırır/tonlar (hale tamamen LUT dışı değildir). ColorAdjustments ise LUT'tan SONRA gelir — bu yüzden v2 LUT parametreleri CalContrast 0,85'e göre telafi edildi (§9.3); CalContrast/CalAccent/CalKey değişirse LUT'un orta ton eğrisi (`tone`) yeniden bakılmalı. Patlama kontrolü için §2'deki bloom eşiği/clamp değişiklikleri yine birlikte uygulanmalı.
 
 ---
 
@@ -140,4 +141,87 @@ Tek kare ölçümü: `python3 docs/brainstorm/ziggurat-vfx-metrics-syntax.py <ka
 - Sıcak/soğuk: sıcak odalarda sıcak **%50–60**, soğuk **%22–30**; soğuk biyomlarda tersi.
 - >220: normal kare < %0,5 (HUD dışı); boss kareleri < %1,0.
 - Görsel: vitray cam hücreleri ayrı renklerde okunuyor, kayıtlar koyu, pencere çevresinde krem duvar yanmıyor; zeminde yamuk renk lekesi görünüyor; büyü vuruşunda taşta 0,3 sn'lik renkli leke kalıyor.
-- Kalibrasyonu değiştirmek gerekirse: `make_light_wave2.py` içindeki `LUT_PARAMS` satırını değiştir, betiği çalıştır, `docs/art/lighting-preview/wave2/lut_simulation.txt` satırlarını oku; `midS` düşükse `vib` +0,08, sıcak/soğuk kaymışsa `fill_amt` ±0,08, medyan 55 üstüyse `ceil` −0,02.
+- **v2 hedefleri (geçerli):** medyan 40–55 (tavan 55; 56–60 tek tük kare kabul) · **orta ton (mid40) ≥ %55** · p90 ≥ 110 · midS 0,45–0,55 · sıcak %50–60 / soğuk %22–30 (sıcak odalar) · mor <%3 (katedral savaş kareleri) · >220: normal kare <%0,5 (cross), boss <%1,0 · koyu <%8.
+- Kalibrasyonu değiştirmek gerekirse: `make_light_wave2.py` içindeki `LUT_PARAMS` girişini (`_p(...)` farkları) değiştir, betiği çalıştır (`python3 docs/art/make_light_wave2.py`; ~90 sn, simülasyon `lut_simulation.txt`'e yazılır), `v2@D14post` satırlarını oku. Kaba ayar: orta ton düşükse `tone` 0,11–0,20 düğümlerindeki kazancı +0,03–0,05; medyan 55 üstüne taştıysa aynı düğümleri −0,03 ya da `ceil0` 0,83→0,82; parlak uç/patlama azsa `ceil` 0,90→0,91 (top0/top1 penceresi); `midS` düşükse `vib` +0,08 (biyomlarda `sat_mul` 1,0'a doğru +0,06); sıcak/soğuk kaymışsa `fill_amt` ±0,08; mor fazlaysa `purple_shift` +0,1 (maviye) ya da `purple_cut` +0,15 (dikkat: `purple_cut` luma kaydırır → >220 artar, tercih etme).
+
+
+---
+
+## 9. LUT revizyonu v2 (Dalga 13 sonrası — GÜNCEL)
+
+**Tetik (Ordis, D12/D13 ölçümleri):** (1) v1 LUT üst ucu 0,86'ya sıkıştırıyordu → p90 8 odada 99–107, accent artırınca medyan 57–60'a taşıyor; hedef üst uç 0,90–0,92 (Y 228–235) ama >220 kabulü bozulmadan. (2) Orta nokta aşağıda: mid40 50,4 (15 odanın hiçbiri ≥55), hedef ≥55, medyan 40–55. (3) Mor: katedral savaş kareleri %14–16, `biome_1` %16. (4) Sovereign arenası mor-mavi neon (soğuk %77, >220 %1,2–1,3) → ayrı, kısılmış mor LUT. (5) `biome_4` S 0,32, `biome_5` S 0,73, `biome_6` 33,9/93,5.
+
+**Yöntem:** D13 kareleri (`docs/reviews/wave13/`) üzerinde HUD maskeli: `kare = post_D13(LUT_v1(pre))` → `pre = post_D13⁻¹(LUT_v1⁻¹(kare))` → `LUT_v2(pre)` → `post` → ölçüm. `post` = ColorAdjustments modeli (kontrast `(c−0,5)·s+0,5`, sonra HSV'de S×sat). D13: s = 1 + tema kontrastı×0,55/100 (katedral 1,0825), sat = 1 + tema sat/100. **D14 (çalışma ağacı, CalContrast 0,85):** s = 1 + tema×0,85/100 (katedral 1,1275, çan 1,119); Sovereign boss (themeIndex 5, bossLit): kontrast ×1,3 (s 1,1547), sat 1,03. Ham çıktı: `lut_simulation.txt` (her kare için D13 gerçek · v2@D13post · v2@D14post).
+
+> **Uyarı:** D13 kareleri v1 LUT + eski ColorAdjustments (0,55) ile alındı; v2 sayıları bu karelerden ters çözülmüş "pre" üzerinde tahmindir (Sovereign'da ×1,3 kontrast çarpanı ters çözmede modellenmedi; D14'te de varsa med ~0,5 puan düşük çıkabilir). **Gerçek doğrulama Dalga 15/16 ölçümüyle** yapılır; ölçüm ±1 puan oynayabilir.
+
+### 9.1 Ne değişti (apply_lut v2 sırası)
+
+1. `gain` → 2. **iki kademeli luma tepe dizgini**: Y>0,74 ise gövde 0,83 platosuna sıkışır (`ceil0 0.83, hk 1.6`); yalnız aşırı parlak pikseller (Y 0,94–1,04 penceresi, `top0/top1`) 0,83→**0,90** kuyruğuna açılır → parlak emissive/vitray halesi ~229'a kadar nefes alır, geniş gövde 0,83'te kalır (>220 payı %0,1 altında). 3. **ton eğrisi `tone`**: (Y, kazanç) düğümleri arasında smoothstep; ayak/orta bölge kaldırılır (0,06–0,20: 1,35–1,72; 0,30–0,40: 1,10–1,01), 0,43–0,60 hafif +%6–18 → mid40 yukarı. 4. **vibrance** + `purple_guard` (mor tonlarda vibrance yok) + `vib_luma 0.35` (vibrance'ın parlaklık etkisi geri çekilir). 5. **`sat_mul`**: luma koruyan doygunluk çarpanı (biyomlarda midS'yi hedefe çeker; medyan/parlaklık oynamaz). 6. **`purple_shift`**: mor pikseller (250–342°) maviye (pozitif) kaydırılır, Y korunur → katedral savaş karelerinde mor %10–12 → ~%1–2. 7. split-tone dolgu (v1 ile aynı).
+
+### 9.2 LUT parametreleri v2 (`LUT_PARAMS`; ortak `_COMMON`)
+
+Ortak: `gain 1.0 · ht 0.74 · ceil0 0.83 · ceil 0.90 · hk 1.6 · top0 0.94 · top1 1.04 · vib 0.95 · vib_luma 0.35 · vlo 0.04/0.12 · vhi 0.80/0.95 · sat_warm 0.98 · purple_guard 0.92 · purple_cut 0.0 · purple_shift 0.8 · sat_mul 1.0 · neu 0.30/0.55 · lo 0.10/0.24 · hi 0.60/0.86 · fill_amt 0.34 · fill_mul (0.66, 0.86, 1.38) · tone _TONE_CATHEDRAL`.
+
+`_TONE_CATHEDRAL` (Y, kazanç): (0, 1.00) (0.06, 1.35) (0.11, 1.72) (0.157, 1.50) (0.20, 1.175) (0.30, 1.103) (0.40, 1.01) (0.43, 1.18) (0.47, 1.158) (0.52, 1.078) (0.60, 1.056) (0.70, 0.994) (0.76, 0.993)
+
+| LUT dosyası | gain | ceil0/ceil | vib | sat_warm | sat_mul | purple_shift | fill_amt | fill_mul (R,G,B) | not |
+|---|---|---|---|---|---|---|---|---|---|
+| `lut_cathedral` | 1,0 | 0,83/0,90 | 0,95 | 0,98 | 1,0 | 0,80 | 0,34 | (0,66, 0,86, 1,38) | ortak gövde + `_TONE_CATHEDRAL`; mor→mavi 0,80 |
+| `lut_crypt` | 1,0 | 0,83/0,90 | **0,62** | 1,04 | 1,0 | 0,80 | 0,38 | (0,80, 0,72, 1,38) | vib kısık (D13 midS 0,57 zaten iyi), mor koruma 0,92 |
+| `lut_belltower` | 1,0 | 0,83/0,90 | 0,95 | 0,98 | **0,40** | 0,80 | 0,34 | (1,30, 1,00, 0,76) | buz mavisi D13 midS 0,82 → ~0,51; sıcak kehribar dolgu |
+| `lut_bonebridges` | 1,0 | 0,83/0,90 | **1,12** | 1,00 | 1,0 | 0,80 | 0,32 | (0,74, 0,90, 1,26) | kemik-altın midS 0,42 → ~0,52; soğuk kemik dolgu |
+| `lut_acidpit` | 1,0 | 0,83/0,90 | 0,95 | 0,98 | **0,64** | 0,80 | 0,36 | (0,80, 0,82, 1,36) | yeşil baskın korunur, midS 0,77 → ~0,52 |
+| `lut_timefracture` | 1,0 | 0,83/0,90 | 0,95 | 0,98 | **0,36** | **0,30** | 0,40 | (1,24, 1,00, 0,80) | lila-mavi; midS 0,74 → ~0,52, sıcak şeftali dolgu |
+| `lut_timefracture_boss` | **0,91** | 0,83/0,90 | 0,95 | 0,98 | **0,40** | 0,80 | **0,80** | (1,62, 1,02, 0,68) | Sovereign: kısılmış mor (sat_mul 0,40 + mor→mavi), güçlü sıcak dolgu, `_TONE_BOSS` (0,70: 0,989) |
+
+v1 parametreleri betikte `LUT_V1` olarak durur (yalnız simülasyonda D13 karelerini geri çözmek için).
+
+### 9.3 Sonuçlar (simülasyon, HUD maskeli)
+
+**Katedral — 15 oda + 9 savaş karesi (25 kare) ortalaması:**
+
+| | medyan [min..maks] | >55 kare | p90 [min; <110] | mid40 [min; <55] | midS [min..maks] | sıcak/soğuk | mor ort (maks) | >220 maks | koyu |
+|---|---|---|---|---|---|---|---|---|---|
+| D13 gerçek | 51,0 [42,4..57,6] | 5 | 118,7 [101,1; 10] | 51,8 [43,2; 17] | 0,453 [0,40..0,55] | 74/23 | 3,1 (11,7) | 1,76 | 3,1 |
+| v2 @D13 post | 57,1 [51,0..62,4] | 19 | 125,9 [112,7; 0] | 69,7 [57,7; 0] | 0,515 [0,46..0,60] | 69/30 | 1,2 (2,7) | 0,01 | 2,7 |
+| **v2 @D14 post (geçerli)** | **54,2 [47,8..59,7]** | **11** | **125,8 [112,0; 0]** | **63,1 [53,6; 1]** | **0,542 [0,48..0,63]** | **67/31** | **1,5 (3,6)** | **0,10** | **2,7** |
+
+D14 post ile medyanı >55 olan 11 kare: square 59,7 · kinds_1 59,7 · hands_1 59,6 · longhall 58,5 · hands_3 58,2 · hands_block 57,6 · lshape 56,6 · nave 55,6 · start 55,5 · court 55,3 · combat_4 55,2 (hepsi 55–60 bandı; hedef tavanı 55'in 0,2–0,6 puan üstü, kabul). mid40 <55 tek kare: kinds_1_all 53,6 (7 düşman sıra kadrajı, p90 175 — arka plan patlaması değil, kalabalık gövde). En düşük p90: warden 112,0 · terraces 113,7 · octagon 114,0 · pit 117,1. Öne çıkan kareler (D13 → v2@D14): bridge 42,4/107,9/43,7 → 44,9/120,5/49,4 · cross 49,3/116,9/50,5 (mor 1,5, >220 1,01) → 49,6/125,1/52,1 (mor 0,6, >220 0,03) · warden 44,8/101,1/49,0 → 45,4/111,9/51,1 · kinds_1 56,2/199,3/43,2 (>220 1,76) → 59,7/175/53,6 (>220 0,00) · boss_1_warden 48,4/105,6/56,2 (>220 0,87) → 49,8/119,1/64,4 (>220 0,18) · combat_1 mor 9,9 → 1,2 · combat_4 mor 11,7 → 2,1 · biome_1 mor 9,5 → 1,4.
+
+> Not: CalContrast 0,85 tek başına orta tonu ~3–5 puan düşürüyordu (aynı LUT ile D13 post med 57,1 → D14 post 54,2). Bu yüzden `tone` alt/orta bölgesi D14'e göre telafi edildi (+%2,5–7). Unity `CalContrast`'ı 0,55'e geri alırsa medyan ~57'ye çıkar (19/25 kare >55) — bu durumda `tone` 0,11–0,40 düğümlerinden ~0,05–0,08 kısılmalı. `CalAccent`/`CalKey` değişirse LUT sonrası yeniden ölçüm gerekir.
+
+**Biyomlar (D13 gerçek → v2 @D14 post):**
+
+| Kare (LUT) | med | p90 | mid40 | midS | baskın renk | mor | >220 | koyu |
+|---|---|---|---|---|---|---|---|---|
+| `biome_1` (cathedral) | 48,8 → **53,0** | 107,8 → **120,1** | 54,0 → 66,1 | 0,46 → **0,55** | sıcak 73 / soğuk 26 | 9,5 → **1,4** | 0,08 → 0,00 | 3,5 |
+| `biome_2` (crypt) | 46,0 → **52,4** | 105,4 → **125,0** | 53,3 → 67,2 | 0,57 → **0,55** | sıcak 99 | 0,2 → 0,4 | 0,04 → 0,00 | 2,9 |
+| `biome_3` (belltower) | 47,0 → **53,6** | 108,6 → **122,7** | 52,2 → 61,1 | 0,82 → **0,51** | soğuk 95 | 0,0 | 0,06 → 0,00 | 3,8 |
+| `biome_4` (bonebridges) | 51,8 → **54,1** | 116,2 → **125,0** | 54,6 → 64,5 | 0,42 → **0,52** | sıcak 90 / soğuk 10 | 0,0 | 0,17 → 0,00 | 3,3 |
+| `biome_5` (acidpit) | 50,1 → **51,6** | 113,6 → **126,0** | 53,0 → 66,2 | 0,77 → **0,52** | yeşil 85 | 0,0 | 0,08 → 0,03 | 6,7 |
+| `biome_6` (timefracture) | 42,1 → **53,0** | 125,0 → **143,2** | 43,5 → 54,9 | 0,74 → **0,52** | soğuk 93 | 3,7 → 1,6 | 0,08 → 0,03 | 3,2 |
+| `boss_2_colossus_core_open` (acidpit) | 50,6 → 54,3 | 136,9 → 140,9 | 49,6 → 68,0 | 0,88 → 0,61 | yeşil 93 | 0,0 | 0,64 → **0,42** | 3,5 |
+
+### 9.4 Sovereign boss LUT'u — `lut_timefracture_boss.png`
+
+Sovereign arenası (tema 5 `timefracture`, `bossLit`) artık normal Zaman Çöküğü LUT'u yerine **ayrı** dosyayı kullanır: düşük doygunluk (sat_mul 0,40), mor→mavi kaydırma 0,80, güçlü sıcak dolgu (fill_amt 0,80, `(1,62, 1,02, 0,68)`), gain 0,91 (parlak büyü/emissive payı), `_TONE_BOSS`. Aynı `.meta` kuralları (linear, sıkıştırmasız, mip yok). Dosya `unity/Assets/Resources/Art/Light/` içinde; boyut 1024×32.
+
+**Bağlama (`ArenaVisuals.cs`, çalışma ağacı ~1655–1662; satırlar kayabilir):**
+1. Şu an: `lutTex = Resources.Load<Texture2D>("Art/Light/lut_" + GameArt.ThemeIds[li])`, önbellek `lutCache = new Texture2D[GameArt.ThemeIds.Length]`.
+2. Sovereign için ayrı bir önbellek slotu/alanı ekle (ör. `Texture2D sovereignLut` ya da `lutCache` uzunluğu +1): `var lutName = (bossLit && themeIndex == 5) ? "Art/Light/lut_timefracture_boss" : "Art/Light/lut_" + GameArt.ThemeIds[li];` — dosya yoksa/null dönerse `lut_timefracture`'a düş (mevcut davranış).
+3. LUT'un yüklendiği yer `ApplyTheme` içindeki `lut.texture.Override(lutTex)` satırıdır; `bossLit` orada bilinmiyorsa `bossLit && themeIndex == 5` durum değişiminde (boss başlarken/silinirken) LUT'u yeniden uygula. Geçiş sert olmasın: `lut.contribution` boss başlarken 1 sn'de 0→1, boss bitince 1→0 ya da doğrudan değiştir.
+4. `bossLit && themeIndex == 5` için çalışma ağacındaki mevcut desat/bloom/whiteBalance ayarları (Desat 0,30–0,70, saturation 3, bloom ×0,80, eşik 1,28, tint 10) **kalır**; LUT onların yerine değil, üzerine biner (LUT iç LUT'tan önce).
+
+**Sonuç (D13 gerçek → v2 @D14 post):**
+
+| Kare | med | p90 | mid40 | midS | sıcak/soğuk | mor | >220 | koyu |
+|---|---|---|---|---|---|---|---|---|
+| `boss_3_sovereign_phase1` | 48,6 → **51,5** | 123,3 → **143,3** | 50,8 → 59,7 | 0,74 → **0,55** | 2/93 → **19/74** | 3,3 → 6,0 | 1,23 → **0,17** | 2,1 |
+| `boss_3_sovereign_clock_hands` | 55,5 → **56,3** | 134,0 → **149,2** | 53,2 → 59,6 | 0,72 → **0,55** | 2/92 → **23/70** | 5,8 → 7,1 | 1,31 → **0,20** | 2,0 |
+
+Soğuk %93 → ~%70–74, sıcak %2 → %19–23, >220 %1,2–1,3 → ~%0,2, midS 0,72–0,74 → 0,55. Mor payı hâlâ ~%6–7 (mor pikseller maviye kaydığı için "soğuk" sayılıyor; görselde neon mor-mavi parıltı kırıldı — önizleme `lut_timefracture_boss_on_boss_3_sovereign_*.png`). Gerçek karede %1 üstü kalırsa Unity tarafında `bossLit && themeIndex == 5` için `Desat` ya da bloom eşiğini bir tık daha kısmak LUT'tan daha etkili olur (LUT `purple_cut` denendi: >220'yi %1'e geri çıkarıyor, kullanılmadı).
+
+### 9.5 Önizlemeler
+
+`docs/art/lighting-preview/wave2/`: `lut_<ad>_strip.png` + `lut_<ad>_slices.png` (7 LUT; `lut_timefracture_boss_*` yeni), `_contact_sheet_wave2.png` (6 vitray + leke + büyü lekesi + 7 LUT şeridi), kare önizlemeleri (v2 @D14 post, yarım çözünürlük 640×360): `lut_cathedral_on_{room_nave_1, room_cross_1, combat_1_approach, hands_1_idle, boss_1_warden_phase1, biome_1}.png`, `lut_{crypt,belltower,bonebridges,acidpit,timefracture}_on_biome_{2..6}.png`, `lut_timefracture_boss_on_boss_3_sovereign_{phase1,clock_hands}.png`. Eski `lut_cathedral_on_combat_3_cast.png` (Dalga 10 karesi) kaldırıldı.

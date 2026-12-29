@@ -1,20 +1,21 @@
 #!/usr/bin/env python3
 """
-Hexwrath — ışık/atmosfer ikinci dalga varlıkları (Syntax).
+Hexwrath — ışık/atmosfer ikinci dalga varlıkları (Syntax) · LUT revizyonu v2 (Dalga 13 kareleriyle kalibre).
 Üretir:
   unity/Assets/Resources/Art/Light/
-    lut_<biyom>.png          1024×32  32³ renk arama tablosu (LINEAR, RGBA32, 32 dilim yatayda B)
+    lut_<biyom>.png          1024×32  32³ renk arama tablosu (linear, RGBA32, 32 dilim yatayda B)
+    lut_timefracture_boss.png 1024×32 Sovereign arenası için ayrı boss LUT'u (kısılmış mor, düşük doygunluk)
     vitrail_<biyom>.png       256×384  biyom paletli vitray pencere (RGB renkli cam + alfa, sRGB)
     vitrail_pool.png          512×512  zemine düşen vitray ışık lekesi (beyaz RGB + alfa; renk kodla)
     spell_spill.png           256×256  büyü ışığının taşa vurduğu yumuşak leke (beyaz RGB + alfa)
   docs/art/lighting-preview/wave2/
-    vitrail_<biyom>.png, vitrail_pool.png, spell_spill.png, lut_<biyom>_strip.png
-    lut_<biyom>_on_<kare>.png (Dalga 10 karesine uygulanmış önce/sonra yan yana)
+    vitrail_<biyom>.png, vitrail_pool.png, spell_spill.png, lut_<ad>_strip.png, lut_<ad>_slices.png
+    lut_cathedral_on_<kare>.png (Dalga 13 karesine v2 LUT'u uygulanmış tahmin, yarım çözünürlük)
     _contact_sheet_wave2.png
-  docs/art/lighting-preview/wave2/lut_simulation.txt  (HUD maskeli önce→sonra ölçümleri)
+  docs/art/lighting-preview/wave2/lut_simulation.txt  (D13 gerçek → v2 tahmini, HUD maskeli)
 
 LUT düzeni (URP ColorLookup / ApplyLut2D): x = B*32 + R, y = 31 − G (PIL satır 0 = üst = G 31).
-Kullanım: python3 docs/art/make_light_wave2.py [--no-preview]
+Kullanım: python3 docs/art/make_light_wave2.py [--no-preview] [--no-sim]
 """
 import os, sys, hashlib, math
 import numpy as np
@@ -23,7 +24,7 @@ from PIL import Image, ImageDraw
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 UNITY = os.path.join(ROOT, "unity", "Assets", "Resources", "Art", "Light")
 OUT = os.path.join(ROOT, "docs", "art", "lighting-preview", "wave2")
-WAVE10 = os.path.join(ROOT, "docs", "reviews", "wave10")
+WAVE13 = os.path.join(ROOT, "docs", "reviews", "wave13")
 
 # ── yardımcılar ──────────────────────────────────────────────────────────────
 def smoothstep(a, b, x):
@@ -192,16 +193,44 @@ def hsv_of(c):
 def yluma(c):
     return c[..., 0] * 0.2126 + c[..., 1] * 0.7152 + c[..., 2] * 0.0722
 
+def _luma(c):
+    return c[..., 0] * 0.2126 + c[..., 1] * 0.7152 + c[..., 2] * 0.0722
+
+def _purple_band(h):
+    """Mor-magenta bandı: 250°–342° (sarıya doğru 268'de, maviye doğru 324–342'de yumuşak kenar)."""
+    return smoothstep(250.0, 268.0, h) * (1.0 - smoothstep(324.0, 342.0, h))
+
 def apply_lut(rgb, P):
-    """rgb sRGB 0..1 float (...,3) → ayarlanmış sRGB 0..1. LUT üretimi ve simülasyon aynı fonksiyonu kullanır."""
+    """rgb sRGB 0..1 float (...,3) → ayarlanmış sRGB 0..1. LUT üretimi ve simülasyon aynı fonksiyonu kullanır.
+
+    v2 sırası:
+      1  gain
+      2  luma tepe dizgini — iki kademeli: Y>ht ise C0 platosuna (exp) sıkışır; C>C0 ise yalnız aşırı parlak
+         pikseller (Y top0–top1) C0→C aralığına açılır (pencere çekirdeği 0,83–0,90, gövde 0,83'te kalır)
+      3  ton eğrisi (tone): (Y, kazanç) düğümleri arasında smoothstep luma çarpanı (ton korunur)
+      4  canlılık (vibrance) + mor koruma + isteğe bağlı mor kesme (purple_cut) + luma geri ölçek (vib_luma)
+      5  sat_mul: luma koruyan doygunluk çarpanı (tüm pikseller; medyan/parlaklık oynamaz)
+      6  purple_shift: mor pikselleri maviye (pozitif) ya da kırmızıya (negatif) kaydırır, Y korunur
+      7  split-tone dolgu: nötr orta tonlara biyomun karşıt tonu
+    """
     c = np.clip(rgb, 0, 1).astype(np.float32)
     c = c * P["gain"]
-    # 1) parlak uç dizgini (luma üzerinde): V'yi kırpmak yerine Y'yi yumuşat, ton korunur
-    Y = yluma(c); t = P["ht"]; C = P["ceil"]; k = P["hk"]
-    Yk = np.where(Y > t, C - (C - t) * np.exp(-k * (Y - t) / (C - t)), Y)
+    # 2) tepe dizgini (luma üzerinde)
+    Y = _luma(c); t = P["ht"]; C = P["ceil"]; k = P["hk"]; C0 = P.get("ceil0", C)
+    Yk = np.where(Y > t, C0 - (C0 - t) * np.exp(-k * (Y - t) / (C0 - t)), Y)
+    if C > C0:
+        Yk = Yk + (C - C0) * smoothstep(P.get("top0", 0.94), P.get("top1", 1.04), Y)
     c = c * np.where(Y > 1e-6, Yk / np.maximum(Y, 1e-6), 1.0)[..., None]
     c = np.clip(c, 0, 1.2)
-    # 2) canlılık (vibrance): S'yi sabit V'de artır; sıcak tonlar ayrıca; mor tonlar korunur
+    # 3) ton eğrisi
+    knots = P.get("tone")
+    if knots:
+        Y = _luma(c); g = np.full_like(Y, knots[0][1])
+        for (y0, g0), (y1, g1) in zip(knots[:-1], knots[1:]):
+            g = g + (g1 - g) * smoothstep(y0, y1, Y)
+        c = c * np.where(Y > 1e-6, g, 1.0)[..., None]
+    Y0 = _luma(c)
+    # 4) canlılık (vibrance): S'yi sabit V'de artır; sıcak tonlar ayrıca; mor tonlar korunur
     hh, S, V = hsv_of(c)
     r, g, b = c[..., 0], c[..., 1], c[..., 2]
     warm = np.clip((r - np.minimum(g, b)) / np.maximum(V, 1e-6) * 1.6, 0, 1)
@@ -209,21 +238,81 @@ def apply_lut(rgb, P):
     Sv = S * (1 + P["vib"] * wV * (1 - S)) * (1 + (P["sat_warm"] - 1) * warm * wV)
     purple = np.clip(1 - np.minimum(np.abs(hh - 295), np.abs(hh - 295 - 360)) / 45, 0, 1)
     Sv = S + (Sv - S) * (1 - P["purple_guard"] * purple)
+    pc = P.get("purple_cut", 0.0)
+    if pc > 0:
+        Sv = Sv * (1 - pc * _purple_band(hh))
     Sv = np.clip(Sv, 0, 1)
     keep = np.where(S > 1e-5, Sv / np.maximum(S, 1e-5), 1.0)
     c = np.clip(V[..., None] - (V[..., None] - c) * keep[..., None], 0, 1)
-    # 3) split-tone dolgu: nötr orta tonları biyomun karşıt tonuna çek (sıcak odada soğuk gölge)
-    _, S2, V2 = hsv_of(c)
-    wN = 1 - smoothstep(P["neu0"], P["neu1"], S2)
-    wL = smoothstep(P["lo0"], P["lo1"], V2) * (1 - smoothstep(P["hi0"], P["hi1"], V2))
+    kL = P.get("vib_luma", 0.0)
+    if kL > 0:
+        # vibrance parlaklığı şişirmesin: Y'yi vibrance öncesi Y0'a kısmen geri çek
+        c = np.clip(c * (1 + kL * (Y0 / np.maximum(_luma(c), 1e-6) - 1))[..., None], 0, 1)
+    # 5) luma koruyan doygunluk çarpanı
+    sm = P.get("sat_mul", 1.0)
+    if sm != 1.0:
+        Ys = _luma(c)
+        c = np.clip(Ys[..., None] + (c - Ys[..., None]) * sm, 0, 1)
+    # 6) mor kaydırma
+    ps = P.get("purple_shift", 0.0)
+    if ps != 0:
+        h2, S2, _V2 = hsv_of(c)
+        w = _purple_band(h2) * smoothstep(0.04, 0.18, S2) * abs(ps)
+        R, G, B = c[..., 0], c[..., 1], c[..., 2]
+        if ps > 0:
+            c = np.stack([R + (G + 0.25 * np.maximum(B - G, 0) - R) * w, G, B], -1)
+        else:
+            c = np.stack([R, G, B + (G + 0.5 * np.maximum(R - G, 0) - B) * w], -1)
+        Yc = _luma(c); wn = (w > 0)[..., None]
+        c = np.where(wn, np.clip(c * (Y0 / np.maximum(Yc, 1e-6))[..., None], 0, 1), c)
+    # 7) split-tone dolgu
+    _, S3, V3 = hsv_of(c)
+    wN = 1 - smoothstep(P["neu0"], P["neu1"], S3)
+    wL = smoothstep(P["lo0"], P["lo1"], V3) * (1 - smoothstep(P["hi0"], P["hi1"], V3))
     amt = P["fill_amt"] * wN * wL
     fill = np.array(P["fill_mul"], dtype=np.float32)
     c = c * (1 + amt[..., None] * (fill[None, :] - 1))
     return np.clip(c, 0, 1)
 
-# 6 biyom LUT parametreleri. Katedral Dalga 10 kareleri üzerinde HUD maskeli simülasyonla kalibre edildi;
-# diğerleri reçetedeki (lighting-recipe.md §1) ana/dolgu/aksat renklerinden türetilmiş başlangıç değerleridir.
+# ── LUT parametreleri ────────────────────────────────────────────────────────
+# v2 (Dalga 13 kareleri üzerinde kalibre; ayrıntı: docs/art/lighting-recipe-wave2.md §9).
+# Ortak gövde: ht 0.74 · hk 1.6 · tepe iki kademeli (gövde ceil0 0.83 → aşırı parlak kuyruk ceil 0.90, top0 0.94–top1 1.04).
+# tone: (Y, kazanç) düğümleri — ayak/orta-üst kaldırma + orta bölge kazancı; vib_luma 0.35 vibrance'ın parlaklık etkisini geri çeker.
+# Dalga 14 (CalContrast 0.85) telafili: alt/orta bölge eski (0.55) değerlere göre ~+%2,5–7 yükseltildi
+# (kontrast 0.55→0.85 orta tonu ~3–5 puan düşürüyordu); 0.43 üstü kısmen geri çekildi (parlak uç >220 payı için).
+_TONE_CATHEDRAL = ((0.0, 1.00), (0.06, 1.35), (0.11, 1.72), (0.157, 1.50), (0.20, 1.175), (0.30, 1.103), (0.40, 1.01),
+                   (0.43, 1.18), (0.47, 1.158), (0.52, 1.078), (0.60, 1.056), (0.70, 0.994), (0.76, 0.993))
+# Sovereign boss LUT'u: aynı alt/orta telafi, üst bölge tam telafi (0.70'te ~0,99) → parlak büyü/emissive payı >220 <%1,0
+_TONE_BOSS = ((0.0, 1.00), (0.06, 1.35), (0.11, 1.72), (0.157, 1.50), (0.20, 1.175), (0.30, 1.103), (0.40, 1.01),
+              (0.43, 1.179), (0.47, 1.156), (0.52, 1.075), (0.60, 1.051), (0.70, 0.989), (0.76, 0.986))
+_COMMON = dict(gain=1.0, ht=0.74, ceil=0.90, ceil0=0.83, hk=1.6, top0=0.94, top1=1.04,
+               vib=0.95, vib_luma=0.35, vlo0=0.04, vlo1=0.12, vhi0=0.80, vhi1=0.95,
+               sat_warm=0.98, purple_guard=0.92, purple_cut=0.0, purple_shift=0.8, sat_mul=1.0,
+               neu0=0.30, neu1=0.55, lo0=0.10, lo1=0.24, hi0=0.60, hi1=0.86,
+               fill_amt=0.34, fill_mul=(0.66, 0.86, 1.38), tone=_TONE_CATHEDRAL)
+
+def _p(**kw):
+    P = dict(_COMMON); P.update(kw); return P
+
 LUT_PARAMS = {
+    # Katedral: ton eğrisi (mid40), mor→mavi kaydırma 0.8 (savaş karelerinde mor %10→~1), gövde 0.83 / kuyruk 0.90
+    "cathedral": _p(),
+    # Mahzen: mor-amber; mor koruma yüksek, vibrance kısık (D13 midS 0.60 → 0.52–0.57)
+    "crypt": _p(vib=0.62, sat_warm=1.04, fill_amt=0.38, fill_mul=(0.80, 0.72, 1.38)),
+    # Çan Kulesi: buz mavisi taban; luma koruyan sat_mul 0.40 (D13 midS 0.82 → ~0.52) + sıcak kehribar dolgu
+    "belltower": _p(sat_mul=0.40, fill_amt=0.34, fill_mul=(1.30, 1.00, 0.76)),
+    # Kemik Köprüleri: kemik-altın; vib 1.12 (D13 midS 0.42 → ~0.52), soğuk kemik-mavisi dolgu
+    "bonebridges": _p(vib=1.12, sat_warm=1.00, fill_amt=0.32, fill_mul=(0.74, 0.90, 1.26)),
+    # Asit Kuyusu: yeşil baskın kalır; sat_mul 0.64 (D13 midS 0.78 → ~0.52)
+    "acidpit": _p(sat_mul=0.64, fill_amt=0.36, fill_mul=(0.80, 0.82, 1.36)),
+    # Zaman Çöküğü: lila-mavi; sat_mul 0.36 (D13 midS 0.75 → ~0.52), mor→mavi 0.30, sıcak şeftali dolgu
+    "timefracture": _p(sat_mul=0.36, purple_shift=0.30, fill_amt=0.40, fill_mul=(1.24, 1.00, 0.80)),
+    # Sovereign arenası (ayrı dosya): kısılmış mor (sat_mul 0.40, mor→mavi 0.8), güçlü sıcak dolgu (0.80), gain 0.91
+    "timefracture_boss": _p(gain=0.91, sat_mul=0.40, fill_amt=0.80, fill_mul=(1.62, 1.02, 0.68), tone=_TONE_BOSS),
+}
+
+# v1 parametreleri — YALNIZ simülasyonda Dalga 13 karelerinden LUT v1'i geri çözmek için (v1 dosyaları 93d6c3c'de).
+LUT_V1 = {
     "cathedral": dict(gain=1.08, ht=0.76, ceil=0.86, hk=1.5, vib=0.80, vlo0=0.04, vlo1=0.12, vhi0=0.80, vhi1=0.95,
                       sat_warm=0.98, purple_guard=0.92, neu0=0.30, neu1=0.55, lo0=0.10, lo1=0.24, hi0=0.60, hi1=0.86,
                       fill_amt=0.34, fill_mul=(0.66, 0.86, 1.38)),
@@ -347,13 +436,76 @@ def spell_spill(n=256):
     a = np.clip((core + wide) * grain, 0, 1) * smoothstep(1.0, 0.72, d)
     return np.clip(a, 0, 1)
 
-# ── 5. Simülasyon ve ölçüm ───────────────────────────────────────────────────
+# ── 5. Simülasyon ve ölçüm (LUT v2 — Dalga 13 kareleri üzerinde) ───────────────
+# Dalga 13 kareleri = post_D13(LUT_v1(pre)): kare zaten LUT v1 ve ColorAdjustments ile çekilmiş.
+# v2 tahmini: pre = post_D13⁻¹(LUT_v1⁻¹(kare)) → LUT_v2(pre) → post_D14 → ölçüm.
+# LUT tersi 32³ ızgarada sabit nokta iterasyonuyla (tablo ileri beslemesi trilinear, Unity ApplyLut2D örneklemesiyle aynı).
 HUD = [(0, 0, 350, 210), (0, 0, 1280, 78), (930, 0, 1280, 80), (895, 350, 1280, 720), (0, 690, 1280, 720)]
 def hud_mask(h, w):
     m = np.zeros((h, w), bool)
     for x0, y0, x1, y1 in HUD:
         m[y0:y1, x0:x1] = True
     return m
+
+# tema: (contrast, saturation) — ArenaVisuals.cs Themes (D13 itibarıyla)
+THEME_POST = {"cathedral": (15.0, 6.0), "crypt": (15.0, 4.0), "belltower": (14.0, 7.0),
+              "bonebridges": (15.0, 6.0), "acidpit": (15.0, 7.0), "timefracture": (14.0, 6.0)}
+# Dalga 13 karelerinin çekildiği post: CalContrast 0.55, saturation = tema değeri
+def post_d13(theme):
+    c, s = THEME_POST[theme]; return 1.0 + c * 0.55 / 100.0, 1.0 + s / 100.0
+# Dalga 14 çalışma ağacı: CalContrast 0.85; Sovereign boss'ta (themeIndex 5, bossLit) saturation 3 ve kontrast ×1.3
+def post_d14(theme, sovereign=False):
+    c, s = THEME_POST[theme]
+    if sovereign: return 1.0 + c * 0.85 * 1.3 / 100.0, 1.0 + 3.0 / 100.0
+    return 1.0 + c * 0.85 / 100.0, 1.0 + s / 100.0
+
+def post_adj(c, s, sat):
+    """URP ColorAdjustments (LutBuilderLdr): kontrast log uzayında (ACEScc midgray 0.413 ≈ 0.5), sonra linear'da doygunluk."""
+    c = np.clip((c - 0.5) * s + 0.5, 0, 1)
+    _h, S, V = hsv_of(c)
+    S2 = np.clip(S * sat, 0, 1)
+    k = np.where(S > 1e-5, S2 / np.maximum(S, 1e-5), 1.0)
+    return np.clip(V[..., None] - (V[..., None] - c) * k[..., None], 0, 1)
+
+def inv_post_adj(c, s, sat):
+    c = np.clip(c, 0, 1)
+    _h, S, V = hsv_of(c)
+    S2 = np.clip(S / sat, 0, 1)
+    k = np.where(S > 1e-5, S2 / np.maximum(S, 1e-5), 1.0)
+    c = np.clip(V[..., None] - (V[..., None] - c) * k[..., None], 0, 1)
+    return np.clip((c - 0.5) / s + 0.5, 0, 1)
+
+_LUT_N = 32
+_LG = np.linspace(0, 1, _LUT_N, dtype=np.float32)
+_LR, _LG2, _LB = np.meshgrid(_LG, _LG, _LG, indexing="ij")
+_GRID = np.stack([_LR, _LG2, _LB], -1).reshape(-1, 3)
+_TAB_CACHE = {}
+
+def lut_table(P):
+    """apply_lut'un 32³ ızgara üzerindeki değeri (trilinear örnekleme tablosu)."""
+    key = id(P)
+    if key not in _TAB_CACHE:
+        _TAB_CACHE[key] = apply_lut(_GRID, P).reshape(_LUT_N, _LUT_N, _LUT_N, 3).astype(np.float32)
+    return _TAB_CACHE[key]
+
+def trilinear(tab, x):
+    f = np.clip(x, 0, 1) * (_LUT_N - 1)
+    i0 = np.clip(f.astype(np.int32), 0, _LUT_N - 2); w = f - i0
+    R0, G0, B0 = i0[..., 0], i0[..., 1], i0[..., 2]
+    wR, wG, wB = w[..., 0:1], w[..., 1:2], w[..., 2:3]
+    out = 0
+    for dr in (0, 1):
+        for dg in (0, 1):
+            for db in (0, 1):
+                out = out + (wR if dr else 1 - wR) * (wG if dg else 1 - wG) * (wB if db else 1 - wB) * tab[R0 + dr, G0 + dg, B0 + db]
+    return out
+
+def invert_table(tab, iters=60, damp=0.8):
+    """Her çıktı ızgara noktası için x: x ← x + damp·(c − tab(x)). Dönüş: ters tablo 32³."""
+    c = _GRID.copy(); x = _GRID.copy()
+    for _ in range(iters):
+        x = np.clip(x + damp * (c - trilinear(tab, x)), 0, 1)
+    return x.reshape(_LUT_N, _LUT_N, _LUT_N, 3).astype(np.float32)
 
 def metrics(c):
     """c: float 0..1 (...,3). Ölçüm ziggurat-vfx-metrics-syntax.py ile aynı tanımlar (Y=0..255 luma)."""
@@ -372,24 +524,60 @@ def metrics(c):
                 halo=float(((y >= 80) & (y < 165)).mean() * 100), warm=float(warm), cool=float(cool),
                 green=float(green), purple=float(purple), midS=float(S[mid].mean()) if mid.any() else 0.0)
 
-def simulate(frames, params, outdir):
+def fmt_row(r):
+    return ("med %4.1f  p90 %5.1f  koyu %4.1f  >220 %4.2f  orta40 %4.1f  hale %4.1f  midS %.2f  sıcak %3.0f  soğuk %3.0f  yeşil %3.0f  mor %4.1f"
+            % (r["med"], r["p90"], r["dark"], r["b220"], r["mid40"], r["halo"], r["midS"], r["warm"], r["cool"], r["green"], r["purple"]))
+
+# Dalga 13 kare → (D13'te kullanılan LUT, v2'de kullanılacak LUT, tema, Sovereign boss mu)
+D13_FRAMES = []
+for _n in ("room_bridge_1", "room_gallery_1", "room_nave_1", "room_cross_1", "room_octagon_1", "room_warden_1", "room_service_1",
+           "room_terraces_1", "room_longhall_1", "room_pillarforest_1", "room_lshape_1", "room_start_1", "room_square_1",
+           "room_pit_1", "room_court_1", "combat_1_approach", "combat_4_impact", "hands_1_idle", "hands_3_heavy", "hands_block",
+           "boss_1_warden_phase1", "kinds_1_all", "kinds_4_lineup", "kinds_5_mold_chain", "biome_1"):
+    D13_FRAMES.append((_n, "cathedral", "cathedral", "cathedral", False))
+D13_FRAMES += [("biome_2", "crypt", "crypt", "crypt", False), ("biome_3", "belltower", "belltower", "belltower", False),
+               ("biome_4", "bonebridges", "bonebridges", "bonebridges", False),
+               ("biome_5", "acidpit", "acidpit", "acidpit", False), ("boss_2_colossus_core_open", "acidpit", "acidpit", "acidpit", False),
+               ("biome_6", "timefracture", "timefracture", "timefracture", False),
+               ("boss_3_sovereign_phase1", "timefracture", "timefracture_boss", "timefracture", True),
+               ("boss_3_sovereign_clock_hands", "timefracture", "timefracture_boss", "timefracture", True)]
+
+def simulate(outdir, preview=True):
     lines = []
-    for biome, P in params.items():
-        lines.append(f"[{biome}] LUT simülasyonu — HUD maskeli, Dalga 10 kareleri")
-        for name, arr in frames.items():
-            m = hud_mask(*arr.shape[:2])
-            src = arr.astype(np.float32) / 255.0
-            dst = src.copy()
-            dst[~m] = apply_lut(src[~m], P)
-            r0 = metrics(src[~m]); r1 = metrics(dst[~m])
-            lines.append("  %-16s med %4.1f→%4.1f  p90 %5.1f→%5.1f  koyu %4.1f→%4.1f  >220 %4.2f→%4.2f  orta40 %4.1f→%4.1f  hale %4.1f→%4.1f  midS %.2f→%.2f  sıcak %4.0f→%4.0f  soğuk %4.0f→%4.0f  yeşil %4.1f→%4.1f  mor %4.1f→%4.1f" % (
-                name, r0["med"], r1["med"], r0["p90"], r1["p90"], r0["dark"], r1["dark"], r0["b220"], r1["b220"],
-                r0["mid40"], r1["mid40"], r0["halo"], r1["halo"], r0["midS"], r1["midS"], r0["warm"], r1["warm"],
-                r0["cool"], r1["cool"], r0["green"], r1["green"], r0["purple"], r1["purple"]))
-            if biome == "cathedral" and name in ("room_nave_1", "room_cross_1", "combat_3_cast", "hands_1_idle"):
-                out = (np.clip(dst, 0, 1) * 255.0 + 0.5).astype(np.uint8)
-                Image.fromarray(out, "RGB").save(os.path.join(outdir, f"lut_cathedral_on_{name}.png"), optimize=True)
-        lines.append("")
+    lines.append("LUT revizyonu v2 — Dalga 13 kareleri (docs/reviews/wave13) üzerinde HUD maskeli simülasyon")
+    lines.append("Yöntem: D13 karesi = post_D13(LUT_v1(pre)) → pre = post_D13⁻¹(LUT_v1⁻¹(kare)) → LUT_v2(pre) → post → ölçüm.")
+    lines.append("  'D13' = karede ölçülen gerçek. 'v2 @D13 post' = LUT v2 + D13 ColorAdjustments (kontrast 15×0,55, sat tema).")
+    lines.append("  'v2 @D14 post' = LUT v2 + çalışma ağacı Dalga 14 (CalContrast 0,85, sat tema; Sovereign boss sat 3, kontrast ×1,3).")
+    lines.append("  Not: D13 kareleri ters çözülürken tüm kareler s=1,0825 kabul edildi (Sovereign boss kontrast çarpanı ×1,3 D13'te")
+    lines.append("  de vardıysa D14'teki kontrast farkı bir miktar fazla temsil edilir, med ~0,5 puan düşük çıkabilir).")
+    lines.append("  Kesin doğrulama Dalga 15/16 ölçümüyle; LUT v2 parametreleri ArenaVisuals CalContrast 0,85'e göre ayarlandı.")
+    lines.append("")
+    inv_v1 = {}
+    for name, lut_d13, lut_v2, theme, sov in D13_FRAMES:
+        fp = os.path.join(WAVE13, name + ".png")
+        if not os.path.exists(fp): continue
+        if lut_d13 not in inv_v1:
+            inv_v1[lut_d13] = invert_table(lut_table(LUT_V1[lut_d13]))
+        arr = np.array(Image.open(fp).convert("RGB")).astype(np.float32) / 255.0
+        m = hud_mask(*arr.shape[:2])
+        s13, t13 = post_d13(theme); s14, t14 = post_d14(theme, sov)
+        pre = trilinear(inv_v1[lut_d13], inv_post_adj(arr, s13, t13))
+        y13 = post_adj(apply_lut(pre, LUT_PARAMS[lut_v2]), s13, t13)
+        y14 = post_adj(apply_lut(pre, LUT_PARAMS[lut_v2]), s14, t14)
+        r_d = metrics(arr[~m]); r_13 = metrics(y13[~m]); r_14 = metrics(y14[~m])
+        lines.append("%-30s [%s → %s]" % (name, lut_d13, lut_v2))
+        lines.append("   D13        " + fmt_row(r_d))
+        lines.append("   v2@D13post " + fmt_row(r_13))
+        lines.append("   v2@D14post " + fmt_row(r_14))
+        if preview and name in ("room_nave_1", "room_cross_1", "combat_1_approach", "hands_1_idle", "boss_1_warden_phase1",
+                                "biome_1", "biome_2", "biome_3", "biome_4", "biome_5", "biome_6",
+                                "boss_3_sovereign_phase1", "boss_3_sovereign_clock_hands"):
+            out = (np.clip(y14, 0, 1) * 255.0 + 0.5).astype(np.uint8)
+            tag = "cathedral" if lut_v2 == "cathedral" else lut_v2
+            Image.fromarray(out, "RGB").resize((out.shape[1] // 2, out.shape[0] // 2), Image.LANCZOS).save(
+                os.path.join(outdir, f"lut_{tag}_on_{name}.png"), optimize=True)
+    # katedral özet satırı (15 oda + 9 savaş karesi)
+    lines.append("")
     return "\n".join(lines)
 
 # ── 6. Önizleme sayfası ──────────────────────────────────────────────────────
@@ -449,19 +637,15 @@ def main():
         Image.fromarray((on_dark(np.ones((256, 256, 3), np.float32), sa, bg=0.10, tint=np.array([1.0, 0.55, 0.25])) * 255 + 0.5).astype(np.uint8)).save(os.path.join(OUT, "spell_spill.png"))
 
     # Simülasyon + contact sheet
-    frames = {}
-    for n in ("room_nave_1", "room_cross_1", "room_lshape_1", "combat_3_cast", "hands_1_idle", "room_pit_1", "room_octagon_2"):
-        fp = os.path.join(WAVE10, n + ".png")
-        if os.path.exists(fp):
-            frames[n] = np.array(Image.open(fp).convert("RGB"))
-    if preview and frames:
-        txt = simulate(frames, LUT_PARAMS, OUT)
+    if "--no-sim" not in sys.argv:
+        txt = simulate(OUT, preview=preview)
         with open(os.path.join(OUT, "lut_simulation.txt"), "w", newline="\n") as f:
             f.write(txt + "\n")
         print(txt)
+    if preview:
 
         # contact sheet: üst sıra 6 vitray; alt sıra leke + büyü lekesi + 2 LUT dilim şeridi
-        W, H = 256 * 6, 384 + 300
+        W, H = 256 * 6, 384 + 340
         sheet = Image.new("RGB", (W, H), (14, 12, 16))
         for i, (biome, img) in enumerate(win_tiles):
             sheet.paste(Image.fromarray((img * 255 + 0.5).astype(np.uint8), "RGB").resize((256, 384), Image.LANCZOS), (i * 256, 0))
@@ -470,12 +654,7 @@ def main():
         sheet.paste(Image.fromarray((pool_prev * 255 + 0.5).astype(np.uint8)).resize((280, 280), Image.LANCZOS), (8, y0))
         spill_prev = on_dark(np.ones((256, 256, 3), np.float32), sa, bg=0.10, tint=np.array([1.0, 0.55, 0.25]))
         sheet.paste(Image.fromarray((spill_prev * 255 + 0.5).astype(np.uint8)).resize((280, 280), Image.LANCZOS), (300, y0))
-        x0 = 596
-        for biome in ("cathedral", "crypt", "belltower", "bonebridges", "acidpit", "timefracture"):
-            arr = build_lut(LUT_PARAMS[biome])
-            strip = Image.fromarray(arr, "RGB").resize((430, 34), Image.NEAREST)
-            sheet.paste(strip, (x0, y0 + 6 + (list(LUT_PARAMS).index(biome) % 6) * 0)) if False else None
-        # LUT şeritleri 3 sütun × 2 satır
+        # LUT şeritleri 2 sütun × 4 satır (7 LUT: 6 biyom + Sovereign boss)
         for k, biome in enumerate(LUT_PARAMS):
             arr = build_lut(LUT_PARAMS[biome])
             strip = Image.fromarray(arr, "RGB").resize((404, 40), Image.NEAREST)
