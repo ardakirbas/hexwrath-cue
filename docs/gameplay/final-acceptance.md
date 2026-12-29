@@ -243,3 +243,31 @@ Not: H12 kendi hedefimizi (medyan 14–22) Ziggurat 2'nin ham parlaklığına (m
 **Dalga 10 tek satır:** parlaklık, kontrast, koyu, mor ve parlak leke hedefte; doygunluk ve oda başına renk dengesi açık; duvar artık krem yıkanmış, zemin düz hex; geometri derinliği (Duvar 3.0) bu karelerde yok.
 
 **Gözlem (Dalga 10, kısa):** ① Zemin hâlâ düz KayKit hexagonu, court'ta plastik mavi-gri; mozaik halka tek iyi detay. ② Duvar "krem sıva + seyrek kare stud"; kapı patlamış düz krem dikdörtgen (std 19); oda "krem kutu" hissi. ③ Işık yönü doğru (tepeden huzmeler, sütun/kemer/ocak, asılı zincir, kırmızı-altın vitray) ama reçete oda başına: court açık gece göğü + ay + düz siyah monolit (25,24,43) ile tam mavi; savaş/eller %92–98 sıcak. ④ Düşmanlar hâlâ kutu gövdeli (turuncu-kahve Yüzbaşı; octagon'da koyu Dev 36,18,17); court'taki sandık karton kutu gibi. ⑤ Sol el koyu eldiven siluet (35,26,26) doku yok; pala kahve tahta sopa (84,44,27). ⑥ HUD: alt orta ipucu barı "Taşı almak için AL'a bas (E)" sağdaki "ATEŞ" etiketini örtüyor (combat_1'de "AT..Ş"); altın "GİRİŞ" hâlâ "KAT 1 · ODA 1/7 · GİRİŞ" satırına biniyor; sağ üst menü artık okunur. ⑦ `room_cross_1` vitray (154,129,109 std 79) çok parlak — HUD dışı >220 2,29; `combat_4_impact` vinyet radyal ✔ ("-9" okunur). ⑧ Kalan 8 varyantlı Duvar 3.0 (`5da1a0f`, WallBaysV3) ve Parse'ın zemin döşemesi gelince ilk ölçülecek kareler: `hands_1_idle`, `combat_1_approach`, `room_cross_1`, `room_court_1`, `room_nave_1`.
+
+### 4. Dalga 11 ölçümü — Duvar 3.0 (Byte · 29 Aralık 09:20)
+
+**Kareler:** `docs/reviews/wave11-wall/` (`25b814e`, 14 kare: 11 oda + 3 boss `phase1`). Savaş/eller karesi yok. Aynı betik; tam tablo ve gözlem: `docs/reviews/ziggurat-farklar.md`.
+
+| # | Ölçü | Dalga 10 | **Dalga 11 (oda / boss)** | Ziggurat 22 | Hedef | Durum (Dalga 11) |
+|---|------|----------|---------------------------|-------------|-------|------------------|
+| H1 | Medyan parlaklık | 49,0 | **52,3 / 50,9** | 59,5 | 40–55 | ✔ 14/14 bantta |
+| H2 | p90 | 121,3 | **112,7 / 143,3** | 114,7 | ≥110 | ◐ 3 oda 110 altı (gallery 105,1 · pillarforest 105,2 · terraces 109,7); boss colossus 186,3 ✗ |
+| H3 | %koyu | 3,1 | **3,5 / 4,9** | 1,3 | ≤8 | ✔ |
+| H3b | Orta ton mid40 % | 49,4 | **58,7 / 53,1** (tüm 56,9) | 67,4 | ≥55 | ✔ odalar hedefte (nave 46,7 · court 48,5 ✗); boss sınırda |
+| H3c | Orta ton S | 0,35 | **0,34 / 0,54** | 0,62 | 0,45–0,55 | ✗ odalarda değişmedi; boss ışık patlamasıyla 0,54–0,62 |
+| H7 | >220 kare % | 0,32 | **0,29 / 3,74** | 0,40 | <0,5 | ✔ odalar (cross 1,41 ✗); ✗ boss üçü de (2,93–5,74) |
+| H7b | >220 HUD dışı % | 0,19 | **0,14 / 5,59** | 0,40 | <0,3 | ✔ odalar (cross 2,08 ✗); ✗ boss: colossus 8,61 · warden 5,59 · sovereign 4,29 |
+| H11 | Duvar / zemin | duvar 74–118 (krem) · zemin 43–80 | **duvar 24–61 · zemin 51–80** (square sağ duvar (37,20,23) L24,3 std 18,7 · arka sol L38,0 · nave (81,56,40) L60,8 std 39,5 · gallery (62,37,33) L42,8 · zemin square (58,52,66) L54,8 · gallery (49,50,67) L51,1 · court (63,81,118) L80,2) | — | duvar 60–90 std ≥20 · zemin ≥45 | ◐ Duvar 3.0 geldi: gerçek taş blok/derinlik, heykel/sancak/fener; duvar L hedefin altında ama okunur; zemin hâlâ açık gri-mavi düz plaka |
+| H12 | Sıcak / soğuk % (Byte geniş) | 41,8 / 8,9 | **37,1 / 16,5** (Syntax 88,1 / 11,9) | 53,2 / 3,1 | 50–60 / 22–30 | ◐ court 6,5/64,5 (tam mavi) · square/nave/longhall Syntax sıcak %99,6 · boss 13,2/12,4 |
+| H13 | Mor % | 0,70 | **0,0** (sovereign 1,90) | 0,2 | — | ✔ |
+| H14 | Merkez − kenar (px) | +32 | **+32 / +18** | +16,5 | ≥+10 | ✔ |
+| H15 | Merkez / köşe | 1,72 | **1,33–1,62 / 1,70–2,22** | 1,53 | 1,3–1,8 | ✔ odalar (nave 1,23 alt bantta); colossus 2,22 ✗ |
+| H16 | Hale bandı % | 20,2 | **26,8 / 14,6** | 25,2 | 18–25 | ◐ odalar ≈ Ziggurat (court 36,8 yüksek); boss altta |
+| H17 | Glow % | 3,39 | **2,63 / 7,49** | 2,50 | — | ✔ odalar ≈ Ziggurat; ✗ boss 6,88–12,02 |
+| H18 | Parlak leke | 8 | **7 / 21** | 13 | — | ✔ (nave 24) |
+| H19 | Detay | 12,5 | **12,6 / 15,2** | 8,6 | ~8,6 | ◐ değişmedi, %47 fazla |
+| H20 | Kenar | 4,60 | **5,3 / 6,6** | 4,1 | ~4,1 | ✗ yükseldi (blok/harç kontrastı): %30 fazla; ed160 55,1 / 52,1 (Zig 35,1) |
+
+**Dalga 11 tek satır:** Duvar 3.0 gerçek geometri ve katman getirdi; medyan 52,3 ve orta ton 58,7 hedefte, hale Ziggurat seviyesinde. Açık: doygunluk 0,34 (Syntax'ın biyom LUT'u `93d6c3c` simülasyonda 0,45–0,51 veriyor — Unity bağlayınca ilk ölçülecek), kenar gürültüsü %30 arttı, boss karelerinde arka duvar ışığı patlıyor (glow 7,5 · HUD dışı >220 5,6), zeminde kara küreler.
+
+**Gözlem (Dalga 11, kısa):** ① Zemin artık taş plaka + spiral mozaik (hex gitti) ama açık gri-mavi ve parlak. ② **Kara küreler:** her odada 3–5 zifiri siyah küre (`room_octagon_1` 5 · `room_nave_1` 5 · `room_square_1` 4 · `room_gallery_1` 3; zemin bölgesi L<8: nave %3,35 · square %1,03 · octagon %0,87) — fırlatılabilir taş (`ThrowableStone.cs:27` + `GreyboxPalette.cs:76` (0,10·0,08·0,12)). ③ Arka pencere/duvar beyaza yakın: `room_square_1` (219,177,123) · `room_gallery_1` (220,175,120) · `room_cross_1` (225,206,179) L208,4. ④ Duvar 3.0 iyi: blok tonları, pilastır, niş heykelleri, kırmızı sancak, fener, zincir, kafatası yığını, kırık sütun dipleri; `room_gallery_1` iki katlı arcade. ⑤ Kemer blokları açık gri-beyaz, sütunlar morumsu koyu gri — duvarla aynı taş ailesinde değil; kemer tepelerinde tekrar eden parlak turuncu kiriş ucu. ⑥ Boss'lar: arka duvar parlak yeşil/altın/mor, boss silueti içinde kayboluyor (colossus'ta sadece 4 maske görünür); sovereign'de yeşil asit havuzu. ⑦ HUD: "AL'a bas (E)" barı `boss_3_sovereign_phase1`'de "ATEŞ" etiketini örtüyor; "GİRİŞ" çakışması sürüyor.

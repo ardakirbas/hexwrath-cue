@@ -1,57 +1,61 @@
-# Ziggurat 2'den kalan farklar — canlı liste (Byte · 29 Aralık 08:40)
+# Ziggurat 2'den kalan farklar — canlı liste (Byte · 29 Aralık 09:20)
 
-Amaç: her yeni build'de aynı betikle ölçüp bu listeyi güncellemek. Son ölçüm: **Dalga 10** (`ae93040`, `docs/reviews/wave10/`, 20 kare: 6 savaş · 5 el · 9 oda). Önceki: Dalga 2 (`ec4a833`, `docs/reviews/wave2-measure-byte.md`), Dalga 9 (`de9c998`, seçili 6 kare). Referans: Ziggurat 2'nin 22 karesi (`docs/art/references/ziggurat2/`). Yöntem: `docs/brainstorm/ziggurat-vfx-metrics-syntax.py` (tam 1280) + Byte ek alanları (mid40, geniş sıcak/soğuk, 160×90 kenar, 16×16 yerel std, HUD dışı >220). Sayılar `,` ondalık.
+Amaç: her yeni build'de aynı betikle ölçüp bu listeyi güncellemek. **Son ölçüm: Dalga 11 — Duvar 3.0** (`25b814e`, `docs/reviews/wave11-wall/`, 14 kare: 11 oda + 3 boss, 1280×720). Önceki: Dalga 10 (`ae93040`, 20 kare: 6 savaş · 5 el · 9 oda), Dalga 2 (`ec4a833`). Referans: Ziggurat 2'nin 22 karesi (`docs/art/references/ziggurat2/`). Yöntem: `docs/brainstorm/ziggurat-vfx-metrics-syntax.py` (tam 1280) + Byte ek alanları (mid40, geniş sıcak/soğuk, 160×90 kenar, 16×16 yerel std, HUD dışı >220). Sayılar `,` ondalık.
 
-## 1. Ölçüm — Dalga 2 → Dalga 10 → Ziggurat
+## 1. Ölçüm — Dalga 10 → Dalga 11 → Ziggurat
 
-| Ölçü | Dalga 2 (6 kare) | Dalga 10 — odalar (9) | Dalga 10 — savaş (6) | Dalga 10 — eller (5) | Ziggurat 22 | Hedef | Durum |
+| Ölçü | D10 (20 kare) | **D11 odalar (11)** | D11 boss (3) | D11 tümü (14) | Ziggurat 22 | Hedef | Durum |
 |---|---|---|---|---|---|---|---|
-| Medyan Y′ | 57,2 | **51,2** | **47,6** | **49,1** | 59,5 | 40–55 | ✔ tüm gruplar bantta |
-| p90 | 141,1 | 121,4 | 116,7 | 129,4 | 114,7 | ≥110 | ✔ |
-| Koyu % (Y′<12) | 9,6 | **4,0** | 3,15 | 2,1 | 1,3 | 10–15; nihai ≤8 | ✔ (nihai ≤8 de sağlandı) |
-| Orta ton mid40 % | 41,3 | **54,5** | 49,6 | 47,8 | 67,4 | ≥55 | ◐ odalar sınırda ✔; savaş 49,6 · eller 47,8 ✗ |
-| Orta ton S (midS) | 0,47 | **0,36** | 0,35 | 0,34 | 0,62 | 0,45–0,55 | ✗ düştü — ışık soluk krem, renk yok (D2'de 0,47 idi) |
-| Sıcak % (Byte geniş) | 20,7 | 34,2 | **47,6** | 43,6 | 53,2 | 50–60 | ◐ savaş/eller sınıra yakın; odalar 34,2 (court 7,2) ✗ |
-| Soğuk % (Byte geniş) | 41,5 | 26,7 | 8,7 | 4,3 | 3,1 | 22–30 | ◐ odalar ✔ (ama court %61,7); savaş/eller ✗ düşük |
-| Sıcak / soğuk (Syntax) | 36,4 / 42,5 | 67,8 / 31,8 | 91,7 / 7,0 | 98,4 / 1,0 | 67,3 / 2,0 | — | oda başına salınım: court 7/93 (tam mavi) · nave 99/1 (tam amber) · cross 68/32 |
-| Mor + magenta % | 5,7 (boss 26,3) | 0,2 | 1,45 | 0,7 | 0,2 | — | ✔ mor bitti |
-| >220 % (HUD dışı) | 0,66 (0,36) | 0,31 (0,18) | 0,43 (0,30) | 0,22 (0,01) | 0,40 | <0,5 | ✔ (boss phase1 D9: 5,38 ✗ — ayrı) |
-| Glow % | 5,48 | 2,31 | 3,61 | 3,54 | 2,50 | — | ◐ |
-| Hale bandı % | 28,0 | 19,7 | 19,5 | 32,2 | 25,2 | 18–25 | ✔ odalar/savaş; eller 32,2 yüksek |
-| Parlak leke (≥120 px) | 44 | 6 | 12,5 | 14 | 13 | — | ✔ |
-| Merkez − kenar (px) | +2 | +32 | +27,5 | +62 | +16,5 | ≥+10 | ✔ pozitif; eller +62 aşırı |
-| Merkez / köşe | 1,00 | 1,34–1,75 | 1,67–2,12 | 1,57–1,98 | 1,53 | 1,3–1,8 | ◐ savaş 2,12'ye çıkıyor |
-| Detay (Y′ − 3 px gauss) | 16,5 | 12,5 | 12,55 | 11,7 | 8,6 | ~8,6 | ◐ iyileşti, hâlâ %45 fazla |
-| Kenar (Sobel/8) | 7,4 | 4,5 | 4,9 | 4,4 | 4,1 | ~4,1 | ◐ savaş %20 fazla |
-| 160×90 kenar piksel % | 62,7 | 43,1 | 46,9 | 45,4 | 35,1 | — | ◐ |
-| 16×16 yerel std | 37,3 | 23,7 | 25,1 | 23,3 | 16,5 | — | ◐ %45 fazla |
+| Medyan Y′ | 49,0 | **52,3** (50,6–53,8) | 50,9 (50,7–52,8) | 52,3 | 59,5 | 40–55 | ✔ 14/14 bantta |
+| p90 | 121,3 | **112,7** (104,2–138,2) | 143,3 (141,4–186,3) | 114,9 | 114,7 | ≥110 | ◐ 3 oda 110 altı: `room_gallery_1` 105,1 · `room_pillarforest_1` 105,2 · `room_terraces_1` 109,7 (Unity'nin notuyla aynı); boss 2 186,3 patlıyor |
+| Koyu % (Y′<12) | 3,1 | 3,5 (1,9–5,7) | 4,9 | 3,9 | 1,3 | ≤8 (nihai) | ✔ |
+| Orta ton mid40 % | 49,4 | **58,7** (46,7–65,9) | 53,1 | **56,9** | 67,4 | ≥55 | ✔ odalar geçti (nave 46,7 · court 48,5 ✗); boss 53,1 sınır |
+| Orta ton S (midS) | 0,35 | **0,34** (0,32–0,47) | 0,54 | 0,34 | 0,62 | 0,45–0,55 | ✗ odalarda değişmedi; boss'lar S 0,54–0,62 (yeşil/mor ışık patlaması sayesinde) |
+| Sıcak % (Byte geniş) | 41,8 | **37,1** | 13,2 | 37,0 | 53,2 | 50–60 | ◐ düştü: court 6,5 · boss 6,6–41,8 |
+| Soğuk % (Byte geniş) | 8,9 | **16,5** | 12,4 | 16,2 | 3,1 | 22–30 | ◐ yükseldi (court 64,5 tek başına); diğer odalar 4,9–20,3 |
+| Sıcak / soğuk (Syntax) | 91,7 / 7,0 | 88,1 / 11,9 | 19,8 / 0,0 | 88,1 / 10,8 | 67,3 / 2,0 | — | oda başına: court 6/94 (tam mavi) · nave 99,6/0,3 · longhall 99,6/0,4 · square 99,6/0,4 — 5 oda neredeyse saf sıcak |
+| Mor % (Syntax) | 0,7 | 0,0–0,1 | 0,0 (sovereign 1,90) | 0,0 | 0,2 | — | ✔ |
+| >220 % (kare) | 0,32 | 0,29 (0,21–1,41) | **3,74** (2,93–5,74) | 0,34 | 0,40 | <0,5 | ✔ odalar (cross 1,41 ✗); ✗ boss üçü de |
+| >220 HUD dışı % | 0,19 | 0,14 (0,01–2,08) | **5,59** (4,29–8,61) | 0,17 | 0,40 | <0,3 | ✔ odalar (cross 2,08 ✗); ✗ boss: colossus 8,61 · warden 5,59 · sovereign 4,29 |
+| Glow % | 3,39 | 2,63 (1,73–4,22) | **7,49** (6,88–12,02) | 3,06 | 2,50 | — | ✔ odalar ≈ Ziggurat; ✗ boss 3 katı |
+| Hale bandı % | 20,2 | 26,8 (23,1–36,8) | 14,6 | 26,0 | 25,2 | 18–25 | ◐ odalar 26,8 biraz üstte (court 36,8); boss 14,6 altta |
+| Parlak leke (≥120 px) | 8 | 7 (5–24) | 21 | 8 | 13 | — | ✔ (nave 24) |
+| Merkez − kenar (px) | +32 | +32 (16–46) | +18 | +29,5 | +16,5 | ≥+10 | ✔ |
+| Merkez / köşe | 1,72 | 1,33–1,62 (nave 1,23) | 1,70–2,22 | — | 1,53 | 1,3–1,8 | ✔ odalar; boss 2,22 |
+| Detay | 12,5 | 12,6 (11,9–13,3) | 15,2 | 12,75 | 8,6 | ~8,6 | ◐ değişmedi, %47 fazla |
+| Kenar (Sobel/8) | 4,60 | **5,3** (3,8–6,0) | 6,6 | 5,55 | 4,1 | ~4,1 | ✗ yükseldi (D10 4,60): taş blok kenarları gürültü ekledi, %30 fazla |
+| 160×90 kenar piksel % | 45,4 | 55,1 | 52,1 | 52,6 | 35,1 | — | ✗ yükseldi (D10 45,4) |
+| 16×16 yerel std | 24,0 | 23,2 | 28,8 | 24,2 | 16,5 | — | ◐ |
 
-Dalga 2 → Dalga 10 büyük kazanımlar: koyu %9,6 → 3,1; merkez−kenar +2 → +32 (ışık artık ortada); parlak leke 44 → 8; mor bitti; >220 HUD dışı 0,36 → 0,19. Yeni açık: doygunluk 0,47 → 0,35; oda başına sıcak/soğuk salınımı.
+**Dalga 10 → 11 tek satır:** medyan 49,0 → 52,3, orta ton 49,4 → 56,9 (hedefe girdi), hale 26,0 (Ziggurat 25,2), mor sıfır, HUD dışı >220 0,17 ✔ — ama doygunluk 0,34'te takıldı, kenar gürültüsü %30 arttı, boss kareleri ışık patlaması yüzünden hedef dışı (glow 7,5 · HUD dışı >220 5,6).
 
 ## 2. Ölçümle görünen farklar (önem sırasıyla)
 
-1. **Doygunluk kaynağı yok (S 0,35 · Zig 0,62):** ışık soluk krem, taş pastel. Ziggurat'ta doygunluk alev, büyü, vitray ve sıcak ışığın taşa vurmasından geliyor. → Işık rengini (1,0 · 0,62 · 0,30) bandına doyur, taş albedosuna yerel renk (kırmızı tuğla, oksit bakır, yosun) kat, emissive bütçesini tek büyük odağa ver.
-2. **Orta ton 49,6/47,8 (hedef ≥55, Zig 67,4):** savaş/ellerde Y′ 40–120 bandı hâlâ zayıf; kareler ya koyu gölge ya krem yıkama. → Arka duvarı krem yıkamadan çıkar (aşağıda), gölge tarafını 40–60'a çek.
-3. **Oda başına renk salınımı:** court %93 soğuk (tam mavi, ay ışığı), nave %99 sıcak, cross %68/32, savaş/eller %92–98 sıcak · %1–9 soğuk. Ziggurat'ta her kare sıcak+soğuk karışımı (53/3 geniş). → Tek ışık reçetesi: her odada 1 sıcak ana kaynak (ocak/pencere) + 1 soğuk dolgu (ay/gökyüzü) oranı sabit; court'un mavi zemini %60'a indirilip sıcak ocak eklenmeli, savaş karelerine soğuk gölge (hedef %22–30) girmeli.
-4. **Detay/kenar/yerel std hâlâ %20–45 yüksek:** düz yüzeylerde keskin sınır (hex döşeme çizgileri, "stud" kareler) gürültü üretiyor, gerçek kabartma değil. → Yüzey detayını sınırdan (kenar) doku ve normal'e (iç) taşı.
-5. **Boss parlak ucu (D9 phase1 >220 5,38 · glow 8,6):** Dalga 10 karesi yok; bir sonraki boss karesinde kontrol edilecek.
+1. **Doygunluk (S 0,34 · Zig 0,62):** odalarda 3 turdur 0,33–0,36. Işık krem/bej, taş tonu açık gri-kahve; renk alev ve büyüden gelmiyor. Boss kareleri 0,54–0,62'ye sadece tüm kareyi yeşile/mora boğan ışıkla çıkıyor. → Taş albedosuna doygun yerel renk (kızıl tuğla, oksit bakır, yosun), alev/ocak renk sıcaklığını (1,0 · 0,62 · 0,30) bandına çek, doygun ışığı tek odağa ver.
+2. **Kenar gürültüsü yükseldi (4,60 → 5,55; Zig 4,1 · ed160 45,4 → 52,6; Zig 35,1):** Duvar 3.0'ın taş blokları ve harç çizgileri gerçek derinlik getirdi ama piksel başına kontrast da arttı; kareler "kalabalık" okunuyor. → Blok tonları arasındaki farkı kıs (vertex color ton aralığı), harç çizgisini yumuşak gölgeye çevir, detayı normal/AO'ya taşı; hedef kenar 4,5 altı.
+3. **Boss arenasında ışık patlaması:** `boss_2_colossus_phase1` p90 186,3 · glow 12,02 · HUD dışı >220 8,61 · arka duvar (145,167,98) L157,7; `boss_1_warden_phase1` glow 7,49 · 5,59 · arka (173,129,88) L136; `boss_3_sovereign_phase1` 6,88 · 4,29 · arka (161,129,183) L140. Üçünde de ortadaki duvar/pencere beyaza yakın, boss silueti bu parlamanın içinde kayboluyor (colossus'ta gövde neredeyse görünmüyor, sadece 4 kahverengi maske). → Boss odasında arka vurgu penceresini 0,5–0,6 kat kıs, `BossExtra` yerine boss'un kendi çevresine rim ışık; hedef glow ≤ 3,5, HUD dışı >220 < 1,0.
+4. **Orta ton boss'ta düşük (53,1) ve nave/court'ta (46,7 / 48,5):** nave tavan/pencere aşırı sıcak (glow 4,22 · blob 24), court hâlâ mavi (%64,5 soğuk · zemin (63,81,118) L80,2).
+5. **Sıcak/soğuk oda başına iki uçta:** court %94 soğuk, square/longhall/nave %99,6 sıcak. Hedef her odada sıcak ağırlıklı + %22–30 soğuk gölge karışımı. → court'un ay/gece ışığını %60'a indirip ocak sayısını/şiddetini artır (Dalga 11'de ocaklar gelmiş, yetmemiş); sıcak odalarda gölgeyi soğuk tonla boya.
 
-## 3. Gözle görünen farklar (Dalga 10 kareleri)
+## 3. Gözle görünen farklar (Dalga 11 kareleri)
 
-1. **Zemin hâlâ düz hexagon (KayKit).** `room_court_1` zemin (64,80,116) L79,9 — büyük, tekdüze, plastik mavi-gri altıgenler; `hands_1_idle` zemin (49,40,45) L42,9 aynı. Ziggurat'ta taş plaka/çatlaklı döşeme, eklem yerlerinde gölge ve çeşitlilik var. Parse'ın zemin döşemesi gelince ilk bakılacak kare bu.
-2. **Duvar "krem sıva + Lego stud".** `hands_1_idle` arka duvar (150,111,82) L118, kapı (199,158,115) L164 std 19 — neredeyse beyaz yıkanmış; yüzeyde seyrek küçük kare çıkıntılar (8 cm). Duvar 3.0 (WallBaysV3) gelince bu kare değişmeli; ölçüt: duvar bandı L 60–90, std ≥ 20, tekdüze kare stud kalmamalı, tuğla/oyma derinliği gölgeyle okunmalı.
-3. **Kapı patlamış krem dikdörtgen.** `combat_4_impact`'te kapı beyaza yakın, çerçevesiz; `room_cross_1`'de vitraylı pencere güzel (154,129,109 std 79) ama kapı yine düz levha. → Kapıya taş çerçeve + eşik + içinde hafif derinlik (koridor).
-4. **Court odası kaba:** ortada düz siyah monolit (25,24,43) — heykel değil dikdörtgen blok; ay düz beyaz disk, sert kenar, halosuz; gökyüzü düz lacivert. → Monoliti heykel/kaide ile değiştir ya da pürüzlü yüzey + rün ver; ayı yumuşak hale + ince bulut.
-5. **Prop'lar karton kutu gibi:** court'taki bronz köşeli kahverengi sandık, düz gövde + parlak köşe; Ziggurat'ta sandık/mezar taşı oyma desenli, ağır.
-6. **Düşman hâlâ kutu gövdeli:** savaş karelerindeki turuncu-kahve kafa/gövde (Yüzbaşı) ve `room_octagon_2`'de sağda koyu Dev gövdesi (36,18,17) bloklu; kalan 5 eski arketip (Koşucu, Dev, Büyücü, Kalkanlı, Bombacı) değişince tekrar ölçülecek.
-7. **Eller:** sol el koyu eldiven siluet (35,26,26) — parmak/deri dokusu okunmuyor, sadece koyu kütle; pala iki tonlu ama tahta sopa gibi (84,44,27; açık ağız çok ince). Ziggurat silahları kalın, ağır, kenarı ışıkla parlayan metal.
-8. **HUD:** alt orta ipucu barı "Taşı almak için AL'a bas (E)" sağdaki "ATEŞ" etiketini örtüyor (combat_1'de "AT..Ş"); başlıkta soluk altın "GİRİŞ" hâlâ "KAT 1 · ODA 1/7 · GİRİŞ" satırının üstüne biniyor. Sağ üst menü artık sıcak ışıkta daha okunur.
-9. **Işık yönü doğru:** tepeden huzmeler, sütun başlık/kaide, kemerler, sıcak ocaklar, asılı zincirler iyi — bu Ziggurat yönünde; sorun malzeme ve doku.
+1. **Kara küreler — en göze batan kusur.** Her odada zeminde 3–5 adet zifiri siyah, ışık almayan mat küre (`room_octagon_1` 5 tane, `room_nave_1` 5, `room_square_1` 4, `room_gallery_1` 3). Zemin bölgesi L<8: nave %3,35 · square %1,03 · octagon %0,87. Kaynak: `ThrowableStone.cs:27` `PrimitiveType.Sphere` + `palette.stone` = `GreyboxPalette.cs:76` (0,10 · 0,08 · 0,12). Açık zeminde kara delik gibi duruyor, doku/kenar ışığı yok. → Fırlatılabilir taş için ayrı malzeme: albedo ~(0,36 · 0,33 · 0,30), hafif pürüz + yüzey düzensizliği (düzensiz kayalık mesh, küre değil), zeminle kontrast ~2:1; gölgesi kalır.
+2. **Arka duvar/pencere patlaması (odalarda da):** `room_square_1` pencere merkezi (219,177,123) L105 · ROI ort (136,99,69); `room_gallery_1` (220,175,120); `room_cross_1` (225,206,179) L208,4 — HUD dışı >220 2,08 ✗. Huzme düşen arka duvarın taş detayı beyazda kayboluyor. → Vurgu penceresi kazancını 0,8–0,9'a çek, bloom eşiğini yükselt; hedef cross HUD dışı >220 < 0,3.
+3. **Zemin:** hexagon gitti, büyük taş plaka + spiral mozaik geldi (iyi); ama hâlâ açık gri-mavi, düz ve parlak — `room_square_1` (58,52,66) L54,8 · `room_gallery_1` (49,50,67) L51,1 · `room_court_1` (63,81,118) L80,2. Plakalar arası eklem çizgisi ince; çatlak/oyma/aşınma yok. → Zemin taşına pürüz (roughness 0,55+), plaka tonlarında 2–3 varyasyon, kenar aşınması; court zeminini sıcak ocak ışığıyla ısıt.
+4. **Duvar 3.0 — büyük ilerleme, oturmuş:** taş blok blok, blok tonları okunuyor, pilastırlar, kemerler, niş heykelleri (çıplak figürinler), kırmızı sancaklar, fenerler, zincirler, kafatası yığınları, kırık sütun dipleri; `room_gallery_1` iki katlı arcade çok iyi. ROI: sağ duvar `room_square_1` (37,20,23) L24,3 std 18,7 · arka sol (49,35,29) L38,0 · `room_nave_1` (81,56,40) L60,8 std 39,5 · `room_gallery_1` (62,37,33) L42,8. Karanlık yön hedefin (60–90) altında ama gölge tarafı; okunur.
+5. **Kemer ve sütun tonu:** kemer blokları açık gri-beyaz, duvarlardan belirgin daha açık; sütun gövdeleri morumsu koyu gri. Aynı taş ailesinde değil gibi. → kemer/sütun vertex tonunu duvarla aynı sıcaklığa (nötr sıcak gri) çek.
+6. **Kemer üstü turuncu bloklar:** her kemerin tepesinde parlak turuncu dikdörtgen (ahşap kiriş ucu); tekrar eden parlak nokta, gözü çekiyor. → tonu koyulaştır (yanmış ahşap) ya da emissive'i kapat.
+7. **Tavan:** koyu mor-kahve kasetli tonoz, hoş; `room_square_1` tavan (84,62,56) L67,1 std 53,6 — doku yoğun, iyi.
+8. **Düşman/boss figürleri:** boss'lar koyu siluet + altın maskeler (warden kanatlı küçük figür, colossus sadece 4 maske + yeşil ışık, sovereign koyu figür + altın maskeler + yeşil asit havuzu). Bu karelerde düşman ↔ arka duvar kontrastı düşük (siluet parlak duvara giriyor). → Boss figürüne rim ışık ve arka duvarı karart.
+9. **Eller/pala:** bu sette eller çerçevenin altında, pala önceki gibi kahve tahta (iki tonlu). Değişiklik yok.
+10. **HUD:** alt ipucu barı "Taşı almak için AL'a bas (E)" `boss_3_sovereign_phase1`'de sağdaki "ATEŞ" etiketini örtüyor; altın "GİRİŞ" hâlâ "KAT 1 · ODA 1/7 · GİRİŞ" satırına biniyor (tüm kareler). `boss_3`'te "AL" düğmesi sağ üstte, yeri doğru.
 
 ## 4. Sonraki build'de bakılacaklar (sıra)
 
-1. WallBaysV3 (Duvar 3.0) gelince: `hands_1_idle`, `combat_1_approach`, `room_cross_1` → duvar ROI (L, std), detay/kenar, S, mid40.
-2. Zemin döşemesi gelince: `room_court_1`, `room_nave_1`, `room_pit_1` → zemin ROI (L, std), hex çizgileri gitti mi.
-3. 5 düşman arketipi gelince: `kinds_4_lineup`, `combat_1_approach` → gövde↔zemin WCAG (hedef ≥2,0), siluet ayrımı.
-4. Eller/pala: `hands_1_idle`, `hands_3_heavy`, `hands_block` → pala ROI (hedef ≥(120,95,70)), el ROI.
-5. Her turda: medyan · p90 · koyu · mid40 · S · sıcak/soğuk (Byte geniş) · merkez−kenar · >220 HUD dışı · detay · kenar.
+1. Boss ışık turu: `boss_1/2/3_*_phase1` → glow ≤ 3,5 · HUD dışı >220 < 1,0 · boss silueti arka duvardan ayrı.
+2. Fırlatılabilir taş malzemesi: `room_octagon_1`, `room_nave_1` → kara küre yok (zemin bölgesi L<8 < %0,3), taş ROI L 70–110.
+3. Vurgu penceresi: `room_cross_1`, `room_square_1`, `room_gallery_1` → HUD dışı >220 < 0,3 · pencere ROI L ≤ 180.
+4. Doygunluk + sıcak/soğuk reçetesi: `room_court_1` (soğuk %64,5 → ≤ %45), `room_square_1`/`room_nave_1` (soğuk %5–9 → ≥ %15), S ≥ 0,42.
+5. Kenar/detay: blok ton farkı ve harç yumuşatması sonrası kenar ≤ 4,8, detay ≤ 11, ed160 ≤ 47.
+6. Savaş/eller kareleri (Dalga 11'de yok): `combat_1_approach`, `hands_1_idle`, `hands_3_heavy`, `kinds_4_lineup` gelince D10 değerleriyle (med 47,6 / 49,1 · pala (84,44,27) · el (35,26,26)) karşılaştır.
+7. Her turda: medyan · p90 · koyu · mid40 · S · sıcak/soğuk (Byte geniş) · merkez−kenar · >220 HUD dışı · glow · hale · detay · kenar · ed160 · lc160.
