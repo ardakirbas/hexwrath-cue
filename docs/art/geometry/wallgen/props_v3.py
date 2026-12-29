@@ -11,8 +11,9 @@ Notlar:
 import math, random, os, sys
 import numpy as np
 from wmesh import WMesh, auv, cell_rgb, rot_y, rot_x, rot_z, trans, ICE, ICE_D
-from prims import lathe, tube, ellipsoid, box, prism, _col
-from statues import (_ring, _shade, _merge, _lathe_at, _xf, ST, ST_L, ST_D, ST_M, ST_W, ST_XD,
+from prims import box, _col
+from winding import lathe, tube, prism, ring as _ring, lathe_at as _lathe_at, jag_top as _wjag_top, orient_out, ellipsoid   # disa bakan normaller
+from statues import (_shade, _merge, _xf, ST, ST_L, ST_D, ST_M, ST_W, ST_XD,
                      BRZ, BRZ_D, GOLD, WOOD, WOOD_D, IRON, IRON_L, BONE, BONE_L, RED, RED_L, FIRE, FIRE_D,
                      MOSS, MOSS_D)
 from wmesh import MORTAR, MORTAR_D, GLASS_L
@@ -24,8 +25,8 @@ def _qup(m, x0, x1, z0, z1, y, cell, cols=None, uvs=None):
 
 
 def _qdn(m, x0, x1, z0, z1, y, cell, cols=None, uvs=None):
-    """Asagi bakan (-y) dortgen."""
-    m.quad((x0, y, z1), (x1, y, z1), (x1, y, z0), (x0, y, z0), cell, cols=cols, uvs=uvs)
+    """Asagi bakan (-y) dortgen (normal -y; eski sira +y bakiyordu -> tavanlar alttan gorunmuyordu)."""
+    m.quad((x0, y, z0), (x1, y, z0), (x1, y, z1), (x0, y, z1), cell, cols=cols, uvs=uvs)
 
 
 def _shade_cols(cell, shade, n=4):
@@ -54,6 +55,17 @@ def _jag_top(m, cx, cz, y, r, rng, cell, hmin=0.06, hmax=0.36, n=10, tilt=0.0):
         m.tri(peaks[i], peaks[j], c, auv(cell, .4, .8), auv(cell, .8, .8), auv(cell, .5, .95), col=(cc2, cc2, cc2))
 
 
+def _annulus_up(m, r_in, r_out, y, cell, n=10, shade=1.0, phase=0.0):
+    """Yatay halka, normali +y (yukaridan gorunur). phase: lathe ile ayni kose donusu."""
+    cc = _col(cell, shade, 0.5)
+    for i in range(n):
+        a0 = phase + 2 * math.pi * i / n; a1 = phase + 2 * math.pi * (i + 1) / n
+        pi0 = np.array([math.cos(a0) * r_in, y, math.sin(a0) * r_in]); po0 = np.array([math.cos(a0) * r_out, y, math.sin(a0) * r_out])
+        pi1 = np.array([math.cos(a1) * r_in, y, math.sin(a1) * r_in]); po1 = np.array([math.cos(a1) * r_out, y, math.sin(a1) * r_out])
+        m.tri(pi0, po1, po0, auv(cell, .2, .2), auv(cell, .8, .2), auv(cell, .8, .8), col=(cc, cc, cc))
+        m.tri(pi0, pi1, po1, auv(cell, .2, .2), auv(cell, .8, .8), auv(cell, .2, .8), col=(cc, cc, cc))
+
+
 def _disc(m, c, r, cell, n=8, up=True, shade=1.0):
     c = np.asarray(c, float); cc = _col(cell, shade, 0.6)
     for i in range(n):
@@ -69,7 +81,7 @@ def _shaft(m, cx, cz, r, y0, y1, cell, rng, n=10, shade_fn=None, taper=0.92, jag
     prof = [(r, y0), (r * 0.99, y0 + (yb - y0) * 0.35), (r * (0.5 + 0.5 * taper), y0 + (yb - y0) * 0.7), (r * taper, yb)]
     lathe(m, prof, cx, cz, 0.0, n=n, cell=cell, cap_top=not jag, cap_bottom=False, shade_fn=shade_fn or _shade(cell))
     if jag:
-        _jag_top(m, cx, cz, yb, r * taper, rng, cell, hmax=hmax, n=n)
+        _wjag_top(m, cx, cz, yb, r * taper, rng, cell, hmax=hmax, n=n)
 
 
 # ---------------------------------------------------------------- 1-2. SANCAK CESITLERI (duvarda, z=0 duvar)
@@ -166,6 +178,7 @@ def cage_hanging(seed=23):
         _ring(m, (0, yy, 0), rr, 0.032, cell=IRON, plane='xz', seg=12, sides=4)
     # alt tabla
     lathe(m, [(0.40, 0.0), (0.42, -0.06), (0.30, -0.12), (0.0, -0.16)], 0, 0, yb + 0.02, n=8, cell=IRON, cap_top=True, cap_bottom=False)
+    _disc(m, (0, yb + 0.02, 0), 0.40, IRON, n=8, up=False)   # tepsi ust kapagi (eksikti: tek yuzlu renderda delik gorunuyordu)
     # kafatasi + kemikler (ic)
     ellipsoid(m, (0.02, yb + 0.42, 0.0), 0.15, cell=BONE, nu=8, nv=5, sy=1.1)
     box(m, -0.07, 0.07, yb + 0.18, yb + 0.30, 0.06, 0.15, BONE_L)
@@ -204,7 +217,8 @@ def brazier_bowl(seed=25):
     m = WMesh('brazier_bowl'); rng = random.Random(seed)
     lathe(m, [(0.46, 0.0), (0.50, 0.06), (0.46, 0.16), (0.34, 0.22), (0.30, 0.30), (0.56, 0.46), (0.62, 0.62), (0.60, 0.68)], 0, 0, 0.0, n=10, cell=ST_M, cap_top=False, shade_fn=_shade(ST_M))
     _ring(m, (0, 0.68, 0), 0.60, 0.045, cell=ST_L, plane='xz', seg=14, sides=5)
-    lathe(m, [(0.56, 0.62), (0.50, 0.56), (0.0, 0.52)], 0, 0, 0.0, n=10, cell=ST_XD, cap_top=False, cap_bottom=False)
+    lathe(m, [(0.56, 0.68), (0.52, 0.60), (0.0, 0.54)], 0, 0, 0.0, n=10, cell=ST_XD, cap_top=False, cap_bottom=False, inner=True)   # kase ici yukari bakar
+    _annulus_up(m, 0.56, 0.60, 0.68, ST_L, n=10)   # agiz halkasi (ic kase kenari -> dis dudak, yukari bakar)
     ellipsoid(m, (0, 0.60, 0), 0.44, cell=FIRE_D, nu=10, nv=4, sy=0.28)
     for k in range(5):
         a = 2 * math.pi * k / 5 + rng.uniform(-0.2, 0.2); rr = rng.uniform(0.05, 0.24)
@@ -477,7 +491,7 @@ def _slab(m, rng, x0, x1, z0, z1, ytop, cell, cuts=(0.05, 0.05, 0.05, 0.05), thi
         a, b, c = pts[0], pts[i + 1], pts[i]
         m.tri(a, b, c, auv(cell, .2, .2), auv(cell, .8, .2), auv(cell, .5, .8), col=(cols[0], cols[i + 1], cols[i]))
     # yan yuzler (asagi dogru)
-    dk = _col(cell, shade * 0.45, 0.2)
+    dk = _col(cell, shade * 0.74, 0.2)   # derzde sert koyu cizgi olmasin: yan yuz plakaya yakin ton
     for i in range(len(top)):
         j = (i + 1) % len(top)
         a, b = pts[i], pts[j]
@@ -488,7 +502,7 @@ def _slab(m, rng, x0, x1, z0, z1, ytop, cell, cuts=(0.05, 0.05, 0.05, 0.05), thi
 def _paved_tile(name, seed, style='cool', moss=0.0, broken=0.0, cracks=0.25, ytop=0.05):
     m = WMesh(name); rng = random.Random(seed)
     # alt harç yatagi (bosluklarda koyu gorunur)
-    box(m, -2.0, 2.0, -0.10, 0.012, -2.0, 2.0, ST_XD, skip=('bottom',), cols=[_col(ST_XD, 0.55, 0.3)] * 4)
+    box(m, -2.0, 2.0, -0.10, 0.012, -2.0, 2.0, ST_D, skip=('bottom',), cols=[_col(ST_D, 0.82, 0.3)] * 4)   # alt harç: derz soluk, siyah cizgi yok
     kinds = {'cool': ['cool', 'cool', 'light', 'dark'], 'dark': ['dark', 'cool', 'dark', 'light'], 'moss': ['cool', 'moss', 'dark', 'cool']}[style]
     cells = {'cool': [ST, ST_M, ST_L, ST_D], 'light': [ST_L, ST_M, ST_L, ST], 'dark': [ST_D, ST, ST_D, ST_XD], 'moss': [MOSS_D, ST_D, ST_M, MOSS]}
     # sira sira plakalar
@@ -500,7 +514,7 @@ def _paved_tile(name, seed, style='cool', moss=0.0, broken=0.0, cracks=0.25, yto
         while x < 2.0 - 0.05:
             dx = rng.uniform(0.8, 1.9)
             if 2.0 - (x + dx) < 0.6: dx = 2.0 - x
-            xa, xb = x + 0.022, x + dx - 0.022; za, zb = z + 0.022, z + dz - 0.022
+            xa, xb = x + 0.008, x + dx - 0.008; za, zb = z + 0.008, z + dz - 0.008   # ince derz: albedoda derz cizgisi silik
             r = rng.random()
             if r < broken * 0.55:
                 x += dx; continue                       # eksik doseme: alt harç gorunur
@@ -510,11 +524,11 @@ def _paved_tile(name, seed, style='cool', moss=0.0, broken=0.0, cracks=0.25, yto
             cuts = [rng.uniform(0.03, 0.07) for _ in range(4)]
             if rng.random() < 0.25: cuts[rng.randrange(4)] = rng.uniform(0.1, 0.26)
             if broken > 0 and rng.random() < broken * 0.4: yt -= rng.uniform(0.02, 0.05)
-            _slab(m, rng, xa, xb, za, zb, yt, cell, cuts=cuts, shade=rng.uniform(0.92, 1.06))
+            _ts = WMesh('s'); _slab(_ts, rng, xa, xb, za, zb, yt, cell, cuts=cuts, shade=rng.uniform(0.92, 1.06)); orient_out(_ts); _merge(m, _ts)
             if rng.random() < cracks:
                 cx = rng.uniform(xa + 0.2, xb - 0.2); cz = rng.uniform(za + 0.1, zb - 0.1)
                 if xb - xa > 0.5 and zb - za > 0.3:
-                    tube(m, [(cx, yt + 0.012, cz), (cx + rng.uniform(-0.25, 0.25), yt + 0.012, cz + rng.uniform(0.1, 0.25)), (cx + rng.uniform(-0.35, 0.35), yt + 0.012, cz + rng.uniform(0.2, 0.4))], 0.016, cell=ST_XD, sides=4, cap=False)
+                    tube(m, [(cx, yt + 0.012, cz), (cx + rng.uniform(-0.25, 0.25), yt + 0.012, cz + rng.uniform(0.1, 0.25)), (cx + rng.uniform(-0.35, 0.35), yt + 0.012, cz + rng.uniform(0.2, 0.4))], 0.012, cell=ST_D, sides=4, cap=False)
             x += dx
         z += dz; row += 1
     # yosun & moloz detaylari
@@ -568,36 +582,37 @@ def _ceiling_base(m, cell=ST_XD, y=0.0):
 
 def _rib_bar(m, rng, x0, x1, z0, z1, y_top, y_bot, cell, long_x=True):
     """Tavandan sarkan kiriş (dikdortgen kesit): alt yuz + iki yan."""
-    lc = _col(cell, 1.0, 0.3); sc = _col(cell, 1.1, 0.6)
+    lc = _col(cell, 0.86, 0.3); sc = _col(cell, 0.92, 0.4)   # izgara kontrasti kisik: alt/yan tonlari birbirine yakin
     _qdn(m, x0, x1, z0, z1, y_bot, cell, cols=[lc] * 4)
     if long_x:
-        m.quad((x0, y_bot, z0), (x1, y_bot, z0), (x1, y_top, z0), (x0, y_top, z0), cell, cols=[lc, lc, sc, sc])
-        m.quad((x1, y_bot, z1), (x0, y_bot, z1), (x0, y_top, z1), (x1, y_top, z1), cell, cols=[lc, lc, sc, sc])
+        m.quad((x1, y_bot, z0), (x0, y_bot, z0), (x0, y_top, z0), (x1, y_top, z0), cell, cols=[lc, lc, sc, sc])   # z0 yani -z'ye bakar
+        m.quad((x0, y_bot, z1), (x1, y_bot, z1), (x1, y_top, z1), (x0, y_top, z1), cell, cols=[lc, lc, sc, sc])   # z1 yani +z'ye bakar
     else:
-        m.quad((x1, y_bot, z0), (x1, y_bot, z1), (x1, y_top, z1), (x1, y_top, z0), cell, cols=[lc, lc, sc, sc])
-        m.quad((x0, y_bot, z1), (x0, y_bot, z0), (x0, y_top, z0), (x0, y_top, z1), cell, cols=[lc, lc, sc, sc])
+        m.quad((x1, y_bot, z1), (x1, y_bot, z0), (x1, y_top, z0), (x1, y_top, z1), cell, cols=[lc, lc, sc, sc])   # x1 yani +x'e bakar
+        m.quad((x0, y_bot, z0), (x0, y_bot, z1), (x0, y_top, z1), (x0, y_top, z0), cell, cols=[lc, lc, sc, sc])   # x0 yani -x'e bakar
 
 
 def tile_ceiling_coffer(seed=51, name='tile_ceiling_coffer_a'):
-    """Kasetli tavan (4x4): caprazlasan tas kirişler, koyu kaset gozleri, ortada sarkan rozet."""
+    """Kasetli tavan (4x4): caprazlasan tas kirişler, koyu kaset gozleri, ortada sarkan rozet.
+    Tum yuzeyler notr soguk tas hucreleri (ST/ST_M/ST_D/ST_XD); sicak bronz yok, izgara kontrasti kisik."""
     m = WMesh(name); rng = random.Random(seed)
-    _ceiling_base(m, ST_M, 0.0)
+    _ceiling_base(m, ST_XD, 0.0)
     # kaset tabanlari hafif yukarida (koyu panel)
     for ix in range(3):
         for iz in range(3):
             xa = -2 + ix * 1.333; za = -2 + iz * 1.333
-            _qdn(m, xa + 0.1, xa + 1.233, za + 0.1, za + 1.233, -0.06 + rng.uniform(-0.02, 0.02), ST_M if (ix + iz) % 2 else ST_L, cols=[_col(ST_M if (ix + iz) % 2 else ST_L, 0.95, 0.4)] * 4)
+            _qdn(m, xa + 0.1, xa + 1.233, za + 0.1, za + 1.233, -0.06 + rng.uniform(-0.02, 0.02), ST_D if (ix + iz) % 2 else ST_M, cols=[_col(ST_D if (ix + iz) % 2 else ST_M, 0.78, 0.25)] * 4)
     # x yonunde kirişler (tam boy)
     for zc in (-2.0, -0.667, 0.667, 2.0):
         hw = 0.13 if abs(zc) < 1.9 else 0.16
-        _rib_bar(m, rng, -2.0, 2.0, max(-2.0, zc - hw), min(2.0, zc + hw), 0.02, -0.24, ST_M, long_x=True)
+        _rib_bar(m, rng, -2.0, 2.0, max(-2.0, zc - hw), min(2.0, zc + hw), 0.02, -0.24, ST, long_x=True)
     # z yonunde kirişler (x kirişlerin arasinda, biraz daha yukarida)
     for xc in (-2.0, -0.667, 0.667, 2.0):
         hw = 0.13 if abs(xc) < 1.9 else 0.16
-        _rib_bar(m, rng, max(-2.0, xc - hw), min(2.0, xc + hw), -2.0, 2.0, 0.02, -0.19, ST_L if rng.random() < 0.5 else ST_M, long_x=False)
+        _rib_bar(m, rng, max(-2.0, xc - hw), min(2.0, xc + hw), -2.0, 2.0, 0.02, -0.19, ST_M if rng.random() < 0.5 else ST, long_x=False)
     # ortada sarkan rozet (madalyon)
-    lathe(m, [(0.36, 0.0), (0.34, -0.08), (0.24, -0.16), (0.10, -0.22), (0.0, -0.30)], 0, 0, 0.0, n=10, cell=ST_L, cap_top=True, cap_bottom=False, flip=True)
-    _ring(m, (0, -0.12, 0), 0.27, 0.04, cell=BRZ_D, plane='xz', seg=12, sides=4)
+    lathe(m, [(0.36, 0.0), (0.34, -0.08), (0.24, -0.16), (0.10, -0.22), (0.0, -0.30)], 0, 0, 0.0, n=10, cell=ST_D, cap_top=True, cap_bottom=False, flip=True)
+    _ring(m, (0, -0.12, 0), 0.27, 0.04, cell=ST_XD, plane='xz', seg=12, sides=4)
     return m
 
 

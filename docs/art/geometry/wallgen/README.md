@@ -149,9 +149,9 @@ Tek atlas `wall_atlas_v2.png` (hücreler `wall_atlas.py` / `wmesh._HEX`), çıkt
 |---|---|---|---|
 | `banner_tatter` | 292 / 21 | 1,5 × 2,4 | demir çubukta yırtık kırmızı sancak: 5×10 ızgara, 4 delik hücresi, altın şerit, püsküller |
 | `banner_rune` | 176 / 14 | 1,5 × 2,6 | kuyruklu rün sancağı, altın halka + elmas, kırmızı |
-| `cage_hanging` | 1020 / 69 | 0,9 × 2,1 | tavandan zincir + kafes (y −0,62…−2,09), içinde kafatası/kemik, eğik kırık çubuk |
+| `cage_hanging` | 1028 / 70 | 0,9 × 2,1 | tavandan zincir + kafes (y −0,62…−2,09), içinde kafatası/kemik, eğik kırık çubuk |
 | `brazier_stand` | 618 / 48 | 0,84 × 1,42 | taş kaide, 3 demir ayak, kor kasesi y≈0,98, alevler |
-| `brazier_bowl` | 583 / 45 | 1,28 × 1,05 | alçak geniş taş mangal, ağız y 0,68 R 0,60, kor yatağı, 5 alev, yan halkalar |
+| `brazier_bowl` | 603 / 46 | 1,28 × 1,05 | alçak geniş taş mangal, ağız y 0,68 R 0,60, kor yatağı, 5 alev, yan halkalar |
 | `sarcophagus_cracked` | 160 / 16 | 2,9 × 1,07 | lahit + iki yarım kapak (sağ kapak kaymış/eğik), koyu yarık, çatlak, moloz |
 | `sarcophagus_open` | 310 / 25 | 2,6 × 1,2 × 2,2 | boş karanlık iç + kemikler, kapak duvara devrik (z −1,7) |
 | `column_broken` | 266 / 23 | 1,2 × 2,66 | kaide + 2,15 m kırık gövde, çatlak, moloz |
@@ -168,8 +168,8 @@ Tek atlas `wall_atlas_v2.png` (hücreler `wall_atlas.py` / `wmesh._HEX`), çıkt
 Plakalar pahlı/kırık köşeli (`_slab`, `cuts`), aralarında 4,4 cm harç; alt harç yatağı `ST_XD × 0,55` (eksik plaka koyu görünür).
 
 **C) Tavan döşemeleri (3 parça, 4×4 m, alt yüz y=0, kaburgalar −y'ye sarkar → identity rot + tavan yüksekliği)**
-`tile_ceiling_coffer_a` (234 / 18 KB) ve `tile_ceiling_coffer_b` (234 / 18, seed 52): 3×3 kaset; x yönü kirişler −0,24, z yönü −0,19, ortada sarkan rozet + bronz halka. `tile_ceiling_plain` (60 / 5): büyük plakalar, derzler, çatlaklar, %6 eksik panel.
-**Not:** ilk sürümde alt yüzler ters winding'liydi (`_qdn` düzeltildi: (x0,z1)→(x1,z1)→(x1,z0)→(x0,z0)); tavanlar yalnız alttan görünür, `two_sided` gerektirmez. Kaset tonları ST_L/ST_M (önceki ST_D/ST_XD meşale ışığında neredeyse siyah kalıyordu).
+`tile_ceiling_coffer_a` (234 / 18 KB) ve `tile_ceiling_coffer_b` (234 / 18, seed 52): 3×3 kaset; x yönü kirişler −0,24, z yönü −0,19, ortada sarkan rozet + koyu taş halka (nötr soğuk taş tonları, bronz yok). `tile_ceiling_plain` (60 / 5): büyük plakalar, derzler, çatlaklar, %6 eksik panel.
+**Not (ton, Dalga 12 sonrası):** kaset tavanların tamamı artık **nötr soğuk taş** hücreleridir: taban `ST_XD`, kaset gözleri `ST_D`/`ST_M` (×0,78), x kirişleri `ST`, z kirişleri `ST_M`/`ST` (alt yüz 0,86 / yan 0,92 → ızgara kontrastı kısık), rozet `ST_D`, halka `ST_XD`. Önceki sıcak bronz halka (`BRZ_D`) ve açık `ST_L` gözler Unity karesinde mor-pembe/bej "sera ızgarası" gibi okunuyordu; kaldırıldı. Zemin plakalarında (`_paved_tile`/`_slab`) derzler silikleştirildi: plaka yan yüzü `×0,74` (önce 0,45), alt harç `ST_D × 0,82` (önce `ST_XD × 0,55`), aralık 0,8 cm (önce 2,2 cm + 4,4 cm boşluk), çatlak tüpleri ince `ST_D`. Blok ton farkı (`ST/ST_M/ST_L/ST_D`) aynen kaldı.
 
 **D) Tonoz / kiriş seti (4 parça)**
 - `vault_rib` (320 / 28 KB): 4 m açıklık sivri tonoz kaburgası, ayaklar x ±2 y 0, tepe +2,41; 4 kenarlı `tube` (twist π/4, r 0,15) + koyu oyma şerit + kilit taşı + bronz halka + impost blokları. Tavan yüksekliğine göre `sy` ölçeklenir (ör. 4,75 m tavan için sy 2).
@@ -201,7 +201,7 @@ Kullanım notları: zemin `p3_tile_floor_*` → KayKit `floor_tile_large` yerine
 | `stairs_broken` | 272 / 25 | 2,4 × 1,1 × 1,6 | 4 basamak yükselen taş merdiven, sağ üst basamak kırık, yan duvarlar, çatlak, moloz |
 | `window_frame` | 758 / 55 | 1,86 × 2,68 | sivri gotik pencere: denizlik, iki dikme, 14 voussoir (6 yüzlü), kilit taşı, mullion, quatrefoil; vitray **GLASS/GLASS_L** (emissive) + kırmızı/bronz baklava + kurşun kayıtlar |
 | `altar_ornate` | 1048 / 74 | 1,86 × 2,13 | süslü taş sunak: kademeli taban, üç panolu ön yüz (altın rün), köşe sütunları, çıkma tabla + altın halka, arka ikonostasis (3 kulecik + altın madalyon) |
-| `pedestal_carved` | 720 / 48 | 1,2 × 1,05 | sekizgen kademeli heykel kaidesi (pedestal üstü/altı için): bronz kuşaklar, 8 altın/bronz gülce, köşe kabaraları |
+| `pedestal_carved` | 752 / 50 | 1,2 × 1,05 | sekizgen kademeli heykel kaidesi (pedestal üstü/altı için): bronz kuşaklar, 8 altın/bronz gülce, köşe kabaraları |
 | `capital_cracked` | 638 / 51 | 1,2 × 1,24 | yere devrik kırık sütun başlığı: abaküs, çan, 8 akantus yaprağı (damarlı), kırık boyun, çatlak, moloz |
 | `gate_iron` | 1060 / 69 | 1,6 × 2,70 | demir kapı kanadı: kasa, 7 mızrak uçlu dik çubuk, ara kayıtlar, kıvrım halkalar, madalyon, menteşe kuşakları, kilit plakası |
 | `chain_swag` | 1538 / 93 | 2,2 × 1,73 | duvarda iki kanca arası sarkan zincir (16 bakla, katener) + ortada 3 bakla + bronz damla ağırlık, altın uç |
@@ -211,7 +211,7 @@ Kullanım notları: zemin `p3_tile_floor_*` → KayKit `floor_tile_large` yerine
 | parça | üçgen / KB | ölçü (m) | eskiye göre ne değişti |
 |---|---|---|---|
 | `statue_knight_v2` | 2306 / 175 | 1,42 × 2,77 | kaburgalı göğüs zırhı, 3 katmanlı büyük omuz zırhları + bronz toğma, tassets eteği, dizlik + mahmuz, kırmızı tabard, kova miğfer (vizör yarığı, nefes delikleri, burun siperliği, tepelik, yan boynuzlar), armalı kalkan, ucu yerde kılıç |
-| `statue_king_v2` | 2612 / 203 | 1,4 × 2,95 | sivri alınlıklı yüksek taht + 4 kulecik + altın madalyon, kolçaklar + topuzlar, pelerin, kıvrımlı kaftan, yüz (sakal + saç), 5 uçlu taç (altın toğmeler), altın küre + haç, burgulu asa (elmas + halka) |
+| `statue_king_v2` | 2611 / 205 | 1,4 × 2,95 | sivri alınlıklı yüksek taht + 4 kulecik + altın madalyon, kolçaklar + topuzlar, pelerin, kıvrımlı kaftan, yüz (sakal + saç), 5 uçlu taç (altın toğmeler), altın küre + haç, burgulu asa (elmas + halka) |
 | `statue_angel_v2` | 2374 / 186 | 2,72 × 2,80 | kıvrımlı uzun elbise (6 kıvrım), kemer, korsaj, iki kanat × 3 sıra tüy (13 tüy/kanat: primer/sekonder/örtü), dişli altın hale (12 ışın + iç halka), saçlı yüz, aşağı bakan kılıç |
 | `statue_sphinx_v2` | 1734 / 127 | 1,6 × 1,73 | oturan aslan gövdesi, iki ön pati + pençeler/parmaklar, arka butlar, kıvrık kuyruk, nemes başlık (altın alın bandı + yan şerit kanatlar), yüz, bronz sakal, alın yılanı, yana yatık iki kanat (9 tüy) |
 
@@ -221,4 +221,12 @@ Taş, harç, niş, yosun ve soğuk taş (4,7)/(5,0)/(5,1) hücreleri biyom tonun
 1. `Models/WallBays/wall_atlas_v2_{ice,ash,acid}.png` (+ `.meta`, `wall_atlas_v2.png.meta` şablonu; guid'ler: ice `1a0209d07f4e703f0bdf1a09d8a418cb`, ash `5fd41412cb567ab07869f055f0fb8636`, acid `9bc04c9e86a578a0b50eb1ec05fd1c98`).
 2. `Resources/Models/WallBay_VC.mat` kopyasından 3 materyal: `WallBay_VC_Ice/Ash/Acid.mat` — `_BaseMap` ve `_MainTex` ilgili atlasa; `_BumpMap` (c6d43e…) ve `_EmissionMap` (72d6bc…, vitray hücreleri aynı) değişmez.
 3. Biyom oynanırken `wb:p3_*` mesh'lerinin renderer'ına ilgili biyom materyali atanır (mesh başına ayrı dosya yok: `p3_ice_*`, `p3_root_*`, `tile_floor_*` dahil tüm p3 parçaları aynı atlas düzenini kullanır; `root_*` asit, `ice_*` buz, zeminler tüm biyomlar). Bölmeler (`bay3_*`) ayrı atlas kullanmadığından `WallBay_VC` kalır.
-**Winding notu (önemli):** `prims.lathe` (yükselen profil), `prims.tube`, `statues._ring`, `_jag_top`, `_disc` eski çağrılarda **içe bakan** normal üretiyordu; iki yüzlü önizlemede görünmüyordu. Bu turda tüm yeni parçalar `props_v3b.py` içindeki sarmalayıcılarla (işaretli hacme göre ters çevirme) **dışa bakan** üretildi ve tek yüzlü render (`two_sided=False`) ile doğrulandı. **Önceki `p3_*` (PropsV3, `0dc9d81`) parçalarının 14'ünde işaretli hacim negatif** (`brazier_bowl/stand`, `colonnade_broken`, `column_broken/stump`, `ice_cluster/wall`, `root_curtain/wall`, `sarcophagus_cracked`, `tile_ceiling_coffer_a/b`, `shield_trophy` (ince, açık yüzey), `chain_swag` (açık yüzey)): Unity `WallBay_VC` `_Cull: 2` (Back) ile bu parçalarda silindir/koni yüzeyleri içeriden görünür (duvar gibi dıştan bakılan yerlerde arka yüz culled olur → boşluk). Çözüm: `props_v3.py`'de aynı sarmalayıcıların kullanılıp 28 parçanın yeniden üretilmesi ya da prop materyalinde `_Cull: 0` (Off) — Unity tarafı kararı bekleniyor.
+**Winding notu (önemli) — tüm 43 `p3_*` parçası dışa bakan:** `prims.lathe` (yükselen profil), `prims.tube`, `statues._ring`, `_jag_top`, `_disc`, `ellipsoid` eski çağrılarda bazı yüzeyleri **içe bakan** üretiyordu (silindir/koni yanları, elipsoidin alt kutup üçgenleri, `_qdn` tavan düzlemi); iki yüzlü önizlemede görünmüyordu. Çözüm `winding.py` (yeni modül) — tek yerde analitik kurallar, tüm `p3_*` parçaları bu sarmalayıcıları kullanır:
+- `lathe` → `_lathe_build`: `inner=True` ya da yükselen profil (`r_son > r_ilk`) ise tüm yüzeyler çevrilir; alçalan profilde yalnız r=0 içeren tepe konisi şeritleri radyale göre; kapaklar `cap_top` −y, `cap_bottom` +y bakacak şekilde.
+- `tube`/`prism`/`ring`/`jag_top` → kabuk kararı (işaretli hacim; kapaklar ayrı); `disc` → `up=True` aşağı, `up=False` yukarı (props_v3 çağrı yönü zaten doğru, olduğu gibi); `ellipsoid` → her üçgende `n·(merkez−c) < 0` olanlar çevrilir (prims.ellipsoid her elipsoidde `nu` adet alt kutup üçgenini ters üretiyordu).
+- `props_v3._qdn` sırası `(x0,y,z0),(x1,y,z0),(x1,y,z1),(x0,y,z1)` → normal −y; tavanlar artık alttan görünür, `two_sided` gerektirmez.
+- `props_v3._annulus_up(..., phase=0.0)`: lathe ile aynı köşe dönüşü (pedestal_carved `phase=ph`); `_rib_bar` yan quad'ları düzeltildi; `cage_hanging` tepsi altına `_disc(up=False)`; `brazier_bowl` iç kasesi `inner=True`.
+- `statue_king_v2` alınlık: iki eğik ön yüz (z −0,46→−0,30, +z) + alınlık ön üçgeni + alt yüz; arka/yan boşluk yok.
+- `previews.py` `props/tiles/propsb/statues_v2/biomes` çağrıları `two_sided=False` (tek yönlü render).
+
+**Doğrulama (tek yönlü vs iki yönlü render, 150², 3–4 bakış, eşik %0,2):** 43 parçanın tamamı ≤%0,2 eksik piksel (çoğu %0,00; en yüksek `root_mound` %0,19, `root_wall/curtain` %0,15, `cage_hanging` %0,12, `brazier_bowl` %0,10). Yenilemeden önce 14 parçada eksik piksel %3–65 idi. Kalan tek istisna `chain_swag` %0,61 (17 bakla/bağlantı üçgeni, kozmetik) ve `torch_wall` %0,36 / `torch_stand` %0,37 (alev ve sepetin minik alt/tepe kapakları) — bunlar küçük kapalı olmayan kozmetik yüzler, belirgin boşluk oluşturmaz. Materyal `_Cull: 2` (Back) kalır; dosya adları ve şema (`p3_*`) değişmedi, Unity yalnız OBJ'leri tazeler.

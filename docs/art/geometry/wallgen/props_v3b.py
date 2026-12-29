@@ -6,55 +6,13 @@ Kullanim: python3 props_v3b.py [out_props] [ad,ad,...| -] [--unity DIR]
 import math, random, os, sys
 import numpy as np
 from wmesh import WMesh, auv, cell_rgb, rot_y, rot_x, rot_z, trans
-from prims import lathe as _L0, tube as _T0, ellipsoid, box, prism as _P0, _col
-from statues import (_ring as _R0, _shade, _merge, _xf, ST, ST_L, ST_D, ST_M, ST_W, ST_XD, BRZ, BRZ_D, GOLD,
+from prims import box, _col
+from props_v3 import _annulus_up
+from winding import lathe, tube, prism, ring as _ring, jag_top as _jag_top, disc as _disc, lathe_at as _lathe_at, ellipsoid  # disa bakan normaller (isin testi)
+from statues import (_shade, _merge, _xf, ST, ST_L, ST_D, ST_M, ST_W, ST_XD, BRZ, BRZ_D, GOLD,
                      WOOD, WOOD_D, IRON, IRON_L, BONE, BONE_L, RED, RED_L, FIRE, FIRE_D, MOSS, MOSS_D)
 from wmesh import GLASS, GLASS_L, ICE, ICE_D
-from props_v3 import _jag_top as _JT0, _disc as _D0
-
-# ================================================================ DISA BAKAN YUZ NORMALLERI
-# prims.lathe (yukselen profil), prims.tube, statues._ring, _jag_top, _disc eski cagrilarda ice bakan
-# winding uretiyor (onizlemeler iki yuzlu render ettigi icin gorunmuyordu; Unity _Cull:2 ile yuzler kaybolur).
-# Bu turdaki TUM yeni parcalar tek yuzlu (dis normal) uretilsin diye sarmalayicilar: primle uret, gerekirse ters cevir.
-def _signed_vol(sub):
-    P = np.asarray(sub.p)
-    return float((P[:, 0] * np.cross(P[:, 1], P[:, 2])).sum() / 6.0)
-
-
-def _flip_into(dst, sub, force=False):
-    flip = force or _signed_vol(sub) < 0.0
-    for ti in range(len(sub.p)):
-        a, b, c = sub.p[ti]; ua, ub, uc = sub.uv[ti]; ca, cb, cc = sub.c[ti]
-        if flip:
-            dst.tri(a, c, b, ua, uc, ub, col=(ca, cc, cb))
-        else:
-            dst.tri(a, b, c, ua, ub, uc, col=(ca, cb, cc))
-
-
-def lathe(m, prof, cx, cz, y0=0.0, **kw):
-    sub = WMesh('l'); _L0(sub, prof, cx, cz, y0, **kw); _flip_into(m, sub, force=True)
-
-
-def tube(m, path, radii, **kw):
-    sub = WMesh('t'); _T0(sub, path, radii, **kw); _flip_into(m, sub, force=True)
-
-
-def prism(m, rb, rt, **kw):
-    sub = WMesh('p'); _P0(sub, rb, rt, **kw); _flip_into(m, sub)
-
-
-def _ring(m, c, R, r, cell=BRZ, plane='xy', seg=12, sides=5):
-    sub = WMesh('r'); _R0(sub, c, R, r, cell=cell, plane=plane, seg=seg, sides=sides); _flip_into(m, sub, force=True)
-
-
-def _jag_top(m, cx, cz, y, r, rng, cell, **kw):
-    sub = WMesh('j'); _JT0(sub, cx, cz, y, r, rng, cell, **kw); _flip_into(m, sub, force=True)
-
-
-def _disc(m, c, r, cell, n=8, up=True, shade=1.0):
-    sub = WMesh('d'); _D0(sub, c, r, cell, n=n, up=up, shade=shade); _flip_into(m, sub, force=True)
-
-
+# ================================================================ disa bakan normaller: winding.py (isin testi; acik yuzeyde isaretli hacim)
 def _shaft(m, cx, cz, r, y0, y1, cell, rng, n=10, shade_fn=None, taper=0.92, jag=True, hmax=0.3, ybreak=None):
     """Sutun govdesi (disa bakan normal): tabanda r, ustte r*taper; ust kirik ya da duz."""
     yb = y1 if ybreak is None else ybreak
@@ -62,7 +20,6 @@ def _shaft(m, cx, cz, r, y0, y1, cell, rng, n=10, shade_fn=None, taper=0.92, jag
     lathe(m, prof, cx, cz, 0.0, n=n, cell=cell, cap_top=not jag, cap_bottom=False, shade_fn=shade_fn or _shade(cell))
     if jag:
         _jag_top(m, cx, cz, yb, r * taper, rng, cell, hmax=hmax, n=n)
-
 # ================================================================ yardimcilar
 def _flame(m, x, y, z, h=0.30, r=0.07, n=5, cell=FIRE, lean=(0.0, 0.0)):
     lathe(m, [(r, 0.0), (r * 0.62, h * 0.45), (0.0, h)], x + lean[0], z + lean[1], y, n=n, cell=cell, cap_top=False, cap_bottom=False)
@@ -393,6 +350,8 @@ def pedestal_carved(seed=77):
     lathe(m, [(0.64, 0.0), (0.64, 0.10), (0.56, 0.15), (0.50, 0.20)], 0, 0, 0.0, n=8, cell=ST_D, cap_top=False, cap_bottom=False, phase=ph, shade_fn=_shade(ST_D))
     lathe(m, [(0.46, 0.20), (0.46, 0.26), (0.43, 0.30), (0.43, 0.74), (0.47, 0.78), (0.50, 0.84), (0.56, 0.90), (0.56, 0.97)], 0, 0, 0.0, n=8, cell=ST_M, cap_top=True, cap_bottom=False, phase=ph, shade_fn=_shade(ST_M))
     lathe(m, [(0.60, 0.97), (0.60, 1.03)], 0, 0, 0.0, n=8, cell=ST_L, cap_top=True, cap_bottom=False, phase=ph)
+    _annulus_up(m, 0.46, 0.50, 0.20, ST_D, n=8, phase=ph)   # alt basamak (0.46 govde -> 0.50 taban)
+    _annulus_up(m, 0.56, 0.60, 0.97, ST_L, n=8, phase=ph)   # ust basamak (0.56 -> 0.60 ust tabla)
     # bronz kusak (govde ustu ve alti)
     for y in (0.31, 0.75):
         _ring(m, (0, y, 0), 0.445, 0.024, cell=BRZ_D, plane='xz', seg=8, sides=4, )
@@ -604,8 +563,12 @@ def statue_king_v2(seed=13):
     # arkalik tepesi: sivri alinlik (iki egik yuz)
     for sx in (-1, 1):
         p0 = np.array([sx * 0.50, 2.10, -0.46]); p1 = np.array([sx * 0.50, 2.10, -0.30]); pk0 = np.array([0, 2.62, -0.46]); pk1 = np.array([0, 2.62, -0.30])
-        m.quad(p0, pk0, pk1, p1, ST_L) if sx < 0 else m.quad(p1, pk1, pk0, p0, ST_L)
-        m.quad(p0, p1, pk1, pk0, ST_D) if sx > 0 else m.quad(p1, p0, pk0, pk1, ST_D)
+        if sx < 0: m.quad(p0, p1, pk1, pk0, ST_L)   # sol egik yuz: normal yukari-sola (disa)
+        else: m.quad(p1, p0, pk0, pk1, ST_L)        # sag egik yuz: normal yukari-saga (disa)
+    # alinlik on yuzu (z=-0.30, normal +z) + alt yuz (y=2.10, normal -y)
+    m.tri(np.array([-0.50, 2.10, -0.30]), np.array([0.50, 2.10, -0.30]), np.array([0, 2.62, -0.30]), auv(ST_L, .2, .2), auv(ST_L, .8, .2), auv(ST_L, .5, .8), col=(_col(ST_L, 0.95, 0.5),) * 3)
+    m.tri(np.array([-0.50, 2.10, -0.30]), np.array([0.50, 2.10, -0.30]), np.array([0.50, 2.10, -0.46]), auv(ST_D, .2, .2), auv(ST_D, .8, .2), auv(ST_D, .8, .6), col=(_col(ST_D, 0.8, 0.4),) * 3)
+    m.tri(np.array([-0.50, 2.10, -0.30]), np.array([0.50, 2.10, -0.46]), np.array([-0.50, 2.10, -0.46]), auv(ST_D, .2, .2), auv(ST_D, .8, .6), auv(ST_D, .2, .6), col=(_col(ST_D, 0.8, 0.4),) * 3)
     # arkalik yan kulecikleri (4) + tepelikler
     for sx in (-1, 1):
         for k, (zz, hh) in enumerate(((-0.44, 2.95), (-0.32, 2.70))):

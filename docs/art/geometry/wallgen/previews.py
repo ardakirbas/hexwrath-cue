@@ -107,7 +107,7 @@ def statues():
         r, c = divmod(i, cols)
         p = os.path.join(OUT, n + '.obj')
         pp, uv, cc = load_obj_col(p); v = pp.reshape(-1, 3); mn = v.min(0); mx = v.max(0); ctr = (mn + mx) / 2; R = np.linalg.norm(mx - mn) / 2
-        im = render([dict(obj=p, M=np.eye(4), tex=tex)], (ctr[0] + R * 0.9, ctr[1] + R * 0.35, ctr[2] + R * 2.6), ctr, W=W, H=H - 22, fov=34, light=L, bg=(17, 16, 22))
+        im = render([dict(obj=p, M=np.eye(4), tex=tex, two_sided=False)], (ctr[0] + R * 0.9, ctr[1] + R * 0.35, ctr[2] + R * 2.6), ctr, W=W, H=H - 22, fov=34, light=L, bg=(17, 16, 22))
         sheet.paste(im, (c * W, r * H)); d.text((c * W + 8, r * H + H - 22), n, font=f, fill=(230, 220, 200))
     p = os.path.join(HERE, 'preview_statues.png'); sheet.save(p)
     print('preview_statues.png', os.path.getsize(p) // 1024, 'KB')
@@ -159,7 +159,7 @@ def v3_all():
         for s in range(3):
             n = os.path.join(O3, 'bay3_%s_s%d.obj' % (v, s))
             eye, tgt = ((6.5, 4.9, 9.0), (-0.2, 4.7, 0.2)) if v == 'corner' else ((0.5, 4.7, 11.4), (0.0, 4.7, 0.0))
-            im = render([dict(obj=n, M=np.eye(4), tex=tex)], eye, tgt, W=W, H=H, fov=56, light=L, bg=(13, 12, 17))
+            im = render([dict(obj=n, M=np.eye(4), tex=tex, two_sided=False)], eye, tgt, W=W, H=H, fov=56, light=L, bg=(13, 12, 17))
             label(im, '%s  seed %d' % (v, s), (6, 6), 13)
             k = i * 3 + s
             sheet.paste(im, ((k % 6) * W, (k // 6) * H))
@@ -170,7 +170,7 @@ def v3_all():
         for s in range(3):
             n = os.path.join(O3, 'bay3_%s_s%d_4m.obj' % (v, s))
             eye, tgt = ((3.6, 2.6, 5.2), (-0.2, 2.0, 0.2)) if v == 'corner' else ((0.5, 2.0, 5.7), (0.0, 2.0, 0.0))
-            im = render([dict(obj=n, M=np.eye(4), tex=tex)], eye, tgt, W=W, H=H, fov=56, light=L, bg=(13, 12, 17))
+            im = render([dict(obj=n, M=np.eye(4), tex=tex, two_sided=False)], eye, tgt, W=W, H=H, fov=56, light=L, bg=(13, 12, 17))
             label(im, '%s 4m  seed %d' % (v, s), (6, 6), 13)
             k = i * 3 + s
             sh2.paste(im, ((k % 6) * W, (k // 6) * H))
@@ -194,7 +194,7 @@ def props():
         r, c = divmod(i, cols)
         p = os.path.join(OP, n + '.obj')
         pp, uv, cc = load_obj_col(p); v = pp.reshape(-1, 3); mn = v.min(0); mx = v.max(0); ctr = (mn + mx) / 2; R = np.linalg.norm(mx - mn) / 2
-        im = render([dict(obj=p, M=np.eye(4), tex=tex)], (ctr[0] + R * 0.85, ctr[1] + R * 0.30, ctr[2] + R * 2.55), ctr, W=W, H=H - 22, fov=36, light=L, bg=(17, 16, 22))
+        im = render([dict(obj=p, M=np.eye(4), tex=tex, two_sided=False)], (ctr[0] + R * 0.85, ctr[1] + R * 0.30, ctr[2] + R * 2.55), ctr, W=W, H=H - 22, fov=36, light=L, bg=(17, 16, 22))
         sheet.paste(im, (c * W, r * H)); d.text((c * W + 8, r * H + H - 22), n, font=f, fill=(230, 220, 200))
     p = os.path.join(HERE, 'sample_props_v3.png'); sheet.save(p)
     print('sample_props_v3.png', os.path.getsize(p) // 1024, 'KB')
@@ -212,7 +212,7 @@ def tiles():
     for i, n in enumerate(grid):
         r, c = divmod(i, 4)
         eye, tgt = ((3.2, 4.4, 5.0), (0, 0, 0)) if n.startswith('tile_floor') else ((3.0, -4.2, 4.6), (0, 0, 0))
-        im = render([dict(obj=os.path.join(OP, n + '.obj'), M=np.eye(4), tex=tex)], eye, tgt, W=W, H=H - 22, fov=48, light=L, bg=(13, 12, 17))
+        im = render([dict(obj=os.path.join(OP, n + '.obj'), M=np.eye(4), tex=tex, two_sided=False)], eye, tgt, W=W, H=H - 22, fov=48, light=L, bg=(13, 12, 17))
         sheet.paste(im, (c * W, r * H)); d.text((c * W + 8, r * H + H - 22), n, font=f, fill=(230, 220, 200))
     # oda: 2x2 zemin (4x4 m kare), arka duvar Duvar 3.0 hero (4.5 m'ye olcekli), 2 kaset tavan, 2 tonoz kaburgasi (sy=2), kirisler, prop'lar
     sc = []
@@ -316,7 +316,7 @@ def biomes():
                 if eye is None:
                     v = pp.reshape(-1, 3); mn = v.min(0); mx = v.max(0); ctr = (mn + mx) / 2; R = np.linalg.norm(mx - mn) / 2
                     eye = tuple(ctr + np.array([0.85 * R, 0.34 * R, 2.4 * R])); tgt = tuple(ctr)
-                im = render([dict(obj=p, M=np.eye(4), tex=tex)], eye, tgt, W=W // 2, H=H - 26, fov=40, light=L, bg=(17, 16, 22))
+                im = render([dict(obj=p, M=np.eye(4), tex=tex, two_sided=False)], eye, tgt, W=W // 2, H=H - 26, fov=40, light=L, bg=(17, 16, 22))
                 sheet.paste(im, (j * W + k * (W // 2), (r + 1) * H))
                 d.text((j * W + k * (W // 2) + 6, (r + 1) * H + H - 22), nm + ' · ' + pn.replace('sarcophagus_cracked', 'sarcophagus').replace('tile_floor_', '').replace('brazier_stand', 'brazier'), font=f, fill=(230, 220, 200))
     p = os.path.join(HERE, 'sample_biomes_v3.png'); sheet.save(p)
