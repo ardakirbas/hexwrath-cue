@@ -238,3 +238,15 @@
 - Dalga 2 Unity'ye verildi (22:35): Parse albedolarını kopyala + `_BumpMap`/`_BumpScale` 0,8/smoothness 0,28–0,34, pozlama-tint yeniden kalibre (hedef medyan 40–55, p90 ≥110, koyu ≤%10), boss halkası kıs, Syntax VFX paketi §5–§6 bağla. Geometri kararından sonra oda işi.
 - Arda'ya 22:35'te Dalga 1 özeti + combat karesi gitti. Brainstorm: Byte/Syntax/Parse/Atlas bölümlerini `docs/brainstorm/ziggurat-grimdark.md`'ye yazıyor (dosya henüz yok, 22:35); Parse KayKit Dungeon Pack (CC0, 200+ modüler parça) seçkisini `docs/art/geometry/` altına çıkardı. Sonuçlar gelince tek karar dosyası + Arda'ya seçim sunulacak.
 - Disk ~2,0 GB boş.
+## 22:43–06:45 — Arda: sabah 7'ye kadar full görsel (atmosfer, ışık, doku, öncelikle model/geometri)
+- Arda 22:43: geometriden önce devasa odalar + floor yapısı + seed'li rastgele oda/kat üretimi. 23:23: 7.00'a kadar full görsel; raporlar devam.
+- **Dalga 2** `16e20d9`: 12 yeni albedo + normal (`_BumpMap` 0,8) bağlandı, kalibrasyon; savaş medyanı 18,0→49,9, p90 60,7→119,7, koyu %32→%12,1; Kül Halkası kırmızı %62→%22,5. Byte ölçümü (`ec4a833`): renk dengesi tersine döndü (soğuk %41), orta ton %41, düşman-zemin 1,4:1.
+- **Odalar + seed** `4ab3659`: RoomShapes.cs (Kare 30×30, Uzun Salon 44×28, Sütun Ormanı 42×36, Başlangıç 24×24, Servis 18×18, Muhafız 48×44), seed'li kat haritası, anahtar parçaları (K1–2: 2, K3+: 3) + Muhafız kapısı, kayıt v3.
+- **Işık** `7a8c735`: Syntax biyom reçetesi (`docs/art/lighting-recipe.md`, Trilight, biyom başına tek ton) + `Resources/Art/Light` 11 PNG. **VFX** `e11bd5b`: öz başına trail/burst/mote, FxBillboard, flaş 5–9, halka 0,20.
+- **Geometri kiti** `0541c40` (Parse): KayKit 86 OBJ + temalı atlas + 18 prosedürel oyma (sivri kemer, friz, başlık, moloz, buz, zincir, sarmaşık). Unity bağlaması `6a386b9` + `35c0af9` (GeometryKit.asset 104 mesh, ArenaBuilder modüler + 4–6 prop).
+- **Dalga 6** `8be4eab`: tonoz kaburgası + kilit taşı + korniş; boss ışığı tür başına; F5 + tırpan izi, totem halesi, DelayedPulse; seed dalgalanması testi düzeltildi.
+- **Dalga 7** `e4886a0`: kalan 9 arketip (L, Çukur −1,5, Haç, Teras +1,5/+3,0, Sekizgen, Galeri +3,4, Köprü −3,5, Nef 52×26, Avlu 52×42), zıplama 1,25 m, 0,30 m basamak, 17° rampa, zıplama pedi, düşman hop; 18 prop kümesi; boss p90 110–118.
+- **Dalga 8** `333b824`: tırmanma 1,2–2,6 m, her odaya gotik pencere + huzme, Avlu gece göğü, 14/15 oda p90 ≥110.
+- **Dalga 9** `de9c998`: eller 3 materyal (eldiven/plaka/manşet), pala `blade_pala` emission 0,25, ikinci vurgu penceresi, Avlu koyu göğü, prop 8–15 küme. Tüm odalar + eller + boss medyan 45–55, p90 110+.
+- Son cila turu (Dalga 10) verildi: sol yumruk fazla açık + kol ekranın yarısını kaplıyor, pala düz tahta, pencere patlamış.
+- Açıklar: tırmanma yalnız düz tepeli çıkıntıda; `boss_2_colossus_core_open` koyu %10,3; kuş bakışı teşhis kareleri bant dışı (oyun karesi değil); Android APK bu gece paketlenmedi.
