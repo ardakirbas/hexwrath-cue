@@ -288,6 +288,25 @@ namespace Hexwrath.EditorTools
             // ("Target architecture not specified"), bu yüzden IL2CPP + ARM64 kalıyor; disk önce temizlenir.
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
+            // Dalga 20 disk kararı (48 GB sunucu, ~0,6 GB boş): IL2CPP'nin libil2cpp.dbg.so kopyaları
+            // (2×~208 MB) diske sığmadığı için release derlemede hata ayıklama sembolü üretimi kapatılır.
+            // APK'daki libil2cpp.so yine strip edilmiş olur; yalnız sembol dosyası yazılmaz (gradle.properties: unity.debugSymbolLevel=none).
+            if ((options & BuildOptions.Development) == 0)
+            {
+                try
+                {
+                    var ut = System.Type.GetType("UnityEditor.Android.UserBuildSettings, UnityEditor.Android.Extensions");
+                    var dp = ut != null ? ut.GetProperty("DebugSymbols", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static) : null;
+                    var ds = dp != null ? dp.GetValue(null, null) : null;
+                    var lp = ds != null ? ds.GetType().GetProperty("level") : null;
+                    if (lp != null)
+                    {
+                        lp.SetValue(ds, System.Enum.Parse(lp.PropertyType, "None"));
+                        Debug.Log("[Hexwrath] Android hata ayıklama sembolleri: None");
+                    }
+                }
+                catch (System.Exception e) { Debug.LogWarning("[Hexwrath] Sembol ayarı yapılamadı: " + e.Message); }
+            }
             var opts = new BuildPlayerOptions
             {
                 scenes = new[] { ScenePath },
