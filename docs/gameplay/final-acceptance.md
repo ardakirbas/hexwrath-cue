@@ -271,3 +271,32 @@ Not: H12 kendi hedefimizi (medyan 14–22) Ziggurat 2'nin ham parlaklığına (m
 **Dalga 11 tek satır:** Duvar 3.0 gerçek geometri ve katman getirdi; medyan 52,3 ve orta ton 58,7 hedefte, hale Ziggurat seviyesinde. Açık: doygunluk 0,34 (Syntax'ın biyom LUT'u `93d6c3c` simülasyonda 0,45–0,51 veriyor — Unity bağlayınca ilk ölçülecek), kenar gürültüsü %30 arttı, boss karelerinde arka duvar ışığı patlıyor (glow 7,5 · HUD dışı >220 5,6), zeminde kara küreler.
 
 **Gözlem (Dalga 11, kısa):** ① Zemin artık taş plaka + spiral mozaik (hex gitti) ama açık gri-mavi ve parlak. ② **Kara küreler:** her odada 3–5 zifiri siyah küre (`room_octagon_1` 5 · `room_nave_1` 5 · `room_square_1` 4 · `room_gallery_1` 3; zemin bölgesi L<8: nave %3,35 · square %1,03 · octagon %0,87) — fırlatılabilir taş (`ThrowableStone.cs:27` + `GreyboxPalette.cs:76` (0,10·0,08·0,12)). ③ Arka pencere/duvar beyaza yakın: `room_square_1` (219,177,123) · `room_gallery_1` (220,175,120) · `room_cross_1` (225,206,179) L208,4. ④ Duvar 3.0 iyi: blok tonları, pilastır, niş heykelleri, kırmızı sancak, fener, zincir, kafatası yığını, kırık sütun dipleri; `room_gallery_1` iki katlı arcade. ⑤ Kemer blokları açık gri-beyaz, sütunlar morumsu koyu gri — duvarla aynı taş ailesinde değil; kemer tepelerinde tekrar eden parlak turuncu kiriş ucu. ⑥ Boss'lar: arka duvar parlak yeşil/altın/mor, boss silueti içinde kayboluyor (colossus'ta sadece 4 maske görünür); sovereign'de yeşil asit havuzu. ⑦ HUD: "AL'a bas (E)" barı `boss_3_sovereign_phase1`'de "ATEŞ" etiketini örtüyor; "GİRİŞ" çakışması sürüyor.
+
+### 5. Dalga 12 ölçümü — PropsV3 + LUT/vitray/bloom + eller (Byte · 29 Aralık 10:30)
+
+**Kareler:** `docs/reviews/wave12/` (`518d955`, 33 kare: 15 oda · 5 boss · 2 savaş · 3 el · 3 kinds · 5 biyom). D11 ile ortak 14 kare üzerinden önce→sonra. Tam tablo, biyom/kinds satırları, Ordis'in istediği LUT/mor/kara kaya satırları: `docs/reviews/ziggurat-farklar.md` §Dalga 12.
+
+| # | Ölçü | Dalga 11 | **Dalga 12 (ortak 14)** | Ziggurat 22 | Hedef | Durum (Dalga 12) |
+|---|------|----------|--------------------------|-------------|-------|------------------|
+| H1 | Medyan parlaklık | 52,3 | **49,65** (39,2–55,0) | 59,5 | 40–55 | ◐ 14/15 oda bantta; `room_bridge_1` 39,2 ✗ (kötü seed) |
+| H2 | p90 | 112,7 | **116,55** | 114,7 | ≥110 | ✔ gallery 110,3 · pillarforest 115,8 · terraces 119,5 düzeldi; köprü 103,4 ✗; boss colossus 186,3→115,6 ✔ |
+| H3 | %koyu | 3,5 | **6,2** | 1,3 | ≤8 | ✔ (pit 8,6 · bridge 8,3 sınırda) |
+| H3b | Orta ton mid40 % | 58,7 | **50,4** (oda 50,7; 43,1–54,95) | 67,4 | ≥55 | ✗ **hedef kaybedildi** — 15 odanın hiçbiri ≥55 (D11 58,7) |
+| H3c | Orta ton S | 0,34 | **0,44** (oda 0,44; 0,41–0,54) | 0,62 | 0,45–0,55 | ◐ LUT ile 0,34→0,44, alt sınırda; court 0,54 ✔ · warden 0,41 · octagon 0,42 |
+| H7 | >220 kare % | 0,34 | **0,51** (0,25–1,05) | 0,40 | <0,5 | ◐ sınırda: cross 0,89 · square 0,72 · warden 0,67 · lshape 0,64 · sovereign 1,05 |
+| H7b | >220 HUD dışı % | 0,17 | **0,17** (oda 0,13; boss 0,25) | 0,40 | <0,3 | ✔ **boss 5,59→0,25** (warden 0,27 · colossus 0,31 · sovereign 0,25); ✗ cross 2,08→0,81 · hands_block 0,95 (HUD bloğu) |
+| H8 | Sol el (ROI 300,560–380,660) | (35,26,26) | **(53,33,38)** L38 | — | ≥(110,86,68) | ◐ eldiven + rim okunur, hâlâ koyu |
+| H9 | Pala (ROI 1060,380–1110,470) | (84,44,27) | **(147,78,34)** L90 · hands_3 (47,27,33) | — | ≥(120,95,70) | ◐ iki tonlu, ağız parlak (ROI %5,2 L>150) ama gövde turuncu ahşap; hands_3/block'ta karanlık |
+| H11 | Duvar / zemin | duvar 24–61 · zemin 51–80 | **duvar 61–79 · zemin 55** (square arka (120,70,47) L79,4 std 47,8 · nave (92,54,39) L61,3 · square zemin (66,50,67) L55,2 · court zemin (60,50,79) L54,8) | — | duvar 60–90 std ≥20 · zemin ≥45 | ✔ duvar hedef bantta, zemin koyu taş plaka |
+| H12 | Sıcak / soğuk % (Byte) | 37,1 / 16,5 | **36,2 / 27,3** (Syntax 68,4 / 14,5) | 53,2 / 3,1 | 50–60 / 22–30 | ◐ soğuk hedefte (D11 16,5); sıcak 36,2 düşük. **Court 22,2 / 58,8** (D11 6,5/64,5; Syntax 30,4/66,7) — ocaklar sıcaklığı 3 katına çıkardı, hâlâ soğuk ağırlıklı |
+| H13 | Mor % (Syntax) | 0,0 | **3,4** (oda 1,9–5,3 · savaş 14,6–16,1 · biyom 0–55,7) | 0,2 | — | ◐ odalarda hafif mor-mavi okunur; ✗ savaş %15 · `biome_2` %55,7 · `biome_1` %16,1 |
+| H14 | Merkez − kenar (px) | +29,5 | **+21,5** (boss 6; lshape +2 · nave +5) | +16,5 | ≥+10 | ◐ boss 5 karede <10 ✗; colossus oran 1,02 |
+| H16 | Hale bandı % | 26,0 | **26,2** (el 28,6) | 25,2 | 18–25 | ◐ ≈ Ziggurat (octagon 33,6 · square 29,7) |
+| H17 | Glow % | 3,06 | **2,12** (oda 2,05; sovereign 7,55–8,27) | 2,50 | — | ✔ odalar; ✗ sovereign · colossus_core_open 4,62 · cross 4,71 |
+| H18 | Parlak leke | 8 | **15** (oda 12) | 13 | — | ✔ (sovereign 46–56) |
+| H19 | Detay | 12,75 | **17,15** (oda 16,9; 13,4–19,5) | 8,6 | ~8,6 | ✗ **iki katı** — PropsV3 plaka derzi + tavan kaseti |
+| H20 | Kenar | 5,55 | **8,05** (oda 7,7; 5,3–9,5) | 4,1 | ~4,1 | ✗ **iki katı**; ed160 52,6→64,4 (Zig 35,1) · 16×16 std 26,3 (Zig 16,5) |
+
+**Dalga 12 tek satır:** LUT doygunluk ve renk dengesini kurtardı (S 0,44 · soğuk %27,3 · boss >220 0,25 · p90 üç odada düzeldi · court sıcak 3 katı · zemin/tonoz/prop ve düşman modelleri geldi · HUD çakışmaları gitti) ama PropsV3 dokuları gürültüyü ikiye katladı (detay 17,15 · kenar 8,05), orta ton 56,9→50,4'e indi, kara kayalar hâlâ siyah, pala gövdesi turuncu ahşap, sovereign mor-mavi patlıyor, `biome_2` tamamen mor.
+
+**Biyom ve kinds (ayrı):** biome_1 48,5/112,7/mor 16,1 · biome_2 42,4/103,9/mor **55,7** · biome_4 **59,4**/129,4/S 0,32 · biome_5 55,4/S **0,73** · biome_6 **33,9/93,5**/koyu 9,5/soğuk %73 · kinds_1_all **63,4/168,6**/glow 10,6/oran 0,51 · kinds_4_lineup 54,2/113,7 · kinds_5 48,3/112,5/mor 11,3.
