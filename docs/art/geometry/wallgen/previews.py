@@ -113,8 +113,43 @@ def statues():
     print('preview_statues.png', os.path.getsize(p) // 1024, 'KB')
 
 
+def v3():
+    """sample_wall_v3.png: hero varyanti x 3 seed yan yana (bizim isik) + 2.0 kiyas seridi."""
+    tex = _tex('wall_atlas_v2.png')
+    O3 = os.path.join(HERE, 'out_v3')
+    names = ['bay3_hero_s0.obj', 'bay3_hero_s1.obj', 'bay3_hero_s2.obj']
+    W, H = 520, 800
+    sheet = Image.new('RGB', (W * 3, H), (13, 12, 17))
+    L = dict(LIGHT); L['fog_d'] = 0.0
+    for i, n in enumerate(names):
+        sc = [dict(obj=os.path.join(O3, n), M=np.eye(4), tex=tex)]
+        im = render(sc, (0.5, 4.7, 11.4), (0.0, 4.7, 0.0), W=W, H=H, fov=56, light=L, bg=(13, 12, 17))
+        label(im, 'Duvar 3.0  hero  seed %d' % i, (12, 10), 16)
+        sheet.paste(im, (i * W, 0))
+        print('v3 seed', i, stats_nobg(im))
+    p = os.path.join(HERE, 'sample_wall_v3.png'); sheet.save(p)
+    print('sample_wall_v3.png', os.path.getsize(p) // 1024, 'KB')
+
+
+def v3_vs():
+    """sample_wall_v3_vs_v2.png: Duvar 2.0 niche_s0 vs Duvar 3.0 hero_s0 ayni isik/kamera."""
+    tex = _tex('wall_atlas_v2.png')
+    O3 = os.path.join(HERE, 'out_v3')
+    W, H = 640, 800
+    sheet = Image.new('RGB', (W * 2, H), (13, 12, 17))
+    L = dict(LIGHT); L['fog_d'] = 0.0
+    for i, (nm, lab) in enumerate([(os.path.join(OUT, 'bay_niche_s0.obj'), 'Duvar 2.0  niche_s0 (duzenli)'), (os.path.join(O3, 'bay3_hero_s0.obj'), 'Duvar 3.0  hero_s0 (duzensiz)')]):
+        im = render([dict(obj=nm, M=np.eye(4), tex=tex)], (0.5, 4.7, 11.4), (0.0, 4.7, 0.0), W=W, H=H, fov=56, light=L, bg=(13, 12, 17))
+        label(im, lab, (12, 10), 17)
+        sheet.paste(im, (i * W, 0))
+    p = os.path.join(HERE, 'sample_wall_v3_vs_v2.png'); sheet.save(p)
+    print('sample_wall_v3_vs_v2.png', os.path.getsize(p) // 1024, 'KB')
+
+
 if __name__ == '__main__':
     which = sys.argv[1] if len(sys.argv) > 1 else 'hepsi'
     if which in ('sample', 'hepsi'): sample()
     if which in ('vs', 'hepsi'): vs()
     if which in ('statues', 'hepsi'): statues()
+    if which in ('v3', 'hepsi'): v3()
+    if which in ('v3_vs', 'hepsi'): v3_vs()
