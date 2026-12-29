@@ -658,24 +658,33 @@ namespace Hexwrath.Rendering
                 float inside = Mathf.Clamp01((maxU - du) * 14f) * Mathf.Clamp01(v * 30f) * Mathf.Clamp01((1f - v) * 30f);
                 // taş söve (kenar payı) ve kayıtlar
                 float mull = 1f;
-                for (int k = 1; k <= 3; k++) mull *= Mathf.Clamp01((Mathf.Abs(du - k * 0.25f) - 0.022f) * 22f);
+                for (int k = 1; k <= 3; k++) mull *= Mathf.Clamp01((Mathf.Abs(du - k * 0.25f) - 0.030f) * 20f);
                 float transom = 1f;
-                for (int k = 1; k <= 5; k++) transom *= Mathf.Clamp01((Mathf.Abs(v - k * 0.155f) - 0.012f) * 60f);
+                for (int k = 1; k <= 5; k++) transom *= Mathf.Clamp01((Mathf.Abs(v - k * 0.155f) - 0.017f) * 48f);
                 // gül pencere (tepede yuvarlak)
                 float gv = (v - 0.80f) / 0.11f, gu = (u - 0.5f) / 0.17f;
                 float gr = Mathf.Sqrt(gu * gu + gv * gv);
                 float roseIn = Mathf.Clamp01((1f - gr) * 10f);
                 float roseSpoke = Mathf.Clamp01((Mathf.Abs(Mathf.Sin(Mathf.Atan2(gv, gu) * 4f)) - 0.16f) * 5f);
                 // cam parlaklığı: ortada sıcak, kenarlara doğru sönen + cam başına hafif ton farkı
-                float glow = 1f - 0.45f * du * du - 0.25f * Mathf.Abs(v - 0.45f);
+                float glow = 1f - 0.50f * du * du - 0.22f * Mathf.Abs(v - 0.42f);
                 int cx = Mathf.FloorToInt(du * 4f), cy = Mathf.FloorToInt(v * 6.5f);
-                float pane = 0.78f + 0.22f * Hash(cx, cy, 77);
+                float pane = 0.58f + 0.34f * Hash(cx, cy, 77);
+                // Dalga 10: vitray — cam başına ton (açık altın, kehribar, kızıl, soğuk mavi, yeşilimsi).
+                // Tek düze beyaz-sarı blok yerine parlaklık camlara dağılır; tepe 1,25 → 0,92 (yanma yok).
+                int hue = Mathf.FloorToInt(Hash(cx, cy, 131) * 5.99f);
+                Color tint;
+                if (hue == 0) tint = new Color(0.60f, 0.73f, 0.96f);
+                else if (hue == 1) tint = new Color(0.96f, 0.56f, 0.40f);
+                else if (hue == 2) tint = new Color(0.52f, 0.80f, 0.78f);
+                else if (hue == 3) tint = new Color(1.00f, 0.88f, 0.64f);
+                else tint = new Color(1.00f, 0.74f, 0.44f);
                 float bars = Mathf.Min(mull, transom);
                 if (v > 0.66f) bars = Mathf.Min(bars, Mathf.Clamp01((gr - 0.92f) * 8f) * 0.5f + 0.5f);
-                float a = inside * Mathf.Lerp(0.10f, 1f, bars);
+                float a = inside * Mathf.Lerp(0.05f, 0.86f, bars);
                 // gül pencerede kayıtlar daha belirgin: tepe bölgesinde gül içi parlak, dışı sönük
-                if (v > 0.66f) a = inside * (0.25f + 0.75f * roseIn * roseSpoke);
-                Color c = new Color(1.0f, 0.86f, 0.62f) * (glow * pane * 1.25f);
+                if (v > 0.66f) a = inside * (0.20f + 0.62f * roseIn * roseSpoke);
+                Color c = tint * (glow * pane * 0.92f);
                 c.a = Mathf.Clamp01(a);
                 return c;
             }, false);

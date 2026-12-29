@@ -639,7 +639,7 @@ namespace Hexwrath.Gameplay
             var d = new RoomShapeDef
             {
                 shape = RoomShape.CenterPit, nameTr = "Çukur Salon", halfX = 20f, halfZ = 20f, height = 11f,
-                ringSize = 0f, runeCircle = 0f, lightScale = 1.20f, viewAccent = 2.8f, pitFloor = -1.5f, upperShelter = false
+                ringSize = 0f, runeCircle = 0f, lightScale = 1.17f, viewAccent = 2.8f, pitFloor = -1.5f, upperShelter = false
             };
             for (int i = 0; i < 4; i++) d.doors[i] = true;
             // çukur x∈[−8;8], z∈[−11;11] + rampa boşlukları x∈[±8;±13], z∈[−2;2]
@@ -686,7 +686,7 @@ namespace Hexwrath.Gameplay
             var d = new RoomShapeDef
             {
                 shape = RoomShape.Cross, nameTr = "Haç Salon", halfX = 22f, halfZ = 22f, height = 11f,
-                ringSize = 0f, runeCircle = 0f, lightScale = 1.17f, viewAccent = 18f, viewWindow = 2.0f
+                ringSize = 0f, runeCircle = 0f, lightScale = 1.14f, viewAccent = 18f, viewWindow = 2.0f
             };
             for (int i = 0; i < 4; i++) d.doors[i] = true;
             d.cells = new List<Rect>

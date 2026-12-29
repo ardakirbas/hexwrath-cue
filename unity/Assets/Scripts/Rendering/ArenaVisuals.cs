@@ -1139,8 +1139,8 @@ namespace Hexwrath.Rendering
                 poolMat.SetColor("_BaseColor", new Color(c.r, c.g, c.b, poolAlpha));
             }
             // Dalga 8: görüş vurgusu — pencere/ay, huzme, havuz ve spot aynı ölçekle parlar (boss'ta vurgu açılır)
-            ApplyAccentSet(accentMat, accentHaloMat, accentBeamMat, accentLight, accentBaseAlpha, accentBeamBase, accentMul, 1.6f, accentIsSky ? 1f : ls);
-            if (hasAccent2) ApplyAccentSet(accentMat2, accentHaloMat2, accentBeamMat2, accentLight2, accentBaseAlpha2, accentBeamBase2, accentMul2, 2.6f, ls);
+            ApplyAccentSet(accentMat, accentHaloMat, accentBeamMat, accentLight, accentBaseAlpha, accentBeamBase, accentMul, 1.30f, accentIsSky ? 1f : ls);
+            if (hasAccent2) ApplyAccentSet(accentMat2, accentHaloMat2, accentBeamMat2, accentLight2, accentBaseAlpha2, accentBeamBase2, accentMul2, 1.95f, ls);
             if (moonMat != null)
             {
                 float a = Mathf.Clamp01(accentBaseAlpha * (bossLit ? 0.9f : 1f));

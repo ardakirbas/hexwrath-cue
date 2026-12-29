@@ -67,9 +67,10 @@ namespace Hexwrath.Gameplay
         // ── Sol kol (Dalga 9): Sword_Idle klibi sol kolu kadrajın çok altına indiriyor (Wrist.L y −0,48) → görünmez.
         // Kolu görünüm uzayında hedefliyoruz: her kemiğin yönü (yaw: sağa +, pitch: yukarı +) ve kendi ekseninde burulması.
         // Büyü (Lefthand_Spell1) sırasında klip pozu ağır basar (Slerp), kare sonunda tekrar hedef poza döner.
-        float pLUpYaw = -22f, pLUpPitch = -18f, pLUpRoll = 0f;   // üst kol: omuzdan dirseğe (ileri-sol-hafif aşağı)
-        float pLLoYaw = -6f, pLLoPitch = 10f, pLLoRoll = 0f;     // ön kol: dirsekten bileğe (ileri-yukarı; kol uzanık → el küçük ve uzakta)
-        float pLHaYaw = 20f, pLHaPitch = 12f, pLHaRoll = 0f;     // el: bilekten parmaklara (sağ-yukarı)
+        float pLUpYaw = -15f, pLUpPitch = -24f, pLUpRoll = 0f;   // üst kol: omuzdan dirseğe (ileri-sol-hafif aşağı)
+        float pLLoYaw = -4f, pLLoPitch = 3f, pLLoRoll = 0f;     // ön kol: dirsekten bileğe (ileri-yukarı; kol uzanık → el küçük ve uzakta)
+        float pLHaYaw = 16f, pLHaPitch = 8f, pLHaRoll = 0f;     // el: bilekten parmaklara (sağ-yukarı)
+        float pLOffX = -0.03f, pLOffY = -0.10f, pLOffZ = -0.05f; // sol kol tümüyle sola/aşağı/geri (görünüm uzayı, metre): yumruk küçülür
         float leftClipW;                                          // 0 = hedef poz, 1 = klip pozu (büyü)
 
         public bool Ready => ready;
@@ -247,9 +248,9 @@ namespace Hexwrath.Gameplay
             // Parse dokuları: eldiven = açık çatlaklı deri (glove_leather), plaka = dövme bronz (plate_hammered),
             // kol = koyu deri (aynı doku koyu tint). Emission = doku × düşük ton → karanlık odada detay okunur.
             // Tonlar ayrışsın: eldiven açık gri-bej deri, plaka koyu çelik-bronz (metalik), kol neredeyse siyah deri.
-            var glove = PartMat(src, "HandsGlove", gtex, new Color(0.76f, 0.72f, 0.66f), 0f, 0.20f, new Color(0.95f, 0.90f, 0.82f) * 0.07f, 1.6f);
-            var plate = PartMat(src, "HandsPlate", ptex, new Color(0.40f, 0.39f, 0.39f), 0.52f, 0.56f, new Color(0.78f, 0.76f, 0.74f) * 0.045f, 0.9f);
-            var sleeve = PartMat(src, "HandsSleeve", gtex, new Color(0.56f, 0.52f, 0.49f), 0.08f, 0.26f, new Color(0.78f, 0.72f, 0.66f) * 0.085f, 1.3f);
+            var glove = PartMat(src, "HandsGlove", gtex, new Color(0.30f, 0.235f, 0.19f), 0f, 0.18f, new Color(0.86f, 0.72f, 0.58f) * 0.030f, 1.6f);
+            var plate = PartMat(src, "HandsPlate", ptex, new Color(0.46f, 0.38f, 0.30f), 0.46f, 0.46f, new Color(0.80f, 0.72f, 0.62f) * 0.030f, 1.0f);
+            var sleeve = PartMat(src, "HandsSleeve", gtex, new Color(0.34f, 0.29f, 0.25f), 0.04f, 0.22f, new Color(0.72f, 0.64f, 0.56f) * 0.030f, 1.3f);
             return new[] { glove, plate, sleeve };
         }
 
@@ -279,6 +280,44 @@ namespace Hexwrath.Gameplay
                 if (m.HasProperty("_BumpScale")) m.SetFloat("_BumpScale", bump);
             }
             return m;
+        }
+
+        static Texture2D palaBladeTex;
+        /// <summary>İki tonlu pala dokusu (96×384): gövde koyu bronz, kenarlar açık çelik ağız, ortada dolgu oluğu.
+        /// UV.x bıçağın eni (0 = sırt tarafı, 1 = ağız tarafı), UV.y boyunca; doku hem albedo hem emission haritası.</summary>
+        static Texture2D PalaBladeTexture()
+        {
+            if (palaBladeTex != null) return palaBladeTex;
+            const int W = 96, H = 384;
+            palaBladeTex = new Texture2D(W, H, TextureFormat.RGBA32, true);
+            palaBladeTex.name = "PalaBladeSteel";
+            palaBladeTex.wrapMode = TextureWrapMode.Clamp;
+            var px = new Color[W * H];
+            Color body = new Color(0.44f, 0.31f, 0.21f);      // #6b4a33 koyu bronz
+            Color bodyDark = new Color(0.27f, 0.19f, 0.13f);
+            Color steel = new Color(0.80f, 0.72f, 0.57f);     // #c9b28a açık çelik
+            for (int y = 0; y < H; y++)
+            {
+                float v = y / (float)(H - 1);
+                for (int x = 0; x < W; x++)
+                {
+                    float u = x / (float)(W - 1);
+                    float streak = Mathf.PerlinNoise(u * 9f + 3f, v * 26f + 7f);
+                    float blotch = Mathf.PerlinNoise(u * 3.1f + 11f, v * 7.3f + 2f);
+                    Color c = Color.Lerp(bodyDark, body, Mathf.Clamp01(0.35f + 0.75f * streak)) * (0.80f + 0.40f * blotch);
+                    float e0 = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.22f, 0.13f, u));
+                    float e1 = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.78f, 0.87f, u));
+                    float edge = Mathf.Max(e0, e1);
+                    float edgeNoise = 0.86f + 0.14f * Mathf.PerlinNoise(u * 5f + 21f, v * 40f + 5f);
+                    c = Color.Lerp(c, steel * edgeNoise, edge);
+                    c *= 1f - 0.30f * Mathf.Exp(-Mathf.Pow((u - 0.5f) / 0.045f, 2f));   // dolgu oluğu
+                    c.a = 1f;
+                    px[y * W + x] = c;
+                }
+            }
+            palaBladeTex.SetPixels(px);
+            palaBladeTex.Apply(true, true);
+            return palaBladeTex;
         }
 
         static Texture2D gloveNormalTex;
@@ -336,14 +375,14 @@ namespace Hexwrath.Gameplay
                 Material src = palette != null ? (palette.player != null ? palette.player : palette.fx) : null;
                 if (src != null)
                 {
-                    // Dalga 9: sub0 = bıçak (blade_pala, ağız parlaklığı emission ~0,25), sub1 = kabza (glove_leather koyu deri)
-                    var btex = Resources.Load<Texture2D>("Art/Surfaces/blade_pala");
-                    if (btex != null) btex.wrapMode = TextureWrapMode.Clamp;
+                    // Dalga 10: sub0 = bıçak. blade_pala tek düze kahve kalıyordu (UV x = sırt→ağız) → çalışma anında
+                    // üretilen iki tonlu doku: gövde koyu bronz #6b4a33 (uzunlamasına çizik, dolgu oluğu), iki kenarda açık çelik #c9b28a ağız.
+                    var btex = PalaBladeTexture();
                     var bm = new Material(src);
                     bm.name = "KorPalaBlade";
-                    if (bm.HasProperty("_BaseColor")) bm.SetColor("_BaseColor", new Color(0.66f, 0.58f, 0.50f, 1f)); // blade_pala × koyu çelik-bronz
-                    if (bm.HasProperty("_Metallic")) bm.SetFloat("_Metallic", 0.44f);
-                    if (bm.HasProperty("_Smoothness")) bm.SetFloat("_Smoothness", 0.56f);
+                    if (bm.HasProperty("_BaseColor")) bm.SetColor("_BaseColor", Color.white);
+                    if (bm.HasProperty("_Metallic")) bm.SetFloat("_Metallic", 0.12f);   // düşük metalik: gövde bronzunun albedosu ışıkla okunsun
+                    if (bm.HasProperty("_Smoothness")) bm.SetFloat("_Smoothness", 0.42f);
                     if (btex != null && bm.HasProperty("_BaseMap"))
                     {
                         bm.SetTexture("_BaseMap", btex);
@@ -353,7 +392,7 @@ namespace Hexwrath.Gameplay
                     {
                         bm.EnableKeyword("_EMISSION");
                         // blade_pala sağ kenarı = parlak ağız → emission haritası olarak aynı doku: yalnız ağız/çentik parlar
-                        bm.SetColor("_EmissionColor", new Color(1f, 0.84f, 0.58f) * 0.25f);
+                        bm.SetColor("_EmissionColor", new Color(1f, 0.88f, 0.66f) * 0.40f);
                         if (btex != null && bm.HasProperty("_EmissionMap")) bm.SetTexture("_EmissionMap", btex);
                     }
                     var gtex = Resources.Load<Texture2D>("Art/Surfaces/glove_leather");
@@ -638,6 +677,7 @@ namespace Hexwrath.Gameplay
             float k = 1f - clipW;
             if (k <= 0.001f) return;
             Quaternion camRot = transform.rotation;
+            upperL.position += camRot * new Vector3(pLOffX, pLOffY, pLOffZ) * k;
             AimBone(upperL, bindUpperL, segUpperL, pLUpYaw, pLUpPitch, pLUpRoll, camRot, k);
             AimBone(lowerL, bindLowerL, segLowerL, pLLoYaw, pLLoPitch, pLLoRoll, camRot, k);
             AimBone(wristL, bindWristL, segHandL, pLHaYaw, pLHaPitch, pLHaRoll, camRot, k);
