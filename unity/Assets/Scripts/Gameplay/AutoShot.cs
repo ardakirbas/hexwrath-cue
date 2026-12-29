@@ -318,7 +318,8 @@ namespace Hexwrath.Gameplay
         IEnumerator CombatShots()
         {
             PrepareShowcase();
-            if (boot.Arena != null && boot.Arena.Visuals != null) { boot.Arena.Visuals.showcaseMul = 1.12f; boot.Arena.Visuals.showcaseAccentMul = 1.55f; }
+            // Dalga 19: D19 kaynak ağırlıklı rigde savaş kareleri 55,5–60,1'e çıktı → vitrin tabanı 1,12→1,02
+            if (boot.Arena != null && boot.Arena.Visuals != null) { boot.Arena.Visuals.showcaseMul = 1.02f; boot.Arena.Visuals.showcaseAccentMul = 1.35f; }
             if (boot.Arena != null) boot.Arena.ApplyTheme(1);
             yield return new WaitForSecondsRealtime(0.3f);
             var brute = boot.SpawnEnemyKind(EnemyKind.Brute, new Vector3(0.6f, 0.05f, 1.8f));

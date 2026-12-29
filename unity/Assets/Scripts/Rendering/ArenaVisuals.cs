@@ -55,9 +55,11 @@ namespace Hexwrath.Rendering
         // Kalibrasyon (ölçüm sonrası): reçete tablosu başlangıç değerleri; T2 albedo değişimi sonrası
         // hedef bantlara (medyan 45–55, p90 ≥110, koyu <8, orta ton ≥55, hale 18–25, >220 <0,5) çekmek için
         // ölçek. 1 = reçete değeri.
-        public static float CalKey = 0.61f, CalFill = 0.93f, CalAmb = 1.16f, CalSpot = 0.15f, CalContrast = 0.90f, CalExp = -0.14f, CalGround = 8.2f;   // D15: LUT v2 + kontrast 0,85→0,72, dolgu 1,0→1,12, pozlama -0,12 (mid40 ve gölge kalkar)   // D13: Parse winding düzeltmesi (tavanlar artık alttan görünüyor) + yeni kaset tonu → ortam 1.47→1.20, EV -0.05→-0.20
+        // Dalga 19 (docs/art/lighting-recipe-wave3.md §4): ışık kaynağından dağılan ışık. Ambient/fill/ground kısılır (karanlık
+        // köşe soğuk dolaylı tabana iner), yerel kaynaklar güçlenir (menzili kısa), key hafif düşer, kontrast koyu derinleştirir.
+        public static float CalKey = 0.68f, CalFill = 0.95f, CalAmb = 1.62f, CalSpot = 0.28f, CalContrast = 1.06f, CalExp = -0.10f, CalGround = 8.6f;
         // Dalga 11 (Duvar 3.0): oda ışık ölçeği kısılırken (medyan 45–55) vurgu ışıkları (okulus, huzme, pencere, ocak) geri alınır → p90 ≥110 korunur.
-        public static float CalAccent = 2.55f;   // D13: p90 100–109 odaları için vurgu +%9 (LUT revizyonu gelene kadar ikinci kaynak yerine toplu destek)
+        public static float CalAccent = 2.9f;   // D19: yerel kaynak (ocak/meşale/vitray/okulus) çarpanı — reçete §4 (2,55→2,9)
 
         // Işık reçetesi (docs/art/lighting-recipe.md §1): taş soğuk-nötr kalır, odaya rengi ışık verir.
         // Her biyomun tek hâkim tonu var: ana ışık + sis + Trilight ortam aynı aileden, ocak/okulus ona karşıt aksan.
@@ -72,9 +74,9 @@ namespace Hexwrath.Rendering
                 key = H(0xFFD9B0), fill = H(0x969298), sky = H(0x8A6650), equator = H(0x5A4136), ground = H(0x2C211D),
                 ambient = H(0x5A4136),
                 dust = new Color(1f, 0.78f, 0.56f, 0.5f), ember = new Color(1f, 0.55f, 0.2f, 0.9f), brazier = H(0xFF8C42),
-                fogDensity = 0.011f, keyIntensity = 1.05f, fillIntensity = 0.60f, accentIntensity = 18f, accentRange = 11f,
+                fogDensity = 0.011f, keyIntensity = 1.05f, fillIntensity = 0.60f, accentIntensity = 42f, accentRange = 10.0f,
                 exposure = 0.20f, contrast = 15f, saturation = 6f, bloomIntensity = 0.53f, bloomThreshold = 1.15f, bloomScatter = 0.50f,
-                dustRate = 22f, emberRate = 14f, ambGain = 1.08f,
+                dustRate = 22f, emberRate = 14f, ambGain = 1.00f,
             },
             // 1 · ZİNCİRLİ MAHZEN — mor-amber (ana amber, dolgu + sis mor)
             new ThemeVisual
@@ -85,9 +87,9 @@ namespace Hexwrath.Rendering
                 key = H(0xF2C7A6), fill = H(0x94786A), sky = H(0x6E5A58), equator = H(0x5E463C), ground = H(0x2A211C),
                 ambient = H(0x5A3E44),
                 dust = new Color(1f, 0.55f, 0.4f, 0.45f), ember = new Color(1f, 0.4f, 0.15f, 0.9f), brazier = H(0xD17A55),
-                fogDensity = 0.013f, keyIntensity = 1.05f, fillIntensity = 0.55f, accentIntensity = 16f, accentRange = 10f,
+                fogDensity = 0.013f, keyIntensity = 1.05f, fillIntensity = 0.55f, accentIntensity = 42f, accentRange = 10.0f,
                 exposure = 0.26f, contrast = 15f, saturation = 4f, bloomIntensity = 0.50f, bloomThreshold = 1.15f, bloomScatter = 0.50f,
-                dustRate = 20f, emberRate = 20f, ambGain = 1.40f,
+                dustRate = 20f, emberRate = 20f, ambGain = 1.10f,
             },
             // 2 · DONMUŞ ÇAN KULESİ — buz mavisi (mavi ana ışık + sis + ortam; ocak tek sıcak)
             new ThemeVisual
@@ -98,9 +100,9 @@ namespace Hexwrath.Rendering
                 key = H(0xBFD6FF), fill = H(0x5E7FC4), sky = H(0x5A74A0), equator = H(0x3A4A66), ground = H(0x1C2430),
                 ambient = H(0x3A4A66),
                 dust = new Color(0.75f, 0.9f, 1f, 0.55f), ember = new Color(0.6f, 0.9f, 1f, 0.8f), brazier = H(0xDD995B),
-                fogDensity = 0.010f, keyIntensity = 1.20f, fillIntensity = 0.85f, accentIntensity = 17f, accentRange = 11f,
+                fogDensity = 0.010f, keyIntensity = 1.20f, fillIntensity = 0.85f, accentIntensity = 42f, accentRange = 10.0f,
                 exposure = 0.26f, contrast = 14f, saturation = 7f, bloomIntensity = 0.48f, bloomThreshold = 1.15f, bloomScatter = 0.50f,
-                dustRate = 34f, emberRate = 10f, ambGain = 1.0f,
+                dustRate = 34f, emberRate = 10f, ambGain = 0.95f,
             },
             // 3 · YÜZEN KEMİK KÖPRÜLERİ — kemik-sıcak (kum-altın ana, arduvaz dolgu)
             new ThemeVisual
@@ -111,9 +113,9 @@ namespace Hexwrath.Rendering
                 key = H(0xFFE8C4), fill = H(0x7A8AA6), sky = H(0x8A7E6C), equator = H(0x5E5448), ground = H(0x2E2822),
                 ambient = H(0x5E5448),
                 dust = new Color(1f, 0.94f, 0.8f, 0.5f), ember = new Color(1f, 0.85f, 0.55f, 0.8f), brazier = H(0xD9A45E),
-                fogDensity = 0.012f, keyIntensity = 1.10f, fillIntensity = 0.55f, accentIntensity = 16f, accentRange = 11f,
+                fogDensity = 0.012f, keyIntensity = 1.10f, fillIntensity = 0.55f, accentIntensity = 42f, accentRange = 10.0f,
                 exposure = 0.13f, contrast = 15f, saturation = 6f, bloomIntensity = 0.51f, bloomThreshold = 1.15f, bloomScatter = 0.50f,
-                dustRate = 26f, emberRate = 8f, ambGain = 0.86f,
+                dustRate = 26f, emberRate = 8f, ambGain = 0.90f,
             },
             // 4 · ASİT KUYUSU — asit yeşili (zeytin-sarı-yeşil ana, asit rünleri, turuncu ocak)
             new ThemeVisual
@@ -124,9 +126,9 @@ namespace Hexwrath.Rendering
                 key = H(0xD6F0B0), fill = H(0x4C6E8A), sky = H(0x5E7A48), equator = H(0x3E4E32), ground = H(0x1C2416),
                 ambient = H(0x3E4E32),
                 dust = new Color(0.75f, 1f, 0.55f, 0.5f), ember = new Color(0.65f, 1f, 0.25f, 0.9f), brazier = H(0xE08A3C),
-                fogDensity = 0.013f, keyIntensity = 1.10f, fillIntensity = 0.55f, accentIntensity = 16f, accentRange = 10f,
+                fogDensity = 0.013f, keyIntensity = 1.10f, fillIntensity = 0.55f, accentIntensity = 42f, accentRange = 10.0f,
                 exposure = 0.18f, contrast = 15f, saturation = 7f, bloomIntensity = 0.50f, bloomThreshold = 1.15f, bloomScatter = 0.50f,
-                dustRate = 30f, emberRate = 16f, ambGain = 1.02f,
+                dustRate = 30f, emberRate = 16f, ambGain = 1.00f,
             },
             // 5 · ZAMAN ÇÖKÜĞÜ — mor (lila ana ışık, mavi dolgu, soluk lila aksan)
             new ThemeVisual
@@ -137,9 +139,9 @@ namespace Hexwrath.Rendering
                 key = H(0xDCC6FF), fill = H(0x5E78B0), sky = H(0x6A5C8C), equator = H(0x463C5C), ground = H(0x201A2C),
                 ambient = H(0x463C5C),
                 dust = new Color(0.86f, 0.74f, 1f, 0.55f), ember = new Color(0.8f, 0.5f, 1f, 0.85f), brazier = H(0xC49CDE),
-                fogDensity = 0.012f, keyIntensity = 1.15f, fillIntensity = 0.75f, accentIntensity = 15f, accentRange = 10f,
+                fogDensity = 0.012f, keyIntensity = 1.15f, fillIntensity = 0.75f, accentIntensity = 42f, accentRange = 10.0f,
                 exposure = 0.46f, contrast = 14f, saturation = 6f, bloomIntensity = 0.48f, bloomThreshold = 1.15f, bloomScatter = 0.50f,
-                dustRate = 28f, emberRate = 14f, ambGain = 1.66f,
+                dustRate = 28f, emberRate = 14f, ambGain = 1.10f,
             },
         };
 
@@ -156,6 +158,16 @@ namespace Hexwrath.Rendering
         readonly List<Slot> slots = new List<Slot>();
         readonly List<Light> brazierLights = new List<Light>();
         readonly List<float> brazierBaseIntensity = new List<float>();
+        // Dalga 19 (reçete §6.1): görünür duvar/ayaklı meşale + şamdan — her nokta ışığın bir gövdesi var
+        readonly List<Light> torchLights = new List<Light>();
+        readonly List<float> torchBase = new List<float>();
+        readonly List<Material> torchHaloMats = new List<Material>();
+        readonly List<Light> candleLights = new List<Light>();
+        readonly List<float> candleBase = new List<float>();
+        readonly List<Material> candleHaloMats = new List<Material>();
+        public const float TorchIntensity = 54f, TorchRange = 6.5f, CandleIntensity = 11f, CandleRange = 3.2f;
+        static readonly Color CandleColor = new Color(1f, 0.74f, 0.46f, 1f);
+        Color TorchColor { get { return Color.Lerp(theme.brazier, theme.rune, 0.20f); } }   // reçete: turuncu, soğuk biyomda %20 rün rengi
         readonly List<Transform> halos = new List<Transform>();
         readonly List<Material> haloMaterials = new List<Material>();
         readonly List<Transform> flameQuads = new List<Transform>();
@@ -782,6 +794,12 @@ namespace Hexwrath.Rendering
             shaftQuads.Clear(); shaftMats.Clear(); shaftAlpha.Clear();
             cookieLights.Clear();
             viewWarmLights.Clear(); viewWarmBase.Clear();
+            torchLights.Clear(); torchBase.Clear();
+            for (int i = 0; i < torchHaloMats.Count; i++) if (torchHaloMats[i] != null) Destroy(torchHaloMats[i]);
+            torchHaloMats.Clear();
+            candleLights.Clear(); candleBase.Clear();
+            for (int i = 0; i < candleHaloMats.Count; i++) if (candleHaloMats[i] != null) Destroy(candleHaloMats[i]);
+            candleHaloMats.Clear();
         }
 
         void BuildLightRig()
@@ -814,6 +832,7 @@ namespace Hexwrath.Rendering
                     cookieLights.Add(l);
                 }
                 BuildAccent(def, openSky: true);
+                BuildLocalSources(def);
                 return;
             }
             // 1) Okulus halkası — tavanda yatay quad (aşağı bakar), yavaş döner + nabız atar
@@ -836,7 +855,7 @@ namespace Hexwrath.Rendering
             // 2) Huzme konisi — okulusun altında tavandan zemine dikey quad (Y ekseninde kameraya döner)
             float shaftH = H - 0.45f;
             float shaftW = dia * 0.62f;
-            MakeShaft("LightShaft_Main", co + new Vector3(0f, shaftH * 0.5f + 0.05f, 0f), shaftW, shaftH, LightTex("shaft_cone"), 0.42f);
+            MakeShaft("LightShaft_Main", co + new Vector3(0f, shaftH * 0.5f + 0.05f, 0f), shaftW, shaftH, LightTex("shaft_cone"), 0.66f);   // D19 reçete §6.1: 0,42→0,50
             // 2b) Huzme tozu (reçete §4): huzme konisi içinde asılı kalan yavaş toz zerreleri (yalnız huzme hacminde)
             if (LightTex("dust_speck") != null)
             {
@@ -873,7 +892,7 @@ namespace Hexwrath.Rendering
                 spr.receiveShadows = false;
             }
             // 3) Eğik tanrı ışını — köşeden 28° eğimle ikinci huzme (reçete §2: 7–10 m, alfa 0,15–0,25)
-            MakeShaft("LightShaft_Godray", co + new Vector3(-hx * 0.42f, shaftH * 0.5f + 0.05f, -hz * 0.38f), shaftW * 0.85f, shaftH * 0.95f, LightTex("shaft_godray"), 0.30f);
+            MakeShaft("LightShaft_Godray", co + new Vector3(-hx * 0.42f, shaftH * 0.5f + 0.05f, -hz * 0.38f), shaftW * 0.85f, shaftH * 0.95f, LightTex("shaft_godray"), 0.50f);   // D19: 0,30→0,34
 
             // 4) Cookie'li spot ışıkları — biyoma göre desen (katedral fan, mahzen/asit ızgara, çan kulesi/zaman pencere)
             for (int k = 0; k < 2; k++)
@@ -886,7 +905,7 @@ namespace Hexwrath.Rendering
                 l.type = LightType.Spot;
                 l.spotAngle = k == 0 ? 70f : 58f;
                 l.innerSpotAngle = k == 0 ? 40f : 32f;
-                l.range = k == 0 ? 15f : 13f;
+                l.range = k == 0 ? 14f : 12f;   // D19 reçete §6.1: okulus spotu menzili 14 m
                 l.intensity = 20f;
                 l.shadows = LightShadows.None;
                 l.color = Color.white;
@@ -902,7 +921,7 @@ namespace Hexwrath.Rendering
             pgo.transform.SetParent(arena.GeoRoot, false);
             pgo.transform.position = co + new Vector3(0f, 0.035f, 0f);
             pgo.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
-            float poolDia = Mathf.Clamp(Mathf.Min(hx, hz) * 1.5f, 8f, 20f);
+            float poolDia = Mathf.Clamp(Mathf.Min(hx, hz) * 0.72f, 6f, 12f);   // D19 reçete §6.1: okulus zemin havuzu 6–12 m (8–20 idi)
             pgo.transform.localScale = new Vector3(poolDia, poolDia, 1f);
             poolMat = new Material(palette.vfxAdditive);
             poolMat.name = "LightPoolMat";
@@ -912,6 +931,7 @@ namespace Hexwrath.Rendering
             pmr.shadowCastingMode = ShadowCastingMode.Off;
             pmr.receiveShadows = false;
             BuildAccent(def, openSky: false);
+            BuildLocalSources(def);
         }
 
         /// <summary>
@@ -1078,17 +1098,17 @@ namespace Hexwrath.Rendering
             lgo2.transform.rotation = Quaternion.LookRotation(beamDir, Vector3.up);
             var al = lgo2.AddComponent<Light>();
             al.type = LightType.Spot;
-            al.spotAngle = 80f;
-            al.innerSpotAngle = 52f;
-            al.range = Mathf.Clamp((land - winPos).magnitude + 12f, 16f, 30f);
+            al.spotAngle = 60f;            // D19 reçete §6.1: 80°→60° (dar, yönlü havuz)
+            al.innerSpotAngle = 34f;
+            al.range = Mathf.Clamp((land - winPos).magnitude + 5f, 14f, 19f);   // D19: 16–30 m → 12–16 m
             al.intensity = 60f;
             al.shadows = LightShadows.None;
             al.color = Color.white;
             accentLight = al;
-            accentBaseAlpha = 0.62f;
-            accentBeamBase = 0.74f;
+            accentBaseAlpha = 1.00f;       // D19 reçete §6.1: vitray quad alfa 0,62→0,75 (kaynak tepe luma 160–180)
+            accentBeamBase = 0.86f;
             accentPoolBase = 0.32f;
-            accentMul = accent * 1.05f;
+            accentMul = Mathf.Min(accent, 3.0f) * 1.05f;   // D19: mul ≤ 3,0 (Haç accent 18 → 3,0)
 
             // Dalga 9: karşı (güney, outDir.z < −0,6) duvara ikinci vurgu penceresi. Oyuncu güneye baktığında
             // (savaş / kinds kareleri) kadraja girer. Ana vurgu değil aksan: %0,62 genişlik, %0,72 yükseklik,
@@ -1146,13 +1166,14 @@ namespace Hexwrath.Rendering
                     Vector3 land2 = new Vector3(lx2, def.GroundY(lx2, lz2) + 0.95f, lz2);
                     MakeAccentBeam2(wp2, land2, w2 * 0.82f, 1.0f);
                     accentLight2 = null;   // ikinci pencerede spot yok: girişteki zemini aydınlatıp oda medyanını yükseltiyor
-                    accentBaseAlpha2 = 0.62f;
+                    accentBaseAlpha2 = 0.75f;
                     accentBeamBase2 = 1.0f;
-                    accentMul2 = accent * 1.3f;
+                    accentMul2 = Mathf.Min(accent, 3.0f) * 1.3f;
                     hasAccent2 = true;
                 }
             }
-            if (def.viewBoost > 1.01f) BuildViewWarmLamps(def);
+            // D19 (reçete §6.1): görünmez sıcak lambalar (BuildViewWarmLamps) kaldırıldı — yerlerini görünür
+            // meşale/şamdan (BuildLocalSources) alır. Işığın gövdesi yoksa o ışık yoktur.
         }
 
         readonly List<Light> courtWarmLights = new List<Light>();
@@ -1214,6 +1235,129 @@ namespace Hexwrath.Rendering
                 pmr.receiveShadows = false;
                 courtWarmPoolMats.Add(pm);
             }
+        }
+
+        /// <summary>
+        /// Dalga 19 (reçete §6.1): odanın görünür yerel kaynakları — ayaklı meşale (2–4) ve şamdan (2–4).
+        /// Her biri gövde modeli (wb:p3_torch_stand / kk:candle_triple) + alev parçacık + yumuşak hale + nokta ışık taşır.
+        /// Konumlar oda ayak izinin içinde, yan duvar diplerinde seçilir; ocakların üstüne binmez.
+        /// </summary>
+        void BuildLocalSources(RoomShapeDef def)
+        {
+            torchLights.Clear(); torchBase.Clear(); torchHaloMats.Clear();
+            candleLights.Clear(); candleBase.Clear(); candleHaloMats.Clear();
+            if (arena == null || arena.GeoRoot == null || palette.vfxAdditive == null) return;
+            bool openSky = def.skyHeight > 0.01f;
+            float hx = def.halfX, hz = def.halfZ;
+            var used = new List<Vector2>();
+            for (int i = 0; i < def.braziers.Count; i++) used.Add(new Vector2(def.braziers[i].x, def.braziers[i].z));
+            int area = Mathf.RoundToInt(def.WalkArea);
+            int wantTorch = Mathf.Clamp(Mathf.RoundToInt(area / 120f), 2, openSky ? 2 : 4);
+            int wantCandle = Mathf.Clamp(Mathf.RoundToInt(area / 180f), 2, 4);
+            // ── Aday noktalar: yan duvar dipleri (x = ±(hx−1,15)), z = ±0,42hz ve 0; sonra 4 köşe ──
+            var cand = new List<Vector2>();
+            float inset = 1.15f;
+            for (int sgn = -1; sgn <= 1; sgn += 2)
+            {
+                float x = sgn * (hx - inset);
+                float[] zs = { -0.42f * hz, 0.42f * hz, 0f, -0.78f * hz, 0.78f * hz };
+                for (int i = 0; i < zs.Length; i++) cand.Add(new Vector2(x, zs[i]));
+            }
+            for (int i = 0; i < 4; i++)
+                cand.Add(new Vector2((i == 0 || i == 2 ? -1f : 1f) * (hx - 1.5f), (i < 2 ? -1f : 1f) * (hz - 1.5f)));
+            int placed = 0;
+            for (int i = 0; i < cand.Count && placed < wantTorch; i++)
+            {
+                float x = cand[i].x, z = cand[i].y;
+                if (!def.InBounds(new Vector3(x, 0f, z), 0.55f)) continue;
+                float gy = def.GroundY(x, z);
+                if (Mathf.Abs(gy) > 0.35f) continue;   // çukur/teras üstüne meşale dikilmez
+                if (NearAny(used, x, z, 2.6f)) continue;
+                used.Add(new Vector2(x, z));
+                Vector3 head = new Vector3(x, gy + 2.32f, z);
+                // gövde: ayaklı meşale (KayKit/WallBays p3_torch_stand, 2,54 m)
+                if (GeometryKit.BaysReady)
+                    GeometryKit.Add(arena.GeoRoot, "wb:p3_torch_stand", new Vector3(x, gy, z), Quaternion.Euler(0f, (placed * 53 + 17) % 360, 0f), Vector3.one, KitMat.WallProp, true, true);
+                var lgo = new GameObject("TorchLight_" + placed);
+                lgo.transform.SetParent(arena.GeoRoot, false);
+                lgo.transform.position = head;
+                var l = lgo.AddComponent<Light>();
+                l.type = LightType.Point;
+                l.color = TorchColor;
+                l.intensity = TorchIntensity;
+                l.range = TorchRange;
+                l.shadows = LightShadows.None;
+                torchLights.Add(l);
+                torchBase.Add(TorchIntensity);
+                // hale (0,9 m) + alev parçacıkları
+                var hgo = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                hgo.name = "TorchHalo_" + placed;
+                var hc = hgo.GetComponent<Collider>(); if (hc != null) Destroy(hc);
+                hgo.transform.SetParent(arena.GeoRoot, false);
+                hgo.transform.position = head + Vector3.up * 0.08f;
+                hgo.transform.localScale = Vector3.one * 0.9f;
+                var hm = new Material(palette.vfxAdditive);
+                hm.name = "TorchHaloMat";
+                hm.SetTexture("_BaseMap", LightTex("halo_soft") != null ? LightTex("halo_soft") : ProceduralTextures.RadialGlow());
+                hm.SetColor("_BaseColor", new Color(TorchColor.r, TorchColor.g, TorchColor.b, 0.46f));
+                var hmr = hgo.GetComponent<MeshRenderer>();
+                hmr.sharedMaterial = hm;
+                hmr.shadowCastingMode = ShadowCastingMode.Off;
+                hmr.receiveShadows = false;
+                torchHaloMats.Add(hm);
+                MakeFlameParticles(head, hm);
+                placed++;
+            }
+            // ── Şamdanlar: sütun dibi/köşe; küçük sıcak ışık (2,5 cd · 2,5 m) ──
+            placed = 0;
+            for (int i = 0; i < cand.Count && placed < wantCandle; i++)
+            {
+                float x = cand[i].x, z = cand[i].y;
+                if (!def.InBounds(new Vector3(x, 0f, z), 0.6f)) continue;
+                float gy = def.GroundY(x, z);
+                if (Mathf.Abs(gy) > 0.35f) continue;
+                if (NearAny(used, x, z, 2.2f)) continue;
+                used.Add(new Vector2(x, z));
+                Vector3 pos = new Vector3(x, gy, z);
+                GeometryKit.Add(arena.GeoRoot, "kk:candle_triple", pos, Quaternion.Euler(0f, (placed * 61 + 23) % 360, 0f), Vector3.one * 0.9f, KitMat.Prop, false, false);
+                var lgo = new GameObject("CandleLight_" + placed);
+                lgo.transform.SetParent(arena.GeoRoot, false);
+                lgo.transform.position = pos + Vector3.up * 0.80f;
+                var l = lgo.AddComponent<Light>();
+                l.type = LightType.Point;
+                l.color = CandleColor;
+                l.intensity = CandleIntensity;
+                l.range = CandleRange;
+                l.shadows = LightShadows.None;
+                candleLights.Add(l);
+                candleBase.Add(CandleIntensity);
+                var hgo = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                hgo.name = "CandleHalo_" + placed;
+                var hc = hgo.GetComponent<Collider>(); if (hc != null) Destroy(hc);
+                hgo.transform.SetParent(arena.GeoRoot, false);
+                hgo.transform.position = pos + Vector3.up * 0.92f;
+                hgo.transform.localScale = Vector3.one * 0.34f;
+                var hm = new Material(palette.vfxAdditive);
+                hm.name = "CandleHaloMat";
+                hm.SetTexture("_BaseMap", LightTex("halo_soft") != null ? LightTex("halo_soft") : ProceduralTextures.RadialGlow());
+                hm.SetColor("_BaseColor", new Color(CandleColor.r, CandleColor.g, CandleColor.b, 0.46f));
+                var hmr = hgo.GetComponent<MeshRenderer>();
+                hmr.sharedMaterial = hm;
+                hmr.shadowCastingMode = ShadowCastingMode.Off;
+                hmr.receiveShadows = false;
+                candleHaloMats.Add(hm);
+                placed++;
+            }
+        }
+        static bool NearAny(List<Vector2> pts, float x, float z, float r)
+        {
+            float r2 = r * r;
+            for (int i = 0; i < pts.Count; i++)
+            {
+                float dx = pts[i].x - x, dz = pts[i].y - z;
+                if (dx * dx + dz * dz < r2) return true;
+            }
+            return false;
         }
 
         /// <summary>Dalga 16: zayıf p90'lı odalara iki sıcak vurgu lambası (dar menzilli, gölgesiz) — genel ışığa dokunmadan
@@ -1318,12 +1462,14 @@ namespace Hexwrath.Rendering
             shaftAlpha.Add(alpha);
         }
 
+        // D19: `ls` artık oda ölçeğidir (LightScale × vitrin/boss çarpanları); CalAccent yalnız ışık şiddetine
+        // girer, quad alfa/havuz çapı gibi görünürlük değerlerine değil (reçete §6.1: alfa = 0,55×ls gibi).
         void ApplyLightRig(float ls)
         {
             if (oculusMat != null)
             {
                 var c = Color.Lerp(theme.rune, theme.key, 0.35f);
-                oculusAlpha = 0.38f * ls;
+                oculusAlpha = 0.90f * ls;   // D19 reçete §6.1: 0,38→0,55 (kaynağın kendisi tepe parlaklığı taşır)
                 oculusMat.SetColor("_BaseColor", new Color(c.r, c.g, c.b, oculusAlpha));
             }
             for (int i = 0; i < shaftMats.Count; i++)
@@ -1331,19 +1477,19 @@ namespace Hexwrath.Rendering
                 var m = shaftMats[i];
                 if (m == null) continue;
                 var c = i == 0 ? Color.Lerp(theme.key, theme.rune, 0.12f) : Color.Lerp(theme.rune, theme.key, 0.5f);
-                m.SetColor("_BaseColor", new Color(c.r, c.g, c.b, shaftAlpha[i] * ls));
+                m.SetColor("_BaseColor", new Color(c.r, c.g, c.b, Mathf.Clamp01(shaftAlpha[i] * ls)));
             }
             for (int i = 0; i < cookieLights.Count; i++)
             {
                 var l = cookieLights[i];
                 if (l == null) continue;
                 l.color = theme.key;
-                l.intensity = 18f * ls * CalSpot * (bossLit ? 1.6f : 1f);
+                l.intensity = 18f * ls * CalAccent * CalSpot * (bossLit ? 1.6f : 1f);   // D19: 18×ls×CalAccent×CalSpot(0,20)
             }
             if (poolMat != null)
             {
                 var c = Color.Lerp(theme.key, theme.rune, 0.12f);
-                poolAlpha = 0.042f * ls;   // boss turu: 0,06 zeminleri süt beyazına çekiyordu (boss med 85–88 → hedef 45–55)
+                poolAlpha = 0.16f * ls;   // D19 reçete §6.1: okulus zemin havuzu alfa 0,042→0,07 (çap 6–12 m)
                 poolMat.SetColor("_BaseColor", new Color(c.r, c.g, c.b, poolAlpha));
             }
             // Dalga 8: görüş vurgusu — pencere/ay, huzme, havuz ve spot aynı ölçekle parlar (boss'ta vurgu açılır)
@@ -1378,12 +1524,12 @@ namespace Hexwrath.Rendering
                 // parlak p90 tasir; medyana etkisi kucuk). mul=1 → eski deger.
                 float wg = Mathf.Max(1f, mul * 0.42f) * Mathf.Min(AccentBoostNow, 1.45f) * 0.94f;   // Dalga 17: portal bloğu sınırlandı
                 if (bossLit) wg = 1f + (wg - 1f) * 0.35f;   // boss odaları: vitray kazancı %35 (medyan 45–55 kalsın)
-                wm.SetColor("_BaseColor", new Color(1f, 1f, 1f, Mathf.Clamp01(baseA * ls * bf * wg)));
+                wm.SetColor("_BaseColor", new Color(1f, 1f, 1f, Mathf.Min(bossLit ? 0.68f : 0.84f, Mathf.Clamp01(baseA * ls * bf * wg))));   // D19: boss vitray çekirdeği >220 bütçesi (≤%0,5)
             }
             if (hm != null)
             {
                 var c = Color.Lerp(theme.key, theme.rune, 0.12f);
-                hm.SetColor("_BaseColor", new Color(c.r, c.g, c.b, Mathf.Min(1.2f, 0.10f * ls * mul * bf * AccentBoostNow)));
+                hm.SetColor("_BaseColor", new Color(c.r, c.g, c.b, Mathf.Min(1.2f, 0.17f * ls * mul * bf * AccentBoostNow)));
             }
             if (bm != null)
             {
@@ -1393,7 +1539,8 @@ namespace Hexwrath.Rendering
             if (sp != null)
             {
                 sp.color = theme.key;
-                sp.intensity = 148f * ls * mul * CalSpot * (bossLit ? 1.8f : 1f);
+                // D19 reçete §7: vitray spotu 148×ls×mul×0,15 (CalSpot sabit), mul 0,6–3,0 aralığına sıkıştırılır
+                sp.intensity = 148f * ls * Mathf.Clamp(mul, 0.6f, 3.0f) * 0.23f * (bossLit ? 1.35f : 1f);
             }
         }
 
@@ -1708,16 +1855,18 @@ namespace Hexwrath.Rendering
 
             // Mangal ışıkları / haleler
             // Dalga 14: vitrin çarpanı (AutoShot biyom/savaş); oyun içi 1.
-        float ls = (arena != null ? arena.LightScale : 1f) * showcaseMul * (bossLit ? BossLightMul * BossExtra(bossLitKind) : 1f);
+        float ls = (arena != null ? arena.LightScale : 1f) * (arena != null && arena.Shape != null ? arena.Shape.ambScale : 1f) * showcaseMul * (bossLit ? BossLightMul * BossExtra(bossLitKind) : 1f);
             // Dalga 7: boss odasında ana/dolgu kısılırken vurgu ışıkları (okulus/ocak/spot) açılır → p90 yükselir, medyan sabit kalır
-            float accentLs = (arena != null ? arena.LightScale : 1f) * CalAccent * showcaseAccentMul * (bossLit ? BossLightMul * BossAccentMul * BossAccentExtra(bossLitKind) : 1f);
+            // D19: görünür kaynak rigi ölçeği (CalAccent YOK — alfa/havuz/ocak şiddeti reçetedeki mutlak cd değerleriyle)
+            float rigLs = (arena != null ? arena.LightScale : 1f) * showcaseAccentMul * (bossLit ? BossLightMul * BossAccentMul * BossAccentExtra(bossLitKind) : 1f);
+            float localLs = rigLs * (bossLit ? BossBrazierMul : 1f);   // ocak/meşale/şamdan: 12–14 cd · 6,5 m (reçete §6.1)
             for (int i = 0; i < brazierLights.Count; i++)
             {
                 if (brazierLights[i] == null) continue;
                 // Reçete §1: ocak rengi = tema aksanı; şiddet/menzil tema değeri (sabit kor lerp'i kaldırıldı).
                 brazierLights[i].color = theme.brazier;
                 brazierLights[i].range = theme.accentRange;
-                brazierBaseIntensity[i] = theme.accentIntensity * accentLs * (bossLit ? BossBrazierMul : 1f);
+                brazierBaseIntensity[i] = theme.accentIntensity * localLs;   // D19: 13 cd × oda ölçeği (D18: 13×CalAccent=37 cd)
                 brazierLights[i].intensity = brazierBaseIntensity[i];
             }
             for (int i = 0; i < haloMaterials.Count; i++)
@@ -1731,12 +1880,26 @@ namespace Hexwrath.Rendering
                 courtWarmLights[i].color = CourtWarm;
                 courtWarmLights[i].intensity = 56f * (bossLit ? BossAccentMul * 0.6f : 1f);   // avlu ışık ölçeği 0,52: sıcak aksan ölçeklenmez
             }
-            for (int i = 0; i < viewWarmLights.Count; i++)
+            for (int i = 0; i < torchLights.Count; i++)
             {
-                if (viewWarmLights[i] == null) continue;
-                viewWarmLights[i].color = new Color(1f, 0.80f, 0.62f);
-                viewWarmLights[i].intensity = (i < viewWarmBase.Count ? viewWarmBase[i] : 24f) * (bossLit ? 0.18f : 1f);
+                if (torchLights[i] == null) continue;
+                torchLights[i].color = TorchColor;                 // turuncu; soğuk biyomda %20 rün rengine kayar
+                torchLights[i].range = TorchRange;
+                torchBase[i] = TorchIntensity * localLs;
+                torchLights[i].intensity = torchBase[i];
             }
+            for (int i = 0; i < torchHaloMats.Count; i++)
+                if (torchHaloMats[i] != null) torchHaloMats[i].SetColor("_BaseColor", new Color(TorchColor.r, TorchColor.g, TorchColor.b, 0.60f));
+            for (int i = 0; i < candleLights.Count; i++)
+            {
+                if (candleLights[i] == null) continue;
+                candleLights[i].color = CandleColor;
+                candleLights[i].range = CandleRange;
+                candleBase[i] = CandleIntensity * localLs;
+                candleLights[i].intensity = candleBase[i];
+            }
+            for (int i = 0; i < candleHaloMats.Count; i++)
+                if (candleHaloMats[i] != null) candleHaloMats[i].SetColor("_BaseColor", new Color(CandleColor.r, CandleColor.g, CandleColor.b, 0.55f));
             for (int i = 0; i < courtWarmHaloMats.Count; i++)
                 if (courtWarmHaloMats[i] != null) courtWarmHaloMats[i].SetColor("_BaseColor", new Color(CourtWarm.r, CourtWarm.g, CourtWarm.b, 0.55f));
             for (int i = 0; i < courtWarmPoolMats.Count; i++)
@@ -1832,18 +1995,18 @@ namespace Hexwrath.Rendering
                     arena.fillLight.intensity = theme.fillIntensity * ls * CalFill;
                 }
             }
-            ApplyLightRig(accentLs);
+            ApplyLightRig(rigLs);
         }
         /// <summary>Dalga 7: boss odası vurgu ışığı çarpanı (okulus halkası, huzmeler, spot dolgu, zemin havuzu, ocaklar).</summary>
-        public static float BossAccentMul = 1.02f;
+        public static float BossAccentMul = 1.40f;
         /// <summary>Dalga 7: boss odasında pozlama kısma (EV) ve kontrast çarpanı — medyanı 45–55'e geri çekerken p90'ı açar.</summary>
-        public static float BossExpCut = -0.26f;
+        public static float BossExpCut = -0.20f;
         public static float BossContrastMul = 1.3f;
         /// <summary>Dalga 7: boss odasında zemin (tavan alt yüzü) ortam tonu çarpanı — CalGround üstüne biner, koyu%'yi düşürür.</summary>
         public static float BossGroundMul = 3.2f;
         /// <summary>Dalga 7: boss odasında rün kuşağı/çemberi emissive çarpanı ve ocak ek çarpanı — p90'ı yukarı çeker, medyanı oynatmaz.</summary>
         public static float BossRuneMul = 1.0f;
-        public static float BossBrazierMul = 1.15f;
+        public static float BossBrazierMul = 1.10f;
 
         Material runeCircleMat;
         static readonly string[] AmbienceNames = { "amb_cathedral_loop", "amb_crypt_loop", "amb_belltower_loop", "amb_bonebridges_loop", "amb_acid_loop", "amb_time_loop" };
@@ -1942,6 +2105,14 @@ namespace Hexwrath.Rendering
                 float n = Mathf.PerlinNoise(t * 3.1f + i * 13.7f, i * 3.3f + 0.5f) - 0.5f;
                 float flick = 1f + 0.12f * Mathf.Sin(t * 4.4f + i * 1.7f) + 0.06f * n;
                 l.intensity = brazierBaseIntensity[i] * flick;
+            }
+            for (int i = 0; i < torchLights.Count; i++)
+            {
+                var l = torchLights[i];
+                if (l == null) continue;
+                float n = Mathf.PerlinNoise(t * 3.4f + i * 9.1f, i * 2.7f + 1.5f) - 0.5f;
+                float flick = 1f + 0.10f * Mathf.Sin(t * 4.6f + i * 2.1f) + 0.06f * n;   // reçete: titreme ±%10, ~0,7 Hz
+                l.intensity = torchBase[i] * flick;
             }
             if (cameraTransform == null)
             {

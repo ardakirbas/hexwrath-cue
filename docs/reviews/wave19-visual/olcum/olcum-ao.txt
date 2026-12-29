@@ -1,0 +1,29 @@
+# Dalga 19 — ortam tıkanıklığı (SSAO) notu
+#
+# Bu turda SSAO / renderer / volume asset'lerine dokunulmadı: değişen dosyalar yalnız üç betik
+# (ArenaVisuals.cs, RoomShapes.cs, AutoShot.cs). Dalga 18'deki kontrollü A/B (AO kapalı/açık build, aynı seed)
+# geçerliliğini koruyor: docs/reviews/wave18-visual/olcum/olcum-ao.txt. Mobil hatta AO yok.
+#
+# Aşağıdaki tablo AO'nun doğrudan ölçüsü değil: AO'nun etkilediği yerel kontrastın bu turda değişip
+# değişmediğini gösteren vekil ölçü (isik_dagilimi.py: "yerel std", "|∇| ort/p90"), 15 oda, HUD maskeli.
+
+yerel std   D18 ort 15.7 (med 15.8)  →  D19 ort 16.2 (med 16.0)
+|∇| ort     D18 ort 13.2  →  D19 ort 13.2
+|∇| p90     D18 ort 29.8  →  D19 ort 28.2
+
+oda                    yerel std D18 → D19    |∇| ort D18 → D19    |∇| p90 D18 → D19
+room_bridge_1           14.0 →  14.8         11.9 →  12.1         25.9 →  26.2
+room_court_1            13.0 →  11.8         11.4 →  10.4         29.5 →  25.5
+room_cross_1            17.5 →  17.3         14.3 →  13.9         31.2 →  29.5
+room_gallery_1          15.8 →  15.1         12.7 →  12.1         27.5 →  24.5
+room_longhall_1         15.2 →  15.8         12.8 →  12.9         29.3 →  27.6
+room_lshape_1           14.7 →  15.5         12.7 →  13.4         28.5 →  29.0
+room_nave_1             16.0 →  16.0         14.0 →  13.6         31.4 →  29.2
+room_octagon_1          17.3 →  17.1         14.6 →  13.2         31.3 →  27.5
+room_pillarforest_1     16.9 →  18.2         14.5 →  14.8         32.1 →  31.1
+room_pit_1              17.0 →  16.9         14.1 →  13.3         31.0 →  27.0
+room_service_1          15.3 →  17.4         12.1 →  13.7         27.9 →  30.8
+room_square_1           14.5 →  16.0         13.3 →  14.0         29.9 →  30.7
+room_start_1            14.7 →  15.9         12.6 →  12.8         28.2 →  27.6
+room_terraces_1         16.8 →  16.2         13.4 →  12.9         29.9 →  26.2
+room_warden_1           17.3 →  18.6         14.3 →  14.5         33.0 →  31.1
