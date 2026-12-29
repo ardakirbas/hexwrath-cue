@@ -58,6 +58,10 @@ namespace Hexwrath.Gameplay
 
         /// <summary>Bu arenada kurulu oda şekli (ölçü, kapılar, sütunlar, doğuş noktaları).</summary>
         public RoomShapeDef Shape { get; private set; }
+        /// <summary>Dalga 8: açık gökyüzü (Açık Avlu) — tavan/tonoz yok, duvarlar kemeraltı yüksekliğinde, gökyüzü kubbesi var.</summary>
+        public bool OpenSky => Shape != null && Shape.skyHeight > 0.01f;
+        /// <summary>Duvar yüksekliği: kapalı odada oda yüksekliği, açık avluda kemeraltı üstü (5,85 m).</summary>
+        float WallH => OpenSky ? Mathf.Max(Shape.arcadeRoof + 0.35f, 5.85f) : Shape.height;
         GreyboxPalette palette;
 
         public static readonly string[] ThemeNames =
@@ -254,7 +258,11 @@ namespace Hexwrath.Gameplay
             }
             // ── Tavan (projeksiyonları içeride tutar; gölge atmaz — L1) ──
             float ceilY = H + 0.2f;
-            if (kitOk)
+            if (OpenSky)
+            {
+                // Dalga 8: Açık Avlu'da tavan yok — gece göğü kubbesi (aşağıda BuildSkyDome) örter.
+            }
+            else if (kitOk)
             {
                 MakeColliderBox("Ceiling", new Vector3(0f, ceilY + 0.05f, 0f), new Vector3(hx * 2f + 2f, 0.5f, hz * 2f + 2f), ArenaSurfaceKind.Floor, 1f, p.groundPhys);
                 GeometryKit.FloorGrid(kitRoot, hx * 2f + 2f, hz * 2f + 2f, ceilY, true, kitSeed);
@@ -269,6 +277,7 @@ namespace Hexwrath.Gameplay
             BuildWallsFromSegments(p);
             Gate = Gates[(int)DoorSide.South];
             PortalGlow = DoorGlows[(int)DoorSide.South];
+            if (OpenSky) BuildSkyDome(p);
 
             // ── Dikeylik: çukur tabanı, platform, rampa, zıplama pedi, kemeraltı ──
             BuildVertical(p);
@@ -293,16 +302,22 @@ namespace Hexwrath.Gameplay
                 }
                 if (kitOk)
                 {
-                    MakeColliderBox("Pillar_" + i, new Vector3(pd.x, H * 0.5f, pd.z), new Vector3(pd.size, H, pd.size), ArenaSurfaceKind.Pillar, 1.25f, p.groundPhys);
-                    GeometryKit.Column(kitRoot, new Vector3(pd.x, 0f, pd.z), pd.size, H, kitSeed + i * 31);
+                    float pH = OpenSky ? Mathf.Max(1.2f, pd.height) : H;
+                    MakeColliderBox("Pillar_" + i, new Vector3(pd.x, pH * 0.5f, pd.z), new Vector3(pd.size, pH, pd.size), ArenaSurfaceKind.Pillar, 1.25f, p.groundPhys);
+                    GeometryKit.Column(kitRoot, new Vector3(pd.x, 0f, pd.z), pd.size, pH, kitSeed + i * 31);
                 }
                 else
                 {
-                    MakeBox("Pillar_" + i, new Vector3(pd.x, H * 0.5f, pd.z), new Vector3(pd.size, H, pd.size), p.pillar, ArenaSurfaceKind.Pillar, 1.25f, true, p.groundPhys);
+                    float pH = OpenSky ? Mathf.Max(1.2f, pd.height) : H;
+                    MakeBox("Pillar_" + i, new Vector3(pd.x, pH * 0.5f, pd.z), new Vector3(pd.size, pH, pd.size), p.pillar, ArenaSurfaceKind.Pillar, 1.25f, true, p.groundPhys);
                 }
                 MakeBox("PillarBand_" + i + "_A", new Vector3(pd.x, 2.7f, pd.z), new Vector3(pd.size + 0.07f, 0.18f, pd.size + 0.07f), p.brazier, ArenaSurfaceKind.Pillar, 1.25f, false);
-                MakeBox("PillarBand_" + i + "_B", new Vector3(pd.x, Mathf.Min(6.3f, H - 2f), pd.z), new Vector3(pd.size + 0.07f, 0.18f, pd.size + 0.07f), p.brazier, ArenaSurfaceKind.Pillar, 1.25f, false);
-                if (!kitOk) MakeBox("PillarCap_" + i, new Vector3(pd.x, H - 0.35f, pd.z), new Vector3(pd.size + 0.4f, 0.45f, pd.size + 0.4f), p.trim, ArenaSurfaceKind.Pillar, 1.25f, false);
+                {
+                    float pH = OpenSky ? Mathf.Max(1.2f, pd.height) : H;
+                    if (pH > 4.2f)
+                        MakeBox("PillarBand_" + i + "_B", new Vector3(pd.x, Mathf.Min(6.3f, pH - 2f), pd.z), new Vector3(pd.size + 0.07f, 0.18f, pd.size + 0.07f), p.brazier, ArenaSurfaceKind.Pillar, 1.25f, false);
+                    if (!kitOk) MakeBox("PillarCap_" + i, new Vector3(pd.x, pH - 0.35f, pd.z), new Vector3(pd.size + 0.4f, 0.45f, pd.size + 0.4f), p.trim, ArenaSurfaceKind.Pillar, 1.25f, false);
+                }
             }
 
             // Merkez ritüel kaidesi (çarpışmasız dekor; rün çemberi üzerinde parlar)
@@ -339,7 +354,7 @@ namespace Hexwrath.Gameplay
                     float len = seg.Length + 2f * WallThickness;
                     GeometryKit.BandRun(kitRoot, face, outDir, tanDir, len, bandY, "cv:cornice", kitSeed, 1f);
                     // Dalga 6: üst duvarda taç kornişi (pilastır başlığı hattı)
-                    GeometryKit.BandRun(kitRoot, face, outDir, tanDir, len, H - 0.62f, "cv:cornice", kitSeed + 5, 1f);
+                    GeometryKit.BandRun(kitRoot, face, outDir, tanDir, len, WallH - 0.62f, "cv:cornice", kitSeed + 5, 1f);
                     bool doorHere = false;
                     for (int s = 0; s < 4; s++)
                     {
@@ -356,7 +371,7 @@ namespace Hexwrath.Gameplay
                     }
                     k++;
                 }
-                GeometryKit.CeilingVault(kitRoot, hx, hz, H, kitSeed);
+                if (!OpenSky) GeometryKit.CeilingVault(kitRoot, hx, hz, H, kitSeed);
                 GeometryKit.Props(kitRoot, def, kitSeed);
             }
             else
@@ -491,8 +506,33 @@ namespace Hexwrath.Gameplay
             float e1 = t1 >= len - 0.001f ? WallThickness * 0.5f : 0f;
             float a = t0 - e0, b = t1 + e1;
             Vector3 sc = center + tanDir * ((a + b) * 0.5f - len * 0.5f);
-            SolidWallPiece(p, sc, outDir, tanDir, b - a, 0f, Shape.height, name, seed, side);
+            SolidWallPiece(p, sc, outDir, tanDir, b - a, 0f, WallH, name, seed, side);
         }
+
+        /// <summary>
+        /// Dalga 8: Açık Avlu gökyüzü kubbesi — 70 m yarıçaplı ters küre (eklemeli gece göğü dokusu: yıldızlar,
+        /// ufukta pus; ay diski ve huzmesi ArenaVisuals.BuildAccent'te). Düz 22 m düzlem kaldırıldı.
+        /// </summary>
+        void BuildSkyDome(GreyboxPalette p)
+        {
+            if (p == null || p.vfxAdditive == null) return;
+            var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            go.name = "SkyDome";
+            var col = go.GetComponent<Collider>(); if (col != null) Destroy(col);
+            go.transform.SetParent(GeoRoot, false);
+            go.transform.position = new Vector3(Shape.center.x, 0f, Shape.center.y);
+            go.transform.localScale = Vector3.one * 140f;
+            var mat = new Material(p.vfxAdditive);
+            mat.name = "SkyDomeMat";
+            mat.SetTexture("_BaseMap", ProceduralTextures.NightSky());
+            mat.SetColor("_BaseColor", new Color(1f, 1f, 1f, 1f));
+            var mr = go.GetComponent<MeshRenderer>();
+            mr.sharedMaterial = mat;
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            mr.receiveShadows = false;
+            skyDomeMat = mat;
+        }
+        Material skyDomeMat;
 
         static float DoorAlong(RoomShapeDef def, WallSeg seg, int s, Vector3 tanDir)
         {
@@ -553,7 +593,7 @@ namespace Hexwrath.Gameplay
         void DoorWallPiece(GreyboxPalette p, int s, Vector3 center, Vector3 outDir, Vector3 tanDir, float halfLen, string name, string tag)
         {
             var def = Shape;
-            float t = WallThickness, H = def.height;
+            float t = WallThickness, H = WallH;
             float gateHalf = def.gateHalfWidth, gateH = def.gateHeight;
             Quaternion rot = WallRot(outDir);
             float sideW = halfLen - gateHalf;
@@ -695,6 +735,7 @@ namespace Hexwrath.Gameplay
                 var jp = padGo.AddComponent<JumpPad>();
                 jp.launch = pd.launch;
                 jp.radius = 0.95f;
+                jp.BuildVisual(p);
                 var lgo = new GameObject("JumpPadLight_" + i);
                 lgo.transform.SetParent(GeoRoot, false);
                 lgo.transform.position = new Vector3(pd.x, pd.y + 0.8f, pd.z);
@@ -908,6 +949,7 @@ namespace Hexwrath.Gameplay
         {
             float diag = Shape != null ? Mathf.Max(1f, Shape.Diagonal) : 42.4f;
             float rho = Mathf.Clamp(Mathf.Min(themeDensity, 0.9f / diag), 0.010f, 1f);   // reçete: taban 0,016 → 0,010
+            if (OpenSky) rho *= 0.45f;   // Dalga 8: açık avluda uzak duvarlar/kubbe pusla boğulmasın
             return rho * Mathf.Max(0.2f, Hexwrath.Core.RunMods.FogMult);
         }
 

@@ -25,6 +25,7 @@ namespace Hexwrath.Gameplay
         string dir;
         bool panelMode;
         string mode = "basic";
+        string roomFilter = "";
 
         public static void TryEnable(Phase1Bootstrap bootstrap)
         {
@@ -41,6 +42,7 @@ namespace Hexwrath.Gameplay
                     {
                         if (args[k] == "-hexpanel") s.panelMode = true;
                         if (args[k] == "-hexmode" && k + 1 < args.Length) s.mode = args[k + 1];
+                        if (args[k] == "-hexroom" && k + 1 < args.Length) s.roomFilter = args[k + 1];
                     }
                     Directory.CreateDirectory(s.dir);
                     Debug.Log("[Hexwrath] AutoShot enabled -> " + s.dir + " mode=" + s.mode);
@@ -812,7 +814,7 @@ namespace Hexwrath.Gameplay
                 boot.Player.Teleport(new Vector3(0f, 0.1f, -0.7f), 0f);
                 boot.Player.Pitch = -4f;
             }
-            var brute = boot.SpawnEnemyKind(EnemyKind.Brute, new Vector3(0f, 0.05f, 1.2f));
+            var brute = boot.SpawnEnemyKind(EnemyKind.Brute, new Vector3(-3.4f, 0.05f, 2.4f));
             if (brute != null && brute.AI != null) brute.AI.enabled = false;
             yield return new WaitForSecondsRealtime(0.55f);
             Shot("weapon_1_hud.png");
@@ -873,10 +875,10 @@ namespace Hexwrath.Gameplay
             yield return new WaitForSecondsRealtime(0.5f);
             if (boot.Player != null)
             {
-                boot.Player.Teleport(new Vector3(0f, 0.1f, -0.7f), 0f);
+                boot.Player.Teleport(new Vector3(0f, 0.1f, -6.5f), 0f);
                 boot.Player.Pitch = -4f;
             }
-            var brute = boot.SpawnEnemyKind(EnemyKind.Brute, new Vector3(0f, 0.05f, 1.2f));
+            var brute = boot.SpawnEnemyKind(EnemyKind.Brute, new Vector3(-3.4f, 0.05f, 2.4f));
             if (brute != null && brute.AI != null) brute.AI.enabled = false;
             yield return new WaitForSecondsRealtime(0.55f);
             var hm = boot.Player != null && boot.Player.Rig != null ? boot.Player.Rig.GetComponentInChildren<HandsModel>(true) : null;
@@ -1234,10 +1236,19 @@ namespace Hexwrath.Gameplay
             };
             for (int i = 0; i < shapes.Length; i++)
             {
+                if (!string.IsNullOrEmpty(roomFilter) && names[i].IndexOf(roomFilter, System.StringComparison.OrdinalIgnoreCase) < 0) continue;
                 boot.ClearEnemies();
                 if (boot.Arena != null) { boot.Arena.SetShape(shapes[i]); boot.Arena.ApplyTheme(1); }
                 var def = RoomShapes.Get(shapes[i]);
-                if (boot.Player != null) { boot.Player.Teleport(def.SpawnPoint, RoomShapeDef.SpawnYaw); boot.Player.Pitch = 3f; }
+                if (boot.Player != null)
+                {
+                    // Dalga 8: Açık Avlu'da kemeraltı çatısı (5,5 m) güney kapısı önünde gökyüzünü kapatıyor →
+                    // ilk bakış avlu içinden (kemeraltının 2 m içi), hafif yukarı (gökyüzü + ay kadraja girer).
+                    Vector3 sp = def.SpawnPoint;
+                    float pitch = 3f;
+                    if (def.skyHeight > 0.01f) { sp = new Vector3(sp.x, sp.y, sp.z + 7.5f); pitch = 7f; }
+                    boot.Player.Teleport(sp, RoomShapeDef.SpawnYaw); boot.Player.Pitch = pitch;
+                }
                 yield return new WaitForSecondsRealtime(0.55f);
                 Shot("room_" + names[i] + "_1.png");
                 yield return new WaitForSecondsRealtime(0.25f);

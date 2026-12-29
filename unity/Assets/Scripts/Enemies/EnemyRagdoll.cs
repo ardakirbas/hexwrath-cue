@@ -70,6 +70,21 @@ namespace Hexwrath.Enemies
         public float StandHeight = 1.3f;
         /// <summary>Faz B: düşmanın bastığı zemin kotu (çukur −1.5, teras +1.5); AI her karede şekilden tazeler.</summary>
         public float FloorY;
+        /// <summary>Faz B2: rampa/basamak dışında katman değiştirme — zıplayan türlerin kısa sıçraması.</summary>
+        public float HopOffset;
+        public float HopVel;
+        public bool Hopping;
+        public int HopCount { get; private set; }
+        const float HopG = 18f;
+        /// <summary>Faz B2: gövdeyi peakRise kadar yukarı sıçrat (hedef yükseklik yayı HopOffset kadar yükselir).</summary>
+        public void StartHop(float peakRise)
+        {
+            peakRise = Mathf.Clamp(peakRise, 0.4f, 3.2f);
+            HopOffset = Mathf.Max(HopOffset, 0.05f);
+            HopVel = Mathf.Sqrt(2f * HopG * Mathf.Max(0.01f, peakRise - HopOffset));
+            Hopping = true;
+            HopCount++;
+        }
         float barLift = -1f;
         public float KnockbackResist = 1f;   // brute 0.78
         public float ArmorDamageMult = 1f;   // brute 0.72 (zırh hasarı azaltır)
@@ -720,7 +735,7 @@ namespace Hexwrath.Enemies
             // 2) Yükseklik yayı: pelvis hedef yüksekliğe çekilir (gökyüzüne roketlemez, yere gömülmez)
             float y = Torso.position.y;
             float vy = Torso.linearVelocity.y;
-            float desiredVy = Mathf.Clamp((StandHeight + FloorY - y) * 7.5f, -5.5f, 4.2f);
+            float desiredVy = Mathf.Clamp((StandHeight + FloorY + HopOffset - y) * 7.5f, -5.5f, Hopping ? 6.5f : 4.2f);
             float ay = Mathf.Clamp((desiredVy - vy) * HeightKp, -70f, 70f);
             Torso.AddForce(Vector3.up * ay, ForceMode.Acceleration);
 
@@ -769,6 +784,14 @@ namespace Hexwrath.Enemies
 
         void Update()
         {
+            // Faz B2: sıçrama yayı — sabit yerçekimiyle HopOffset sıfıra döner (rampa dışında katman değiştirme)
+            if (Hopping)
+            {
+                float hdt = Mathf.Min(Time.deltaTime, 0.05f);
+                HopVel -= HopG * hdt;
+                HopOffset += HopVel * hdt;
+                if (HopOffset <= 0f && HopVel <= 0f) { HopOffset = 0f; HopVel = 0f; Hopping = false; }
+            }
             if (WeakTimer > 0f)
             {
                 WeakTimer -= Time.deltaTime;

@@ -46,6 +46,7 @@ namespace Hexwrath.Enemies
         float ashRainTimer = 8f;
         float ringCd;
         float embeCd;
+        float hopCd;
         float clockCd;
         float rewindCd;
         readonly float[] hitStamp = new float[4];
@@ -193,6 +194,7 @@ namespace Hexwrath.Enemies
             if (ashRainTimer > 0f) ashRainTimer -= dt;
             if (ringCd > 0f) ringCd -= dt;
             if (embeCd > 0f) embeCd -= dt;
+            if (hopCd > 0f) hopCd -= dt;
             if (clockCd > 0f) clockCd -= dt;
 
             Vector3 torsoPos = ragdoll.TorsoPosition;
@@ -203,6 +205,22 @@ namespace Hexwrath.Enemies
             toPlayer.y = 0f;
             float dist = toPlayer.magnitude;
             Vector3 dirToPlayer = dist > 0.01f ? toPlayer / dist : ragdoll.transform.forward;
+
+            // Faz B2: rampa/basamak dışında katman değiştirme — yerde yürüyen türler (uçan/obje/sabit mayın hariç)
+            // önlerindeki zemin 0,45–2,7 m yüksekse kısa bir sıçramayla üst katmana çıkar (HopOffset yayı).
+            if (roomShape != null && hopCd <= 0f && !ragdoll.Hopping && dist > 1.4f
+                && !def.Has(KindFlags.Flying) && !def.Has(KindFlags.ObjectBody) && !def.Has(KindFlags.StaticMine))
+            {
+                const float ahead = 1.35f;
+                float gHere = roomShape.GroundY(torsoPos.x, torsoPos.z);
+                float gAhead = roomShape.GroundY(torsoPos.x + dirToPlayer.x * ahead, torsoPos.z + dirToPlayer.z * ahead);
+                float dh = gAhead - gHere;
+                if (dh >= 0.45f && dh <= 2.7f)
+                {
+                    ragdoll.StartHop(dh + 0.55f);
+                    hopCd = 1.1f;
+                }
+            }
 
             // Yüzünü oyuncuya döndür (yumuşak)
             float targetYaw = Mathf.Atan2(dirToPlayer.x, dirToPlayer.z) * Mathf.Rad2Deg;

@@ -1629,5 +1629,49 @@ namespace Hexwrath.Tests
             Assert.Greater(player.PeakY - y0, 0.8f, "zıplama pedi oyuncuyu fırlatmalı (ölçülen " + (player.PeakY - y0).ToString("0.00") + ")");
             Object.Destroy(padGo);
         }
+
+        // ------------------------------------------------------------------ Dalga 8: çıkıntıya tutunma + sıçrama
+        [UnityTest]
+        public IEnumerator Mantle_PullsPlayerOntoALedgeBetween120And260()
+        {
+            var box = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            box.name = "TestLedge";
+            // Oyuncu (0, 0.1, 4)'ten -Z yönüne bakıyor; çıkıntı 0,5 m önde, tepesi 1,9 m (ClimbMin–ClimbMax içinde)
+            box.transform.position = new Vector3(0f, 0.95f, 2.9f);
+            box.transform.localScale = new Vector3(4f, 1.9f, 1.2f);
+            player.Teleport(new Vector3(0f, 0.1f, 4f), 180f);
+            player.SetMoveInput(0f, 0f);
+            yield return new WaitForSecondsRealtime(0.3f);
+            Assert.IsTrue(player.IsGrounded, "başlangıçta yerde olmalı");
+            int before = player.MantleCount;
+            player.SetMoveInput(0f, 1f);          // ileri basılı
+            Assert.IsTrue(player.RequestJump(), "zıplama isteği kabul edilmeli");
+            float t = 0f;
+            while (t < 2.4f && player.MantleCount == before) { yield return null; t += Time.deltaTime; }
+            Assert.Greater(player.MantleCount, before, "çıkıntı yakalanmalı (mantle)");
+            player.SetMoveInput(0f, 0f);          // tutunma başladı; ileri girdisi artık gerekmez
+            float t2 = 0f;
+            while (t2 < 1.2f && player.IsMantling) { yield return null; t2 += Time.deltaTime; }
+            yield return new WaitForSecondsRealtime(0.15f);
+            Assert.Greater(player.transform.position.y, 1.75f, "oyuncu çıkıntının tepesine çıkmalı (y=" + player.transform.position.y.ToString("0.00") + ")");
+            Assert.Less(Mathf.Abs(player.transform.position.z - 2.9f), 1.2f, "çıkıntının üstünde olmalı (z=" + player.transform.position.z.ToString("0.00") + ")");
+            Object.Destroy(box);
+            player.Teleport(new Vector3(0f, 0.1f, 9.5f), 180f);
+        }
+        [UnityTest]
+        public IEnumerator Hop_ArcRaisesEnemyAndReturnsToGround()
+        {
+            var e = SpawnDummy(EnemyArchetype.Runner, new Vector3(2.5f, 0.05f, 6f));
+            yield return new WaitForSecondsRealtime(0.4f);
+            int before = e.HopCount;
+            e.StartHop(1.0f);
+            Assert.IsTrue(e.Hopping, "sıçrama başlamalı");
+            Assert.AreEqual(before + 1, e.HopCount, "sıçrama sayacı artmalı");
+            float peak = 0f, t = 0f;
+            while (t < 1.3f) { yield return null; t += Time.deltaTime; if (e.HopOffset > peak) peak = e.HopOffset; }
+            Assert.That(peak, Is.InRange(0.85f, 1.1f), "sıçrama tepe yükselişi ≈1,0 m olmalı (ölçülen " + peak.ToString("0.00") + ")");
+            Assert.IsFalse(e.Hopping, "sıçrama yere inmeli");
+            Assert.Less(e.HopOffset, 0.02f, "yükseklik ofseti sıfıra dönmeli");
+        }
     }
 }

@@ -529,5 +529,99 @@ namespace Hexwrath.Rendering
             }
             return Mathf.Clamp01(m);
         }
+
+        // ── Dalga 8: gece göğü (Açık Avlu kubbesi) ve görüş vurgusu penceresi ─────
+
+        /// <summary>
+        /// Açık Avlu gökyüzü kubbesi için gece göğü (eklemeli). v=0,5 ufuk, v=1 başucu; ufukta sıcak pus,
+        /// yukarıda derin gece mavisi ve ~520 yıldız (parlak olanlar hafif hale ile).
+        /// </summary>
+        public static Texture2D NightSky()
+        {
+            return Build("hw_nightsky", 512, 256, (x, y) =>
+            {
+                float u = (x + 0.5f) / 512f, v = (y + 0.5f) / 256f;
+                float e = Mathf.Clamp01((v - 0.5f) / 0.5f);           // 0 ufuk → 1 başucu
+                // sRGB → doğrusal dönüşüm + ACES ton eşlemesi koyulaştırdığı için değerler yüksek tutuldu (ekranda ~Y 40–80)
+                Color horizon = new Color(0.74f, 0.76f, 0.92f);
+                Color mid = new Color(0.44f, 0.48f, 0.74f);
+                Color zenith = new Color(0.22f, 0.25f, 0.50f);
+                Color c = e < 0.35f ? Color.Lerp(horizon, mid, e / 0.35f) : Color.Lerp(mid, zenith, (e - 0.35f) / 0.65f);
+                // hafif bulut/nebula bantları (u yönünde tekrarlanır → dikiş yok: sinüs tabanlı)
+                float band = 0.5f + 0.5f * Mathf.Sin(u * Mathf.PI * 2f * 2f + e * 5f) * Mathf.Sin(u * Mathf.PI * 2f * 3f + 1.7f);
+                float neb = Fbm(Mathf.Cos(u * Mathf.PI * 2f) * 2.2f + 8f, e * 4.2f + Mathf.Sin(u * Mathf.PI * 2f) * 1.3f, 71, 3);
+                c += new Color(0.030f, 0.034f, 0.060f) * Mathf.Clamp01(neb - 0.45f) * (1.6f + band) * (1f - e * 0.6f);
+                // yıldızlar: hücre tabanlı, u yönünde periyodik (hücre sayısı tam sayı)
+                if (e > 0.05f)
+                {
+                    const int cols = 128, rows = 48;
+                    float cu = u * cols, cv = (v - 0.5f) / 0.5f * rows;
+                    int ix = Mathf.FloorToInt(cu) % cols, iy = Mathf.FloorToInt(cv);
+                    float h = Hash(ix, iy, 913);
+                    if (h > 0.80f)
+                    {
+                        float fx = cu - Mathf.Floor(cu) - (0.2f + 0.6f * Hash(ix, iy, 21));
+                        float fy = cv - Mathf.Floor(cv) - (0.2f + 0.6f * Hash(ix, iy, 57));
+                        float d = Mathf.Sqrt(fx * fx + fy * fy);
+                        float bright = 0.35f + 0.65f * Hash(ix, iy, 133);
+                        float core = Mathf.Clamp01(1f - d / (0.10f + 0.06f * bright));
+                        float halo = Mathf.Clamp01(1f - d / 0.34f) * 0.22f * bright;
+                        float tw = 0.75f + 0.25f * Mathf.Sin(ix * 12.9f + iy * 4.1f);
+                        float tint = Hash(ix, iy, 301);
+                        Color sc = tint < 0.25f ? new Color(0.85f, 0.90f, 1.0f) : (tint > 0.8f ? new Color(1.0f, 0.88f, 0.72f) : Color.white);
+                        c += sc * ((core * core * 1.5f + halo) * bright * tw * Mathf.Clamp01((e - 0.05f) * 8f));
+                    }
+                }
+                c.a = 1f;
+                return c;
+            }, true);
+        }
+
+        /// <summary>
+        /// Görüş vurgusu için sivri kemerli gotik pencere (eklemeli: siyah = ışık yok). Ortada sıcak ışık,
+        /// taş kayıtlar (mullion/transom) koyu, kenarlarda taş söve.
+        /// </summary>
+        public static Texture2D GothicWindow()
+        {
+            return Build("hw_gothic_window", 192, 288, (x, y) =>
+            {
+                float u = (x + 0.5f) / 192f, v = (y + 0.5f) / 288f;   // v: 0 taban → 1 tepe
+                float du = Mathf.Abs(u - 0.5f) * 2f;                   // 0 orta → 1 kenar
+                // sivri kemer: v < 0.62 dikdörtgen, üstü iki yayın kesişimi (gothic pointed arch)
+                float archH = 0.34f;
+                float maxU = 1f;
+                if (v > 0.66f)
+                {
+                    float t = (v - 0.66f) / archH;                     // 0 → 1 tepe
+                    t = Mathf.Clamp01(t);
+                    // iki dairenin yayı: merkezleri kenarda, yarıçap 1
+                    float dy = 1f - t;
+                    maxU = Mathf.Sqrt(Mathf.Max(0f, 1f - dy * dy)) * 1.0f + 0.02f;
+                }
+                float inside = Mathf.Clamp01((maxU - du) * 14f) * Mathf.Clamp01(v * 30f) * Mathf.Clamp01((1f - v) * 30f);
+                // taş söve (kenar payı) ve kayıtlar
+                float mull = 1f;
+                for (int k = 1; k <= 3; k++) mull *= Mathf.Clamp01((Mathf.Abs(du - k * 0.25f) - 0.022f) * 22f);
+                float transom = 1f;
+                for (int k = 1; k <= 5; k++) transom *= Mathf.Clamp01((Mathf.Abs(v - k * 0.155f) - 0.012f) * 60f);
+                // gül pencere (tepede yuvarlak)
+                float gv = (v - 0.80f) / 0.11f, gu = (u - 0.5f) / 0.17f;
+                float gr = Mathf.Sqrt(gu * gu + gv * gv);
+                float roseIn = Mathf.Clamp01((1f - gr) * 10f);
+                float roseSpoke = Mathf.Clamp01((Mathf.Abs(Mathf.Sin(Mathf.Atan2(gv, gu) * 4f)) - 0.16f) * 5f);
+                // cam parlaklığı: ortada sıcak, kenarlara doğru sönen + cam başına hafif ton farkı
+                float glow = 1f - 0.45f * du * du - 0.25f * Mathf.Abs(v - 0.45f);
+                int cx = Mathf.FloorToInt(du * 4f), cy = Mathf.FloorToInt(v * 6.5f);
+                float pane = 0.78f + 0.22f * Hash(cx, cy, 77);
+                float bars = Mathf.Min(mull, transom);
+                if (v > 0.66f) bars = Mathf.Min(bars, Mathf.Clamp01((gr - 0.92f) * 8f) * 0.5f + 0.5f);
+                float a = inside * Mathf.Lerp(0.10f, 1f, bars);
+                // gül pencerede kayıtlar daha belirgin: tepe bölgesinde gül içi parlak, dışı sönük
+                if (v > 0.66f) a = inside * (0.25f + 0.75f * roseIn * roseSpoke);
+                Color c = new Color(1.0f, 0.86f, 0.62f) * (glow * pane * 1.25f);
+                c.a = Mathf.Clamp01(a);
+                return c;
+            }, false);
+        }
     }
 }

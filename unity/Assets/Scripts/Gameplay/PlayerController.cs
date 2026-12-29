@@ -23,6 +23,14 @@ namespace Hexwrath.Gameplay
         public bool IsBlocking { get; set; }
         /// <summary>Faz B: zıplama başlangıç hızı (m/s). v0=7.1, g=19.5 → tepe ≈1.29 m.</summary>
         public const float JumpVel = 7.1f;
+        /// <summary>Faz B2: çıkıntıya tutunma — ulaşılabilir çıkıntı yüksekliği aralığı (m, ayak hizasından).</summary>
+        public const float ClimbMin = 1.2f, ClimbMax = 2.6f;
+        bool mantling;
+        float mantleT, mantleDur = 0.38f;
+        Vector3 mantleFrom, mantleTo;
+        /// <summary>Faz B2: tırmanma sayacı (test/telemetri) ve durumu.</summary>
+        public int MantleCount { get; private set; }
+        public bool IsMantling => mantling;
         float verticalVel;
         float jumpBuffer;
         public bool IsGrounded => Controller != null && Controller.isGrounded;
@@ -150,6 +158,8 @@ namespace Hexwrath.Gameplay
             verticalVel = 0f;
             horizVel = Vector3.zero;
             impulse = Vector3.zero;
+            mantling = false;
+            mantleT = 0f;
             PeakY = pos.y;
         }
 
@@ -218,6 +228,38 @@ namespace Hexwrath.Gameplay
             }
             // Faz B: dikey entegrasyon alt adımlarla (başsız testte kare süresi ~0,25 sn olunca tek adım Euler
             // zıplamayı 0,3 m'de kesiyordu; 20 ms'lik adımlar 1,29 m tepeyi her kare hızında korur)
+            // Faz B2: çıkıntıya tutunma / tırmanma (1,2–2,6 m). Zıplarken ya da havada düşerken ileri basılıysa
+            // öndeki duvarın üstünde bu aralıkta düz bir çıkıntı varsa karakter yukarı çekilir.
+            if (mantling)
+            {
+                mantleT += Mathf.Min(Time.unscaledDeltaTime, 0.05f) / mantleDur;
+                float k = Mathf.Clamp01(mantleT);
+                float e = k * k * (3f - 2f * k);
+                Vector3 mp = Vector3.Lerp(mantleFrom, mantleTo, e);
+                mp.y += Mathf.Sin(k * Mathf.PI) * 0.16f;
+                transform.position = mp;
+                if (transform.position.y > PeakY) PeakY = transform.position.y;
+                if (k >= 1f)
+                {
+                    mantling = false;
+                    mantleT = 0f;
+                    Controller.enabled = true;
+                    verticalVel = 0f;
+                    wasGrounded = true;
+                    dipVel -= 0.7f;
+                }
+                transform.rotation = yawRot;
+                return;
+            }
+            if ((!Controller.isGrounded || jumpBuffer > 0f) && wish.sqrMagnitude > 0.04f && verticalVel < 2.5f)
+            {
+                if (TryFindLedge(out Vector3 ledge))
+                {
+                    BeginMantle(ledge);
+                    transform.rotation = yawRot;
+                    return;
+                }
+            }
             float remain = dt;
             int guard = 0;
             while (remain > 0.0001f && guard++ < 64)
@@ -266,6 +308,46 @@ namespace Hexwrath.Gameplay
         void LateUpdate()
         {
             if (Cam != null) Cam.fieldOfView = baseFov + fovPunch;
+        }
+        /// <summary>Faz B2: öndeki duvarın üstünde 1,2–2,6 m arasında, üstü boş bir çıkıntı arar.</summary>
+        bool TryFindLedge(out Vector3 target)
+        {
+            target = default;
+            if (Controller == null || !Controller.enabled) return false;
+            Vector3 origin = transform.position;
+            Vector3 fwd = Quaternion.Euler(0f, Yaw, 0f) * Vector3.forward;
+            // 1) Göğüs hizasından ileri: duvar var mı?
+            Vector3 chest = new Vector3(origin.x, origin.y + 1.15f, origin.z);
+            if (!Physics.Raycast(chest, fwd, out RaycastHit hit, 0.95f, ~0, QueryTriggerInteraction.Ignore)) return false;
+            if (hit.normal.y > 0.6f) return false;   // baktığımız şey zemin/rampa, duvar değil
+            // 2) Duvarın hemen ötesinden aşağı: engelin tepesi
+            Vector3 over = hit.point + fwd * (Controller.radius + 0.22f);
+            float topY = origin.y + ClimbMax + 0.8f;
+            if (!Physics.Raycast(new Vector3(over.x, topY, over.z), Vector3.down, out RaycastHit top, ClimbMax + 1.0f, ~0, QueryTriggerInteraction.Ignore)) return false;
+            if (top.normal.y < 0.7f) return false;   // tepesi düz bir yüzey değil
+            float rise = top.point.y - origin.y;
+            if (rise < ClimbMin || rise > ClimbMax) return false;
+            // 3) Çıkıntının üstünde duracak yer boş mu?
+            Vector3 dest = new Vector3(over.x, top.point.y + 0.06f, over.z) + fwd * 0.22f;
+            Vector3 p0 = dest + Vector3.up * (Controller.radius + 0.08f);
+            Vector3 p1 = dest + Vector3.up * (Controller.height - Controller.radius - 0.06f);
+            if (Physics.CheckCapsule(p0, p1, Controller.radius * 0.9f, ~0, QueryTriggerInteraction.Ignore)) return false;
+            target = dest;
+            return true;
+        }
+        void BeginMantle(Vector3 dest)
+        {
+            mantling = true;
+            mantleT = 0f;
+            mantleFrom = transform.position;
+            mantleTo = dest;
+            MantleCount++;
+            verticalVel = 0f;
+            horizVel = Vector3.zero;
+            impulse = Vector3.zero;
+            jumpBuffer = 0f;
+            Controller.enabled = false;
+            dipVel -= 1.1f;
         }
         /// <summary>§18c Emme: oyuncuyu bir noktaya doğru sabit hızla çeker (duvar/kapı kontrolü CharacterController'da).</summary>
         public void PullToward(Vector3 point, float speed, float dt)
