@@ -1,6 +1,6 @@
 # Ziggurat 2'den kalan farklar — canlı liste (Byte · 29 Aralık 16:40)
 
-Amaç: her yeni build'de aynı betikle ölçüp bu listeyi güncellemek. **Son ölçüm: Dalga 14** (`86051f4`, `docs/reviews/wave14/`, 33 kare: 15 oda · 4 boss · 2 savaş · 3 el · 3 kinds · 6 biyom, 1280×720). Önceki: Dalga 13 (`5ed0531`, 33 kare), Dalga 12 (`518d955`, 33 kare), Dalga 11 (`25b814e`, 14 kare), Dalga 10 (`ae93040`, 20 kare), Dalga 2 (`ec4a833`). Referans: Ziggurat 2'nin 22 karesi (`docs/art/references/ziggurat2/`). Yöntem: `docs/brainstorm/ziggurat-vfx-metrics-syntax.py` (tam 1280) + Byte ek alanları (mid40, geniş sıcak/soğuk, 160×90 kenar, 16×16 yerel std, HUD dışı >220). Sayılar `,` ondalık. Not: D13 bölümü ölçümden sonra yazıldı; D14 karşılaştırması D13 kareleriyle yapıldı.
+Amaç: her yeni build'de aynı betikle ölçüp bu listeyi güncellemek. **Son ölçüm: Dalga 18 — ışık dağılımı** (`0711e3e`, `docs/reviews/wave18-visual/`, 31 kare: 15 oda · 4 el · 3 savaş · 3 kinds · 6 boss, 1280×720; §5). Önceki: Dalga 14 (`86051f4`, `docs/reviews/wave14/`, 33 kare: 15 oda · 4 boss · 2 savaş · 3 el · 3 kinds · 6 biyom), Dalga 13 (`5ed0531`, 33 kare), Dalga 12 (`518d955`, 33 kare), Dalga 11 (`25b814e`, 14 kare), Dalga 10 (`ae93040`, 20 kare), Dalga 2 (`ec4a833`). Referans: Ziggurat 2'nin 22 karesi (`docs/art/references/ziggurat2/`). Yöntem: `docs/brainstorm/ziggurat-vfx-metrics-syntax.py` (tam 1280) + Byte ek alanları (mid40, geniş sıcak/soğuk, 160×90 kenar, 16×16 yerel std, HUD dışı >220). Sayılar `,` ondalık. Not: D13 bölümü ölçümden sonra yazıldı; D14 karşılaştırması D13 kareleriyle yapıldı.
 
 ## 1. Ölçüm — Dalga 10 → Dalga 11 → Ziggurat
 
@@ -267,3 +267,107 @@ Kaynak `86051f4`. Aynı betik, 33 kare. D13 ile ortak **33 kare** (`biome_3` dah
 6. **Kaset tavanı** square/longhall nötr (|R−B| ≤15); derz/kaset kontrastı %30 kıs → detay ≤12, kenar ≤5,2.
 7. **Sovereign/boss:** >220 < %0,5, glow ≤6; mor savaş ≤%6.
 8. **Biyom:** biome_6 mid40 41,4→≥46, detay 18,9→≤15; biome_3/5 S 0,79→≤0,65; kinds_5 40,4→≥45.
+## 5. Dalga 18 — ışık dağılımı (Byte · 29 Aralık 21:15)
+Arda'nın 21:00 notu: *"odanın her tarafı eşit ışıklı, ışık kaynağından çıkıp dağılmalı."* Bu bölüm o sorunu sayıya çevirir ve Ziggurat 2'nin 22 referans karesiyle kıyaslar. Kareler: `docs/reviews/wave18-visual/` (31) vs `docs/art/references/ziggurat2/` (22). Betik: `docs/reviews/isik_dagilimi.py`; ham çıktı: `docs/reviews/wave18-visual/olcum/olcum-isik.txt` (4 blok: varsayılan + ince ölçek, her iki oyun).
+
+**Yöntem (kısa):** Kareler 1280×720'ye getirilir, luma = 0.2126R+0.7152G+0.0722B (sRGB 0–255). **1 birim = 160 px = kare genişliğinin 1/8'i.** HUD kutuları maskelenir (Hex: üst şerit + sol üst harita + sağ alt el/düğmeler + alt şerit; Zig: üst boss barı + sol alt el/kitap + sağ alt silah + üst sağ); maskeli piksel değer almaz, yumuşatmalar yalnız geçerli piksellerle normalize edilir. Ölçüler sahnenin görünen kısmına aittir (geçerli alan Hex'te her karede %65,7, Zig'de %77,0 — sabit HUD kutuları).
+- (1) **Döşeme:** 16×16 px ortalamalar; p10/p25/p50/p75/p90, std, **eşitlik = medyanın ±%15'i içindeki döşeme yüzdesi** (8×8 için de). Karanlık döşeme = <0,6×medyan, parlak döşeme = >1,6×medyan.
+- (2) **Ton:** koyu <40, orta 40–120, aydınlık >120 (piksel %); piksel p5/p50/p95.
+- (3) **Kaynak çevresinde düşüş:** ışık havuzunun içindeki en parlak ince nokta (sıcak çekirdek) merkez; 0,25–0,5 · 0,5–1 · 1–1,5 · 1,5–2 · 2–3 · 3–4 birim halka ortalamalarının tepeye oranı; **r50** = halkanın (tepe+uzak zemin)/2 altına ilk düştüğü yarıçap (uzak zemin 4–6 birim); **düşüş2b** = (tepe − 1,5–2 birim halka)/tepe.
+- (4) **Işık havuzu:** 160×90 ızgarada Gauss σ 0,5 birim ile yumuşatılmış ışık haritası I. Havuz = 2 birim komşulukta yerel tepe, I ≥ medyan+15 ve 4 birim içindeki çukuruna göre ≥20 parlak; **FWHM çapı** = I'nın (tepe+çukur)/2 üstündeki alanının eşdeğer çapı; büyük havuz ≥2 birim. Kontrast = havuz tepeleri medyanı / I'nın p10'u. *İnce ölçek (ISIK_FINE=1):* Gauss σ 0,25 birim, tepe yarıçapı 1,25 birim, eşik medyan+8, çukur farkı ≥12 → meşale ölçeği havuz sayımı.
+- (5) **Yerel kontrast:** 16×16 döşeme içi luma std ortalaması; 160×90 Sobel |∇L| ort / p90.
+- (6) **Yön:** gradyan vektörlerinin ağırlıklı dairesel ortalaması R (0..1, 1 = tek yön) ve açısı; **kayma** = en parlak %15 döşemenin merkezinden en karanlık %15 döşemenin merkezine vektör (birim, açı; 0° sağ, 90° aşağı).
+- Ek: ışık haritası I'da eşitlik (medyan ±%15) ve (p90−p10)/medyan.
+
+### 5a. Özet — Hexwrath Dalga 18 (31 kare) vs Ziggurat 2 (22 kare)
+Medyan [çeyrekler]. "n" satırda ayrıca belirtilmediyse 31 / 22.
+
+| Ölçü | Hexwrath D18 | Ziggurat 2 | Fark / okuma |
+|---|---|---|---|
+| Işık havuzu sayısı (oda ölçeği) | **1,00** [1–1] | **1,00** [1–1] | Ayrım yok; Hex'te yalnız `room_lshape` 2, Zig'de 2 havuzlu 2 kare |
+| Büyük havuz (≥2 birim) | 1,00 [0–1] | 1,00 [0,25–1] | Her iki oyunda kare başına ~1 büyük havuz |
+| Havuz FWHM çapı (birim) | **2,19** [1,73–2,49] | **2,51** [2,38–2,86] | Hex havuzları ~%13 küçük (n=31 / 19) |
+| Havuz kontrastı (tepe/p10) | **2,13** [2,00–2,29] | **2,14** [1,84–2,47] | Aynı |
+| Kaynak tepe luma (sıcak çekirdek) | **143,2** [130,0–174,4] | **175,7** [140,5–194,1] | Zig kaynağı ~33 puan daha parlak |
+| Halka/tepe 0,25–0,5 birim | 0,70 [0,64–0,77] | 0,73 [0,67–0,81] | Hex biraz daha hızlı düşüyor |
+| 0,5–1 | 0,54 [0,48–0,63] | 0,58 [0,53–0,63] | " |
+| 1–1,5 | 0,46 [0,41–0,54] | 0,50 [0,40–0,58] | " |
+| 1,5–2 | 0,42 [0,38–0,52] | 0,47 [0,40–0,51] | " |
+| 2–3 | 0,40 [0,32–0,44] | 0,45 [0,37–0,48] | " |
+| 3–4 | 0,33 [0,25–0,37] | 0,38 [0,33–0,46] | " |
+| r50 (birim) | **0,45** [0,35–0,60] | **0,50** [0,42–0,62] | Yarıya inme yarıçapı hedefe çok yakın |
+| Düşüş 2 birim (%) | **58** [48–62] | **53** [49–60] | Hex 2 birimde biraz daha fazla kaybediyor |
+| Döşeme p10 | **22,3** [19,3–24,5] | **36,0** [23,3–46,1] | **En büyük fark:** Hex'in karanlık ucu çok aşağıda |
+| Döşeme p25 | 37,0 [36,0–40,1] | 47,5 [38,4–57,4] | |
+| Döşeme p50 (medyan) | 54,5 [52,4–55,9] | 64,0 [56,8–71,9] | Zig ~9,5 puan daha aydınlık (LUT/parlaklık hedefiyle uyumlu) |
+| Döşeme p75 | 76,2 [73,6–81,9] | 87,2 [74,3–92,9] | |
+| Döşeme p90 | 113,1 [109,1–118,3] | 112,4 [102,1–120,6] | Aynı |
+| Döşeme std | 36,0 [34,3–36,9] | 34,4 [26,5–37,3] | |
+| **Eşitlik ±%15 (16 px)** | **23,6%** [21,9–29,1] | **29,0%** [25,1–34,9] | Zig kare alanının ~5,3 puan fazlasını orta bantta tutuyor |
+| Eşitlik ±%15 (8 px) | 22,7% [21,3–28,5] | 29,0% [24,8–34,3] | Fark ince ölçekte de aynı |
+| Koyu <40 / orta 40–120 / aydınlık >120 (%) | **27,5 / 59,4 / 12,4** | **17,7 / 71,1 / 9,1** | Hex daha iki tepeli: koyu payı +9,8, orta payı −11,7 |
+| Piksel p5 / p50 / p95 | **4,75** / 51,1 / 142,1 | **25,2** / 63,4 / 143,0 | **Zemin/köşe siyaha yakın** (p5: 4,75 vs 25,2) |
+| Yerel std (16 px döşeme içi) | **14,8** [14,1–15,8] | **9,6** [8,6–12,9] | Hex'te doku gürültüsü ~%54 fazla |
+| \|∇\| ort / p90 | **12,6 / 28,6** | **9,0 / 21,5** | Aynı yön: Hex'in gradyanı doku kaynaklı |
+| Yön birliği R | 0,01 | 0,02 | İkisinde de tek baskın yön yok |
+| **Parlak→karanlık kayma** | **0,76 birim** [0,50–1,40] | **1,73 birim** [1,02–2,39] | **Yönlü ışık farkı:** Zig'de aydınlık ve karanlık bölge arası 2,3 kat daha ayrık |
+| Karanlık döşeme <0,6×med / parlak döşeme >1,6×med | **19,5% / 18,9%** | **12,5% / 12,7%** | Hex'te her iki uç da ~7 puan kalabalık |
+| Işık haritası p10 / med / p90 (σ 0,5 birim) | 51,1 / 70,3 / 94,3 | 54,5 / 77,2 / 102,3 | Yumuşatılmış ışıkta iki oyun yakın |
+| Işık haritası std / (p90−p10)/med | 16,2 / 0,65 | 17,2 / 0,65 | **Aynı** |
+| Işık haritası eşitliği ±%15 | **52,4%** [41,9–57,2] | **47,3%** [37,7–56,1] | Yumuşak ölçekte sıra tersine dönüyor |
+
+### 5b. Okuma — "eşit ışıklı oda" tam olarak nerede?
+1. **Oda ölçeğinde (0,5 birim yumuşatılmış ışık haritası) Hex eşit değil, hatta Zig'den daha oynak.** Işık haritası std'si 16,2 vs 17,2; (p90−p10)/med ikisinde de 0,65; ±%15 eşitliği Hex'te %52,4, Zig'de %47,3. Yani "her taraf aynı parlaklıkta" şikâyeti ham ışık seviyesiyle değil, **kaynağın çevresinden nasıl ayrıldığıyla** ilgili. Havuz sayısı da ayrım yapmıyor: ikisinde de kare başına ~1 büyük havuz (çap 2,19 vs 2,51 birim), hatta Hex'in havuzu biraz daha küçük ve kontrastı aynı (2,13 vs 2,14).
+2. **Fark ton dağılımının iki ucunda:** Zig kare alanının %71'ini orta tonda (40–120) tutarken Hex %59'da kalıyor; koyu piksel payı %27,5 vs %17,7, piksel p5 4,75 vs 25,2. Hex'te zemin ve köşeler siyaha yakın, aydınlık leke sayısı az ama parlıyor (aydınlık >120: %12,4 vs %9,1) → kare iki tepeli (koyu döşeme %19,5 vs %12,5; parlak döşeme %18,9 vs %12,7). Arda'nın gördüğü "her yer aynı" hissi burada: parlak dolgu her yüzeye vuruyor, ama aradaki yarı gölge (yarı aydınlık geçiş) yok; geçiş ya bembeyaz ışık sütunu ya kömür siyahı.
+3. **Kaynak daha sönük, düşüş profili doğru:** sıcak çekirdek Hex 143,2 vs Zig 175,7; halka/tepe oranları hedefe çok yakın (0,70/0,54/0,46/0,42 vs 0,73/0,58/0,50/0,47), r50 0,45 vs 0,50 birim, 2 birimde düşüş %58 vs %53. Yani "kaynağa yakın parlak, uzakta koyu" makro profili tutmuş; eksik olan kaynağın **kendisinin daha parlak** olması (parlak leke payını artırmadan).
+4. **Yön eksik:** parlak→karanlık kayma Hex 0,76 birim vs Zig 1,73 birim (2,3×). Işık merkezî ve simetrik; derinlik ekseni boyunca bir "aydınlık taraf → gölge taraf" yönü yok. Yön birliği R ikisinde de ~0,01–0,02; yani Zig'de de tek vektörlük bir gradyan değil, fark **en parlak ve en karanlık bölgelerin uzaklığı**.
+5. **Doku gürültüsü ışık gradyanını bastırıyor:** yerel std 14,8 vs 9,6, |∇| ort 12,6 vs 9,0, p90 28,6 vs 21,5. Hex'te taş derzi/doku mikro-kontrastı ışığın kendisinden daha güçlü; göz ışık havuzu yerine taş deseni okuyor.
+
+### 5c. Kare başına dikkat çekenler (Hex D18)
+| Kare | Havuz (büyük) · çap | Eşitlik ±%15 | Döşeme p10 · piksel p5 | Kayma | Yerel std | Not |
+|---|---|---|---|---|---|---|
+| `room_octagon_1` | 1 (1) · 2,5 | **19%** | 20 · 3,3 | **0,37** | **17,3** | En eşitsiz oda; ışık merkezde simetrik, yön yok, doku gürültüsü en yüksek |
+| `room_start_1` | 1 (1) · 2,9 | 22% | 19 · 2,9 | 2,69 | 14,7 | Tersine yönlü ışık net (kayma 2,69 birim); karanlık uç hâlâ çok koyu (p5 2,9) |
+| `room_lshape_1` | **2 (2)** · 2,9 | 23% | 15 · **0,4** | **3,05** | 14,7 | Tek iki havuzlu oda; zemin p5 0,4 (siyah) |
+| `room_bridge_1` | 1 (1) · 2,0 | 25% | 23 · 12,9 | 1,45 | 14,0 | Işık haritası (p90−p10)/med **1,12** (Zig 0,65) — yumuşak ölçekte bile ikiye ayrık |
+| `room_gallery_1` | 1 (0) · 1,7 | 32% | 31 · 14,8 | 0,49 | 15,8 | Büyük havuz yok (çap 1,7); yön yok |
+| `room_cross_1` / `room_pit_1` | 1 (1) · 2,5 / 2,6 | 24% / 22% | 24·2,9 / 23·12,3 | 0,50 / **0,29** | 17,5 / 17,0 | Merkezî, yönsüz; pit en düşük kayma |
+| `room_warden_1` | 1 (1) · 2,4 | 22% | 24 · 12,9 | 1,02 | 17,3 | Doku gürültüsü yüksek |
+| `room_court_1` | 1 (1) · 2,4 | 25% | 27 · 12,6 | 1,34 | 13,0 | En dengeli odalardan (koyu %27, aydınlık %18 → orta %54) |
+| `room_service_1` | 1 (1) · 2,3 | 29% | 28 · 5,0 | 0,71 | 15,3 | Eşitlikte en iyi oda; p5 5,0 |
+| `room_square_1` | 1 (1) · 2,2 | 29% | 22 · 4,7 | 0,76 | 14,5 | Işık haritası rel 0,43 (en düzgün ışık haritası) |
+| `boss_3_sovereign_*` | 1 (1) · 2,3–2,6 | **19–27%** | 18–20 · 3,7 | 0,81–0,88 | 13,7–15,3 | İki kare de düşük eşitlik; kendi neon zırh/VFX'i kontrastı açıyor |
+| `kinds_1_all` | 1 (1) · 2,7 | **18%** | 20 · 3,8 | 1,70 | 15,8 | Diziliş kendi ışığıyla; p5 3,8 |
+| `combat_1/2/4` | 1 (1) · 2,5–2,7 | 20–22% | 19–21 · 3,1–3,3 | 0,50–0,55 | 15,0 | Savaş kareleri eşitlikte alt grupta |
+| `hands_*` | 1 (0–1) · 1,3–2,6 | 21–24% | 17 · 3,0 | 1,44 | 14,8 | **Sınır:** dört eller karesinde tespit edilen tek havuz el/pala parlak noktası (tepe 188–190); oda ışığı değil, havuz çapı/kontrastı bunlardan okunmamalı |
+
+Ziggurat'ta öne çıkanlar: `steam_03` (eşitlik %34, p10 51, p5 46, medyan 70), `steam_05`/`steam_06`/`steam_20` (eşitlik %36–46, orta ton %82–90 — sıcak, geniş dolgulu taş odalar), `steam_04` (eşitlik %12, p5 7, kayma 1,46 — sert yönlü ocak ışığı), `steam_09` (tepe 94,5, r50 2,25 — geniş yumuşak havuz), `steam_14/19/20` havuz tespiti bulamadı (medyan altı, düz ışık), `steam_01` 2 havuz.
+
+### 5d. Reçete için hedefler (D18 → hedef)
+| Ölçü | Şimdi | Hedef (Zig bandı) | Öneri |
+|---|---|---|---|
+| Havuz FWHM çapı | 2,19 birim | 2,3–2,8 | Büyük havuzu biraz aç (ana ışık menzili +%10–15), ikinci havuz eklemeden |
+| Havuz kontrastı (tepe/p10) | 2,13 | 1,9–2,5 | Korunmalı |
+| Kaynak tepe luma | 143 | 160–180 | Kaynak emissive/bloom çekirdeğini parlat, leke çapını büyütmeden |
+| Halka/tepe 0,5–1 · 1,5–2 birim | 0,54 · 0,42 | 0,56–0,60 · 0,44–0,49 | Düşüş eğrisi doğru; korunmalı |
+| r50 | 0,45 birim | 0,45–0,55 | Korunmalı |
+| Döşeme p10 | 22,3 | ≥33 | **Ortam/dolgu tabanını kaldır:** koyu köşe ve zeminlerde minimum luma ~30'a çekilsin (piksel p5 4,75→~20–25) |
+| Piksel p5 | 4,75 | 18–25 | Zemin/duvar siyaha düşmesin; gölge rengi siyah değil soğuk-mor koyu olsun |
+| Orta ton 40–120 | 59,4% | ≥68% | Koyu payı %27,5→~18; yarı gölge bandı (40–80) genişlesin |
+| Koyu döşeme <0,6×med | 19,5% | ≤13% | Aynı madde |
+| Parlak döşeme >1,6×med | 18,9% | ≤13% | Parlak leke payı düşsün, tepe değeri artsın (az sayıda güçlü kaynak) |
+| Eşitlik ±%15 (16 px) | 23,6% | 27–31% | Genel sonuç; yukarıdaki p10 + orta ton ile gelir |
+| Yerel std (16 px) | 14,8 | 9–12 | Taş derzi/doku mikro-kontrastını %25–35 kıs; normal map/derz koyuluğu düşsün |
+| \|∇\| ort / p90 | 12,6 / 28,6 | 8,5–10,5 / 20–24 | Aynı madde |
+| Parlak→karanlık kayma | 0,76 birim | 1,4–2,0 birim | **Yönlü ışık:** odanın bir tarafı (giriş/pencere/ocak) aydınlık, karşı duvar/köşe gölgede; simetrik merkez ışığını azalt |
+| Işık haritası rel (p90−p10)/med | 0,65 | 0,55–0,75 | Korunmalı (bridge 1,12 düzeltilmeli) |
+| Havuz sayısı | 1 | 1–2 büyük (+ 2–3 meşale ölçeği) | Kare başına 1 ana havuz yeterli; ince ölçekte Zig'de medyan 3, Hex'te 3 (fark yok) |
+
+### 5e. Dürüst sınırlar
+- **Referans kareler farklı oyun/sahne:** Ziggurat 2'nin 22 karesi Steam vitrini + kullanıcı incelemesi (`review_22`) karışımı; hepsi oda değil, bir kısmında el/kitap/silah kadrajın büyük bölümünü kaplıyor, VFX ve düşmanlar parlıyor. JPEG sıkıştırma var. Hexwrath kareleri PNG, aynı seed/oda kadrajları (SS kareleri). Yani bu bir "oda tipi eşleştirmeli" kıyas değil, **grup medyanı** kıyası.
+- **HUD maskeleri yaklaşık:** Zig'de el/kitap/silah kadrajı kareden kareye değişiyor; tek dikdörtgen kutu seti bazı karelerde sahnenin bir kısmını da maskeliyor (Zig'de geçerli alan %77,0). Hex'te de sağ alt el/düğme bölgesi tamamen maskeli; eller karelerinde kadrajın sol altı açıkta kalıyor.
+- **Ölçek ve eşik seçimleri benim:** 1 birim = 160 px (sahnenin perspektifini değil ekranı ölçer; 1 birim her karede aynı piksel), havuz Gauss σ 0,5 birim, komşuluk 2 birim, eşik medyan+15 / çukur farkı ≥20, r50'de uzak zemin 4–6 birim. Farklı seçimler sayıları %10–20 kaydırabilir; **oyunlar arası karşılaştırma aynı ayarla yapıldığı için yön güvenilir, mutlak değerler değil.**
+- **Havuz tespiti karanlık/parlak karelerde farklı davranıyor:** Zig'de 3 kare (steam_10, 14, 20) hiç havuz bulamadı (medyan altı, düz ışık) → çap/kontrast n=19; Hex eller karelerinde tek havuz el/pala parlak noktasına oturdu (tepe 188–190). Bu kareler medyanı az etkiler ama tek tek okunmamalı.
+- **Luma = sRGB kod değeri:** doğrusal ışık değil; ton eşikleri (40/120) sRGB algısına göre. LUT/ton eğrisi bu değerleri doğrudan etkiler (D18 LUT v2 sonrası).
+- **Yön metriği sınırlı:** R ~0,01–0,02 her iki oyunda da; tek vektörlük yok. Anlamlı olan "kayma" (parlak→karanlık bölge vektörü), o da sahne kompozisyonuna (kamera, el, düşman konumu) duyarlı.
+- **Kare sayısı:** Hex 31 (15 oda + 16 diğer), Zig 22; odalar dışındaki kareler (savaş, boss, kinds) oyunun farklı anları, medyanlar bunları da içerir. Sadece 15 oda için: eşitlik %18–38 (medyan ~22), kayma 0,24–1,70 (medyan ~0,62).
