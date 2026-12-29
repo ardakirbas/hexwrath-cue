@@ -18,6 +18,10 @@ namespace Hexwrath.Gameplay
         readonly Dictionary<string, AnimationClip> clips = new Dictionary<string, AnimationClip>();
         Transform wristR;
         Transform upperR;               // sağ üst kol: bekleme/savurma kaydırması buradan yapılır
+        // Sol kol: klip Sword_Idle'da kolu kadrajın dışına (aşağı) indiriyor → görünüm uzayında kendi pozumuzu veriyoruz
+        Transform upperL, lowerL, wristL;
+        Quaternion bindUpperL, bindLowerL, bindWristL;   // bind (T-pozu) dönüşleri, model uzayı
+        Vector3 segUpperL, segLowerL, segHandL;          // bind'deki kemik yönleri (model uzayı)
         GameObject swordGo;
         Transform swordMesh;            // Steel_Shortsword mesh düğümü (kalınlık ölçeği burada)
         SkinnedMeshRenderer skin;
@@ -39,8 +43,8 @@ namespace Hexwrath.Gameplay
         // Kare 123+ ölçümü: eğim ~22° sağa (roll −42), yaw −18 / pitch 14 palanın yüzünü kameraya açar; BLOK ile sağ büyü düğmesi arasında durur
         float pIdlePitch = 14f;     // bilek X: pala ucu öne/aşağı eğilir
         float pIdleYaw = -18f;      // bilek Y: pala yüzü kameraya döner (dik/ince görünmez)
-        float pIdleRoll = -42f;     // bilek Z: pala sağa yatık durur (dik değil), ucu sağ üste
-        float pIdleX = 0.115f;      // kol sağa (pala BLOK düğmesinin sağındaki boşlukta durur)
+        float pIdleRoll = -55f;     // bilek Z: pala sağa yatık durur (dik değil), ucu sağ üste (Dalga 9: −42 → −55, ~22° eğim)
+        float pIdleX = 0.078f;      // kol sağa (pala BLOK düğmesinin sağındaki boşlukta durur)
         float pIdleY = -0.105f;     // kol aşağı (sağ alt köşe)
         float pIdleZ = -0.02f;      // kol hafif geride (kadrajı kapatmasın)
         float pIdleThick = 1.35f;   // pala kalınlığı (bıçak sırtı yönü)
@@ -60,6 +64,13 @@ namespace Hexwrath.Gameplay
         float pSlashEnd = 0.74f;    // 0.74: pala ~60° eğik, BLOK ile sağ büyü düğmesi arasındaki boşlukta biter (dik kalkmaz)
         float pHeavyStart = 0.34f;  // ağır savurma aralığı: aynı kontrol edilmiş yay, 0,42 sn'de (0,60× hız)
         float pHeavyEnd = 0.72f;
+        // ── Sol kol (Dalga 9): Sword_Idle klibi sol kolu kadrajın çok altına indiriyor (Wrist.L y −0,48) → görünmez.
+        // Kolu görünüm uzayında hedefliyoruz: her kemiğin yönü (yaw: sağa +, pitch: yukarı +) ve kendi ekseninde burulması.
+        // Büyü (Lefthand_Spell1) sırasında klip pozu ağır basar (Slerp), kare sonunda tekrar hedef poza döner.
+        float pLUpYaw = -22f, pLUpPitch = -18f, pLUpRoll = 0f;   // üst kol: omuzdan dirseğe (ileri-sol-hafif aşağı)
+        float pLLoYaw = -6f, pLLoPitch = 10f, pLLoRoll = 0f;     // ön kol: dirsekten bileğe (ileri-yukarı; kol uzanık → el küçük ve uzakta)
+        float pLHaYaw = 20f, pLHaPitch = 12f, pLHaRoll = 0f;     // el: bilekten parmaklara (sağ-yukarı)
+        float leftClipW;                                          // 0 = hedef poz, 1 = klip pozu (büyü)
 
         public bool Ready => ready;
 
@@ -106,8 +117,8 @@ namespace Hexwrath.Gameplay
             skin.updateWhenOffscreen = true;
             skin.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             skin.receiveShadows = false;
-            skin.sharedMaterial = BuildSkinMaterial(palette);
-            Debug.Log("[Hands] model C mat=" + (skin.sharedMaterial != null ? skin.sharedMaterial.name : "null") + " clips=" + clips.Count);
+            BuildParts(palette);
+            Debug.Log("[Hands] model C parça=" + skin.sharedMaterials.Length + " mat=" + (skin.sharedMaterials.Length > 0 && skin.sharedMaterials[0] != null ? skin.sharedMaterials[0].name : "null") + " clips=" + clips.Count);
 
             foreach (var t in GetComponentsInChildren<Transform>(true)) t.gameObject.layer = ViewLayer;
 
@@ -116,10 +127,30 @@ namespace Hexwrath.Gameplay
             {
                 if (wristR == null && t.name == "Wrist.R") wristR = t;
                 if (upperR == null && t.name == "UpperArm.R") upperR = t;
+                if (upperL == null && t.name == "UpperArm.L") upperL = t;
+                if (lowerL == null && t.name == "LowerArm.L") lowerL = t;
+                if (wristL == null && t.name == "Wrist.L") wristL = t;
             }
+            InitLeftBind();
             AttachSword(palette);
             ready = true;
             PlayBase("Fists_Idle", true);
+        }
+
+        /// <summary>Sol kolun bind (T-pozu) dönüşleri ve kemik yönleri — model uzayı (kök = kamera çerçevesi).</summary>
+        void InitLeftBind()
+        {
+            if (upperL == null || lowerL == null || wristL == null) { upperL = null; return; }
+            Quaternion invRoot = Quaternion.Inverse(transform.rotation);
+            bindUpperL = invRoot * upperL.rotation;
+            bindLowerL = invRoot * lowerL.rotation;
+            bindWristL = invRoot * wristL.rotation;
+            segUpperL = (invRoot * (lowerL.position - upperL.position)).normalized;
+            segLowerL = (invRoot * (wristL.position - lowerL.position)).normalized;
+            Transform mid = null;
+            foreach (var t in GetComponentsInChildren<Transform>(true)) if (t.name == "Middle1.L") { mid = t; break; }
+            segHandL = (invRoot * ((mid != null ? mid.position : wristL.position + wristL.forward * 0.05f) - wristL.position)).normalized;
+            Debug.Log("[Hands] sol kol bind: segU=" + segUpperL.ToString("F2") + " segL=" + segLowerL.ToString("F2") + " segH=" + segHandL.ToString("F2"));
         }
 
         /// <summary>Komut satırı poz ezmeleri: -hexpose "idleRoll=30;idleX=0.05;heavySlow=0.65".</summary>
@@ -145,32 +176,107 @@ namespace Hexwrath.Gameplay
             }
         }
 
-        Material BuildSkinMaterial(GreyboxPalette palette)
+        /// <summary>
+        /// Dalga 9: Arms.fbx tek alt-mesh + UV'siz. Kemik ağırlığına göre 3 parçaya bölünür —
+        /// 0 eldiven (Wrist + parmaklar), 1 plaka (LowerArm), 2 kol (UpperArm/Shoulder/Chest) — ve silindirik UV verilir
+        /// (kol ekseni X; u = eksen çevresi açı, v = omuzdan uca mesafe). Böylece glove_leather / plate_hammered
+        /// dokuları doğrudan sarılır.
+        /// </summary>
+        void BuildParts(GreyboxPalette palette)
+        {
+            var mesh = skin.sharedMesh;
+            if (mesh == null) return;
+            var bones = skin.bones;
+            var bn = new string[bones.Length];
+            for (int i = 0; i < bones.Length; i++) bn[i] = bones[i] != null ? bones[i].name : "";
+            var verts = mesh.vertices;
+            var bw = mesh.boneWeights;
+            int n = verts.Length;
+            var part = new byte[n];
+            float cyR = 0f, czR = 0f, cyL = 0f, czL = 0f; int nR = 0, nL = 0;
+            for (int i = 0; i < n; i++)
+            {
+                int bi = bw[i].boneIndex0; float best = bw[i].weight0;
+                if (bw[i].weight1 > best) { best = bw[i].weight1; bi = bw[i].boneIndex1; }
+                if (bw[i].weight2 > best) { best = bw[i].weight2; bi = bw[i].boneIndex2; }
+                if (bw[i].weight3 > best) { best = bw[i].weight3; bi = bw[i].boneIndex3; }
+                string nm = (bi >= 0 && bi < bn.Length) ? bn[bi] : "";
+                if (nm.StartsWith("LowerArm")) part[i] = 1;
+                else if (nm.StartsWith("UpperArm") || nm.StartsWith("Shoulder") || nm.StartsWith("Chest")) part[i] = 2;
+                else part[i] = 0;
+                if (verts[i].x > 0f) { cyR += verts[i].y; czR += verts[i].z; nR++; } else { cyL += verts[i].y; czL += verts[i].z; nL++; }
+            }
+            if (nR > 0) { cyR /= nR; czR /= nR; }
+            if (nL > 0) { cyL /= nL; czL /= nL; }
+            var m = Instantiate(mesh);
+            m.name = mesh.name + "_Parts";
+            var uv = new Vector2[n];
+            for (int i = 0; i < n; i++)
+            {
+                bool right = verts[i].x > 0f;
+                float yc = right ? cyR : cyL, zc = right ? czR : czL;
+                float ang = Mathf.Atan2(verts[i].z - zc, verts[i].y - yc);   // 0 = üst, ±π = alt → dikiş kolun altında kalır
+                uv[i] = new Vector2(ang / (Mathf.PI * 2f) + 0.5f, Mathf.Abs(verts[i].x) * 6.2f);
+            }
+            m.uv = uv;
+            var tris = mesh.GetTriangles(0);
+            var l0 = new List<int>(); var l1 = new List<int>(); var l2 = new List<int>();
+            for (int t = 0; t < tris.Length; t += 3)
+            {
+                int a = part[tris[t]], b = part[tris[t + 1]], c = part[tris[t + 2]];
+                int p = (b == c) ? b : a;   // çoğunluk (a==b, a==c ya da hepsi farklı → a)
+                var lst = p == 0 ? l0 : (p == 1 ? l1 : l2);
+                lst.Add(tris[t]); lst.Add(tris[t + 1]); lst.Add(tris[t + 2]);
+            }
+            m.subMeshCount = 3;
+            m.SetTriangles(l0, 0); m.SetTriangles(l1, 1); m.SetTriangles(l2, 2);
+            skin.sharedMesh = m;
+            var mats = BuildPartMaterials(palette);
+            if (mats != null) skin.sharedMaterials = mats;
+            Debug.Log("[Hands] parçalar: eldiven=" + (l0.Count / 3) + " plaka=" + (l1.Count / 3) + " kol=" + (l2.Count / 3) + " üçgen");
+        }
+
+        Material[] BuildPartMaterials(GreyboxPalette palette)
         {
             Material src = palette != null ? (palette.player != null ? palette.player : palette.fx) : null;
             if (src == null) return null;
+            var gtex = Resources.Load<Texture2D>("Art/Surfaces/glove_leather");
+            var ptex = Resources.Load<Texture2D>("Art/Surfaces/plate_hammered");
+            if (gtex != null) gtex.wrapMode = TextureWrapMode.Repeat;
+            if (ptex != null) ptex.wrapMode = TextureWrapMode.Repeat;
+            // Parse dokuları: eldiven = açık çatlaklı deri (glove_leather), plaka = dövme bronz (plate_hammered),
+            // kol = koyu deri (aynı doku koyu tint). Emission = doku × düşük ton → karanlık odada detay okunur.
+            // Tonlar ayrışsın: eldiven açık gri-bej deri, plaka koyu çelik-bronz (metalik), kol neredeyse siyah deri.
+            var glove = PartMat(src, "HandsGlove", gtex, new Color(0.76f, 0.72f, 0.66f), 0f, 0.20f, new Color(0.95f, 0.90f, 0.82f) * 0.07f, 1.6f);
+            var plate = PartMat(src, "HandsPlate", ptex, new Color(0.40f, 0.39f, 0.39f), 0.52f, 0.56f, new Color(0.78f, 0.76f, 0.74f) * 0.045f, 0.9f);
+            var sleeve = PartMat(src, "HandsSleeve", gtex, new Color(0.56f, 0.52f, 0.49f), 0.08f, 0.26f, new Color(0.78f, 0.72f, 0.66f) * 0.085f, 1.3f);
+            return new[] { glove, plate, sleeve };
+        }
+
+        Material PartMat(Material src, string name, Texture2D tex, Color tint, float metallic, float smooth, Color emission, float bump)
+        {
             var m = new Material(src);
-            m.name = "HandsModelSkin";
-            // glove_leather açık gri çarpan (ort. 209): koyu bronz-deri tonu buradan gelir.
-            // Kare 123+: ton biraz daha okunur (bronz-deri), parlaklık düşük → boğumlarda ışık kırılır.
-            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", new Color(0.42f, 0.315f, 0.215f, 1f));
-            if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0.06f);
-            if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.17f);
-            if (m.HasProperty("_EmissionColor")) { m.EnableKeyword("_EMISSION"); m.SetColor("_EmissionColor", new Color(0.42f, 0.30f, 0.17f) * 0.045f); }
-            var tex = Resources.Load<Texture2D>("Art/Surfaces/glove_leather");
+            m.name = name;
+            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", tint);
+            if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", metallic);
+            if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", smooth);
             if (tex != null && m.HasProperty("_BaseMap"))
             {
-                tex.wrapMode = TextureWrapMode.Repeat;
                 m.SetTexture("_BaseMap", tex);
                 if (m.HasProperty("_MainTex")) m.SetTexture("_MainTex", tex);
-                if (m.HasProperty("_BaseMap")) m.SetTextureScale("_BaseMap", new Vector2(2f, 2f));
+                if (m.HasProperty("_BaseMap")) m.SetTextureScale("_BaseMap", Vector2.one);
             }
-            // Deri tanecik normal haritası: düşük smoothness ile birlikte boğum/parmak yüzeylerinde ışığı kırar
+            if (m.HasProperty("_EmissionColor"))
+            {
+                m.EnableKeyword("_EMISSION");
+                m.SetColor("_EmissionColor", emission);
+                if (tex != null && m.HasProperty("_EmissionMap")) m.SetTexture("_EmissionMap", tex);
+            }
             if (m.HasProperty("_BumpMap"))
             {
                 m.EnableKeyword("_NORMALMAP");
                 m.SetTexture("_BumpMap", GloveNormalTexture());
-                if (m.HasProperty("_BumpScale")) m.SetFloat("_BumpScale", 1.35f);
+                if (m.HasProperty("_BumpScale")) m.SetFloat("_BumpScale", bump);
             }
             return m;
         }
@@ -230,35 +336,76 @@ namespace Hexwrath.Gameplay
                 Material src = palette != null ? (palette.player != null ? palette.player : palette.fx) : null;
                 if (src != null)
                 {
+                    // Dalga 9: sub0 = bıçak (blade_pala, ağız parlaklığı emission ~0,25), sub1 = kabza (glove_leather koyu deri)
+                    var btex = Resources.Load<Texture2D>("Art/Surfaces/blade_pala");
+                    if (btex != null) btex.wrapMode = TextureWrapMode.Clamp;
                     var bm = new Material(src);
                     bm.name = "KorPalaBlade";
-                    if (bm.HasProperty("_BaseColor")) bm.SetColor("_BaseColor", new Color(0.62f, 0.55f, 0.48f, 1f)); // blade_pala × koyu çelik-bronz
-                    if (bm.HasProperty("_Metallic")) bm.SetFloat("_Metallic", 0.42f);
-                    if (bm.HasProperty("_Smoothness")) bm.SetFloat("_Smoothness", 0.55f);
-                    if (bm.HasProperty("_EmissionColor")) { bm.EnableKeyword("_EMISSION"); bm.SetColor("_EmissionColor", new Color(0.50f, 0.38f, 0.24f) * 0.09f); }
-                    var tex = Resources.Load<Texture2D>("Art/Surfaces/blade_pala");
-                    if (tex != null && bm.HasProperty("_BaseMap"))
+                    if (bm.HasProperty("_BaseColor")) bm.SetColor("_BaseColor", new Color(0.66f, 0.58f, 0.50f, 1f)); // blade_pala × koyu çelik-bronz
+                    if (bm.HasProperty("_Metallic")) bm.SetFloat("_Metallic", 0.44f);
+                    if (bm.HasProperty("_Smoothness")) bm.SetFloat("_Smoothness", 0.56f);
+                    if (btex != null && bm.HasProperty("_BaseMap"))
                     {
-                        tex.wrapMode = TextureWrapMode.Clamp;
-                        bm.SetTexture("_BaseMap", tex);
-                        if (bm.HasProperty("_MainTex")) bm.SetTexture("_MainTex", tex);
+                        bm.SetTexture("_BaseMap", btex);
+                        if (bm.HasProperty("_MainTex")) bm.SetTexture("_MainTex", btex);
                     }
-                    mr.sharedMaterial = bm;
+                    if (bm.HasProperty("_EmissionColor"))
+                    {
+                        bm.EnableKeyword("_EMISSION");
+                        // blade_pala sağ kenarı = parlak ağız → emission haritası olarak aynı doku: yalnız ağız/çentik parlar
+                        bm.SetColor("_EmissionColor", new Color(1f, 0.84f, 0.58f) * 0.25f);
+                        if (btex != null && bm.HasProperty("_EmissionMap")) bm.SetTexture("_EmissionMap", btex);
+                    }
+                    var gtex = Resources.Load<Texture2D>("Art/Surfaces/glove_leather");
+                    if (gtex != null) gtex.wrapMode = TextureWrapMode.Repeat;
+                    var gm = new Material(src);
+                    gm.name = "KorPalaGrip";
+                    if (gm.HasProperty("_BaseColor")) gm.SetColor("_BaseColor", new Color(0.44f, 0.33f, 0.24f, 1f));
+                    if (gm.HasProperty("_Metallic")) gm.SetFloat("_Metallic", 0f);
+                    if (gm.HasProperty("_Smoothness")) gm.SetFloat("_Smoothness", 0.20f);
+                    if (gtex != null && gm.HasProperty("_BaseMap"))
+                    {
+                        gm.SetTexture("_BaseMap", gtex);
+                        if (gm.HasProperty("_MainTex")) gm.SetTexture("_MainTex", gtex);
+                        if (gm.HasProperty("_BaseMap")) gm.SetTextureScale("_BaseMap", new Vector2(2f, 2f));
+                    }
+                    if (gm.HasProperty("_EmissionColor")) { gm.EnableKeyword("_EMISSION"); gm.SetColor("_EmissionColor", new Color(0.9f, 0.66f, 0.44f) * 0.05f); if (gtex != null && gm.HasProperty("_EmissionMap")) gm.SetTexture("_EmissionMap", gtex); }
+                    if (gm.HasProperty("_BumpMap")) { gm.EnableKeyword("_NORMALMAP"); gm.SetTexture("_BumpMap", GloveNormalTexture()); if (gm.HasProperty("_BumpScale")) gm.SetFloat("_BumpScale", 1.4f); }
+                    int sc = mr.sharedMaterials.Length;
+                    if (sc >= 2) mr.sharedMaterials = new[] { bm, gm };
+                    else if (sc == 1) mr.sharedMaterial = bm;
                 }
             }
             if (mf != null && mf.sharedMesh != null)
             {
-                // blade_pala: sol=sırt, sağ=keskin ağız, üst=kabza, alt=uç → nesne-uzayı UV
+                // blade_pala: sol=sırt, sağ=keskin ağız, üst=kabza, alt=uç → bıçak için alt-mesh sınır kutusuyla nesne-uzayı UV;
+                // kabza için silindirik UV (eksen Y; u = çevre, v = boy). Kaynak atlas UV'si (0,82..0,98) işe yaramaz.
                 var mesh = Instantiate(mf.sharedMesh);
                 mesh.name = mf.sharedMesh.name + "_PalaUV";
-                var b = mesh.bounds;
                 var verts = mesh.vertices;
                 var uv = new Vector2[verts.Length];
-                for (int i = 0; i < verts.Length; i++)
+                int subN = mesh.subMeshCount;
+                var subTris = new int[subN][];
+                for (int si = 0; si < subN; si++) subTris[si] = mesh.GetTriangles(si);
+                // bıçak (sub0): x/y sınırı
+                Vector3 bmn = Vector3.one * 9f, bmx = Vector3.one * -9f;
+                foreach (var vi in subTris[0]) { var v = verts[vi]; bmn = Vector3.Min(bmn, v); bmx = Vector3.Max(bmx, v); }
+                foreach (var vi in subTris[0])
                 {
-                    float u = Mathf.InverseLerp(b.min.x, b.max.x, verts[i].x);
-                    float v = Mathf.InverseLerp(b.min.y, b.max.y, verts[i].y);
-                    uv[i] = new Vector2(u, v);
+                    var v = verts[vi];
+                    uv[vi] = new Vector2(Mathf.InverseLerp(bmn.x, bmx.x, v.x), Mathf.InverseLerp(bmn.y, bmx.y, v.y));
+                }
+                // kabza (sub1): silindirik
+                if (subN > 1)
+                {
+                    float gy0 = 9f, gy1 = -9f;
+                    foreach (var vi in subTris[1]) { gy0 = Mathf.Min(gy0, verts[vi].y); gy1 = Mathf.Max(gy1, verts[vi].y); }
+                    foreach (var vi in subTris[1])
+                    {
+                        var v = verts[vi];
+                        float ang = Mathf.Atan2(v.z, v.x);
+                        uv[vi] = new Vector2(ang / (Mathf.PI * 2f) + 0.5f, (v.y - gy0) * 8f);
+                    }
                 }
                 mesh.uv = uv;
                 mf.sharedMesh = mesh;
@@ -444,6 +591,7 @@ namespace Hexwrath.Gameplay
 
             // Hafif bakış gecikmesi: tüm modeli kamera düzleminde kaydır (klip kendi salınımını yapar)
             transform.localPosition = new Vector3(swayX * 0.012f, -swayY * 0.010f + breath * 0.5f, 0f);
+            leftClipW = castLeft01 >= 0f ? Mathf.Clamp01(Mathf.Sin(Mathf.Clamp01(castLeft01) * Mathf.PI)) : 0f;
 
             ApplyPose(weapon, swingP, heavy, blocking);
             UpdateTrail(swingP, heavy);
@@ -452,6 +600,7 @@ namespace Hexwrath.Gameplay
         /// <summary>Poz düzeltmeleri — yalnız sağ kol kemikleri (UpperArm.R, Wrist.R) ve pala; sol el klibine dokunulmaz.</summary>
         void ApplyPose(bool weapon, float swingP, bool heavy, bool blocking)
         {
+            ApplyLeftArm(leftClipW);
             if (upperR == null || wristR == null) return;
             Quaternion camRot = transform.rotation;
             Quaternion inv = Quaternion.Inverse(camRot);
@@ -481,6 +630,25 @@ namespace Hexwrath.Gameplay
                 wristR.rotation = camRot * Quaternion.Euler(pitch * k, 0f, roll * k) * inv * wristR.rotation;
                 if (heavy && swordGo != null) ApplySwordScale(1f, Mathf.Lerp(1f, pHeavyScale, k));
             }
+        }
+
+        void ApplyLeftArm(float clipW)
+        {
+            if (upperL == null || lowerL == null || wristL == null) return;
+            float k = 1f - clipW;
+            if (k <= 0.001f) return;
+            Quaternion camRot = transform.rotation;
+            AimBone(upperL, bindUpperL, segUpperL, pLUpYaw, pLUpPitch, pLUpRoll, camRot, k);
+            AimBone(lowerL, bindLowerL, segLowerL, pLLoYaw, pLLoPitch, pLLoRoll, camRot, k);
+            AimBone(wristL, bindWristL, segHandL, pLHaYaw, pLHaPitch, pLHaRoll, camRot, k);
+        }
+
+        static void AimBone(Transform b, Quaternion bind, Vector3 seg, float yaw, float pitch, float roll, Quaternion camRot, float k)
+        {
+            float yr = yaw * Mathf.Deg2Rad, pr = pitch * Mathf.Deg2Rad;
+            Vector3 d = new Vector3(Mathf.Sin(yr) * Mathf.Cos(pr), Mathf.Sin(pr), Mathf.Cos(yr) * Mathf.Cos(pr));
+            Quaternion q = Quaternion.AngleAxis(roll, d) * Quaternion.FromToRotation(seg, d);
+            b.rotation = Quaternion.Slerp(b.rotation, camRot * q * bind, k);
         }
 
         /// <summary>Pala ölçeği: thick = sırt kalınlığı çarpanı, uniform = ağır vuruş büyütmesi.</summary>

@@ -26,6 +26,7 @@ namespace Hexwrath.Gameplay
         bool panelMode;
         string mode = "basic";
         string roomFilter = "";
+        bool quick;                     // -hexquick: uzun eller poz ızgaralarını atla (hızlı iterasyon)
 
         public static void TryEnable(Phase1Bootstrap bootstrap)
         {
@@ -43,6 +44,7 @@ namespace Hexwrath.Gameplay
                         if (args[k] == "-hexpanel") s.panelMode = true;
                         if (args[k] == "-hexmode" && k + 1 < args.Length) s.mode = args[k + 1];
                         if (args[k] == "-hexroom" && k + 1 < args.Length) s.roomFilter = args[k + 1];
+                        if (args[k] == "-hexquick") s.quick = true;
                     }
                     Directory.CreateDirectory(s.dir);
                     Debug.Log("[Hexwrath] AutoShot enabled -> " + s.dir + " mode=" + s.mode);
@@ -623,7 +625,7 @@ namespace Hexwrath.Gameplay
             if (vmR != null) foreach (var r in vmR) if (r != null) r.enabled = false;
             // 4) ad etiketli sıra: Mushnub / Kâhin / Muhafız / Arbaletçi / Yarasası / Yüzbaşı / Küf Anası (uçanlar havada)
             boot.ClearEnemies();
-            if (boot.Player != null) { boot.Player.Teleport(new Vector3(0f, 0.1f, 9.0f), 180f); boot.Player.Pitch = 4f; }
+            if (boot.Player != null) { boot.Player.Teleport(new Vector3(0f, 0.1f, 8.0f), 180f); boot.Player.Pitch = 4f; }
             boot.SpawnEnemyKind(EnemyKind.Seer, new Vector3(-4.65f, 0.05f, 2.6f));
             boot.SpawnEnemyKind(EnemyKind.Arbalest, new Vector3(-3.1f, 0.05f, 2.6f));
             boot.SpawnEnemyKind(EnemyKind.GraveGuard, new Vector3(-1.55f, 0.05f, 2.6f));
@@ -888,6 +890,7 @@ namespace Hexwrath.Gameplay
             if (hm != null)
             {
                 float[] norms = { 0.1f, 0.2f, 0.3f, 0.4f, 0.5f, 0.6f, 0.7f, 0.8f, 0.9f };
+                if (!quick)
                 for (int i = 0; i < norms.Length; i++)
                 {
                     hm.DebugPose("Sword_Slash1", norms[i], false);
@@ -895,6 +898,7 @@ namespace Hexwrath.Gameplay
                     Shot("hands_slash1_" + Mathf.RoundToInt(norms[i] * 100f) + ".png");
                     yield return new WaitForSecondsRealtime(0.12f);
                 }
+                if (!quick)
                 for (int i = 0; i < norms.Length; i++)
                 {
                     hm.DebugPose("Sword_Slash1", norms[i], true);   // ağır vuruş artık aynı kontrol edilmiş Slash1 yayı

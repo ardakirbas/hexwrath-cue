@@ -172,11 +172,17 @@ namespace Hexwrath.Rendering
         readonly List<float> shaftAlpha = new List<float>();
         readonly List<Light> cookieLights = new List<Light>();
         // ── Dalga 8: görüş vurgusu (kuzey duvarda büyük pencere + huzme + havuz + spot; açık avluda ay) ──
-        Material accentMat, accentBeamMat, accentPoolMat, accentHaloMat, moonMat;
+        Material accentMat, accentBeamMat, accentPoolMat, accentHaloMat, moonMat, moonHaloMat, moonPoolMat;
+        Light skyMoonLight;
         Light accentLight;
         float accentBaseAlpha, accentBeamBase, accentPoolBase;
         float accentMul = 1f;
         bool accentIsSky;
+        // Dalga 9: karşı (güney) duvardaki ikinci vurgu penceresi (kendi materyalleri + spotu)
+        Material accentMat2, accentHaloMat2, accentBeamMat2;
+        Light accentLight2;
+        float accentBaseAlpha2, accentBeamBase2, accentMul2 = 1f;
+        bool hasAccent2;
         static Texture2D lightTexOculus, lightTexShaft, lightTexGodray, lightTexHalo, lightTexDust;
         static Texture2D LightTex(string name)
         {
@@ -225,7 +231,7 @@ namespace Hexwrath.Rendering
         {
             switch (bossKind)
             {
-                case (int)Hexwrath.Enemies.BossKind.Colossus: return 0.60f;
+                case (int)Hexwrath.Enemies.BossKind.Colossus: return 0.61f;
                 case (int)Hexwrath.Enemies.BossKind.Sovereign: return 0.68f;
                 case (int)Hexwrath.Enemies.BossKind.Warden: return 0.68f;
                 default: return 1f;
@@ -236,7 +242,7 @@ namespace Hexwrath.Rendering
         {
             switch (bossKind)
             {
-                case (int)Hexwrath.Enemies.BossKind.Colossus: return 1.3f;
+                case (int)Hexwrath.Enemies.BossKind.Colossus: return 1.55f;
                 case (int)Hexwrath.Enemies.BossKind.Sovereign: return 1.22f;
                 default: return 1f;
             }
@@ -678,10 +684,21 @@ namespace Hexwrath.Rendering
             if (accentBeamMat != null) Destroy(accentBeamMat);
             if (accentPoolMat != null) Destroy(accentPoolMat);
             if (moonMat != null) Destroy(moonMat);
+            if (moonHaloMat != null) Destroy(moonHaloMat);
+            if (moonPoolMat != null) Destroy(moonPoolMat);
+            moonHaloMat = null;
+            moonPoolMat = null;
+            skyMoonLight = null;
             if (accentHaloMat != null) Destroy(accentHaloMat);
             accentMat = accentBeamMat = accentPoolMat = accentHaloMat = moonMat = null;
             accentLight = null;
             accentIsSky = false;
+            if (accentMat2 != null) Destroy(accentMat2);
+            if (accentHaloMat2 != null) Destroy(accentHaloMat2);
+            if (accentBeamMat2 != null) Destroy(accentBeamMat2);
+            accentMat2 = accentHaloMat2 = accentBeamMat2 = null;
+            accentLight2 = null;
+            hasAccent2 = false;
             for (int i = 0; i < shaftMats.Count; i++) if (shaftMats[i] != null) Destroy(shaftMats[i]);
             shaftQuads.Clear(); shaftMats.Clear(); shaftAlpha.Clear();
             cookieLights.Clear();
@@ -739,9 +756,9 @@ namespace Hexwrath.Rendering
             // 2) Huzme konisi — okulusun altında tavandan zemine dikey quad (Y ekseninde kameraya döner)
             float shaftH = H - 0.45f;
             float shaftW = dia * 0.62f;
-            MakeShaft("LightShaft_Main", co + new Vector3(0f, shaftH * 0.5f + 0.05f, 0f), shaftW, shaftH, LightTex("shaft_cone"), 0.15f);
+            MakeShaft("LightShaft_Main", co + new Vector3(0f, shaftH * 0.5f + 0.05f, 0f), shaftW, shaftH, LightTex("shaft_cone"), 0.42f);
             // 3) Eğik tanrı ışını — köşeden 28° eğimle ikinci huzme (reçete §2: 7–10 m, alfa 0,15–0,25)
-            MakeShaft("LightShaft_Godray", co + new Vector3(-hx * 0.42f, shaftH * 0.5f + 0.05f, -hz * 0.38f), shaftW * 0.85f, shaftH * 0.95f, LightTex("shaft_godray"), 0.10f);
+            MakeShaft("LightShaft_Godray", co + new Vector3(-hx * 0.42f, shaftH * 0.5f + 0.05f, -hz * 0.38f), shaftW * 0.85f, shaftH * 0.95f, LightTex("shaft_godray"), 0.30f);
 
             // 4) Cookie'li spot ışıkları — biyoma göre desen (katedral fan, mahzen/asit ızgara, çan kulesi/zaman pencere)
             for (int k = 0; k < 2; k++)
@@ -790,6 +807,7 @@ namespace Hexwrath.Rendering
         void BuildAccent(RoomShapeDef def, bool openSky)
         {
             accentIsSky = openSky;
+            hasAccent2 = false;
             float hx = def.halfX, hz = def.halfZ;
             Vector3 co = new Vector3(def.center.x, 0f, def.center.y);
             float accent = Mathf.Max(0f, def.viewAccent);
@@ -806,20 +824,66 @@ namespace Hexwrath.Rendering
                 mgo.transform.SetParent(arena.GeoRoot, false);
                 mgo.transform.position = moonPos;
                 mgo.transform.rotation = Quaternion.LookRotation(moonPos - (co + Vector3.up * 1.6f), Vector3.up);
-                mgo.transform.localScale = new Vector3(15f, 15f, 1f);
+                mgo.transform.localScale = new Vector3(13f, 13f, 1f);
                 moonMat = new Material(palette.vfxAdditive);
                 moonMat.name = "SkyMoonMat";
-                moonMat.SetTexture("_BaseMap", ProceduralTextures.RadialGlow());
+                // Dalga 9: keskin ay diski (RadialGlow yerine) — hale ayrı geniş quad
+                moonMat.SetTexture("_BaseMap", ProceduralTextures.MoonDisc());
                 var mmr = mgo.GetComponent<MeshRenderer>();
                 mmr.sharedMaterial = moonMat;
                 mmr.shadowCastingMode = ShadowCastingMode.Off;
                 mmr.receiveShadows = false;
-                // Ay huzmesi: kuzey duvarın üstünden avlu ortasına eğik ışık
+                var hgo = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                hgo.name = "SkyMoonHalo";
+                var hc = hgo.GetComponent<Collider>(); if (hc != null) Destroy(hc);
+                hgo.transform.SetParent(arena.GeoRoot, false);
+                hgo.transform.position = co + dir * 57.5f;
+                hgo.transform.rotation = mgo.transform.rotation;
+                hgo.transform.localScale = new Vector3(48f, 48f, 1f);
+                moonHaloMat = new Material(palette.vfxAdditive);
+                moonHaloMat.name = "SkyMoonHaloMat";
+                moonHaloMat.SetTexture("_BaseMap", ProceduralTextures.RadialGlow());
+                var hmr = hgo.GetComponent<MeshRenderer>();
+                hmr.sharedMaterial = moonHaloMat;
+                hmr.shadowCastingMode = ShadowCastingMode.Off;
+                hmr.receiveShadows = false;
+                // Dalga 9: ay ışığı — ay yönünden avlu ortasına geniş soğuk spot (gökyüzü kararınca zemini taşır)
+                var slgo = new GameObject("SkyMoonLight");
+                slgo.transform.SetParent(arena.GeoRoot, false);
+                // koni dar + tepeden: zeminde tanımlı bir ay havuzu (yayvan aydınlatma medyanı yükseltiyordu)
+                Vector3 mflat = new Vector3(dir.x, 0f, dir.z).normalized;
+                Vector3 mfrom = co + mflat * 16f + Vector3.up * 24f;
+                slgo.transform.position = mfrom;
+                slgo.transform.rotation = Quaternion.LookRotation((co - mfrom).normalized, Vector3.up);
+                var sl = slgo.AddComponent<Light>();
+                sl.type = LightType.Spot;
+                sl.spotAngle = 42f; sl.innerSpotAngle = 28f;
+                sl.range = 46f;
+                sl.intensity = 40f;
+                sl.shadows = LightShadows.None;
+                sl.color = new Color(0.72f, 0.82f, 1f);
+                skyMoonLight = sl;
+                // Dalga 9: zeminde ay ışığı havuzu — geniş yumuşak eklemeli disk (RadialGlow), soğuk mavi-beyaz
+                var pgo = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                pgo.name = "SkyMoonPool";
+                var pcl = pgo.GetComponent<Collider>(); if (pcl != null) Destroy(pcl);
+                pgo.transform.SetParent(arena.GeoRoot, false);
+                pgo.transform.position = new Vector3(co.x, 0.28f, co.z - 3f);
+                pgo.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+                pgo.transform.localScale = new Vector3(22f, 16f, 1f);
+                moonPoolMat = new Material(palette.vfxAdditive);
+                moonPoolMat.name = "SkyMoonPoolMat";
+                moonPoolMat.SetTexture("_BaseMap", ProceduralTextures.SkyPool());
+                var pmr2 = pgo.GetComponent<MeshRenderer>();
+                pmr2.sharedMaterial = moonPoolMat;
+                pmr2.shadowCastingMode = ShadowCastingMode.Off;
+                pmr2.receiveShadows = false;
+                // Ay huzmesi: kuzey duvarın üstünden avlu ortasına eğik ışık (ls ile kısılmaz → görünür)
                 Vector3 top = new Vector3(co.x + hx * 0.30f, Mathf.Min(def.arcadeRoof + 9.5f, 16f), co.z + hz * 0.55f);
                 Vector3 floor = co + new Vector3(0f, 0.05f, 0f);
-                MakeAccentBeam(top, floor, 12f, 0.18f);
+                MakeAccentBeam(top, floor, 16f, 0.34f);
                 accentBaseAlpha = 0.95f;
-                accentBeamBase = 0.18f;
+                accentBeamBase = 0.34f;
                 accentPoolBase = 0.14f;
                 accentMul = accent;
                 return;
@@ -884,7 +948,7 @@ namespace Hexwrath.Rendering
             float lx = winPos.x - outDir.x * reach, lz = winPos.z - outDir.z * reach;
             float ly = def.GroundY(lx, lz);
             Vector3 land = new Vector3(lx, ly + 0.95f, lz);   // zemin döşemesi (kk:floor_tile_large) üstü ~0,2 → havuz onun üstünde kalmalı
-            MakeAccentBeam(winPos, land, winW * 0.9f, 0.30f);
+            MakeAccentBeam(winPos, land, winW * 0.95f, 1.1f);
             // 4) Zemin havuzu (ışığın düştüğü yer)
             // 5) Spot: pencereden gelen ışık (sıcak, kısa menzilli)
             var lgo2 = new GameObject("ViewAccentSpot");
@@ -902,9 +966,99 @@ namespace Hexwrath.Rendering
             al.color = Color.white;
             accentLight = al;
             accentBaseAlpha = 0.92f;
-            accentBeamBase = 0.30f;
+            accentBeamBase = 1.1f;
             accentPoolBase = 0.32f;
-            accentMul = accent;
+            accentMul = accent * 1.25f;
+
+            // Dalga 9: karşı (güney, outDir.z < −0,6) duvara ikinci vurgu penceresi. Oyuncu güneye baktığında
+            // (savaş / kinds kareleri) kadraja girer. Ana vurgu değil aksan: %0,62 genişlik, %0,72 yükseklik,
+            // daha zayıf huzme + spot. Yalnız viewAccent ≥ 0,9 olan odalarda.
+            if (accent >= 0.9f)
+            {
+                WallSeg b2 = default(WallSeg); float sc2 = -1f; bool has2 = false;
+                for (int i = 0; i < segs.Count; i++)
+                {
+                    var s = segs[i];
+                    if (s.inner || s.outDir.y >= -0.6f) continue;
+                    if (s.Length > sc2) { sc2 = s.Length; b2 = s; has2 = true; }
+                }
+                if (has2)
+                {
+                    Vector3 od2 = new Vector3(b2.outDir.x, 0f, b2.outDir.y);
+                    Vector3 mid2 = new Vector3(b2.Mid.x, 0f, b2.Mid.y);
+                    float vw = Mathf.Max(0.3f, def.viewWindow);
+                    float w2 = Mathf.Clamp(b2.Length * 0.66f, 5.5f, 14f) * vw * 1.0f;
+                    float h2 = Mathf.Clamp(H * 0.56f, 3.4f, 8.0f) * vw * 1.0f;
+                    float bot2 = Mathf.Max(def.gateHeight + 0.70f, 2.4f);
+                    if (bot2 + h2 > H - 1.15f) { bot2 = Mathf.Max(def.gateHeight + 0.5f, H - 1.15f - h2); h2 = Mathf.Max(2.0f, H - 1.15f - bot2); }
+                    Vector3 wp2 = mid2 - od2 * 0.07f + Vector3.up * (bot2 + h2 * 0.5f);
+                    Quaternion wr2 = Quaternion.Euler(0f, Mathf.Atan2(od2.x, od2.z) * Mathf.Rad2Deg, 0f);
+                    var wgo2 = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                    wgo2.name = "ViewAccentWindow2";
+                    var wc2 = wgo2.GetComponent<Collider>(); if (wc2 != null) Destroy(wc2);
+                    wgo2.transform.SetParent(arena.GeoRoot, false);
+                    wgo2.transform.position = wp2;
+                    wgo2.transform.rotation = wr2;
+                    wgo2.transform.localScale = new Vector3(w2, h2, 1f);
+                    accentMat2 = new Material(palette.vfxAdditive);
+                    accentMat2.name = "ViewAccentWindow2Mat";
+                    accentMat2.SetTexture("_BaseMap", ProceduralTextures.GothicWindow());
+                    var wmr2 = wgo2.GetComponent<MeshRenderer>();
+                    wmr2.sharedMaterial = accentMat2;
+                    wmr2.shadowCastingMode = ShadowCastingMode.Off;
+                    wmr2.receiveShadows = false;
+                    var hgo2 = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                    hgo2.name = "ViewAccentHalo2";
+                    var hc2 = hgo2.GetComponent<Collider>(); if (hc2 != null) Destroy(hc2);
+                    hgo2.transform.SetParent(arena.GeoRoot, false);
+                    hgo2.transform.position = wp2 - od2 * 0.05f;
+                    hgo2.transform.rotation = wr2;
+                    hgo2.transform.localScale = new Vector3(w2 * 3.3f, h2 * 3.0f, 1f);
+                    accentHaloMat2 = new Material(palette.vfxAdditive);
+                    accentHaloMat2.name = "ViewAccentHalo2Mat";
+                    accentHaloMat2.SetTexture("_BaseMap", LightTex("halo_soft") != null ? LightTex("halo_soft") : ProceduralTextures.RadialGlow());
+                    var hmr2 = hgo2.GetComponent<MeshRenderer>();
+                    hmr2.sharedMaterial = accentHaloMat2;
+                    hmr2.shadowCastingMode = ShadowCastingMode.Off;
+                    hmr2.receiveShadows = false;
+                    float reach2 = 1.9f;   // kısa ve sabit: güney kapısı girişinde (kapı+2,5 m) kamera huzmenin içinde kalmasın
+                    float lx2 = wp2.x - od2.x * reach2, lz2 = wp2.z - od2.z * reach2;
+                    Vector3 land2 = new Vector3(lx2, def.GroundY(lx2, lz2) + 0.95f, lz2);
+                    MakeAccentBeam2(wp2, land2, w2 * 0.82f, 1.85f);
+                    accentLight2 = null;   // ikinci pencerede spot yok: girişteki zemini aydınlatıp oda medyanını yükseltiyor
+                    accentBaseAlpha2 = 0.92f;
+                    accentBeamBase2 = 1.85f;
+                    accentMul2 = accent * 2.6f;
+                    hasAccent2 = true;
+                }
+            }
+        }
+
+        void MakeAccentBeam2(Vector3 from, Vector3 to, float width, float alpha)
+        {
+            Vector3 d = to - from;
+            float L = d.magnitude;
+            if (L < 0.1f) return;
+            Vector3 yAxis = d / L;
+            Vector3 xAxis = Vector3.Cross(Vector3.up, yAxis);
+            if (xAxis.sqrMagnitude < 0.0001f) xAxis = Vector3.right;
+            xAxis.Normalize();
+            Vector3 zAxis = Vector3.Cross(xAxis, yAxis);
+            var go = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            go.name = "ViewAccentBeam2";
+            var c = go.GetComponent<Collider>(); if (c != null) Destroy(c);
+            go.transform.SetParent(arena.GeoRoot, false);
+            go.transform.position = (from + to) * 0.5f;
+            go.transform.rotation = Quaternion.LookRotation(zAxis, yAxis);
+            go.transform.localScale = new Vector3(width, L, 1f);
+            accentBeamMat2 = new Material(palette.vfxAdditive);
+            accentBeamMat2.name = "ViewAccentBeam2Mat";
+            accentBeamMat2.SetTexture("_BaseMap", LightTex("shaft_godray") != null ? LightTex("shaft_godray") : ProceduralTextures.RadialGlow());
+            var mr = go.GetComponent<MeshRenderer>();
+            mr.sharedMaterial = accentBeamMat2;
+            mr.shadowCastingMode = ShadowCastingMode.Off;
+            mr.receiveShadows = false;
+            accentBeamBase2 = alpha;
         }
 
         void MakeAccentBeam(Vector3 from, Vector3 to, float width, float alpha)
@@ -985,36 +1139,49 @@ namespace Hexwrath.Rendering
                 poolMat.SetColor("_BaseColor", new Color(c.r, c.g, c.b, poolAlpha));
             }
             // Dalga 8: görüş vurgusu — pencere/ay, huzme, havuz ve spot aynı ölçekle parlar (boss'ta vurgu açılır)
-            if (accentMat != null)
-            {
-                var c = Color.Lerp(theme.key, theme.rune, 0.22f);
-                float a = Mathf.Clamp01(accentBaseAlpha * ls * (bossLit ? BossAccentMul * 0.6f : 1f));
-                accentMat.SetColor("_BaseColor", new Color(c.r * 1.35f, c.g * 1.35f, c.b * 1.35f, a));
-            }
-            if (accentHaloMat != null)
-            {
-                var c = Color.Lerp(theme.key, theme.rune, 0.25f);
-                accentHaloMat.SetColor("_BaseColor", new Color(c.r, c.g, c.b, 0.34f * ls * accentMul * (bossLit ? BossAccentMul * 0.6f : 1f)));
-            }
+            ApplyAccentSet(accentMat, accentHaloMat, accentBeamMat, accentLight, accentBaseAlpha, accentBeamBase, accentMul, 1.6f, accentIsSky ? 1f : ls);
+            if (hasAccent2) ApplyAccentSet(accentMat2, accentHaloMat2, accentBeamMat2, accentLight2, accentBaseAlpha2, accentBeamBase2, accentMul2, 2.6f, ls);
             if (moonMat != null)
             {
                 float a = Mathf.Clamp01(accentBaseAlpha * (bossLit ? 0.9f : 1f));
-                moonMat.SetColor("_BaseColor", new Color(0.86f, 0.92f, 1.0f, a));
+                moonMat.SetColor("_BaseColor", new Color(0.92f, 0.95f, 1.0f, a));
             }
-            if (accentBeamMat != null)
-            {
-                var c = accentIsSky ? new Color(0.72f, 0.82f, 1f) : Color.Lerp(theme.key, theme.rune, 0.3f);
-                accentBeamMat.SetColor("_BaseColor", new Color(c.r, c.g, c.b, accentBeamBase * ls * (bossLit ? BossAccentMul * 0.6f : 1f)));
-            }
+            if (moonHaloMat != null)
+                moonHaloMat.SetColor("_BaseColor", new Color(0.60f, 0.72f, 1.0f, 0.46f * (bossLit ? 0.9f : 1f)));
+            if (skyMoonLight != null)
+                skyMoonLight.intensity = 5200f * ls * (bossLit ? 0.9f : 1f);
+            if (moonPoolMat != null)
+                moonPoolMat.SetColor("_BaseColor", new Color(0.62f, 0.74f, 1.0f, 0.10f * (bossLit ? 0.9f : 1f)));
             if (accentPoolMat != null)
             {
                 var c = accentIsSky ? new Color(0.72f, 0.82f, 1f) : Color.Lerp(theme.key, theme.rune, 0.3f);
                 accentPoolMat.SetColor("_BaseColor", new Color(c.r, c.g, c.b, accentPoolBase * ls * (bossLit ? BossAccentMul * 0.6f : 1f)));
             }
-            if (accentLight != null)
+        }
+
+        /// <summary>Bir vurgu penceresi takımının (pencere, hale, huzme, spot) rengini/şiddetini uygular.</summary>
+        void ApplyAccentSet(Material wm, Material hm, Material bm, Light sp, float baseA, float beamBase, float mul, float wGain, float ls)
+        {
+            float bf = bossLit ? BossAccentMul * 0.6f : 1f;
+            if (wm != null)
             {
-                accentLight.color = theme.key;
-                accentLight.intensity = 140f * ls * accentMul * CalSpot * (bossLit ? 1.8f : 1f);
+                var c = Color.Lerp(theme.key, theme.rune, 0.22f);
+                wm.SetColor("_BaseColor", new Color(c.r * wGain, c.g * wGain, c.b * wGain, Mathf.Clamp01(baseA * ls * bf)));
+            }
+            if (hm != null)
+            {
+                var c = Color.Lerp(theme.key, theme.rune, 0.25f);
+                hm.SetColor("_BaseColor", new Color(c.r, c.g, c.b, 0.34f * ls * mul * bf));
+            }
+            if (bm != null)
+            {
+                var c = accentIsSky ? new Color(0.72f, 0.82f, 1f) : Color.Lerp(theme.key, theme.rune, 0.3f);
+                bm.SetColor("_BaseColor", new Color(c.r, c.g, c.b, beamBase * ls * bf));
+            }
+            if (sp != null)
+            {
+                sp.color = theme.key;
+                sp.intensity = 140f * ls * mul * CalSpot * (bossLit ? 1.8f : 1f);
             }
         }
 

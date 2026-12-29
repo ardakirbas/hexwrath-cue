@@ -532,49 +532,106 @@ namespace Hexwrath.Rendering
 
         // ── Dalga 8: gece göğü (Açık Avlu kubbesi) ve görüş vurgusu penceresi ─────
 
-        /// <summary>
-        /// Açık Avlu gökyüzü kubbesi için gece göğü (eklemeli). v=0,5 ufuk, v=1 başucu; ufukta sıcak pus,
-        /// yukarıda derin gece mavisi ve ~520 yıldız (parlak olanlar hafif hale ile).
-        /// </summary>
+        /// <summary>Dalga 9: gece göğü — koyu lacivert gradyan, seyrek küçük yıldızlar, ufukta kuleli koyu siluet.</summary>
         public static Texture2D NightSky()
         {
-            return Build("hw_nightsky", 512, 256, (x, y) =>
+            return Build("hw_nightsky", 1024, 512, (x, y) =>
             {
-                float u = (x + 0.5f) / 512f, v = (y + 0.5f) / 256f;
+                float u = (x + 0.5f) / 1024f, v = (y + 0.5f) / 512f;
                 float e = Mathf.Clamp01((v - 0.5f) / 0.5f);           // 0 ufuk → 1 başucu
-                // sRGB → doğrusal dönüşüm + ACES ton eşlemesi koyulaştırdığı için değerler yüksek tutuldu (ekranda ~Y 40–80)
-                Color horizon = new Color(0.74f, 0.76f, 0.92f);
-                Color mid = new Color(0.44f, 0.48f, 0.74f);
-                Color zenith = new Color(0.22f, 0.25f, 0.50f);
-                Color c = e < 0.35f ? Color.Lerp(horizon, mid, e / 0.35f) : Color.Lerp(mid, zenith, (e - 0.35f) / 0.65f);
-                // hafif bulut/nebula bantları (u yönünde tekrarlanır → dikiş yok: sinüs tabanlı)
+                // sRGB → ACES ekranda ~×0,85; hedef ekran Y ≈ 50–62 (ufuk) → 32 (başucu)
+                Color horizon = new Color(0.36f, 0.40f, 0.58f);
+                Color mid = new Color(0.26f, 0.30f, 0.48f);
+                Color zenith = new Color(0.15f, 0.18f, 0.34f);
+                Color c = e < 0.32f ? Color.Lerp(horizon, mid, e / 0.32f) : Color.Lerp(mid, zenith, (e - 0.32f) / 0.68f);
+                // çok zayıf mavi nebula (u yönünde periyodik)
                 float band = 0.5f + 0.5f * Mathf.Sin(u * Mathf.PI * 2f * 2f + e * 5f) * Mathf.Sin(u * Mathf.PI * 2f * 3f + 1.7f);
                 float neb = Fbm(Mathf.Cos(u * Mathf.PI * 2f) * 2.2f + 8f, e * 4.2f + Mathf.Sin(u * Mathf.PI * 2f) * 1.3f, 71, 3);
-                c += new Color(0.030f, 0.034f, 0.060f) * Mathf.Clamp01(neb - 0.45f) * (1.6f + band) * (1f - e * 0.6f);
-                // yıldızlar: hücre tabanlı, u yönünde periyodik (hücre sayısı tam sayı)
-                if (e > 0.05f)
+                c += new Color(0.016f, 0.020f, 0.040f) * Mathf.Clamp01(neb - 0.42f) * (1.5f + band) * (1f - e * 0.5f);
+                // ufuk silueti (sırt + kuleler; ay yönünde vadi) — ekranda ~Y 27, "koyu" sayılmaz ama gökyüzünden net ayrılır
+                float sil = SkylineHeight(u);
+                if (e < sil + 0.004f)
                 {
-                    const int cols = 128, rows = 48;
+                    float rim = Mathf.Clamp01(1f - (sil - e) / 0.022f);
+                    return Color.Lerp(new Color(0.178f, 0.205f, 0.325f), new Color(0.235f, 0.265f, 0.390f), rim * 0.55f);
+                }
+                // yıldızlar: hücre tabanlı, seyrek (eşik 0,958 → ~%4 hücre), küçük ve keskin
+                if (e > sil + 0.012f)
+                {
+                    const int cols = 192, rows = 96;
                     float cu = u * cols, cv = (v - 0.5f) / 0.5f * rows;
                     int ix = Mathf.FloorToInt(cu) % cols, iy = Mathf.FloorToInt(cv);
                     float h = Hash(ix, iy, 913);
-                    if (h > 0.80f)
+                    if (h > 0.958f)
                     {
-                        float fx = cu - Mathf.Floor(cu) - (0.2f + 0.6f * Hash(ix, iy, 21));
-                        float fy = cv - Mathf.Floor(cv) - (0.2f + 0.6f * Hash(ix, iy, 57));
+                        float fx = cu - Mathf.Floor(cu) - (0.25f + 0.5f * Hash(ix, iy, 21));
+                        float fy = cv - Mathf.Floor(cv) - (0.25f + 0.5f * Hash(ix, iy, 57));
                         float d = Mathf.Sqrt(fx * fx + fy * fy);
-                        float bright = 0.35f + 0.65f * Hash(ix, iy, 133);
-                        float core = Mathf.Clamp01(1f - d / (0.10f + 0.06f * bright));
-                        float halo = Mathf.Clamp01(1f - d / 0.34f) * 0.22f * bright;
-                        float tw = 0.75f + 0.25f * Mathf.Sin(ix * 12.9f + iy * 4.1f);
+                        float bright = Mathf.Pow((h - 0.958f) / 0.042f, 1.6f);
+                        float core = Mathf.Clamp01(1f - d / 0.075f);
+                        float halo = Mathf.Clamp01(1f - d / 0.22f) * 0.16f;
+                        float tw = 0.8f + 0.2f * Mathf.Sin(ix * 12.9f + iy * 4.1f);
                         float tint = Hash(ix, iy, 301);
-                        Color sc = tint < 0.25f ? new Color(0.85f, 0.90f, 1.0f) : (tint > 0.8f ? new Color(1.0f, 0.88f, 0.72f) : Color.white);
-                        c += sc * ((core * core * 1.5f + halo) * bright * tw * Mathf.Clamp01((e - 0.05f) * 8f));
+                        Color sc = tint < 0.22f ? new Color(0.80f, 0.88f, 1.0f) : (tint > 0.84f ? new Color(1.0f, 0.88f, 0.74f) : Color.white);
+                        c += sc * ((core * core * 1.15f + halo) * (0.30f + 0.70f * bright) * tw * Mathf.Clamp01((e - sil - 0.012f) * 14f));
                     }
                 }
                 c.a = 1f;
                 return c;
             }, true);
+        }
+        /// <summary>Gece göğü ufuk silueti: u∈[0,1) periyodik sırt + sivri kuleler; ay yönü (u≈0,072) vadi.</summary>
+        static float SkylineHeight(float u)
+        {
+            float a = u * Mathf.PI * 2f;
+            float baseH = 0.238f + 0.030f * (Fbm(Mathf.Cos(a) * 1.7f + 3f, Mathf.Sin(a) * 1.7f + 5f, 41, 3) - 0.5f);
+            // ince, sivri kuleler (yarı genişlik 2–4°): yalnız uçları kemer duvarının üstünde görünür
+            float[] tc = { 0.185f, 0.305f, 0.412f, 0.545f, 0.775f, 0.885f, 0.948f };
+            float[] tw = { 0.0075f, 0.011f, 0.006f, 0.009f, 0.012f, 0.008f, 0.007f };
+            float[] th = { 0.050f, 0.078f, 0.038f, 0.086f, 0.070f, 0.044f, 0.060f };
+            float h = baseH;
+            for (int i = 0; i < tc.Length; i++)
+            {
+                float d = Mathf.Abs(Mathf.Repeat(u - tc[i] + 0.5f, 1f) - 0.5f);
+                if (d < tw[i])
+                {
+                    float t = 1f - d / tw[i];
+                    float prof = t < 0.35f ? 0.70f : Mathf.Lerp(0.70f, 1f, (t - 0.35f) / 0.65f);
+                    h = Mathf.Max(h, baseH + th[i] * prof);
+                }
+            }
+            float dm = Mathf.Abs(Mathf.Repeat(u - 0.072f + 0.5f, 1f) - 0.5f);
+            h -= 0.030f * Mathf.Clamp01(1f - dm / 0.075f);
+            return h;
+        }
+        /// <summary>Dalga 9: avlu ay ışığı havuzu — geniş düz tepe + yumuşak kenar (RadialGlow'un (1−r)^2,4 düşüşü zemin havuzunda çok dik kalıyordu).</summary>
+        public static Texture2D SkyPool()
+        {
+            return Build("hw_skypool", 128, 128, (x, y) =>
+            {
+                float u = (x + 0.5f) / 64f - 1f, v = (y + 0.5f) / 64f - 1f;
+                float r = Mathf.Clamp01(Mathf.Sqrt(u * u + v * v));
+                float a = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((0.98f - r) / 0.40f));
+                a *= 0.84f + 0.16f * Fbm(u * 5f + 3f, v * 5f + 7f, 71, 3);
+                return new Color(1f, 1f, 1f, a);
+            }, false);
+        }
+
+        /// <summary>Dalga 9: keskin ay diski (kenar kararması + deniz lekeleri); hale ayrı quad (RadialGlow).</summary>
+        public static Texture2D MoonDisc()
+        {
+            return Build("hw_moondisc", 128, 128, (x, y) =>
+            {
+                float u = (x + 0.5f) / 64f - 1f, v = (y + 0.5f) / 64f - 1f;
+                float r = Mathf.Sqrt(u * u + v * v);
+                const float R = 0.80f;
+                float disc = Mathf.Clamp01((R - r) / 0.022f);
+                float limb = Mathf.Pow(Mathf.Clamp01(1f - (r / R) * (r / R)), 0.35f);
+                float mott = 0.84f + 0.16f * Fbm(u * 3.2f + 4f, v * 3.2f + 9f, 137, 3);
+                float maria = Mathf.Clamp01((Fbm(u * 2.1f + 21f, v * 2.1f + 3f, 211, 3) - 0.52f) * 4.5f);
+                float lum = Mathf.Clamp01(0.58f + 0.42f * limb) * mott * (1f - 0.30f * maria);
+                return new Color(0.92f * lum, 0.94f * lum, 1.0f * lum, disc);
+            }, false);
         }
 
         /// <summary>

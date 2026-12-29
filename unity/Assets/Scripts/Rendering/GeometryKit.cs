@@ -303,9 +303,9 @@ namespace Hexwrath.Rendering
             int b2 = theme == 2 ? 15 : (theme == 4 ? 14 : (theme == 3 ? 17 : (theme == 5 ? 13 : (theme == 1 ? 17 : 17))));
             switch (def.shape)
             {
-                case RoomShape.CathedralNave: return new[] { 16, 16, 17, 4, 4, 8, 5, 2, b1, b2 };
-                case RoomShape.OpenCourt: return new[] { 8, 8, 14, 4, 3, 17, 5, b1, b2, 13 };
-                case RoomShape.Cross: return new[] { 13, 13, 17, 4, 4, 10, 3, b1, b2, 16 };
+                case RoomShape.CathedralNave: return new[] { 16, 16, 18, 12, 19, 17, 4, 4, 8, 5, 2, b1, b2 };
+                case RoomShape.OpenCourt: return new[] { 18, 18, 12, 16, 19, 8, 4, 13, 5, 17, 3, b1, b2 };
+                case RoomShape.Cross: return new[] { 18, 12, 19, 13, 16, 17, 4, 10, 3, b1, b2 };
                 case RoomShape.Octagon: return new[] { 4, 4, 13, 17, 8, 5, 10, b1, b2, 12 };
                 case RoomShape.BridgeChasm: return new[] { 10, 10, 11, 3, 3, 5, 7, b1, b2, 4 };
                 case RoomShape.CenterPit: return new[] { 3, 3, 10, 0, 0, 7, 4, b1, b2, 17 };
@@ -353,14 +353,14 @@ namespace Hexwrath.Rendering
             for (int si = 0; si < segs.Count; si++)
             {
                 var seg = segs[si];
-                if (seg.inner) continue;
+                // Dalga 9: iç (çukur/oyuk) duvarlar da gerçek duvar yüzeyi — özellikle Haç Salon'da küme adayı yalnız 4 kol ucundan geliyordu.
                 float len = seg.Length;
                 if (len < 3.2f) continue;
                 Vector3 outDir = new Vector3(seg.outDir.x, 0f, seg.outDir.y);
                 Vector3 tanDir = new Vector3(seg.outDir.y, 0f, -seg.outDir.x);
                 float lo = -len * 0.5f + 2.2f, hi = len * 0.5f - 2.2f;
                 if (hi <= lo + 0.8f) continue;
-                int m = Mathf.Max(1, Mathf.RoundToInt((hi - lo) / 5.2f));
+                int m = Mathf.Max(1, Mathf.RoundToInt((hi - lo) / 4.4f));
                 Vector3 mid = new Vector3(seg.Mid.x, 0f, seg.Mid.y);
                 for (int k = 0; k < m; k++)
                 {
@@ -377,14 +377,79 @@ namespace Hexwrath.Rendering
                     if (nearDoor) continue;
                     Vector3 inward = -outDir;
                     Vector3 basePos = face + inward * 1.3f;
-                    if (!def.InBounds(basePos, 1.0f)) continue;
-                    if (InDeckOrPit(def, basePos.x, basePos.z)) continue;
-                    if (NearPillar(def, face, 2.7f) || NearPillar(def, basePos, 2.4f)) continue;
-                    if (new Vector2(basePos.x - ArenaBuilder.AltarPoint.x, basePos.z - ArenaBuilder.AltarPoint.z).magnitude < 3.6f) continue;
-                    if (NearStones(def, basePos, 2.2f)) continue;
-                    if (NearBraziers(def, face, 1.8f)) continue;
-                    if (new Vector2(face.x - def.SpawnPoint.x, face.z - def.SpawnPoint.z).magnitude < 4.5f) continue;
+                    string rej = null;
+                    if (!def.InBounds(basePos, 1.0f)) rej = "bounds";
+                    else if (InDeckOrPit(def, basePos.x, basePos.z)) rej = "deckpit";
+                    else if (NearPillar(def, face, 2.7f) || NearPillar(def, basePos, 2.4f)) rej = "pillar";
+                    else if (new Vector2(basePos.x - ArenaBuilder.AltarPoint.x, basePos.z - ArenaBuilder.AltarPoint.z).magnitude < 3.6f) rej = "altar";
+                    else if (NearStones(def, basePos, 2.2f)) rej = "stones";
+                    else if (NearBraziers(def, face, 1.8f)) rej = "brazier";
+                    else if (new Vector2(face.x - def.SpawnPoint.x, face.z - def.SpawnPoint.z).magnitude < 4.5f) rej = "spawn";
+                    if (rej != null) continue;
+                    // Dalga 9: avluda duvar dibi kemer (arcade) altında kalıyor → kümeleri kemerin iç kenarına (6,9 m içeri) kaydır.
+                    if (def.arcadeRoof > 0.01f)
+                    {
+                        const float inset = 5.6f;
+                        face += inward * inset;
+                        basePos += inward * inset;
+                        if (!def.InBounds(basePos, 1.0f)) continue;
+                        if (InDeckOrPit(def, basePos.x, basePos.z)) continue;
+                        if (NearPillar(def, basePos, 2.4f)) continue;
+                        if (NearStones(def, basePos, 2.2f)) continue;
+                        if (NearBraziers(def, basePos, 1.8f)) continue;
+                    }
                     cands.Add(new Anchor { face = face, outDir = outDir, tanDir = tanDir, side = si });
+                }
+            }
+            // Dalga 9: Açık Avlu'da görüş alanı (kameradan ~8–20 m ileri) boş kalıyordu → avlu içine, merkezin
+            // (dikilitaş + rün halkası) çevresine sekizgen bir halka adayı: kümeler karede okunur.
+            if (def.arcadeRoof > 0.01f)
+            {
+                float rx = def.halfX * 0.44f, rz = def.halfZ * 0.42f;
+                for (int k = 0; k < 8; k++)
+                {
+                    float ang = (22.5f + 45f * k) * Mathf.Deg2Rad;
+                    float px = Mathf.Sin(ang) * rx, pz = Mathf.Cos(ang) * rz;
+                    Vector3 fc = new Vector3(px, 0f, pz);
+                    Vector3 od = new Vector3(px, 0f, pz).normalized;
+                    Vector3 td = new Vector3(od.z, 0f, -od.x);
+                    if (!def.InBounds(fc, 1.5f)) continue;
+                    if (InDeckOrPit(def, px, pz)) continue;
+                    if (NearPillar(def, fc, 2.6f)) continue;
+                    if (NearStones(def, fc, 2.6f)) continue;
+                    if (NearBraziers(def, fc, 2.0f)) continue;
+                    if (new Vector2(px - ArenaBuilder.AltarPoint.x, pz - ArenaBuilder.AltarPoint.z).magnitude < 5.0f) continue;
+                    if (new Vector2(px - def.SpawnPoint.x, pz - def.SpawnPoint.z).magnitude < 5.5f) continue;
+                    cands.Add(new Anchor { face = fc, outDir = od, tanDir = td, side = 900 + k });
+                }
+            }
+            // Dalga 9: aday az kalan odalarda (Haç Salon: 4 kol ucunun hepsi kapı → yalnız 8 iç duvar adayı) iç duvarların
+            // iki yanına, duvardan 2,6 m içeride ek aday — kümeler duvar dibinde sıkışmasın.
+            if (cands.Count < 14)
+            {
+                for (int si = 0; si < segs.Count; si++)
+                {
+                    var seg2 = segs[si];
+                    float len2 = seg2.Length;
+                    if (len2 < 6f || len2 > 10f) continue;
+                    Vector3 od = new Vector3(seg2.outDir.x, 0f, seg2.outDir.y);
+                    Vector3 td = new Vector3(seg2.outDir.y, 0f, -seg2.outDir.x);
+                    Vector3 md = new Vector3(seg2.Mid.x, 0f, seg2.Mid.y);
+                    for (int k = -1; k <= 1; k += 2)
+                    {
+                        Vector3 fc = md + td * (k * len2 * 0.30f);
+                        Vector3 bp = fc - od * 2.6f;
+                        if (!def.InBounds(bp, 1.0f)) continue;
+                        if (InDeckOrPit(def, bp.x, bp.z)) continue;
+                        if (NearPillar(def, fc, 2.0f) || NearPillar(def, bp, 2.0f)) continue;
+                        if (NearStones(def, bp, 2.0f)) continue;
+                        if (NearBraziers(def, fc, 1.6f)) continue;
+                        if (new Vector2(fc.x - def.SpawnPoint.x, fc.z - def.SpawnPoint.z).magnitude < 4.0f) continue;
+                        bool dup = false;
+                        for (int c = 0; c < cands.Count; c++) if ((cands[c].face - fc).sqrMagnitude < 2.2f * 2.2f) { dup = true; break; }
+                        if (dup) continue;
+                        cands.Add(new Anchor { face = fc, outDir = od, tanDir = td, side = si });
+                    }
                 }
             }
             if (cands.Count == 0) return;
@@ -393,7 +458,7 @@ namespace Hexwrath.Rendering
                 int j = rng.Next(i + 1);
                 var tmp = cands[i]; cands[i] = cands[j]; cands[j] = tmp;
             }
-            int count = Mathf.Clamp(Mathf.RoundToInt(cands.Count * 0.62f), 8, 15);
+            int count = Mathf.Clamp(Mathf.RoundToInt(cands.Count * 0.85f), 8, 15);
             count = Mathf.Min(count, cands.Count);
             var pool = TypePool(def, CurrentTheme);
             int placed = 0;
@@ -402,7 +467,7 @@ namespace Hexwrath.Rendering
             {
                 var a = cands[i];
                 bool tooClose = false;
-                for (int u = 0; u < used.Count; u++) if ((used[u] - a.face).sqrMagnitude < 22f) { tooClose = true; break; }
+                for (int u = 0; u < used.Count; u++) if ((used[u] - a.face).sqrMagnitude < 14f) { tooClose = true; break; }
                 if (tooClose) continue;
                 int type = pool[rng.Next(pool.Length)];
                 PlaceCluster(parent, a, type, seed + placed * 13);
@@ -532,6 +597,18 @@ namespace Hexwrath.Rendering
                     Add(parent, "kk:banner_shield_red", face + Vector3.up * 3.15f, q, Vector3.one * 0.85f, KitMat.Banner);
                     Add(parent, "kk:banner_patternA_red", face + Vector3.up * 3.1f - tan * 1.5f, q, Vector3.one * 0.85f, KitMat.Banner);
                     Add(parent, "kk:candle_triple", b + Vector3.up * 0.0f, q, Vector3.one * 0.85f, KitMat.Prop, false, false);
+                    break;
+                case 18: // dikilitaş (yüksek oyma taş + kırık tepe + mum)
+                    Add(parent, "cv:statue_plinth", b, q, new Vector3(0.62f, 2.30f, 0.52f), KitMat.Carved);
+                    Add(parent, "cv:broken_block", b + Vector3.up * 1.42f, qa, new Vector3(0.40f, 0.62f, 0.34f), KitMat.Carved);
+                    Add(parent, "kk:candle_lit", b + tan * 0.85f + inward * 0.15f, qb, Vector3.one * 0.8f, KitMat.Prop, false, false);
+                    Add(parent, "cv:rubble_pile", b - tan * 0.9f + inward * 0.2f, q, Vector3.one * 0.42f, KitMat.Carved);
+                    break;
+                case 19: // mezar taşı sırası (üç dikili taş + mum)
+                    Add(parent, "cv:statue_plinth", b + tan * 0.95f, qa, new Vector3(0.40f, 0.95f, 0.26f), KitMat.Carved);
+                    Add(parent, "cv:statue_plinth", b, q, new Vector3(0.44f, 1.15f, 0.28f), KitMat.Carved);
+                    Add(parent, "cv:statue_plinth", b - tan * 0.92f + inward * 0.1f, qb, new Vector3(0.38f, 0.80f, 0.26f), KitMat.Carved);
+                    Add(parent, "kk:candle_triple", b + inward * 0.55f, q, Vector3.one * 0.8f, KitMat.Prop, false, false);
                     break;
                 default: // mum kümesi
                     Add(parent, "kk:candle_triple", b + tan * 0.5f, q, Vector3.one * 0.9f, KitMat.Prop, false, false);

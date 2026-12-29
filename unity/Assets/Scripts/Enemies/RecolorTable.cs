@@ -55,7 +55,7 @@ namespace Hexwrath.Enemies
             Add(m, "Demon", "Black", "a47c53", null, 0.00f);
             Add(m, "Demon", "Eye_White", "ff6429", "ff6429", 0.35f);
             Add(m, "Demon", "Eye_Black", "050406", "ff6429", 0.35f);
-            Add(m, "Goleling Evolved", "Goleling_Main", "1b1520", null, 0.00f);
+            Add(m, "Goleling Evolved", "Goleling_Main", "302a36", null, 0.00f);
             Add(m, "Goleling Evolved", "Goleling_Secondary", "a47c53", null, 0.00f);
             Add(m, "Goleling Evolved", "Gold", "d8b184", null, 0.00f);
             Add(m, "Goleling Evolved", "Goleling_Teeth", "d4ccb8", null, 0.00f);
@@ -74,14 +74,14 @@ namespace Hexwrath.Enemies
             Add(m, "Pink Blob", "Pink_Secondary", "a47c53", null, 0.00f);
             Add(m, "Pink Blob", "Eye_White", "8ef02c", "8ef02c", 0.35f);
             Add(m, "Pink Blob", "Eye_Black", "050406", "8ef02c", 0.35f);
-            Add(m, "Goleling", "Goleling_Main", "2c2024", null, 0.00f);
+            Add(m, "Goleling", "Goleling_Main", "3a3038", null, 0.00f);
             Add(m, "Goleling", "Goleling_Secondary", "a47c53", null, 0.00f);
             Add(m, "Goleling", "Eye_White", "c48f5a", "c48f5a", 0.35f);
             Add(m, "Goleling", "Eye_Black", "050406", "c48f5a", 0.35f);
             Add(m, "Ghost Skull", "Ghost_Main", "1b1520", null, 0.00f);
             Add(m, "Ghost Skull", "Ghost_Secondary", "d4ccb8", "5ef2ff", 0.20f);
             // Parse #2: KayKit şövalye ve kapüşonlu suikastçı tek dokulu (knight_texture / rogue_texture) → tabloya eklendi
-            Add(m, "Knight", "knight_texture", "3a2e27", null, 0.00f); // Parse #2: sıcak kahve tek kütle → soğuk koyu zırh
+            Add(m, "Knight", "knight_texture", "5a4d44", "5a4d44", 0.36f); // Parse #2: sıcak kahve tek kütle → soğuk koyu zırh
             Add(m, "Rogue_Hooded", "rogue_texture", "3a2430", "8c1f2b", 0.10f);
             Add(m, "Rat", "Grey", "2c2024", null, 0.00f);
             Add(m, "Rat", "Pink", "8c1f2b", "d92638", 0.30f);

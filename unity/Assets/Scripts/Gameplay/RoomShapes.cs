@@ -639,7 +639,7 @@ namespace Hexwrath.Gameplay
             var d = new RoomShapeDef
             {
                 shape = RoomShape.CenterPit, nameTr = "Çukur Salon", halfX = 20f, halfZ = 20f, height = 11f,
-                ringSize = 0f, runeCircle = 0f, lightScale = 1.16f, viewAccent = 2.8f, pitFloor = -1.5f, upperShelter = false
+                ringSize = 0f, runeCircle = 0f, lightScale = 1.20f, viewAccent = 2.8f, pitFloor = -1.5f, upperShelter = false
             };
             for (int i = 0; i < 4; i++) d.doors[i] = true;
             // çukur x∈[−8;8], z∈[−11;11] + rampa boşlukları x∈[±8;±13], z∈[−2;2]
@@ -686,7 +686,7 @@ namespace Hexwrath.Gameplay
             var d = new RoomShapeDef
             {
                 shape = RoomShape.Cross, nameTr = "Haç Salon", halfX = 22f, halfZ = 22f, height = 11f,
-                ringSize = 0f, runeCircle = 0f, lightScale = 1.18f, viewAccent = 5.5f, viewWindow = 1.45f
+                ringSize = 0f, runeCircle = 0f, lightScale = 1.17f, viewAccent = 18f, viewWindow = 2.0f
             };
             for (int i = 0; i < 4; i++) d.doors[i] = true;
             d.cells = new List<Rect>
@@ -763,7 +763,7 @@ namespace Hexwrath.Gameplay
             var d = new RoomShapeDef
             {
                 shape = RoomShape.Octagon, nameTr = "Sekizgen Rotunda", halfX = 21f, halfZ = 21f, height = 11.5f,
-                ringSize = 0f, runeCircle = 0f, lightScale = 1.12f, viewAccent = 2.1f
+                ringSize = 0f, runeCircle = 0f, lightScale = 1.15f, viewAccent = 2.1f
             };
             for (int i = 0; i < 4; i++) d.doors[i] = true;
             const float v = 8.70f, e = 21f;
@@ -923,7 +923,7 @@ namespace Hexwrath.Gameplay
             var d = new RoomShapeDef
             {
                 shape = RoomShape.OpenCourt, nameTr = "Açık Avlu", halfX = 26f, halfZ = 21f, height = 22f,
-                ringSize = 0f, runeCircle = 0f, lightScale = 0.42f, arcadeRoof = 5.5f, skyHeight = 22f
+                ringSize = 0f, runeCircle = 0f, lightScale = 0.40f, arcadeRoof = 5.5f, skyHeight = 22f
             };
             for (int i = 0; i < 4; i++) d.doors[i] = true;
             // kemeraltı iç kenarında sütunlar (kare 1,0; ~5–6 m aralık)
