@@ -212,7 +212,7 @@ def pilaster_v3(m, px, pw, cy, pl, rng, broken=False):
     block_v3(m, px - pw / 2 - 0.09, px + pw / 2 + 0.09, pl * 0.58, pl + 0.04, 0.32, STONE_COOL[0], np.array(TONES['cool']), rng,
              cuts=(0.03, 0.03, 0.05, 0.03), top_ao=1.05, bot_ao=0.68, side_shade=0.75)
     y = pl + 0.10; top = cy - 0.48
-    if broken: top = pl + (cy - pl) * rng.uniform(0.42, 0.72)
+    if broken: top = pl + (cy - pl) * 0.60
     while y < top - 0.1:
         h = rng.uniform(0.5, 0.85)
         if y + h > top - 0.1: h = top - y
@@ -238,9 +238,9 @@ def pilaster_v3(m, px, pw, cy, pl, rng, broken=False):
         STT._merge(m, STT._xf(tmp, M))
 
 
-def corbels_v3(m, cy, rng, skip_x=()):
+def corbels_v3(m, cy, rng, skip_x=(), xmax=1.78):
     xs = []; x = -1.75 + rng.uniform(0, 0.3)
-    while x < 1.78:
+    while x < min(1.78, xmax):
         xs.append(x); x += rng.uniform(0.5, 1.15)
     for x in xs:
         if any(abs(x - s) < 0.5 for s in skip_x): continue
@@ -353,17 +353,104 @@ def spec_v3(variant, H, seed):
         S['ivy'] = (rng.uniform(-1.58, -1.42), 1.05)
         S['moss'] = 5
     elif v == 'plain':
-        S['breaks'] = [(rng.uniform(-1.5, 1.5) - 0.3, rng.uniform(-1.5, 1.5) + 0.3)]
-        S['breaks'] = [(min(S['breaks'][0]), max(S['breaks'][0]))]
+        bx = rng.uniform(-1.3, 1.3); w_ = rng.uniform(0.25, 0.45)
+        S['breaks'] = [(bx - w_, bx + w_)]
         side = rng.choice([-1, 1]); S['rubble'] = (side * rng.uniform(1.1, 1.4), rng.uniform(0.5, 0.8), rng.randint(5, 9))
-        S['ivy'] = (rng.uniform(0.4, 1.3) * rng.choice([-1, 1]), rng.uniform(0.6, 0.95))
+        S['ivy'] = (rng.uniform(0.5, 1.3) * rng.choice([-1, 1]), rng.uniform(0.55, 0.9))
+        S['col'] = (-side * rng.uniform(0.6, 1.3), rng.choice([-1, 1]), rng.uniform(0.3, 0.55)) if rng.random() < 0.6 else None
+    elif v == 'pilastered':
+        S['pil'] = [(rng.uniform(-1.6, -1.1), rng.uniform(0.5, 0.68), rng.random() < 0.25),
+                    (rng.uniform(1.25, 1.8), rng.uniform(0.42, 0.6), rng.random() < 0.4)]
+        S['medal'] = (rng.uniform(-0.6, 0.6), cy - (2.0 if big else 1.45) + rng.uniform(-0.3, 0.3))
+        bx = rng.uniform(-1.6, 1.6); S['breaks'] = [(bx - 0.35, bx + 0.35)]
+        side = rng.choice([-1, 1]); S['rubble'] = (side * rng.uniform(1.0, 1.4), rng.uniform(0.4, 0.7), rng.randint(4, 8))
+        S['ivy'] = (rng.uniform(-1.6, 1.6), rng.uniform(0.6, 0.95))
+    elif v == 'niche':
+        S['pil'] = [(rng.uniform(-1.72, -1.3), rng.uniform(0.46, 0.6), rng.random() < 0.25),
+                    (rng.uniform(1.45, 1.8), rng.uniform(0.32, 0.48), rng.random() < 0.55)]
+        sill = pl + (0.48 if big else 0.32); hw = (0.52 if big else 0.42)
+        ncx = rng.uniform(-0.3, 0.3)
+        S['opens'] = [dict(kind='niche', cx=ncx, hw=hw, sill=sill, ys=(3.15 if big else 1.92) + rng.uniform(-0.2, 0.25),
+                           d=0.62 if big else 0.55, statue=(STATUE_KINDS[seed % len(STATUE_KINDS)], 0.74 if big else 0.66, -0.10 if big else 0.0))]
+        if rng.random() < 0.5:
+            S['opens'].append(dict(kind='niche', cx=ncx + rng.choice([-1, 1]) * rng.uniform(0.95, 1.15), hw=(0.22 if big else 0.19),
+                                   sill=sill + rng.uniform(0.1, 0.4), ys=(2.0 if big else 1.5) + rng.uniform(-0.15, 0.2), d=0.4, statue=None))
+        S['medal'] = (ncx + rng.choice([-1, 1]) * rng.uniform(0.3, 0.9), cy - (2.0 if big else 1.45) + rng.uniform(-0.3, 0.3))
+        bx = rng.uniform(-1.6, 1.6); S['breaks'] = [(bx - 0.3, bx + 0.3)]
+        S['rubble'] = (rng.choice([-1, 1]) * rng.uniform(1.0, 1.35), rng.uniform(0.4, 0.7), rng.randint(4, 8))
+        S['ivy'] = (rng.uniform(-1.6, 1.6), rng.uniform(0.55, 0.9))
+    elif v == 'window':
+        S['pil'] = [(rng.uniform(-1.7, -1.3), rng.uniform(0.46, 0.6), rng.random() < 0.2),
+                    (rng.uniform(1.45, 1.8), rng.uniform(0.34, 0.48), rng.random() < 0.5)]
+        whw = 0.50 if big else 0.38
+        S['opens'] = [dict(kind='window', cx=rng.uniform(-0.2, 0.2), hw=whw, sill=(3.5 if big else pl + 0.62),
+                           ys=(5.5 if big else cy - 2 * whw - 0.38) + rng.uniform(-0.2, 0.2), d=0.55)]
+        bx = rng.uniform(-1.6, 1.6); S['breaks'] = [(bx - 0.3, bx + 0.3)]
+        side = rng.choice([-1, 1]); S['rubble'] = (side * rng.uniform(1.0, 1.35), rng.uniform(0.4, 0.7), rng.randint(4, 8))
+        S['ivy'] = (rng.uniform(-1.6, 1.6), rng.uniform(0.55, 0.9))
+    elif v == 'portal':
+        S['pil'] = [(rng.uniform(-1.78, -1.45), rng.uniform(0.44, 0.56), False), (rng.uniform(1.5, 1.8), rng.uniform(0.36, 0.5), rng.random() < 0.4)]
+        S['corbels'] = False
+        phw = 0.82 if big else 0.70
+        pys = rng.uniform(3.1, 4.5) if big else cy - 2 * phw - 0.42 + rng.uniform(-0.08, 0.08)
+        S['opens'] = [dict(kind='portal', cx=rng.uniform(-0.18, 0.18), hw=phw, sill=0.0, ys=pys, d=0.9)]
+        S['rubble'] = (rng.choice([-1, 1]) * rng.uniform(0.95, 1.3), rng.uniform(0.35, 0.6), rng.randint(4, 7))
+        S['ivy'] = (rng.choice([-1, 1]) * rng.uniform(1.1, 1.4), rng.uniform(0.5, 0.8))
+    elif v == 'broken':
+        S['pil'] = [(rng.uniform(-1.6, -1.2), rng.uniform(0.46, 0.6), False)]
+        S['ivy'] = (rng.uniform(-1.5, -1.1), 1.0)
+        xc = rng.uniform(-0.35, 0.15)
+        S['cut'] = (xc, rng.uniform(0.9, 1.3) * (1.0 if big else 0.8))
+        S['breaks'] = [(xc, 2.2)]; S['merlon_skip'] = [(xc - 0.15, 2.2)]
+        S['rubble'] = (rng.uniform(0.7, 1.1), rng.uniform(0.9, 1.3), rng.randint(10, 14))
+        S['opens'] = [dict(kind='niche', cx=rng.uniform(-0.75, -0.4), hw=(0.40 if big else 0.34), sill=pl + (0.42 if big else 0.3),
+                           ys=(2.5 if big else 1.66) + rng.uniform(-0.2, 0.2), d=0.5, statue=None)]
+        S['col'] = (rng.uniform(0.3, 0.9), rng.choice([-1, 1]), rng.uniform(0.35, 0.6))
+        S['medal'] = None
+        S['corbels'] = False
+    elif v == 'arcade':
+        S['pil'] = [(rng.uniform(-1.85, -1.6), rng.uniform(0.52, 0.66), False), (rng.uniform(1.55, 1.82), rng.uniform(0.5, 0.62), rng.random() < 0.3)]
+        S['medal'] = (rng.uniform(-0.5, 0.5), cy - (2.0 if big else 1.45) + rng.uniform(-0.3, 0.3))
+        bx = rng.uniform(-1.4, 1.4); S['breaks'] = [(bx - 0.3, bx + 0.3)]
+        side = rng.choice([-1, 1]); S['rubble'] = (side * rng.uniform(0.9, 1.3), rng.uniform(0.4, 0.7), rng.randint(4, 7))
+        S['ivy'] = (rng.uniform(-1.4, 1.4), rng.uniform(0.55, 0.9))
+    elif v == 'corner':
+        S['ret'] = True; S['corbels'] = False
+        bx = rng.uniform(-1.4, 1.4); S['breaks'] = [(bx - 0.3, bx + 0.3)]
+        S['rubble'] = (rng.uniform(-1.2, 1.2), rng.uniform(0.4, 0.7), rng.randint(4, 7))
+    if S['ivy']:
+        w_ = S['ivy'][1]
+        def bad(x):
+            for op in S['opens']:
+                if x + w_ * 0.3 > op['cx'] - op['hw'] - 0.3 and x - w_ * 0.3 < op['cx'] + op['hw'] + 0.3: return True
+            for px, pw, _b in S['pil']:
+                if abs(x - px) < pw / 2 + w_ * 0.3: return True
+            return False
+        x = S['ivy'][0]
+        if bad(x):
+            x = None
+            for c in (1.45, -1.45, 1.25, -1.25, 1.6, -1.6, 0.95, -0.95):
+                if not bad(c): x = c; break
+        S['ivy'] = (x, w_) if x is not None else None
+    if S['medal']:
+        mx, my = S['medal']
+        hit = False
+        for op in S['opens']:
+            if abs(mx - op['cx']) < op['hw'] + 0.62 and op['sill'] - 0.3 < my < op['ys'] + 2 * op['hw'] + 0.62: hit = True
+        if hit:
+            if big:
+                top = max(op['ys'] + 2 * op['hw'] for op in S['opens'])
+                ny = min(cy - 0.62, max(my, top + 0.72))
+                S['medal'] = (mx, ny)
+            else:
+                S['medal'] = None
     return S
 
 
 def opening_excl(op, y0, y1):
     ym = (y0 + y1) / 2
     if y1 <= op['sill'] - 0.2: return []
-    if op['kind'] == 'portal' and y1 > op['sill'] - 0.05:
+    if op['kind'] == 'portal' and y1 <= op['ys'] + 0.05:
         return [(op['cx'] - op['hw'] - 0.34, op['cx'] + op['hw'] + 0.34)]
     R = 2 * op['hw']; dy = ym - op['ys']
     if dy < 0: w = op['hw']
@@ -383,17 +470,18 @@ def build_bay_v3(variant, seed=0, H=9.5, half=2.0):
     ptop = cy + 0.42
     # --- harç paneli (aciklik varsa arkasinda)
     zp = -(max(op['d'] for op in opens) + 0.04) if opens else BACK
-    for i in range(4):
-        x0 = -half + 2 * half * i / 4; x1 = -half + 2 * half * (i + 1) / 4
-        m.quad((x0, 0, zp), (x1, 0, zp), (x1, ptop, zp), (x0, ptop, zp), MORTAR, cols=[(0.95, 0.95, 0.98)] * 4, uvs=[(0.05, 0.05), (0.95, 0.05), (0.95, 0.95), (0.05, 0.95)])
-    def excl_fn(y0, y1):
-        ex = [(px - pw / 2 - 0.14, px + pw / 2 + 0.14) for px, pw, _b in S['pil']]
-        for op in opens: ex += opening_excl(op, y0, y1)
-        return ex
     ymax_fn = None
     if S['cut']:
         xc, sl = S['cut']
         ymax_fn = lambda x: (cy - 0.1) if x < xc else max(pl + 0.9, (cy - 0.1) - sl * (x - xc))
+    for i in range(4):
+        x0 = -half + 2 * half * i / 4; x1 = -half + 2 * half * (i + 1) / 4
+        y0p = min(ptop, ymax_fn(x0)) if ymax_fn else ptop; y1p = min(ptop, ymax_fn(x1)) if ymax_fn else ptop
+        m.quad((x0, 0, zp), (x1, 0, zp), (x1, y1p, zp), (x0, y0p, zp), MORTAR, cols=[(0.95, 0.95, 0.98)] * 4, uvs=[(0.05, 0.05), (0.95, 0.05), (0.95, 0.95), (0.05, 0.95)])
+    def excl_fn(y0, y1):
+        ex = [(px - pw / 2 - 0.14, px + pw / 2 + 0.14) for px, pw, _b in S['pil'] if (not _b) or y0 < pl + (cy - pl) * 0.60 - 0.05]
+        for op in opens: ex += opening_excl(op, y0, y1)
+        return ex
     # --- govde
     field_v3(m, -half, half, pl + 0.03, cy, rng, excl_fn, ymax_fn)
     # --- supurgelik
@@ -405,7 +493,9 @@ def build_bay_v3(variant, seed=0, H=9.5, half=2.0):
     for op in opens:
         MW.build_opening(m, op, rng, zf_wall=0.12)
     # --- konsol + kornis + mazgal
-    if S['corbels']: corbels_v3(m, cy, rng, skip_x=[px for px, pw, _b in S['pil']])
+    if S['corbels']:
+        sk = [px for px, pw, _b in S['pil']]
+        corbels_v3(m, cy, rng, skip_x=sk, xmax=(S['cut'][0] - 0.12) if S['cut'] else 1.78)
     cornice_v3(m, cy, rng, S['breaks'])
     merlons_v3(m, -half, half, ptop, H, rng, S['merlon_skip'])
     # --- madalyon, gargoyle
@@ -463,6 +553,6 @@ if __name__ == '__main__':
     for v, s in jobs:
         m = build_bay_v3(v, s, H)
         fn = os.path.join(out, 'bay3_%s_s%d%s.obj' % (v, s, sfx))
-        m.save(fn, mtl='wall_bay.mtl', usemtl='wall', vc=vc, header='Duvar 3.0 %s seed=%d H=%.1f' % (v, s, H))
+        m.save(fn, mtl='wall_bay.mtl', usemtl='wall', vc=vc, header='Duvar 3.0 %s seed=%d H=%.1f' % (v, s, H), title='Hexwrath Duvar 3.0 - duzensuz duvar bolmesi (docs/art/geometry/wallgen)')
         mn, mx = m.bounds()
         print('%-28s %5d ucgen  x[%.2f,%.2f] y[%.2f,%.2f] z[%.2f,%.2f]  %d KB' % (os.path.basename(fn), m.count(), mn[0], mx[0], mn[1], mx[1], mn[2], mx[2], os.path.getsize(fn) // 1024))

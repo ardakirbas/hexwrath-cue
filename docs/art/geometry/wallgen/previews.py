@@ -146,6 +146,38 @@ def v3_vs():
     print('sample_wall_v3_vs_v2.png', os.path.getsize(p) // 1024, 'KB')
 
 
+
+def v3_all():
+    """sample_wall_v3_all.png: 9 varyant x 3 seed (9,5 m) + 4 m serit; sample_wall_v3_4m.png: 27 x 4 m."""
+    tex = _tex('wall_atlas_v2.png')
+    O3 = os.path.join(HERE, 'out_v3')
+    V = ['hero', 'plain', 'pilastered', 'niche', 'window', 'portal', 'broken', 'arcade', 'corner']
+    L = dict(LIGHT); L['fog_d'] = 0.0
+    W, H = 300, 450
+    sheet = Image.new('RGB', (W * 6, H * 5), (13, 12, 17))
+    for i, v in enumerate(V):
+        for s in range(3):
+            n = os.path.join(O3, 'bay3_%s_s%d.obj' % (v, s))
+            eye, tgt = ((6.5, 4.9, 9.0), (-0.2, 4.7, 0.2)) if v == 'corner' else ((0.5, 4.7, 11.4), (0.0, 4.7, 0.0))
+            im = render([dict(obj=n, M=np.eye(4), tex=tex)], eye, tgt, W=W, H=H, fov=56, light=L, bg=(13, 12, 17))
+            label(im, '%s  seed %d' % (v, s), (6, 6), 13)
+            k = i * 3 + s
+            sheet.paste(im, ((k % 6) * W, (k // 6) * H))
+    p = os.path.join(HERE, 'sample_wall_v3_all.png'); sheet.save(p)
+    print('sample_wall_v3_all.png', os.path.getsize(p) // 1024, 'KB')
+    sh2 = Image.new('RGB', (W * 6, H * 5), (13, 12, 17))
+    for i, v in enumerate(V):
+        for s in range(3):
+            n = os.path.join(O3, 'bay3_%s_s%d_4m.obj' % (v, s))
+            eye, tgt = ((3.6, 2.6, 5.2), (-0.2, 2.0, 0.2)) if v == 'corner' else ((0.5, 2.0, 5.7), (0.0, 2.0, 0.0))
+            im = render([dict(obj=n, M=np.eye(4), tex=tex)], eye, tgt, W=W, H=H, fov=56, light=L, bg=(13, 12, 17))
+            label(im, '%s 4m  seed %d' % (v, s), (6, 6), 13)
+            k = i * 3 + s
+            sh2.paste(im, ((k % 6) * W, (k // 6) * H))
+    p = os.path.join(HERE, 'sample_wall_v3_4m.png'); sh2.save(p)
+    print('sample_wall_v3_4m.png', os.path.getsize(p) // 1024, 'KB')
+
+
 if __name__ == '__main__':
     which = sys.argv[1] if len(sys.argv) > 1 else 'hepsi'
     if which in ('sample', 'hepsi'): sample()
@@ -153,3 +185,4 @@ if __name__ == '__main__':
     if which in ('statues', 'hepsi'): statues()
     if which in ('v3', 'hepsi'): v3()
     if which in ('v3_vs', 'hepsi'): v3_vs()
+    if which in ('v3_all', 'hepsi'): v3_all()

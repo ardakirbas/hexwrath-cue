@@ -89,3 +89,53 @@ Unity kopyası: `make_wall.py`/`statues.py` çıktısını `vc=False` ile `unity
 3. 4 m sürümlerinde korniş üstü gargoyle yok; `corner` ikinci yüzü `plain` türevi.
 4. Normal haritası tek taş dokusu (tileable); UV atlas hücre içinde 0,05 kenar payıyla 1:1 eşlendiği için normal ölçeği blok başına ~1 m'ye denk gelir.
 5. Biyom tonları (kül/buz/asit) için atlas tint'i ya da ikinci atlas.
+
+## 10. Duvar 3.0 — düzensizlik üreticisi (`make_wall_v3.py`)
+Arda'nın "şekiller fazla düzenli" notu üzerine 2.0'ın katman şeması korunup düzen bozuldu; atlas, normal ve heykel kütüphanesi 2.0 ile aynı (`wall_atlas_v2.png`, `wall_normal_v2.png`, `statues.py`). Çıktılar ayrı klasörde: `out_v3/` (üretim), `unity/Assets/ArtGenerated/Models/WallBaysV3/` (Unity kopyası).
+
+**Düzensizlik özellikleri (gövde `field_v3`)**
+- Sıra yükü 0,28–0,75 m, sinüs dalgasıyla (±%6–16, dalga boyu 1,5–2,6 m) satır satır değişir; blok boyu 0,5–2,0 m.
+- Blokların ~%11'i iki sıra boyu dikey; sıralar %12 olasılıkla kısa boşlukla kesilip yeniden başlar (yarım kalan sıra).
+- Derz 2,5–6 cm; her blok ±2,8–3,2 cm kayar, ±0,04 rad (~±2°) eğilir; ön yüz kabartması 10–18 cm arası değişken.
+- %22 blokta köşe kırığı (0,09–0,22 m, yuvarlak pah değil), %13 çatlak şeridi, %3,5 eksik blok oyuğu (iç karanlık, 12 cm), %22 blok önüne ince çıkıntı plaka (katman).
+- Alt sıralarda yosun hücresi olasılığı artar (`_tone_v3`), dipte yosun kümeleri (3–5).
+- Pilastırlar asimetrik: genişlik 0,30–0,68 m, konumlar eşit aralıkta değil; %20–65 kırık pilastır (tepesi devrik taş, üstünde duvar bloğu devam eder).
+- Korniş 3 bant rastgele uzunlukta; `breaks` aralıklarında tamamen eksik. Konsollar 0,5–1,15 m düzensiz aralık, %15 eksik.
+- Silüet: mazgallı dişler (genişlik 0,34–0,62 m, yükseklik %55–100, %30 kırık alçak, aralık 0,2–0,42 m); dipte moloz yığını + eğik kırık sütun + ikinci parça; madalyon tek yerde, gargoyle asimetrik, sarmaşık açıklık/pilastıra binmeyecek şekilde kaydırılır.
+- `broken`: üst köşe çapraz kırık hattı (`cut` + `ymax_fn`; harç paneli, korniş, konsol ve mazgallar da o hattın sağında kesilir), çok moloz, boş niş, sarmaşık, kırık sütun.
+
+**Varyantlar** (her biri 3 seed × 9,5 m + 4 m = 6 dosya; `bay3_<varyant>_s<seed>[_4m].obj`)
+
+| Varyant | Özgün tarif | Üçgen | KB |
+|---|---|---|---|
+| `hero` | büyük heykelli niş + küçük boş niş, madalyon, gargoyle, kırık pilastır, moloz + sütun | 3310–4795 | 289–417 |
+| `plain` | pilastırsız düzensiz gövde, kırık korniş, moloz, %60 sütun | 2454–3578 | 234–336 |
+| `pilastered` | iki asimetrik pilastır (biri çoğu kez kırık), tek madalyon, kırık korniş | 2754–3714 | 254–344 |
+| `niche` | ortaya yakın heykelli niş, %50 ikinci küçük boş niş, asimetrik pilastırlar | 3155–4762 | 302–434 |
+| `window` | asimetrik konumda vitray pencere (4 m'de alçak), pilastırlar | 1399–3401 | 127–323 |
+| `portal` | sivri kemerli geçiş (4 m'de alçak, 9,5 m'de 3,1–4,5 m bahar), kenarda pilastırlar, konsolsuz | 1229–2897 | 111–274 |
+| `broken` | çapraz kırık üst köşe, boş niş, moloz yığını, sarmaşık, kırık sütun | 2233–3151 | 216–305 |
+| `arcade` | kenarlara yakın iki pilastır, madalyon, kırık korniş | 2868–3916 | 264–359 |
+| `corner` | iki yüzlü köşe (ikinci yüz `plain` türevi, döndürülmüş) | 3276–5064 | 312–466 |
+
+Toplam 54 bölme: **1229–5064 üçgen (ort. 3,3k), 111–466 KB (toplam 16,4 MB)**, hedef (4–8k / <1,5 MB) içinde. Dosya adı kuralı 2.0 ile aynı, önek `bay3_`.
+
+**Üretim**
+```
+cd docs/art/geometry/wallgen
+python3 make_wall_v3.py --out out_v3 --all              # 9 varyant × 3 seed, 9,5 m
+python3 make_wall_v3.py --out out_v3 --h 4 --all        # 4 m sürümleri (*_4m.obj)
+python3 make_wall_v3.py --out out_v3 --only hero:0,portal:2
+python3 previews.py v3          # sample_wall_v3.png (hero × 3 seed)
+python3 previews.py v3_vs       # sample_wall_v3_vs_v2.png (2.0 niche_s0 ↔ 3.0 hero_s0)
+python3 previews.py v3_all      # sample_wall_v3_all.png + sample_wall_v3_4m.png (27'şer kare)
+```
+**Önizlemeler (bizim ışık, arka plan hariç)**: `sample_wall_v3.png` medyan 68–73, p90 114–119, koyu %1,5–2,2; `sample_wall_v3_all.png` (9,5 m, 1800×2250) ve `sample_wall_v3_4m.png` (4 m, 1800×2250) tüm varyantları yan yana gösterir; her seed'de blok dizilimi, kırıklar, pilastır durumu, moloz/sütun yeri ve mazgal silüeti farklıdır.
+
+**Unity (`Models/WallBaysV3/`, 116 dosya, 17 MB)** — 2.0 klasörüne dokunulmadı.
+- `bay3_*.obj` × 54: vertex color yok (`v x y z`), `mtllib wall_bay.mtl` → `usemtl wall`; her OBJ'nin `.meta`'sı var.
+- `WallBayV3_Themed.mat` (guid `93a9f83869fb6f9f7862c1fb0acd7f63`): 2.0 materyalinin aynısı (URP Lit `933532a4fcc9baf4fa0491de14d08ed7`, `_NORMALMAP`, `_BumpScale` 0,9, `_Smoothness` 0,2, instancing) ama kendi atlas/normal guid'lerine bağlı: `_BaseMap`/`_MainTex` = `wall_atlas_v2.png` (guid `27a645e765dcfcbfad4d9debce03c257`), `_BumpMap` = `wall_normal_v2.png` (guid `c6d43edc973c53f92d2165c687b06fef`, NormalMap, sRGB kapalı). Görüntüler 2.0'dakiyle bit bit aynı; yalnız guid'ler `hexwrath-wallbaysv3-2026:<ad>` md5'iyle ayrı üretildi (çakışma olmasın diye). `wall_bay.mtl` guid `3a63f821e4cd43eba3e168c17b4056ff`.
+- Kullanım: bölmeler 4 m modüllere göre `*_4m` ya da 9,5 m; `corner` iki yüzlü (z −2..+2), `portal` arkası kapalı. Materyal eşleme ve collider 2.0 ile aynı (kutu 4 × H × 0,3 m).
+- Not: `wall_normal_v2.png` tek tileable taş normali olduğundan blok başına ~1 m ölçekte kalır; 3.0'da atlas hücreleri 2.0 ile aynı.
+- Heykeller (niş içi aziz/melek/sfenks vb.) bölme mesh'ine gömülüdür; ayrı heykel OBJ'leri 2.0 `WallBays/` klasöründe durur, `WallBayV3_Themed.mat` ile aynı atlası paylaştığı için doğrudan kullanılabilir.
+- Eksik: 4 m sürümlerinde gargoyle yok (korniş üstü taşmaması için); biyom tonu için atlas tint'i hâlâ Unity tarafında.

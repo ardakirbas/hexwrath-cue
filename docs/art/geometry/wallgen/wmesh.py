@@ -131,7 +131,7 @@ class WMesh:
         a = np.array(self.p, float).reshape(-1, 3)
         return a.min(0), a.max(0)
 
-    def save(self, path, mtl='wall_bay.mtl', usemtl='wall', vc=False, header=''):
+    def save(self, path, mtl='wall_bay.mtl', usemtl='wall', vc=False, header='', title='Hexwrath Duvar 2.0 - prosedurel duvar bolmesi (docs/art/geometry/wallgen)'):
         """Tekillestirilmis OBJ (v/vt/vn paylasimli). vc=True: 'v x y z r g b' (Blender; Unity OBJ vertex color okumaz)."""
         vmap = {}; tmap = {}; nmap = {}
         vs = []; ts = []; ns = []; faces = []
@@ -150,7 +150,7 @@ class WMesh:
                 f.append('%d/%d/%d' % (vi, tix, ni))
             faces.append('f ' + ' '.join(f))
         with open(path, 'w') as fh:
-            fh.write('# Hexwrath Duvar 2.0 - prosedurel duvar bolmesi (docs/art/geometry/wallgen)\n')
+            fh.write('# ' + title + '\n')
             if header:
                 fh.write('# ' + header.replace('\n', ' ') + '\n')
             fh.write('mtllib %s\no %s\n' % (mtl, self.name))
