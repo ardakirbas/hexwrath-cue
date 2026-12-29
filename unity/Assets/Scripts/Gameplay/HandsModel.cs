@@ -27,7 +27,8 @@ namespace Hexwrath.Gameplay
         // Dalga 14: parmak kemikleri — [el][parmak(0 başparmak,1 işaret,2 orta,3 yüzük,4 serçe)][eklem]
         Transform[][] fingerL, fingerR;
         float fingerSign = 1f;          // kıvrılma yönü (HEX_FSIGN ile çevrilebilir)
-        float pFingerOpenL = 46f;       // sol el: yumruğu açma açısı (derece, eklem başına)
+        float pFingerOpenL = 52f;       // sol el: yumruğu açma açısı (derece, eklem başına)
+        float pFingerSpread = 19f;      // açık avuçta parmakların yana açılma açısı (derece)
         float pFingerOpenR = -14f;      // sağ el: kabza kavrayışı (negatif = daha sıkı sarma)
         SkinnedMeshRenderer skin;
         string currentClip = "";
@@ -75,7 +76,7 @@ namespace Hexwrath.Gameplay
         float pLUpYaw = -15f, pLUpPitch = -24f, pLUpRoll = 0f;   // üst kol: omuzdan dirseğe (ileri-sol-hafif aşağı)
         float pLLoYaw = -4f, pLLoPitch = 3f, pLLoRoll = 0f;     // ön kol: dirsekten bileğe (ileri-yukarı; kol uzanık → el küçük ve uzakta)
         float pLHaYaw = 16f, pLHaPitch = 8f, pLHaRoll = 0f;     // el: bilekten parmaklara (sağ-yukarı)
-        float pLOffX = -0.03f, pLOffY = -0.10f, pLOffZ = -0.05f; // sol kol tümüyle sola/aşağı/geri (görünüm uzayı, metre): yumruk küçülür
+        float pLOffX = -0.05f, pLOffY = -0.115f, pLOffZ = -0.115f; // sol kol tümüyle sola/aşağı/geri (görünüm uzayı, metre): yumruk küçülür
         float leftClipW;                                          // 0 = hedef poz, 1 = klip pozu (büyü)
 
         public bool Ready => ready;
@@ -209,10 +210,31 @@ namespace Hexwrath.Gameplay
                     gout.Normalize();
                     var gr = MakePrim(PrimitiveType.Cube, "Oluk_" + gp[gi] + sfx, extraGroove != null ? extraGroove : plate, wr);
                     float gps = Mathf.Max(1e-5f, wr.lossyScale.x);
-                    gr.transform.position = gmid + gout * 0.028f;
+                    gr.transform.position = gmid + gout * 0.031f;
                     gr.transform.rotation = Quaternion.LookRotation(gout, gax.normalized);
-                    gr.transform.localScale = new Vector3(0.013f, 0.034f, 0.015f) / gps;
+                    gr.transform.localScale = new Vector3(0.016f, 0.040f, 0.022f) / gps;
                     if (side == 0) Debug.Log("[Hands] oluk " + gp[gi] + " merkez=" + gmid.ToString("F3"));
+                }
+                // Dalga 17: parmak eklemi çizgileri — her parmağın 2. ve 3. ekleminde ince koyu bant (deri kırışığı)
+                string[] fb = { "Index", "Middle", "Ring", "Pinky" };
+                for (int fi = 0; fi < fb.Length; fi++)
+                {
+                    for (int fj = 2; fj <= 3; fj++)
+                    {
+                        Transform jb, jn;
+                        if (!map.TryGetValue(fb[fi] + fj + sfx, out jb) || jb == null) continue;
+                        map.TryGetValue(fb[fi] + (fj + 1) + sfx, out jn);
+                        Vector3 jdir = jn != null ? (jn.position - jb.position) : Vector3.up;
+                        if (jdir.sqrMagnitude < 1e-8f) jdir = Vector3.up;
+                        Vector3 jout = jb.position - wr.position;
+                        if (jout.sqrMagnitude < 1e-8f) continue;
+                        jout.Normalize();
+                        var band = MakePrim(PrimitiveType.Cube, "Eklem_" + fb[fi] + fj + sfx, extraGroove != null ? extraGroove : plate, jb);
+                        float jps = Mathf.Max(1e-5f, jb.lossyScale.x);
+                        band.transform.position = jb.position;
+                        band.transform.rotation = Quaternion.LookRotation(jout, jdir.normalized);
+                        band.transform.localScale = new Vector3(0.030f, 0.007f, 0.023f) / jps;
+                    }
                 }
                 // Boğum sırtı çubuğu (bronz/çelik kuşak): dört boğumun üstünden geçen ince plaka
                 Transform k0, k3;
@@ -308,6 +330,25 @@ namespace Hexwrath.Gameplay
             }
         }
 
+        /// <summary>Dalga 17: açık avuçta parmakları yana yay (el düzlemi içinde, parmak ileri ekseni etrafında).</summary>
+        void SpreadHand(Transform[][] chains, float deg)
+        {
+            if (chains == null || Mathf.Abs(deg) < 0.01f) return;
+            if (chains[2] == null || chains[1] == null || chains[4] == null) return;
+            Transform mid0 = chains[2][0], midT = chains[2][chains[2].Length - 1];
+            Transform idx0 = chains[1][0], pnk0 = chains[4][0];
+            if (mid0 == null || midT == null || idx0 == null || pnk0 == null) return;
+            Vector3 fwd = midT.position - mid0.position;
+            if (fwd.sqrMagnitude < 1e-8f) return;
+            fwd.Normalize();
+            float[] mult = { -1.55f, -0.95f, -0.30f, 0.30f, 0.95f };   // başparmak, işaret, orta, yüzük, serçe
+            for (int f = 0; f < chains.Length && f < mult.Length; f++)
+            {
+                var ch = chains[f];
+                if (ch == null || ch.Length == 0 || ch[0] == null) continue;
+                ch[0].rotation = Quaternion.AngleAxis(deg * mult[f] * fingerSign, fwd) * ch[0].rotation;
+            }
+        }
         /// <summary>Sol kolun bind (T-pozu) dönüşleri ve kemik yönleri — model uzayı (kök = kamera çerçevesi).</summary>
         void InitLeftBind()
         {
@@ -417,11 +458,11 @@ namespace Hexwrath.Gameplay
             // idi; ön kol (LowerArm) + manşet/boğum bu materyali kullanıyordu. Plaka ve kol artık dokusuz, düz
             // soğuk koyu kahve-gri deri/bez (benek yok); yalnız eldiven ince çatlaklı deri (glove_leather) dokusunu korur.
             // Parmak boğumları ve manşet kenarı için ayrı soğuk çelik materyali (koyu kol üstünde okunur ayrım).
-            var glove = PartMat(src, "HandsGlove", gtex, new Color(0.36f, 0.30f, 0.25f), 0f, 0.18f, new Color(0.85f, 0.74f, 0.62f) * 0.050f, 2.4f);
-            var plate = PartMat(src, "HandsPlate", null, new Color(0.215f, 0.172f, 0.152f), 0.08f, 0.12f, new Color(0.62f, 0.49f, 0.41f) * 0.042f, 1.5f);
-            var sleeve = PartMat(src, "HandsSleeve", null, new Color(0.158f, 0.132f, 0.120f), 0.04f, 0.12f, new Color(0.56f, 0.48f, 0.42f) * 0.030f, 1.5f);
-            extraSteel = PartMat(src, "HandsKnuckle", null, new Color(0.46f, 0.47f, 0.50f), 0.55f, 0.44f, new Color(0.72f, 0.76f, 0.86f) * 0.062f, 1.2f);
-            extraGroove = PartMat(src, "HandsGroove", null, new Color(0.050f, 0.042f, 0.038f), 0f, 0.06f, new Color(0.30f, 0.25f, 0.20f) * 0.008f, 1.2f);
+            var glove = PartMat(src, "HandsGlove", gtex, new Color(0.32f, 0.305f, 0.285f), 0f, 0.12f, new Color(0.88f, 0.80f, 0.72f) * 0.040f, 2.6f);   // Dalga 17: soğuk gri deri
+            var plate = PartMat(src, "HandsPlate", null, new Color(0.20f, 0.195f, 0.185f), 0.10f, 0.12f, new Color(0.80f, 0.74f, 0.66f) * 0.034f, 1.5f);
+            var sleeve = PartMat(src, "HandsSleeve", null, new Color(0.15f, 0.145f, 0.135f), 0.05f, 0.12f, new Color(0.72f, 0.66f, 0.58f) * 0.020f, 1.5f);
+            extraSteel = PartMat(src, "HandsKnuckle", null, new Color(0.50f, 0.49f, 0.46f), 0.55f, 0.44f, new Color(0.90f, 0.84f, 0.76f) * 0.055f, 1.2f);
+            extraGroove = PartMat(src, "HandsGroove", null, new Color(0.022f, 0.021f, 0.020f), 0f, 0.05f, new Color(0.26f, 0.24f, 0.21f) * 0.005f, 1.2f);
             return new[] { glove, plate, sleeve };
         }
         Material extraSteel;
@@ -856,6 +897,9 @@ namespace Hexwrath.Gameplay
             if (blocking) { openR = Mathf.Min(openR, 8f); }
             CurlHand(fingerL, openL);
             CurlHand(fingerR, openR);
+            float spreadL = Mathf.Clamp01(openL / 46f);
+            SpreadHand(fingerL, pFingerSpread * spreadL);
+            SpreadHand(fingerR, weapon ? 0f : pFingerSpread * 0.8f * Mathf.Clamp01(openR / 46f));
             UpdateTrail(swingP, heavy);
         }
 

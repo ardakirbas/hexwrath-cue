@@ -213,7 +213,7 @@ namespace Hexwrath.UI
             float subY = 20f + 46f * nt + 6f, decY = subY + 40f * nt;
             BiomeText = UiFactory.MakeText("BiomeName", root, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -20f), new Vector2(1400f, 56f * nt), "", Mathf.RoundToInt(42 * nt), UiTheme.Ink, TextAlignmentOptions.Top, false);
             BiomeText.font = UiFactory.DisplayFont;
-            FloorLabel = UiFactory.MakeText("FloorLabel", root, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -subY), new Vector2(1400f, 30f * nt), "KAT 1 · ODA 1/4 · SAVAŞ", Mathf.RoundToInt(20 * nt), UiTheme.Muted, TextAlignmentOptions.Top, false);
+            FloorLabel = UiFactory.MakeText("FloorLabel", root, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -subY), new Vector2(1400f, 30f * nt), "KAT 1 · ODA 1/4 · SAVAŞ", Mathf.RoundToInt(20 * nt), UiTheme.BronzeLight, TextAlignmentOptions.Top, false);
             var tdecor = UiFactory.Rect("TitleDecor", root, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -decY), new Vector2(520f, 26f));
             UiKit.Divider(tdecor, 260f, 8f, 420f, UiTheme.A(UiTheme.Bronze, 0.8f), 9f);
             for (int i = -1; i <= 1; i++) UiTheme.TL(tdecor, "Tick" + i, 260f + i * 10f - 1f, 20f, 2f, 7f, UiTheme.A(UiTheme.Bronze, 0.6f));
@@ -237,7 +237,7 @@ namespace Hexwrath.UI
 
             // Duyuru yazısı
             // U6: 56 px dev altın şerit başlık süsünü ve düşmanı örtüyordu → 30 px Metamorphous, başlığın altında (y −108).
-            BannerText = UiFactory.MakeText("Banner", root, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 0.5f), new Vector2(0f, -(decY + 62f)), new Vector2(1100f, 60f),
+            BannerText = UiFactory.MakeText("Banner", root, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 0.5f), new Vector2(0f, -(decY + 112f)), new Vector2(1100f, 60f),   // Dalga 17: oda türü satırıyla çakışmıyor (ayırıcının altında)
                 "", 30, new Color(1f, 0.85f, 0.49f, 0f), TextAlignmentOptions.Center, true);
             BannerText.font = UiFactory.DisplayFont;
 
@@ -731,7 +731,7 @@ namespace Hexwrath.UI
         {
             if (FloorLabel != null)
             {
-                FloorLabel.text = "KAT " + floor + " · ODA " + room + "/" + roomCount + " · " + kindLabel;
+                FloorLabel.text = "KAT " + floor + " · ODA " + room + "/" + roomCount;   // Dalga 17: oda türü altın duyuru bandında (çakışma yok)
                 FloorLabel.characterSpacing = 5f;
             }
         }

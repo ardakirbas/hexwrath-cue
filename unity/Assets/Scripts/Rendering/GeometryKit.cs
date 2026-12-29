@@ -19,6 +19,7 @@ namespace Hexwrath.Rendering
         WallProp = 8,  // Duvar 2.0 heykel/gargoyle/sancak/fener (aynı atlas, vertex color beyaz)
         FloorBay = 9,  // PropsV3 zemin döşemeleri (aynı atlas, zemin tonu — KayKit zeminle eş parlaklık)
         CeilBay = 10,  // PropsV3 tavan kasetleri (aynı atlas, tavan tonu)
+        Vault = 11,    // Dalga 17: tonoz kaburgaları (nötr taş, krem patlaması yok)
     }
 
     /// <summary>
@@ -39,12 +40,12 @@ namespace Hexwrath.Rendering
         static readonly string[] P3BiomeNames = { "Ice", "Ash", "Acid" };
         static readonly List<KeyValuePair<MeshRenderer, int>> p3Renderers = new List<KeyValuePair<MeshRenderer, int>>();   // cls: 0 zemin, 1 ice_*, 2 root_*
         static int bayCount;
-        static readonly Material[] mats = new Material[11];
-        static readonly string[] MatNames = { "Kit_Wall", "Kit_Floor", "Kit_Ceiling", "Kit_Trim", "Kit_Carved", "Kit_Prop", "Kit_Banner", "Kit_WallBay", "Kit_WallProp", "Kit_FloorBay", "Kit_CeilBay" };
+        static readonly Material[] mats = new Material[12];
+        static readonly string[] MatNames = { "Kit_Wall", "Kit_Floor", "Kit_Ceiling", "Kit_Trim", "Kit_Carved", "Kit_Prop", "Kit_Banner", "Kit_WallBay", "Kit_WallProp", "Kit_FloorBay", "Kit_CeilBay", "Kit_Vault" };
 
         // Atlas albedo medyanı 74 (tema albedo 100 × 1,35 duvarla aynı parlaklık için: 100×1,35/74 ≈ 1,82)
         // Duvar 2.0 atlas medyanı 93,9 ama vertex color (blok tonu × AO) ortalaması ~0,80 → etkin 75 → Bright ≈ 1,40.
-        static readonly float[] Bright = { 1.48f, 1.53f, 1.30f, 1.85f, 1.55f, 0.95f, 1.05f, 1.22f, 1.14f, 1.18f, 1.85f };
+        static readonly float[] Bright = { 1.48f, 1.53f, 1.30f, 1.85f, 1.22f, 0.95f, 1.05f, 1.22f, 1.14f, 1.18f, 1.85f, 0.96f };
 
         public static bool Ready { get { Load(); return asset != null && meshMap != null && meshMap.Count > 0; } }
         /// <summary>Duvar 2.0 bölmeleri + süsleri yüklü mü? (ArenaBuilder kit korniş bandını buna göre atlar.)</summary>
@@ -137,10 +138,10 @@ namespace Hexwrath.Rendering
             SetTint(KitMat.Wall, warm * Bright[(int)KitMat.Wall]);
             SetTint(KitMat.Floor, cool * Bright[(int)KitMat.Floor]);
             // Dalga 13: tavan kasetleri tema taş tonu (magenta) × 1,85 ile mor-pembe okunuyordu → nötr-soğuk taş tonu, daha düşük parlaklık
-            Color ceilC = new Color(0.70f, 0.80f, 0.98f) * 1.28f;   // D15 (Byte D14): kaset tavanı sıcak (R−B +56/+44) → soğuk taş tonu (atlasın oker tonunu dengeler)
+            Color ceilC = ti == 0 ? new Color(0.94f, 1.02f, 1.09f) : new Color(0.70f, 0.80f, 0.98f) * 1.28f;   // Dalga 17: katedral tavanı mavi-leylak → nötr taş (diğer biyomlar D13 değeri)   // D15 (Byte D14): kaset tavanı sıcak (R−B +56/+44) → soğuk taş tonu (atlasın oker tonunu dengeler)
             SetTint(KitMat.Ceiling, ceilC);
             // Dalga 14: kemer/sütun (Carved) ve kuşak (Trim) bej-leylak okunuyordu → duvar taşı ailesine yakın nötr-soğuk ton
-            Color carvedTone = Color.Lerp(Color.white, tone, 0.20f);
+            Color carvedTone = Color.Lerp(Color.white, tone, 0.14f);
             Color trimToneN = Color.Lerp(Color.white, trimTone, 0.28f);
             SetTint(KitMat.Trim, trimToneN * Bright[(int)KitMat.Trim]);
             SetTint(KitMat.Carved, carvedTone * Bright[(int)KitMat.Carved]);
@@ -150,6 +151,8 @@ namespace Hexwrath.Rendering
             SetTint(KitMat.WallProp, warm * Bright[(int)KitMat.WallProp]);
             SetTint(KitMat.FloorBay, (WarmFloor ? Color.Lerp(Color.white, warm, 0.55f) * 0.86f : Color.Lerp(Color.white, cool, 0.35f)) * Bright[(int)KitMat.FloorBay]);
             SetTint(KitMat.CeilBay, ceilC * 1.04f);
+            // Dalga 17: tonoz kaburgaları WallProp (sıcak ×1,14) ile krem-beyaz patlıyordu → nötr taş, daha düşük parlaklık
+            SetTint(KitMat.Vault, Color.Lerp(Color.white, tone, 0.16f) * Bright[(int)KitMat.Vault]);
             // p3 biyom atlası materyalleri: atlas kendi tonunu taşır, tema tonu WallProp tonuyla hafifçe çarpılır
             Color propC = warm * Bright[(int)KitMat.WallProp];
             for (int b = 0; b < 3; b++)
@@ -401,8 +404,8 @@ namespace Hexwrath.Rendering
                 for (int r = 0; r < nx; r++)
                 {
                     float x = -hx + bw * (r + 0.5f);
-                    Add(parent, "wb:p3_vault_rib", new Vector3(x, 0f, z), Quaternion.identity, new Vector3(bw / 4f, sy, 1f), KitMat.WallProp, false, false);
-                    Add(parent, "wb:p3_vault_keystone", new Vector3(x, ceil - 0.02f, z), Quaternion.identity, Vector3.one, KitMat.WallProp, false, false);
+                    Add(parent, "wb:p3_vault_rib", new Vector3(x, 0f, z), Quaternion.identity, new Vector3(bw / 4f, sy, 1f), KitMat.Vault, false, false);
+                    Add(parent, "wb:p3_vault_keystone", new Vector3(x, ceil - 0.02f, z), Quaternion.identity, Vector3.one, KitMat.Vault, false, false);
                 }
             }
             // Kirişler: tonoz sıralarının arasındaki 2 çizgide, odayı enine geçen 4 m'lik kirişler

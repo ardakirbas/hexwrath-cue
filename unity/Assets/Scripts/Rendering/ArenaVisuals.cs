@@ -55,7 +55,7 @@ namespace Hexwrath.Rendering
         // Kalibrasyon (ölçüm sonrası): reçete tablosu başlangıç değerleri; T2 albedo değişimi sonrası
         // hedef bantlara (medyan 45–55, p90 ≥110, koyu <8, orta ton ≥55, hale 18–25, >220 <0,5) çekmek için
         // ölçek. 1 = reçete değeri.
-        public static float CalKey = 0.61f, CalFill = 1.00f, CalAmb = 1.20f, CalSpot = 0.12f, CalContrast = 0.85f, CalExp = -0.20f, CalGround = 7.0f;   // D15: LUT v2 + kontrast 0,85→0,72, dolgu 1,0→1,12, pozlama -0,12 (mid40 ve gölge kalkar)   // D13: Parse winding düzeltmesi (tavanlar artık alttan görünüyor) + yeni kaset tonu → ortam 1.47→1.20, EV -0.05→-0.20
+        public static float CalKey = 0.61f, CalFill = 0.93f, CalAmb = 1.16f, CalSpot = 0.15f, CalContrast = 0.85f, CalExp = -0.12f, CalGround = 7.0f;   // D15: LUT v2 + kontrast 0,85→0,72, dolgu 1,0→1,12, pozlama -0,12 (mid40 ve gölge kalkar)   // D13: Parse winding düzeltmesi (tavanlar artık alttan görünüyor) + yeni kaset tonu → ortam 1.47→1.20, EV -0.05→-0.20
         // Dalga 11 (Duvar 3.0): oda ışık ölçeği kısılırken (medyan 45–55) vurgu ışıkları (okulus, huzme, pencere, ocak) geri alınır → p90 ≥110 korunur.
         public static float CalAccent = 2.30f;   // D13: p90 100–109 odaları için vurgu +%9 (LUT revizyonu gelene kadar ikinci kaynak yerine toplu destek)
 
@@ -69,7 +69,7 @@ namespace Hexwrath.Rendering
                 stone = new Color(0.40f, 0.36f, 0.38f), mortar = new Color(0.10f, 0.08f, 0.09f),
                 trim = new Color(0.58f, 0.46f, 0.30f), patina = new Color(0.26f, 0.44f, 0.36f),
                 rune = H(0xFF9E42), fog = H(0x2A1E1A),
-                key = H(0xFFD9B0), fill = H(0x6E82C8), sky = H(0x8A6650), equator = H(0x5A4136), ground = H(0x2C211D),
+                key = H(0xFFD9B0), fill = H(0x969298), sky = H(0x8A6650), equator = H(0x5A4136), ground = H(0x2C211D),
                 ambient = H(0x5A4136),
                 dust = new Color(1f, 0.78f, 0.56f, 0.5f), ember = new Color(1f, 0.55f, 0.2f, 0.9f), brazier = H(0xFF8C42),
                 fogDensity = 0.011f, keyIntensity = 1.05f, fillIntensity = 0.60f, accentIntensity = 18f, accentRange = 11f,
@@ -204,6 +204,67 @@ namespace Hexwrath.Rendering
             string id = GameArt.ThemeIds[Mathf.Clamp(idx, 0, GameArt.ThemeIds.Length - 1)];
             var t = LightTex("vitrail_" + id);
             return t != null ? t : ProceduralTextures.GothicWindow();
+        }
+        // Dalga 17: portal/vitray penceresi gradyanlı — üst/alt ve kenarlar koyulaşır, turuncu doygunluk ~%30 kısılır.
+        static readonly Dictionary<int, Texture2D> winGradCache = new Dictionary<int, Texture2D>();
+        static Texture2D WindowGradTex(int idx)
+        {
+            if (winGradCache.TryGetValue(idx, out var cached) && cached != null) return cached;
+            var src = VitrailTex(idx);
+            if (src == null) return null;
+            Texture2D tex = null;
+            try
+            {
+                if (!src.isReadable)
+                {
+                    var rt = RenderTexture.GetTemporary(src.width, src.height, 0, RenderTextureFormat.ARGB32);
+                    Graphics.Blit(src, rt);
+                    var prev = RenderTexture.active;
+                    RenderTexture.active = rt;
+                    tex = new Texture2D(src.width, src.height, TextureFormat.RGBA32, false);
+                    tex.ReadPixels(new Rect(0, 0, src.width, src.height), 0, 0);
+                    tex.Apply(false);
+                    RenderTexture.active = prev;
+                    RenderTexture.ReleaseTemporary(rt);
+                }
+                else
+                {
+                    tex = new Texture2D(src.width, src.height, TextureFormat.RGBA32, false);
+                    tex.SetPixels(src.GetPixels());
+                    tex.Apply(false);
+                }
+            }
+            catch (System.Exception)
+            {
+                tex = null;
+            }
+            if (tex == null) return src;
+            var px = tex.GetPixels();
+            int w = tex.width, h = tex.height;
+            for (int y = 0; y < h; y++)
+            {
+                float v = (y + 0.5f) / h;
+                float fv = Mathf.SmoothStep(0.30f, 1f, Mathf.Clamp01(Mathf.Min(v, 1f - v) / 0.24f));   // üst/alt %24 yumuşak koyulaşma
+                for (int x = 0; x < w; x++)
+                {
+                    float u = (x + 0.5f) / w;
+                    float fu = Mathf.SmoothStep(0.45f, 1f, Mathf.Clamp01(Mathf.Min(u, 1f - u) / 0.10f));  // kenarlar
+                    float f = fv * fu * 0.78f;
+                    var c = px[y * w + x];
+                    float l = c.r * 0.30f + c.g * 0.55f + c.b * 0.15f;
+                    // turuncu doygunluğu kıs: luma ile sıcak amber-beyaza çek
+                    c.r = Mathf.Lerp(c.r, l * 1.06f, 0.40f) * f;
+                    c.g = Mathf.Lerp(c.g, l * 0.96f, 0.40f) * f;
+                    c.b = Mathf.Lerp(c.b, l * 0.86f, 0.40f) * f;
+                    c.a = Mathf.Clamp01(c.a * f);
+                    px[y * w + x] = c;
+                }
+            }
+            tex.SetPixels(px);
+            tex.Apply(false);
+            tex.name = "WindowGrad_" + idx;
+            winGradCache[idx] = tex;
+            return tex;
         }
 
         Material runeAdditiveMat;
@@ -960,9 +1021,10 @@ namespace Hexwrath.Rendering
             Vector3 mid = new Vector3(best.Mid.x, 0f, best.Mid.y);
             // 2) Pencere boyutu: duvar uzunluğunun ~%42'si, yüksekliğin ~%42'si; kapı üstünde kalır
             float H = def.height;
-            float winW = Mathf.Clamp(best.Length * 0.66f, 5.5f, 14f);
-            float winH = Mathf.Clamp(H * 0.56f, 3.4f, 8.0f);
-            winW *= Mathf.Max(0.3f, def.viewWindow); winH *= Mathf.Max(0.3f, def.viewWindow);
+            float winW = Mathf.Clamp(best.Length * 0.52f, 5.0f, 10.5f);   // Dalga 17: dev portal bloğu küçültüldü (14→10,5 m)
+            float winH = Mathf.Clamp(H * 0.49f, 3.2f, 7.0f);
+            float vwv = Mathf.Min(2.60f, Mathf.Max(0.3f, def.viewWindow));   // Dalga 17: 2,1× dev portal bloğu → 1,45× tavan
+            winW *= vwv * 0.84f; winH *= vwv * 0.88f;
             float bottom = Mathf.Max(def.gateHeight + 0.70f, 2.4f);
             if (bottom + winH > H - 1.15f) { bottom = Mathf.Max(def.gateHeight + 0.5f, H - 1.15f - winH); winH = Mathf.Max(2.0f, H - 1.15f - bottom); }
             float cy = bottom + winH * 0.5f;
@@ -978,7 +1040,7 @@ namespace Hexwrath.Rendering
             wgo.transform.localScale = new Vector3(winW, winH, 1f);
             accentMat = new Material(palette.vfxAdditive);
             accentMat.name = "ViewAccentWindowMat";
-            accentMat.SetTexture("_BaseMap", VitrailTex(themeIndex));
+            accentMat.SetTexture("_BaseMap", WindowGradTex(themeIndex));
             var wmr = wgo.GetComponent<MeshRenderer>();
             wmr.sharedMaterial = accentMat;
             wmr.shadowCastingMode = ShadowCastingMode.Off;
@@ -991,7 +1053,7 @@ namespace Hexwrath.Rendering
                 hgo.transform.SetParent(arena.GeoRoot, false);
                 hgo.transform.position = winPos + outDir * 0.04f;
                 hgo.transform.rotation = winRot;
-                hgo.transform.localScale = new Vector3(winW * 2.2f, winH * 2.0f, 1f);
+                hgo.transform.localScale = new Vector3(winW * 1.9f, winH * 1.8f, 1f);
                 accentHaloMat = new Material(palette.vfxAdditive);
                 accentHaloMat.name = "ViewAccentHaloMat";
                 accentHaloMat.SetTexture("_BaseMap", LightTex("halo_soft") != null ? LightTex("halo_soft") : ProceduralTextures.RadialGlow());
@@ -1043,9 +1105,9 @@ namespace Hexwrath.Rendering
                 {
                     Vector3 od2 = new Vector3(b2.outDir.x, 0f, b2.outDir.y);
                     Vector3 mid2 = new Vector3(b2.Mid.x, 0f, b2.Mid.y);
-                    float vw = Mathf.Max(0.3f, def.viewWindow);
-                    float w2 = Mathf.Clamp(b2.Length * 0.66f, 5.5f, 14f) * vw * 1.0f;
-                    float h2 = Mathf.Clamp(H * 0.56f, 3.4f, 8.0f) * vw * 1.0f;
+                    float vw = Mathf.Min(1.45f, Mathf.Max(0.3f, def.viewWindow));
+                    float w2 = Mathf.Clamp(b2.Length * 0.52f, 5.0f, 10.5f) * vw * 0.84f;
+                    float h2 = Mathf.Clamp(H * 0.46f, 3.2f, 6.8f) * vw * 0.88f;
                     float bot2 = Mathf.Max(def.gateHeight + 0.70f, 2.4f);
                     if (bot2 + h2 > H - 1.15f) { bot2 = Mathf.Max(def.gateHeight + 0.5f, H - 1.15f - h2); h2 = Mathf.Max(2.0f, H - 1.15f - bot2); }
                     Vector3 wp2 = mid2 - od2 * 0.46f + Vector3.up * (bot2 + h2 * 0.5f);
@@ -1059,7 +1121,7 @@ namespace Hexwrath.Rendering
                     wgo2.transform.localScale = new Vector3(w2, h2, 1f);
                     accentMat2 = new Material(palette.vfxAdditive);
                     accentMat2.name = "ViewAccentWindow2Mat";
-                    accentMat2.SetTexture("_BaseMap", VitrailTex(themeIndex));
+                    accentMat2.SetTexture("_BaseMap", WindowGradTex(themeIndex));
                     var wmr2 = wgo2.GetComponent<MeshRenderer>();
                     wmr2.sharedMaterial = accentMat2;
                     wmr2.shadowCastingMode = ShadowCastingMode.Off;
@@ -1070,7 +1132,7 @@ namespace Hexwrath.Rendering
                     hgo2.transform.SetParent(arena.GeoRoot, false);
                     hgo2.transform.position = wp2 + od2 * 0.04f;
                     hgo2.transform.rotation = wr2;
-                    hgo2.transform.localScale = new Vector3(w2 * 2.2f, h2 * 2.0f, 1f);
+                    hgo2.transform.localScale = new Vector3(w2 * 1.7f, h2 * 1.6f, 1f);
                     accentHaloMat2 = new Material(palette.vfxAdditive);
                     accentHaloMat2.name = "ViewAccentHalo2Mat";
                     accentHaloMat2.SetTexture("_BaseMap", LightTex("halo_soft") != null ? LightTex("halo_soft") : ProceduralTextures.RadialGlow());
@@ -1171,9 +1233,9 @@ namespace Hexwrath.Rendering
                 lgo.transform.position = new Vector3(px, gy + 2.6f, pz);
                 var l = lgo.AddComponent<Light>();
                 l.type = LightType.Point;
-                l.range = 9f + 4f * k + 3f * Mathf.Clamp01((def.viewBoost - 2.2f) / 1.2f);
-                l.color = new Color(1f, 0.60f, 0.32f);
-                l.intensity = 34f + 120f * k + 90f * Mathf.Clamp01((def.viewBoost - 2.2f) / 1.2f);
+                l.range = 8.5f + 3.5f * k + 2.5f * Mathf.Clamp01((def.viewBoost - 2.2f) / 1.2f);
+                l.color = new Color(1f, 0.80f, 0.62f);
+                l.intensity = 20f + 70f * k + 54f * Mathf.Clamp01((def.viewBoost - 2.2f) / 1.2f);
                 l.shadows = LightShadows.None;
                 viewWarmLights.Add(l);
                 viewWarmBase.Add(l.intensity);
@@ -1267,7 +1329,7 @@ namespace Hexwrath.Rendering
             {
                 var m = shaftMats[i];
                 if (m == null) continue;
-                var c = i == 0 ? Color.Lerp(theme.key, theme.rune, 0.25f) : Color.Lerp(theme.rune, theme.key, 0.5f);
+                var c = i == 0 ? Color.Lerp(theme.key, theme.rune, 0.12f) : Color.Lerp(theme.rune, theme.key, 0.5f);
                 m.SetColor("_BaseColor", new Color(c.r, c.g, c.b, shaftAlpha[i] * ls));
             }
             for (int i = 0; i < cookieLights.Count; i++)
@@ -1279,7 +1341,7 @@ namespace Hexwrath.Rendering
             }
             if (poolMat != null)
             {
-                var c = Color.Lerp(theme.key, theme.rune, 0.25f);
+                var c = Color.Lerp(theme.key, theme.rune, 0.12f);
                 poolAlpha = 0.042f * ls;   // boss turu: 0,06 zeminleri süt beyazına çekiyordu (boss med 85–88 → hedef 45–55)
                 poolMat.SetColor("_BaseColor", new Color(c.r, c.g, c.b, poolAlpha));
             }
@@ -1299,7 +1361,7 @@ namespace Hexwrath.Rendering
                 moonPoolMat.SetColor("_BaseColor", new Color(0.62f, 0.74f, 1.0f, 0.06f * (bossLit ? 0.9f : 1f)));
             if (accentPoolMat != null)
             {
-                var c = accentIsSky ? new Color(0.72f, 0.82f, 1f) : Color.Lerp(theme.key, theme.rune, 0.3f);
+                var c = accentIsSky ? new Color(0.72f, 0.82f, 1f) : Color.Lerp(theme.key, theme.rune, 0.15f);
                 accentPoolMat.SetColor("_BaseColor", new Color(c.r, c.g, c.b, Mathf.Min(1f, accentPoolBase * ls * AccentBoostNow * (bossLit ? BossAccentMul * 0.6f : 1f))));
             }
         }
@@ -1313,24 +1375,24 @@ namespace Hexwrath.Rendering
                 // Dalga 12: vitray kendi rengini taşır → pencere yalnız alfayı taşır (beyaz)
                 // Dalga 15: vitray alfasi da vurgu çarpanindan pay alir (yuksek viewAccent'li odalarda pencere kadrajda
                 // parlak p90 tasir; medyana etkisi kucuk). mul=1 → eski deger.
-                float wg = Mathf.Max(1f, mul * 0.42f) * AccentBoostNow;
+                float wg = Mathf.Max(1f, mul * 0.42f) * Mathf.Min(AccentBoostNow, 1.45f) * 0.94f;   // Dalga 17: portal bloğu sınırlandı
                 if (bossLit) wg = 1f + (wg - 1f) * 0.35f;   // boss odaları: vitray kazancı %35 (medyan 45–55 kalsın)
                 wm.SetColor("_BaseColor", new Color(1f, 1f, 1f, Mathf.Clamp01(baseA * ls * bf * wg)));
             }
             if (hm != null)
             {
-                var c = Color.Lerp(theme.key, theme.rune, 0.25f);
-                hm.SetColor("_BaseColor", new Color(c.r, c.g, c.b, Mathf.Min(1.2f, 0.19f * ls * mul * bf * AccentBoostNow)));
+                var c = Color.Lerp(theme.key, theme.rune, 0.12f);
+                hm.SetColor("_BaseColor", new Color(c.r, c.g, c.b, Mathf.Min(1.2f, 0.10f * ls * mul * bf * AccentBoostNow)));
             }
             if (bm != null)
             {
-                var c = accentIsSky ? new Color(0.72f, 0.82f, 1f) : Color.Lerp(theme.key, theme.rune, 0.3f);
+                var c = accentIsSky ? new Color(0.72f, 0.82f, 1f) : Color.Lerp(theme.key, theme.rune, 0.15f);
                 bm.SetColor("_BaseColor", new Color(c.r, c.g, c.b, Mathf.Min(1.1f, beamBase * ls * bf * AccentBoostNow)));
             }
             if (sp != null)
             {
                 sp.color = theme.key;
-                sp.intensity = 150f * ls * mul * CalSpot * (bossLit ? 1.8f : 1f);
+                sp.intensity = 148f * ls * mul * CalSpot * (bossLit ? 1.8f : 1f);
             }
         }
 
@@ -1515,7 +1577,7 @@ namespace Hexwrath.Rendering
                         {
                             SetTex(s.m, themed, s.tiling);
                             // Dalga 2: zemin tinti serin (0,86 · 0,97 · 1,12) — sıcak ışıkta pembe/kırmızı kaymasın (kırmızı piksel %37 → ≤%20).
-                            SetTint(s.m, Tinted(new Color(0.80f, 0.95f, 1.15f), bright), 0f, smooth);
+                            SetTint(s.m, Tinted(new Color(0.93f, 0.96f, 1.02f), bright), 0f, smooth);
                             SetNormal(s.m, GameArt.ThemeFloorNormal(themeIndex), 0.8f);
                         }
                         else
@@ -1550,7 +1612,7 @@ namespace Hexwrath.Rendering
                         {
                             SetTex(s.m, themed, s.tiling);
                             // Tavan karanlık kalır (L1): yeni albedoyla 0,34 → CeilingTint (0,13) aynı ürünü korur.
-                            SetTint(s.m, Tinted(new Color(0.74f, 0.80f, 1.0f), CeilingTint), 0f, 0.12f);
+                            SetTint(s.m, Tinted(new Color(0.86f, 0.87f, 0.91f), CeilingTint), 0f, 0.12f);
                             SetNormal(s.m, GameArt.ThemeWallNormal(themeIndex), 0.8f);
                         }
                         else
@@ -1651,7 +1713,7 @@ namespace Hexwrath.Rendering
             for (int i = 0; i < viewWarmLights.Count; i++)
             {
                 if (viewWarmLights[i] == null) continue;
-                viewWarmLights[i].color = new Color(1f, 0.60f, 0.32f);
+                viewWarmLights[i].color = new Color(1f, 0.80f, 0.62f);
                 viewWarmLights[i].intensity = (i < viewWarmBase.Count ? viewWarmBase[i] : 24f) * (bossLit ? 0.18f : 1f);
             }
             for (int i = 0; i < courtWarmHaloMats.Count; i++)
@@ -1690,7 +1752,7 @@ namespace Hexwrath.Rendering
                 colorAdj.colorFilter.Override(Color.white);
                 colorAdj.postExposure.Override(theme.exposure + CalExp + (bossLit ? BossExpCut : 0f));
                 colorAdj.contrast.Override(theme.contrast * CalContrast * (arena != null && arena.Shape != null && !bossLit ? arena.Shape.viewContrast : 1f) * (bossLit ? BossContrastMul : 1f));
-                colorAdj.saturation.Override(theme.saturation);
+                colorAdj.saturation.Override(theme.saturation * (bossLit ? 0.95f : 0.84f));   // Dalga 17: turuncu-mavi ayrışma yumuşar (S 0,45–0,55)
             }
             if (vignette != null) vignette.color.Override(Color.Lerp(new Color(0.02f, 0.01f, 0.03f), theme.fog * 2.2f, 0.6f));
             if (bloom != null)
@@ -1836,7 +1898,7 @@ namespace Hexwrath.Rendering
             }
             if (runeCircleMat != null)
             {
-                float pulse = 0.95f + 0.24f * Mathf.Sin(t * 1.3f + 1.2f) + 0.06f * Mathf.Sin(t * 5.1f);
+                float pulse = 0.80f + 0.18f * Mathf.Sin(t * 1.3f + 1.2f) + 0.05f * Mathf.Sin(t * 5.1f);
                 runeCircleMat.SetColor("_BaseColor", new Color(theme.rune.r, theme.rune.g, theme.rune.b, 1f) * (pulse * rBoost));
             }
             // §18g: boss mührü rün rengiyle nabız atar (0,55 + 0,25×pulse); öfke/faz 2'de 1,3 kat

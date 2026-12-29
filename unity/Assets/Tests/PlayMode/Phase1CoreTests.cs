@@ -179,7 +179,7 @@ namespace Hexwrath.Tests
             Assert.AreEqual(7, boot.Rooms.RoomCount, "kat 1: 7 oda (giriş + 5 savaş + sunak + boss)");
             Assert.AreEqual(RoomKind.Start, boot.Rooms.CurrentKind, "giriş odası");
             Assert.IsTrue(boot.Rooms.RoomCleared, "giriş odası temiz başlar");
-            Assert.AreEqual("KAT 1 · ODA 1/7 · GİRİŞ", boot.Hud.FloorLabel.text);
+            Assert.AreEqual("KAT 1 · ODA 1/7", boot.Hud.FloorLabel.text);
             Assert.IsTrue(boot.Arena.IsDoorLinked((int)DoorSide.North), "kuzey kapısı bağlı");
             Assert.IsTrue(boot.Arena.IsDoorOpen((int)DoorSide.North), "giriş odasının ileri kapısı açık");
             Assert.IsFalse(boot.Arena.IsDoorLinked((int)DoorSide.South), "girişte geri kapı yok");
