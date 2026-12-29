@@ -211,3 +211,35 @@ Not: H12 kendi hedefimizi (medyan 14–22) Ziggurat 2'nin ham parlaklığına (m
 5. **Kapı:** `kinds_4` kapısı artık rölyefli (uniq16 44) ama hareket yok; `hexwrath_02_orb` kapısı koyu (lum 9,3, uniq16 19) — aynı odanın iki karesinde farklı ışık; A1'de girdap + halka hareketi ve eşik ışığı gelince ikisi de tek seviyeye çekilmeli.
 6. **Doygun renk:** `boss_3_phase1` 3 kova (yeşil asit + mor bölge + kırmızı bar); F5/F2 sonrası ≤ 2'ye inmeli. `kinds_4`'te 2 kova ✔ ama turuncu tek başına %8,6 — çeşitlilik düşük, "zengin görünüm" için 2–3 farklı ton (öz renkleri, rün, alev) hedeflenmeli.
 7. **Kırmızı vinyet boss karelerini bastırıyor:** `boss_1_warden_ash_ring` %57,3 ve `boss_2_colossus_phase1` %55,0 — F1 tavanı 0,45→0,30 ve renk #8a1f14 sonrası ≤ %20 bekleniyor.
+
+### 3. Dalga 9 ve Dalga 10 ölçümü (Byte · 29 Aralık 08:40)
+
+**Kareler:** Dalga 10 `docs/reviews/wave10/` (`ae93040`, 20 kare: 6 savaş · 5 el · 9 oda). Dalga 9 `docs/reviews/wave9/` (`de9c998`) seçili 6 kare: `combat_1_approach`, `kinds_4_lineup`, `hands_1_idle`, `boss_1_warden_phase1`, `room_nave_1`, `room_pit_1`. Aynı betik (`ziggurat-vfx-metrics-syntax.py` + Byte ek alanları). Tam tablo, oda/savaş/el kırılımı, ROI'lar ve gözlem: `docs/reviews/ziggurat-farklar.md`.
+
+| # | Ölçü | Dalga 2 | Dalga 10 (20 kare) | Ziggurat 22 | Hedef | Durum (Dalga 10) |
+|---|------|---------|--------------------|-------------|-------|------------------|
+| H1 | Medyan parlaklık | 57,2 | **49,0** (45,1–53,5) | 59,5 | 40–55 | ✔ tüm kareler bantta (oda 51,2 · savaş 47,6 · el 49,1) |
+| H2 | p90 | 141,1 | **121,3** (114,3–141,9) | 114,7 | ≥110 | ✔ |
+| H3 | %koyu | 9,6 | **3,1** (0,3–6,3) | 1,3 | ≤8 (nihai) | ✔ en yüksek `room_octagon_2` 6,3 |
+| H3b | Orta ton mid40 % | 41,3 | **49,4** (43,5–59,6) | 67,4 | ≥55 | ◐ odalar 54,5 sınırda ✔ (pit 59,6 · cross 57,2); savaş 49,6 · eller 47,8 ✗ |
+| H3c | Orta ton S | 0,47 | **0,35** (0,33–0,51) | 0,62 | 0,45–0,55 | ✗ geri düştü; yalnız `combat_4` 0,51 ✔ (hasar vinyeti), `room_court` 0,45 |
+| H4 | Düşman ↔ zemin | 1,27–1,40 | — (bu betikte yok) | — | ≥2,0 | — ayrı turda ölçülecek |
+| H7 | >220 kare % | 0,66 | **0,32** (0,2–1,54) | 0,40 | <0,5 | ✔ 18/20 kare; ✗ `room_cross_1` 1,52 · `room_cross_2` 1,54 (vitray patlaması) |
+| H7b | >220 HUD dışı % | 0,36 | **0,19** (0,01–2,32) | 0,40 | <0,3 | ✔ ama `room_cross_1` 2,29 ✗ · Dalga 9 `boss_1_warden_phase1` 5,38 ✗ (bloom) |
+| H8 | El parlaklığı (ROI 300,560–380,660) | (80,67,82) | **(35,26,26)** | — | ≥(110,86,68) | ✗ sol el hâlâ koyu kütle; eller grubu merkez−kenar +62 (ışık elde değil) |
+| H9 | Pala parlaklığı (ROI 1060,380–1110,470) | (78,44,44) | **(84,44,27)** | — | ≥(120,95,70) | ✗ iki tonlu oldu (gövde kahve + açık ağız) ama tahta sopa gibi |
+| H10 | Doygun renk kovası | 3–6 | — (bu betikte yok) | 3 | 2–3 | — |
+| H11 | Duvar / zemin medyanı | 18,1–112,5 / 55,7–117,7 | **duvar 74–118 · kapı 164 · zemin 43–80** (hands duvar (150,111,82) L118 · kapı (199,158,115) L164 std 19 · hex zemin (49,40,45) L42,9; court zemin (64,80,116) L79,9) | — | duvar 60–90 std ≥20 · zemin ≥45 | ◐ artık hep okunur ama ters yönde fazla: duvar/kapı krem yıkanmış (krem sıva + seyrek kare çıkıntı), zemin düz hex |
+| H12 | Sıcak / soğuk % (Byte geniş) | 20,7 / 41,5 | **41,8 / 8,9** (Syntax 91,7 / 7,0) | 53,2 / 3,1 | 50–60 / 22–30 | ◐ sıcak sınıra yakın, soğuk düşük; grup: oda 34,2/26,7 · savaş 47,6/8,7 · el 43,6/4,3. Oda başına salınım: court 7,2/61,7 (tam mavi gece) · nave 41,2/13,2 · cross 33,3/30,5 |
+| H13 | Mor % (Syntax) | 5,7 | **0,70** (0,0–?) | 0,2 | — | ✔ bitti |
+| H14 | Merkez − kenar (px) | +2 | **+32** (16–66) | +16,5 | ≥+10 | ✔ tüm kareler; eller +50…+66 aşırı |
+| H15 | Merkez / köşe | 1,00 | **med 1,7** (1,34–2,12) | 1,53 | 1,3–1,8 | ◐ savaş 1,67–2,12 üst banda dayanıyor |
+| H16 | Hale bandı % | 28,0 | **20,2** (16,4–34,9) | 25,2 | 18–25 | ✔ odalar 19,7 · savaş 19,5; eller 32,2 yüksek |
+| H17 | Glow % | 5,48 | **3,39** (2,1–5,2) | 2,50 | — | ◐ `room_nave_1` 5,2 · Dalga 9 boss 8,6 |
+| H18 | Parlak leke | 44 | **8** (4–25) | 13 | — | ✔ `room_nave_1` 25 · `room_lshape_1` 19 fazla |
+| H19 | Detay | 16,5 | **12,5** (11,3–13,0) | 8,6 | ~8,6 | ◐ %45 fazla (D2'nin %92'sinden indi) |
+| H20 | Kenar | 7,4 | **4,60** (3,6–5,5) | 4,1 | ~4,1 | ◐ savaş 4,9 · eller 4,4 · odalar 4,5. 160×90 kenar %45,4 (Zig 35,1) · 16×16 std 24,0 (Zig 16,5) |
+
+**Dalga 10 tek satır:** parlaklık, kontrast, koyu, mor ve parlak leke hedefte; doygunluk ve oda başına renk dengesi açık; duvar artık krem yıkanmış, zemin düz hex; geometri derinliği (Duvar 3.0) bu karelerde yok.
+
+**Gözlem (Dalga 10, kısa):** ① Zemin hâlâ düz KayKit hexagonu, court'ta plastik mavi-gri; mozaik halka tek iyi detay. ② Duvar "krem sıva + seyrek kare stud"; kapı patlamış düz krem dikdörtgen (std 19); oda "krem kutu" hissi. ③ Işık yönü doğru (tepeden huzmeler, sütun/kemer/ocak, asılı zincir, kırmızı-altın vitray) ama reçete oda başına: court açık gece göğü + ay + düz siyah monolit (25,24,43) ile tam mavi; savaş/eller %92–98 sıcak. ④ Düşmanlar hâlâ kutu gövdeli (turuncu-kahve Yüzbaşı; octagon'da koyu Dev 36,18,17); court'taki sandık karton kutu gibi. ⑤ Sol el koyu eldiven siluet (35,26,26) doku yok; pala kahve tahta sopa (84,44,27). ⑥ HUD: alt orta ipucu barı "Taşı almak için AL'a bas (E)" sağdaki "ATEŞ" etiketini örtüyor (combat_1'de "AT..Ş"); altın "GİRİŞ" hâlâ "KAT 1 · ODA 1/7 · GİRİŞ" satırına biniyor; sağ üst menü artık okunur. ⑦ `room_cross_1` vitray (154,129,109 std 79) çok parlak — HUD dışı >220 2,29; `combat_4_impact` vinyet radyal ✔ ("-9" okunur). ⑧ Kalan 8 varyantlı Duvar 3.0 (`5da1a0f`, WallBaysV3) ve Parse'ın zemin döşemesi gelince ilk ölçülecek kareler: `hands_1_idle`, `combat_1_approach`, `room_cross_1`, `room_court_1`, `room_nave_1`.
