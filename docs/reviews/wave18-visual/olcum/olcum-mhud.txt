@@ -1,0 +1,81 @@
+room_bridge_1.png              med= 49.2 p90=124.3 dark=10.4% >220=0.04% mid40=57.7 midS=0.41 sicak= 96 soguk=  4 yesil=  0 mor= 0.1
+room_bridge_2.png              med= 49.2 p90=123.8 dark=10.3% >220=0.04% mid40=57.8 midS=0.41 sicak= 96 soguk=  4 yesil=  0 mor= 0.1
+room_court_1.png               med= 55.5 p90=131.5 dark= 8.4% >220=0.00% mid40=54.3 midS=0.62 sicak= 25 soguk= 73 yesil=  0 mor= 1.1
+room_court_2.png               med= 55.3 p90=131.5 dark= 8.5% >220=0.00% mid40=53.9 midS=0.62 sicak= 25 soguk= 74 yesil=  0 mor= 0.7
+room_cross_1.png               med= 50.9 p90=124.0 dark= 9.8% >220=0.09% mid40=62.1 midS=0.41 sicak= 89 soguk= 11 yesil=  0 mor= 0.1
+room_cross_2.png               med= 50.8 p90=122.9 dark= 9.9% >220=0.08% mid40=62.4 midS=0.41 sicak= 88 soguk= 11 yesil=  0 mor= 0.1
+room_gallery_1.png             med= 54.1 p90=130.2 dark= 5.3% >220=0.06% mid40=62.5 midS=0.42 sicak= 92 soguk=  8 yesil=  0 mor= 0.1
+room_gallery_2.png             med= 54.3 p90=130.3 dark= 5.3% >220=0.06% mid40=62.3 midS=0.42 sicak= 92 soguk=  8 yesil=  0 mor= 0.1
+room_longhall_1.png            med= 52.5 p90=129.3 dark= 7.0% >220=0.08% mid40=64.9 midS=0.56 sicak=100 soguk=  0 yesil=  0 mor= 0.0
+room_longhall_2.png            med= 52.0 p90=127.2 dark= 7.1% >220=0.06% mid40=65.7 midS=0.55 sicak=100 soguk=  0 yesil=  0 mor= 0.0
+room_lshape_1.png              med= 51.3 p90=127.5 dark=15.6% >220=0.01% mid40=56.4 midS=0.62 sicak=100 soguk=  0 yesil=  0 mor= 0.0
+room_lshape_2.png              med= 52.1 p90=128.1 dark=15.6% >220=0.05% mid40=56.5 midS=0.63 sicak=100 soguk=  0 yesil=  0 mor= 0.0
+room_nave_1.png                med= 55.2 p90=130.7 dark= 9.9% >220=0.03% mid40=59.1 midS=0.58 sicak=100 soguk=  0 yesil=  0 mor= 0.0
+room_nave_2.png                med= 54.5 p90=129.2 dark= 9.8% >220=0.02% mid40=61.0 midS=0.58 sicak=100 soguk=  0 yesil=  0 mor= 0.1
+room_octagon_1.png             med= 44.6 p90=127.2 dark=11.1% >220=1.05% mid40=50.8 midS=0.40 sicak= 87 soguk= 13 yesil=  0 mor= 0.3
+room_octagon_2.png             med= 44.7 p90=126.6 dark=11.4% >220=1.05% mid40=50.9 midS=0.41 sicak= 87 soguk= 13 yesil=  0 mor= 0.2
+room_pillarforest_1.png        med= 50.4 p90=125.7 dark= 8.9% >220=0.38% mid40=59.3 midS=0.43 sicak= 91 soguk=  9 yesil=  0 mor= 0.6
+room_pillarforest_2.png        med= 50.2 p90=125.4 dark= 9.0% >220=0.36% mid40=59.4 midS=0.44 sicak= 91 soguk=  8 yesil=  0 mor= 0.5
+room_pit_1.png                 med= 49.2 p90=126.4 dark= 9.8% >220=0.58% mid40=56.5 midS=0.42 sicak= 77 soguk= 22 yesil=  0 mor= 0.6
+room_pit_2.png                 med= 49.1 p90=126.1 dark= 9.8% >220=0.58% mid40=56.6 midS=0.42 sicak= 78 soguk= 22 yesil=  0 mor= 0.6
+room_service_1.png             med= 52.4 p90=131.8 dark= 6.8% >220=0.00% mid40=62.1 midS=0.50 sicak= 99 soguk=  1 yesil=  0 mor= 0.0
+room_service_2.png             med= 52.4 p90=133.9 dark= 7.0% >220=0.00% mid40=61.1 midS=0.50 sicak= 99 soguk=  1 yesil=  0 mor= 0.0
+room_square_1.png              med= 52.5 p90=124.1 dark= 9.4% >220=0.02% mid40=62.6 midS=0.55 sicak=100 soguk=  0 yesil=  0 mor= 0.1
+room_square_2.png              med= 52.8 p90=125.6 dark= 9.1% >220=0.02% mid40=62.3 midS=0.56 sicak=100 soguk=  0 yesil=  0 mor= 0.0
+room_start_1.png               med= 54.2 p90=129.0 dark= 9.9% >220=0.00% mid40=60.3 midS=0.48 sicak=100 soguk=  0 yesil=  0 mor= 0.0
+room_start_2.png               med= 54.6 p90=129.8 dark= 9.8% >220=0.00% mid40=59.5 midS=0.48 sicak=100 soguk=  0 yesil=  0 mor= 0.0
+room_terraces_1.png            med= 50.5 p90=127.5 dark= 8.3% >220=0.16% mid40=59.6 midS=0.40 sicak= 89 soguk= 11 yesil=  0 mor= 0.3
+room_terraces_2.png            med= 50.4 p90=127.6 dark= 8.1% >220=0.16% mid40=59.6 midS=0.40 sicak= 89 soguk= 11 yesil=  0 mor= 0.3
+room_warden_1.png              med= 47.8 p90=127.6 dark= 8.7% >220=0.95% mid40=57.1 midS=0.38 sicak= 85 soguk= 14 yesil=  0 mor= 0.4
+room_warden_2.png              med= 47.7 p90=127.4 dark= 8.6% >220=0.97% mid40=57.1 midS=0.38 sicak= 85 soguk= 15 yesil=  0 mor= 0.4
+hands_1_idle.png               med= 51.7 p90=128.0 dark=12.2% >220=0.00% mid40=58.0 midS=0.54 sicak=100 soguk=  0 yesil=  0 mor= 0.0
+hands_2_tap.png                med= 51.0 p90=125.5 dark=12.3% >220=0.00% mid40=58.6 midS=0.53 sicak=100 soguk=  0 yesil=  0 mor= 0.0
+hands_3_heavy.png              med= 50.5 p90=126.1 dark=12.1% >220=0.00% mid40=58.7 midS=0.53 sicak=100 soguk=  0 yesil=  0 mor= 0.0
+hands_4_heavy_late.png         med= 49.6 p90=125.3 dark=12.7% >220=0.00% mid40=58.0 midS=0.51 sicak=100 soguk=  0 yesil=  0 mor= 0.0
+hands_5_left_cast.png          med= 50.5 p90=126.3 dark=11.7% >220=0.00% mid40=58.8 midS=0.54 sicak=100 soguk=  0 yesil=  0 mor= 0.0
+hands_block.png                med= 49.5 p90=124.8 dark=12.6% >220=0.00% mid40=57.4 midS=0.53 sicak= 99 soguk=  1 yesil=  0 mor= 0.0
+hands_slash1_10.png            med= 49.7 p90=126.6 dark=12.1% >220=0.00% mid40=58.0 midS=0.52 sicak=100 soguk=  0 yesil=  0 mor= 0.0
+hands_slash1_20.png            med= 50.8 p90=125.9 dark=11.7% >220=0.00% mid40=58.9 midS=0.53 sicak=100 soguk=  0 yesil=  0 mor= 0.0
+hands_slash1_30.png            med= 51.1 p90=126.1 dark=11.7% >220=0.00% mid40=58.9 midS=0.54 sicak=100 soguk=  0 yesil=  0 mor= 0.0
+hands_slash1_40.png            med= 50.6 p90=127.9 dark=11.9% >220=0.00% mid40=58.1 midS=0.54 sicak=100 soguk=  0 yesil=  0 mor= 0.0
+hands_slash1_50.png            med= 50.0 p90=126.3 dark=12.4% >220=0.00% mid40=58.6 midS=0.53 sicak=100 soguk=  0 yesil=  0 mor= 0.0
+hands_slash1_60.png            med= 50.1 p90=125.4 dark=12.4% >220=0.00% mid40=59.1 midS=0.52 sicak=100 soguk=  0 yesil=  0 mor= 0.0
+hands_slash1_70.png            med= 50.2 p90=125.6 dark=12.2% >220=0.00% mid40=59.1 midS=0.53 sicak=100 soguk=  0 yesil=  0 mor= 0.0
+hands_slash1_80.png            med= 50.0 p90=127.1 dark=12.0% >220=0.00% mid40=58.5 midS=0.53 sicak=100 soguk=  0 yesil=  0 mor= 0.0
+hands_slash1_90.png            med= 50.0 p90=126.0 dark=11.8% >220=0.00% mid40=58.8 midS=0.53 sicak=100 soguk=  0 yesil=  0 mor= 0.0
+hands_slash2_10.png            med= 51.5 p90=126.0 dark=11.9% >220=0.00% mid40=58.9 midS=0.54 sicak=100 soguk=  0 yesil=  0 mor= 0.0
+hands_slash2_20.png            med= 49.5 p90=125.8 dark=12.5% >220=0.00% mid40=58.0 midS=0.52 sicak=100 soguk=  0 yesil=  0 mor= 0.0
+hands_slash2_30.png            med= 49.8 p90=127.2 dark=12.5% >220=0.00% mid40=56.7 midS=0.53 sicak= 99 soguk=  1 yesil=  0 mor= 0.0
+hands_slash2_40.png            med= 49.5 p90=126.3 dark=12.5% >220=0.00% mid40=56.9 midS=0.55 sicak=100 soguk=  0 yesil=  0 mor= 0.0
+hands_slash2_50.png            med= 49.6 p90=125.7 dark=12.2% >220=0.00% mid40=57.6 midS=0.55 sicak=100 soguk=  0 yesil=  0 mor= 0.0
+hands_slash2_60.png            med= 50.1 p90=125.6 dark=11.6% >220=0.00% mid40=58.2 midS=0.54 sicak= 99 soguk=  1 yesil=  0 mor= 0.0
+hands_slash2_70.png            med= 50.6 p90=127.0 dark=12.1% >220=0.00% mid40=57.7 midS=0.53 sicak= 99 soguk=  1 yesil=  0 mor= 0.0
+hands_slash2_80.png            med= 50.2 p90=125.2 dark=12.3% >220=0.00% mid40=58.6 midS=0.52 sicak= 99 soguk=  1 yesil=  0 mor= 0.0
+hands_slash2_90.png            med= 49.4 p90=122.9 dark=12.5% >220=0.00% mid40=59.0 midS=0.51 sicak= 99 soguk=  1 yesil=  0 mor= 0.0
+hands_walk.png                 med= 52.1 p90=128.3 dark=11.9% >220=0.00% mid40=58.1 midS=0.54 sicak=100 soguk=  0 yesil=  0 mor= 0.0
+kinds_1_all.png                med= 54.3 p90=173.9 dark=11.1% >220=0.04% mid40=48.7 midS=0.61 sicak= 99 soguk=  1 yesil=  0 mor= 0.1
+kinds_2_all.png                med= 54.7 p90=173.9 dark=11.1% >220=0.04% mid40=48.9 midS=0.61 sicak= 99 soguk=  1 yesil=  0 mor= 0.1
+kinds_3_elites.png             med= 56.2 p90=173.0 dark=10.2% >220=0.05% mid40=50.3 midS=0.60 sicak= 99 soguk=  0 yesil=  0 mor= 0.1
+kinds_4_lineup.png             med= 51.1 p90=125.0 dark= 8.0% >220=0.04% mid40=62.5 midS=0.64 sicak= 99 soguk=  0 yesil=  0 mor= 0.1
+kinds_5_mold_chain.png         med= 48.9 p90=112.5 dark=11.9% >220=0.02% mid40=60.4 midS=0.64 sicak=100 soguk=  0 yesil=  0 mor= 0.0
+kinds_6_arbalest_aim.png       med= 49.1 p90=108.7 dark=13.6% >220=0.01% mid40=59.5 midS=0.62 sicak= 99 soguk=  1 yesil=  0 mor= 0.1
+boss_1_warden_ash_ring.png     med= 50.3 p90=109.2 dark= 1.6% >220=0.33% mid40=70.7 midS=0.57 sicak= 99 soguk=  0 yesil=  0 mor= 0.7
+boss_1_warden_ash_telegraph.png med= 52.0 p90=119.5 dark= 5.2% >220=0.61% mid40=65.9 midS=0.49 sicak= 98 soguk=  0 yesil=  0 mor= 1.5
+boss_1_warden_burn.png         med= 49.7 p90= 90.4 dark= 1.5% >220=0.36% mid40=71.8 midS=0.56 sicak= 99 soguk=  0 yesil=  0 mor= 0.7
+boss_1_warden_phase1.png       med= 49.7 p90=108.7 dark= 5.4% >220=0.66% mid40=66.6 midS=0.44 sicak= 98 soguk=  0 yesil=  0 mor= 1.8
+boss_1_warden_phase2.png       med= 49.4 p90= 91.1 dark= 5.4% >220=0.61% mid40=67.6 midS=0.44 sicak= 98 soguk=  0 yesil=  0 mor= 1.8
+boss_2_colossus_acid_pools.png med= 49.9 p90= 90.1 dark= 8.8% >220=0.50% mid40=64.2 midS=0.64 sicak= 14 soguk=  0 yesil= 86 mor= 0.0
+boss_2_colossus_core_open.png  med= 49.9 p90= 90.6 dark= 9.2% >220=0.50% mid40=63.9 midS=0.64 sicak= 14 soguk=  0 yesil= 86 mor= 0.0
+boss_2_colossus_phase1.png     med= 51.1 p90=101.0 dark= 4.8% >220=0.30% mid40=67.1 midS=0.65 sicak= 17 soguk=  0 yesil= 83 mor= 0.0
+boss_2_colossus_phase2.png     med= 50.0 p90=118.6 dark= 7.8% >220=0.62% mid40=63.3 midS=0.63 sicak= 14 soguk=  0 yesil= 86 mor= 0.0
+boss_3_sovereign_clock_hands.png med= 54.8 p90=150.1 dark=11.0% >220=0.13% mid40=50.3 midS=0.42 sicak= 80 soguk= 19 yesil=  0 mor= 1.3
+boss_3_sovereign_frozen.png    med= 49.8 p90=130.6 dark= 6.8% >220=0.07% mid40=56.8 midS=0.43 sicak= 84 soguk= 16 yesil=  0 mor= 0.9
+boss_3_sovereign_phase1.png    med= 48.2 p90=136.9 dark=12.0% >220=0.14% mid40=54.4 midS=0.41 sicak= 79 soguk= 21 yesil=  0 mor= 0.5
+boss_3_sovereign_phase2.png    med= 47.2 p90=101.6 dark=12.2% >220=0.11% mid40=56.0 midS=0.42 sicak= 79 soguk= 20 yesil=  0 mor= 0.5
+boss_3_sovereign_time_zone.png med= 50.4 p90=145.0 dark= 3.8% >220=0.08% mid40=56.9 midS=0.50 sicak= 83 soguk=  5 yesil=  0 mor=12.5
+combat_1_approach.png          med= 55.7 p90=128.2 dark=10.3% >220=0.03% mid40=59.8 midS=0.61 sicak= 99 soguk=  1 yesil=  0 mor= 0.2
+combat_2_windup.png            med= 54.1 p90=126.4 dark=11.1% >220=0.03% mid40=60.2 midS=0.62 sicak= 99 soguk=  1 yesil=  0 mor= 0.2
+combat_3_cast.png              med= 58.7 p90=130.2 dark=10.7% >220=0.03% mid40=58.7 midS=0.62 sicak= 97 soguk=  1 yesil=  2 mor= 0.2
+combat_4_impact.png            med= 56.3 p90=128.1 dark=10.6% >220=0.03% mid40=58.5 midS=0.61 sicak= 99 soguk=  1 yesil=  0 mor= 0.1
+combat_5_spear.png             med= 55.6 p90=126.4 dark=10.3% >220=0.03% mid40=62.1 midS=0.57 sicak= 99 soguk=  1 yesil=  0 mor= 0.2
+combat_6_after.png             med= 54.7 p90=126.7 dark=10.6% >220=0.03% mid40=61.0 midS=0.57 sicak= 99 soguk=  1 yesil=  0 mor= 0.2

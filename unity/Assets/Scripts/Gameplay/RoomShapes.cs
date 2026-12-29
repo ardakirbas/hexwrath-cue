@@ -925,7 +925,7 @@ namespace Hexwrath.Gameplay
             var d = new RoomShapeDef
             {
                 shape = RoomShape.OpenCourt, nameTr = "Açık Avlu", halfX = 26f, halfZ = 21f, height = 22f,
-                ringSize = 0f, runeCircle = 0f, lightScale = 0.44f, viewAccent = 3.1f, arcadeRoof = 5.5f, skyHeight = 22f
+                ringSize = 0f, runeCircle = 0f, lightScale = 0.42f, viewAccent = 3.1f, arcadeRoof = 5.5f, skyHeight = 22f
             };
             for (int i = 0; i < 4; i++) d.doors[i] = true;
             // kemeraltı iç kenarında sütunlar (kare 1,0; ~5–6 m aralık)

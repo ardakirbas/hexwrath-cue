@@ -956,7 +956,7 @@ namespace Hexwrath.Gameplay
         public float FogDensityForShape(float themeDensity)
         {
             float diag = Shape != null ? Mathf.Max(1f, Shape.Diagonal) : 42.4f;
-            float rho = Mathf.Clamp(Mathf.Min(themeDensity, 0.9f / diag), 0.010f, 1f);   // reçete: taban 0,016 → 0,010
+            float rho = Mathf.Clamp(Mathf.Min(themeDensity, 1.15f / diag), 0.011f, 1f);   // Dalga 18: derinlik atmosferi (aerial perspective) — uzak duvar kontrastı düşsün   // reçete: taban 0,016 → 0,010
             if (OpenSky) rho *= 0.45f;   // Dalga 8: açık avluda uzak duvarlar/kubbe pusla boğulmasın
             return rho * Mathf.Max(0.2f, Hexwrath.Core.RunMods.FogMult);
         }

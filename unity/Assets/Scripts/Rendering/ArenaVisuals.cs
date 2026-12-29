@@ -55,9 +55,9 @@ namespace Hexwrath.Rendering
         // Kalibrasyon (ölçüm sonrası): reçete tablosu başlangıç değerleri; T2 albedo değişimi sonrası
         // hedef bantlara (medyan 45–55, p90 ≥110, koyu <8, orta ton ≥55, hale 18–25, >220 <0,5) çekmek için
         // ölçek. 1 = reçete değeri.
-        public static float CalKey = 0.61f, CalFill = 0.93f, CalAmb = 1.16f, CalSpot = 0.15f, CalContrast = 0.85f, CalExp = -0.12f, CalGround = 7.0f;   // D15: LUT v2 + kontrast 0,85→0,72, dolgu 1,0→1,12, pozlama -0,12 (mid40 ve gölge kalkar)   // D13: Parse winding düzeltmesi (tavanlar artık alttan görünüyor) + yeni kaset tonu → ortam 1.47→1.20, EV -0.05→-0.20
+        public static float CalKey = 0.61f, CalFill = 0.93f, CalAmb = 1.16f, CalSpot = 0.15f, CalContrast = 0.90f, CalExp = -0.14f, CalGround = 8.2f;   // D15: LUT v2 + kontrast 0,85→0,72, dolgu 1,0→1,12, pozlama -0,12 (mid40 ve gölge kalkar)   // D13: Parse winding düzeltmesi (tavanlar artık alttan görünüyor) + yeni kaset tonu → ortam 1.47→1.20, EV -0.05→-0.20
         // Dalga 11 (Duvar 3.0): oda ışık ölçeği kısılırken (medyan 45–55) vurgu ışıkları (okulus, huzme, pencere, ocak) geri alınır → p90 ≥110 korunur.
-        public static float CalAccent = 2.30f;   // D13: p90 100–109 odaları için vurgu +%9 (LUT revizyonu gelene kadar ikinci kaynak yerine toplu destek)
+        public static float CalAccent = 2.55f;   // D13: p90 100–109 odaları için vurgu +%9 (LUT revizyonu gelene kadar ikinci kaynak yerine toplu destek)
 
         // Işık reçetesi (docs/art/lighting-recipe.md §1): taş soğuk-nötr kalır, odaya rengi ışık verir.
         // Her biyomun tek hâkim tonu var: ana ışık + sis + Trilight ortam aynı aileden, ocak/okulus ona karşıt aksan.
@@ -287,6 +287,7 @@ namespace Hexwrath.Rendering
         ChromaticAberration chroma;
         WhiteBalance whiteBalance;
         ColorLookup colorLookup;
+        ScreenSpaceAmbientOcclusionVolumeOverride ssao;
         static Texture2D[] lutCache;
 
         public int ThemeIndex => themeIndex;
@@ -1472,6 +1473,26 @@ namespace Hexwrath.Rendering
             if (!prof.TryGet(out chroma)) chroma = prof.Add<ChromaticAberration>(true);
             if (!prof.TryGet(out whiteBalance)) whiteBalance = prof.Add<WhiteBalance>(true);
             if (!prof.TryGet(out colorLookup)) colorLookup = prof.Add<ColorLookup>(true);
+            // Dalga 18: URP 17.4'te SSAO yalnız hacim yığınından (VolumeComponent) sürülür; renderer feature'daki
+            // m_Settings yalnız veri. Varsayılan profilde intensity 0,4 / radius 0,3 geliyordu → köşelerde
+            // ölçülebilir kararma yoktu. Burada açıkça eziyoruz: yalnız dolaylı ışığa AO, yarım çözünürlük.
+            if (!prof.TryGet(out ssao)) ssao = prof.Add<ScreenSpaceAmbientOcclusionVolumeOverride>(true);
+            ssao.active = true;
+            ssao.mode = ScreenSpaceAmbientOcclusionMode.SSAO;
+            ssao.quality = ScreenSpaceAmbientOcclusionQuality.Custom;
+            ssao.intensity = 1.6f;
+            ssao.radius = 0.85f;
+            ssao.directLightingStrength = 0f;
+            ssao.falloffDistance = 100f;
+            ssao.sampleCount = ScreenSpaceAmbientOcclusionSampleCount.High;
+            ssao.downsample = true;
+            ssao.afterOpaque = false;
+            ssao.depthSource = ScreenSpaceAmbientOcclusionDepthSource.DepthNormals;
+            ssao.normalQuality = ScreenSpaceAmbientOcclusionNormalQuality.High;
+            ssao.blurQuality = ScreenSpaceAmbientOcclusionBlurQuality.High;
+            ssao.method = ScreenSpaceAmbientOcclusionNoiseMethod.BlueNoise;
+            ssao.useComputeShader = false;
+            foreach (var prm in ssao.parameters) prm.overrideState = true;
 
             // L6: post yumuşatıldı — parlama daha az, kontrast/doygunluk düşük, vinyet ve kromatik sapma geri çekildi,
             // pozlama yükseltildi (kare orta tonları 14–22 bandına çıksın).
@@ -1571,7 +1592,7 @@ namespace Hexwrath.Rendering
                         bool isDais = s.r != null && s.r.gameObject.name.StartsWith("RitualRing");
                         // T1/T2: yeni albedo (medyan 100) → zemin 1,55'ten FloorTint'e; normal + smoothness 0,34 (kaide 0,30)
                         float bright = isDais ? FloorTint * 0.55f : FloorTint;
-                        float smooth = isDais ? 0.30f : 0.34f;
+                        float smooth = isDais ? 0.34f : 0.40f;   // Dalga 18: ocak/portal ışığı taş zeminde ıslak-parlak leke bıraksın
                         Texture2D themed = GameArt.ThemeFloor(themeIndex);
                         if (themed != null)
                         {
