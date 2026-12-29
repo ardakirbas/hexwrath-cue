@@ -248,9 +248,9 @@ namespace Hexwrath.Gameplay
             // Parse dokuları: eldiven = açık çatlaklı deri (glove_leather), plaka = dövme bronz (plate_hammered),
             // kol = koyu deri (aynı doku koyu tint). Emission = doku × düşük ton → karanlık odada detay okunur.
             // Tonlar ayrışsın: eldiven açık gri-bej deri, plaka koyu çelik-bronz (metalik), kol neredeyse siyah deri.
-            var glove = PartMat(src, "HandsGlove", gtex, new Color(0.30f, 0.235f, 0.19f), 0f, 0.18f, new Color(0.86f, 0.72f, 0.58f) * 0.030f, 1.6f);
+            var glove = PartMat(src, "HandsGlove", gtex, new Color(0.215f, 0.185f, 0.165f), 0f, 0.16f, new Color(0.80f, 0.70f, 0.60f) * 0.018f, 2.1f);
             var plate = PartMat(src, "HandsPlate", ptex, new Color(0.46f, 0.38f, 0.30f), 0.46f, 0.46f, new Color(0.80f, 0.72f, 0.62f) * 0.030f, 1.0f);
-            var sleeve = PartMat(src, "HandsSleeve", gtex, new Color(0.34f, 0.29f, 0.25f), 0.04f, 0.22f, new Color(0.72f, 0.64f, 0.56f) * 0.030f, 1.3f);
+            var sleeve = PartMat(src, "HandsSleeve", gtex, new Color(0.195f, 0.165f, 0.145f), 0.04f, 0.20f, new Color(0.70f, 0.62f, 0.54f) * 0.016f, 1.7f);
             return new[] { glove, plate, sleeve };
         }
 
@@ -294,9 +294,9 @@ namespace Hexwrath.Gameplay
             palaBladeTex.name = "PalaBladeSteel";
             palaBladeTex.wrapMode = TextureWrapMode.Clamp;
             var px = new Color[W * H];
-            Color body = new Color(0.44f, 0.31f, 0.21f);      // #6b4a33 koyu bronz
-            Color bodyDark = new Color(0.27f, 0.19f, 0.13f);
-            Color steel = new Color(0.80f, 0.72f, 0.57f);     // #c9b28a açık çelik
+            Color body = new Color(0.37f, 0.27f, 0.19f);      // koyu bronz (D13: biraz daha koyu, ışıkta turunçlaşmasın)
+            Color bodyDark = new Color(0.21f, 0.15f, 0.11f);
+            Color steel = new Color(0.68f, 0.65f, 0.58f);     // açık çelik (D13: daha az sarı)
             for (int y = 0; y < H; y++)
             {
                 float v = y / (float)(H - 1);
@@ -306,8 +306,8 @@ namespace Hexwrath.Gameplay
                     float streak = Mathf.PerlinNoise(u * 9f + 3f, v * 26f + 7f);
                     float blotch = Mathf.PerlinNoise(u * 3.1f + 11f, v * 7.3f + 2f);
                     Color c = Color.Lerp(bodyDark, body, Mathf.Clamp01(0.35f + 0.75f * streak)) * (0.80f + 0.40f * blotch);
-                    float e0 = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.22f, 0.13f, u));
-                    float e1 = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.70f, 0.82f, u));
+                    float e0 = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.15f, 0.07f, u));
+                    float e1 = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.91f, 0.97f, u));   // D13: ağız şeridi 0,70–0,82 → 0,86–0,94 (fazla geniş/parlaktı)
                     float edge = Mathf.Max(e0, e1);
                     float edgeNoise = 0.86f + 0.14f * Mathf.PerlinNoise(u * 5f + 21f, v * 40f + 5f);
                     c = Color.Lerp(c, steel * edgeNoise, edge);
@@ -315,7 +315,7 @@ namespace Hexwrath.Gameplay
                     c.a = 1f;
                     px[y * W + x] = c;
                     if (palaEdgeEmit == null) palaEdgeEmit = new Color[W * H];
-                    palaEdgeEmit[y * W + x] = Color.Lerp(new Color(0.06f, 0.04f, 0.03f), new Color(1f, 0.92f, 0.78f), edge);
+                    palaEdgeEmit[y * W + x] = Color.Lerp(new Color(0.04f, 0.03f, 0.02f), new Color(0.92f, 0.88f, 0.80f), edge);
                 }
             }
             palaBladeTex.SetPixels(px);
@@ -403,7 +403,7 @@ namespace Hexwrath.Gameplay
                     {
                         bm.EnableKeyword("_EMISSION");
                         // blade_pala sağ kenarı = parlak ağız → emission haritası olarak aynı doku: yalnız ağız/çentik parlar
-                        bm.SetColor("_EmissionColor", new Color(1f, 0.88f, 0.66f) * 0.62f);
+                        bm.SetColor("_EmissionColor", new Color(0.88f, 0.86f, 0.82f) * 0.13f);
                         if (palaEdgeEmitTex != null && bm.HasProperty("_EmissionMap")) bm.SetTexture("_EmissionMap", palaEdgeEmitTex);
                     }
                     var gtex = Resources.Load<Texture2D>("Art/Surfaces/glove_leather");

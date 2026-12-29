@@ -53,9 +53,9 @@ namespace Hexwrath.Rendering
         // Kalibrasyon (ölçüm sonrası): reçete tablosu başlangıç değerleri; T2 albedo değişimi sonrası
         // hedef bantlara (medyan 45–55, p90 ≥110, koyu <8, orta ton ≥55, hale 18–25, >220 <0,5) çekmek için
         // ölçek. 1 = reçete değeri.
-        public static float CalKey = 0.56f, CalFill = 1.0f, CalAmb = 1.47f, CalSpot = 0.11f, CalContrast = 0.55f, CalExp = -0.05f, CalGround = 7.0f;
+        public static float CalKey = 0.61f, CalFill = 1.0f, CalAmb = 1.20f, CalSpot = 0.12f, CalContrast = 0.55f, CalExp = -0.20f, CalGround = 7.0f;   // D13: Parse winding düzeltmesi (tavanlar artık alttan görünüyor) + yeni kaset tonu → ortam 1.47→1.20, EV -0.05→-0.20
         // Dalga 11 (Duvar 3.0): oda ışık ölçeği kısılırken (medyan 45–55) vurgu ışıkları (okulus, huzme, pencere, ocak) geri alınır → p90 ≥110 korunur.
-        public static float CalAccent = 1.16f;
+        public static float CalAccent = 1.86f;   // D13: p90 100–109 odaları için vurgu +%9 (LUT revizyonu gelene kadar ikinci kaynak yerine toplu destek)
 
         // Işık reçetesi (docs/art/lighting-recipe.md §1): taş soğuk-nötr kalır, odaya rengi ışık verir.
         // Her biyomun tek hâkim tonu var: ana ışık + sis + Trilight ortam aynı aileden, ocak/okulus ona karşıt aksan.
@@ -79,13 +79,13 @@ namespace Hexwrath.Rendering
             {
                 stone = new Color(0.36f, 0.28f, 0.28f), mortar = new Color(0.09f, 0.06f, 0.06f),
                 trim = new Color(0.55f, 0.41f, 0.28f), patina = new Color(0.30f, 0.46f, 0.32f),
-                rune = H(0xE0684A), fog = H(0x241C2A),
-                key = H(0xF2C7A6), fill = H(0x7B5FA8), sky = H(0x6E5678), equator = H(0x5A3E44), ground = H(0x261C28),
+                rune = H(0xE0684A), fog = H(0x2A211E),
+                key = H(0xF2C7A6), fill = H(0x94786A), sky = H(0x6E5A58), equator = H(0x5E463C), ground = H(0x2A211C),
                 ambient = H(0x5A3E44),
                 dust = new Color(1f, 0.55f, 0.4f, 0.45f), ember = new Color(1f, 0.4f, 0.15f, 0.9f), brazier = H(0xD17A55),
                 fogDensity = 0.013f, keyIntensity = 1.05f, fillIntensity = 0.55f, accentIntensity = 16f, accentRange = 10f,
-                exposure = 0.22f, contrast = 15f, saturation = 6f, bloomIntensity = 0.50f, bloomThreshold = 1.15f, bloomScatter = 0.50f,
-                dustRate = 20f, emberRate = 20f, ambGain = 1.33f,
+                exposure = 0.26f, contrast = 15f, saturation = 4f, bloomIntensity = 0.50f, bloomThreshold = 1.15f, bloomScatter = 0.50f,
+                dustRate = 20f, emberRate = 20f, ambGain = 1.40f,
             },
             // 2 · DONMUŞ ÇAN KULESİ — buz mavisi (mavi ana ışık + sis + ortam; ocak tek sıcak)
             new ThemeVisual
@@ -110,8 +110,8 @@ namespace Hexwrath.Rendering
                 ambient = H(0x5E5448),
                 dust = new Color(1f, 0.94f, 0.8f, 0.5f), ember = new Color(1f, 0.85f, 0.55f, 0.8f), brazier = H(0xD9A45E),
                 fogDensity = 0.012f, keyIntensity = 1.10f, fillIntensity = 0.55f, accentIntensity = 16f, accentRange = 11f,
-                exposure = 0.20f, contrast = 15f, saturation = 6f, bloomIntensity = 0.51f, bloomThreshold = 1.15f, bloomScatter = 0.50f,
-                dustRate = 26f, emberRate = 8f, ambGain = 1.0f,
+                exposure = 0.13f, contrast = 15f, saturation = 6f, bloomIntensity = 0.51f, bloomThreshold = 1.15f, bloomScatter = 0.50f,
+                dustRate = 26f, emberRate = 8f, ambGain = 0.86f,
             },
             // 4 · ASİT KUYUSU — asit yeşili (zeytin-sarı-yeşil ana, asit rünleri, turuncu ocak)
             new ThemeVisual
@@ -123,8 +123,8 @@ namespace Hexwrath.Rendering
                 ambient = H(0x3E4E32),
                 dust = new Color(0.75f, 1f, 0.55f, 0.5f), ember = new Color(0.65f, 1f, 0.25f, 0.9f), brazier = H(0xE08A3C),
                 fogDensity = 0.013f, keyIntensity = 1.10f, fillIntensity = 0.55f, accentIntensity = 16f, accentRange = 10f,
-                exposure = 0.22f, contrast = 15f, saturation = 7f, bloomIntensity = 0.50f, bloomThreshold = 1.15f, bloomScatter = 0.50f,
-                dustRate = 30f, emberRate = 16f, ambGain = 1.14f,
+                exposure = 0.18f, contrast = 15f, saturation = 7f, bloomIntensity = 0.50f, bloomThreshold = 1.15f, bloomScatter = 0.50f,
+                dustRate = 30f, emberRate = 16f, ambGain = 1.02f,
             },
             // 5 · ZAMAN ÇÖKÜĞÜ — mor (lila ana ışık, mavi dolgu, soluk lila aksan)
             new ThemeVisual
@@ -136,8 +136,8 @@ namespace Hexwrath.Rendering
                 ambient = H(0x463C5C),
                 dust = new Color(0.86f, 0.74f, 1f, 0.55f), ember = new Color(0.8f, 0.5f, 1f, 0.85f), brazier = H(0xC49CDE),
                 fogDensity = 0.012f, keyIntensity = 1.15f, fillIntensity = 0.75f, accentIntensity = 15f, accentRange = 10f,
-                exposure = 0.30f, contrast = 14f, saturation = 6f, bloomIntensity = 0.48f, bloomThreshold = 1.15f, bloomScatter = 0.50f,
-                dustRate = 28f, emberRate = 14f, ambGain = 1.21f,
+                exposure = 0.46f, contrast = 14f, saturation = 6f, bloomIntensity = 0.48f, bloomThreshold = 1.15f, bloomScatter = 0.50f,
+                dustRate = 28f, emberRate = 14f, ambGain = 1.66f,
             },
         };
 
@@ -203,6 +203,7 @@ namespace Hexwrath.Rendering
         }
 
         Material runeAdditiveMat;
+        Material shaftDustMat;
         Material dustMat;
         Material emberMat;
         ParticleSystem dust;
@@ -291,6 +292,8 @@ namespace Hexwrath.Rendering
             runeBandMaterials.Clear();
             if (runeAdditiveMat != null) Destroy(runeAdditiveMat);
             runeAdditiveMat = null;
+            if (shaftDustMat != null) Destroy(shaftDustMat);
+            shaftDustMat = null;
             if (runeCircleMat != null) Destroy(runeCircleMat);
             runeCircleMat = null;
             if (bossSealMat != null) Destroy(bossSealMat);
@@ -767,6 +770,41 @@ namespace Hexwrath.Rendering
             float shaftH = H - 0.45f;
             float shaftW = dia * 0.62f;
             MakeShaft("LightShaft_Main", co + new Vector3(0f, shaftH * 0.5f + 0.05f, 0f), shaftW, shaftH, LightTex("shaft_cone"), 0.42f);
+            // 2b) Huzme tozu (reçete §4): huzme konisi içinde asılı kalan yavaş toz zerreleri (yalnız huzme hacminde)
+            if (LightTex("dust_speck") != null)
+            {
+                var dgo = new GameObject("ShaftDust");
+                dgo.transform.SetParent(arena.GeoRoot, false);
+                dgo.transform.position = co + new Vector3(0f, shaftH * 0.5f, 0f);
+                var sps = dgo.AddComponent<ParticleSystem>();
+                var smain = sps.main;
+                smain.loop = true; smain.prewarm = true;
+                smain.startLifetime = new ParticleSystem.MinMaxCurve(5f, 9f);
+                smain.startSpeed = new ParticleSystem.MinMaxCurve(0.02f, 0.10f);
+                smain.startSize = new ParticleSystem.MinMaxCurve(0.05f, 0.13f);
+                smain.startColor = new Color(1f, 0.93f, 0.82f, 0.55f);
+                smain.simulationSpace = ParticleSystemSimulationSpace.World;
+                smain.maxParticles = 70;
+                smain.gravityModifier = -0.01f;
+                var sem = sps.emission; sem.rateOverTime = 8f;
+                var ssh = sps.shape; ssh.enabled = true; ssh.shapeType = ParticleSystemShapeType.Box;
+                ssh.scale = new Vector3(Mathf.Max(1f, shaftW * 0.7f), Mathf.Max(1f, shaftH * 0.85f), 0.4f);
+                var scol = sps.colorOverLifetime; scol.enabled = true;
+                var sg = new Gradient();
+                sg.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+                    new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.3f), new GradientAlphaKey(1f, 0.7f), new GradientAlphaKey(0f, 1f) });
+                scol.color = new ParticleSystem.MinMaxGradient(sg);
+                var snoise = sps.noise; snoise.enabled = true; snoise.strength = 0.12f; snoise.frequency = 0.3f; snoise.scrollSpeed = 0.08f;
+                var spr = dgo.GetComponent<ParticleSystemRenderer>();
+                shaftDustMat = new Material(palette.vfxAdditive);
+                shaftDustMat.name = "ShaftDustMat";
+                shaftDustMat.SetTexture("_BaseMap", LightTex("dust_speck"));
+                shaftDustMat.SetColor("_BaseColor", Color.white);
+                spr.sharedMaterial = shaftDustMat;
+                spr.renderMode = ParticleSystemRenderMode.Billboard;
+                spr.shadowCastingMode = ShadowCastingMode.Off;
+                spr.receiveShadows = false;
+            }
             // 3) Eğik tanrı ışını — köşeden 28° eğimle ikinci huzme (reçete §2: 7–10 m, alfa 0,15–0,25)
             MakeShaft("LightShaft_Godray", co + new Vector3(-hx * 0.42f, shaftH * 0.5f + 0.05f, -hz * 0.38f), shaftW * 0.85f, shaftH * 0.95f, LightTex("shaft_godray"), 0.30f);
 
@@ -1600,7 +1638,11 @@ namespace Hexwrath.Rendering
             RenderSettings.fogColor = (arena != null && arena.OpenSky && themeIndex == 0) ? H(0x3A2418) : theme.fog;
             RenderSettings.fogDensity = arena != null ? arena.FogDensityForShape(theme.fogDensity) : theme.fogDensity;
             RenderSettings.ambientMode = AmbientMode.Trilight;
-            float amb = ls * CalAmb * (theme.ambGain > 0f ? theme.ambGain : 1f);
+            float ambGainNow = theme.ambGain > 0f ? theme.ambGain : 1f;
+            // Dalga 13: timefracture biyomu açıldı (biome_6 34→47); Sovereign arenası aynı temayı kullanıyor ve
+            // 1.66 ortam çarpanı neon patlaması yaptı (med 49→70, p90 199, >220 %5) → boss odasında biyom kazancı kısılır.
+            if (bossLit && themeIndex == 5) ambGainNow = 1.05f;
+            float amb = ls * CalAmb * ambGainNow;
             RenderSettings.ambientSkyColor = theme.sky * amb;
             RenderSettings.ambientEquatorColor = theme.equator * amb;
             RenderSettings.ambientGroundColor = theme.ground * (amb * CalGround * (bossLit ? BossGroundMul : 1f));   // CalGround: tavan (aşağı bakan yüz) köşeleri kaldırır, merkez/köşe oranını 1,3–1,8'e çeker
@@ -1622,9 +1664,9 @@ namespace Hexwrath.Rendering
             ApplyLightRig(accentLs);
         }
         /// <summary>Dalga 7: boss odası vurgu ışığı çarpanı (okulus halkası, huzmeler, spot dolgu, zemin havuzu, ocaklar).</summary>
-        public static float BossAccentMul = 0.82f;
+        public static float BossAccentMul = 1.02f;
         /// <summary>Dalga 7: boss odasında pozlama kısma (EV) ve kontrast çarpanı — medyanı 45–55'e geri çekerken p90'ı açar.</summary>
-        public static float BossExpCut = -0.44f;
+        public static float BossExpCut = -0.26f;
         public static float BossContrastMul = 1.3f;
         /// <summary>Dalga 7: boss odasında zemin (tavan alt yüzü) ortam tonu çarpanı — CalGround üstüne biner, koyu%'yi düşürür.</summary>
         public static float BossGroundMul = 3.2f;

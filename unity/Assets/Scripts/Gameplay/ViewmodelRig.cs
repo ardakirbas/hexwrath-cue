@@ -79,8 +79,9 @@ namespace Hexwrath.Gameplay
         /// (sıcak ana + soğuk kenar). Menzil kısa olduğu için oda yüzeylerine etkisi yok denecek kadar azdır.</summary>
         void BuildViewLights()
         {
-            MakeViewLight("VmKey", new Vector3(0.30f, 0.22f, 0.06f), new Color(1f, 0.86f, 0.68f), 1.35f, 1.15f);
-            MakeViewLight("VmRim", new Vector3(-0.42f, 0.30f, -0.10f), new Color(0.52f, 0.68f, 1f), 0.95f, 1.0f);
+            // Dalga 13: sıcak anahtar 1,35 → 0,80 ve daha nötr (eller turuncu kütle gibi yanıyordu); soğuk rim 0,95 → 1,10 (parmak/plaka ayrımı)
+            MakeViewLight("VmKey", new Vector3(0.30f, 0.22f, 0.06f), new Color(1f, 0.90f, 0.78f), 0.80f, 1.15f);
+            MakeViewLight("VmRim", new Vector3(-0.42f, 0.30f, -0.10f), new Color(0.45f, 0.64f, 1f), 1.10f, 1.0f);
         }
         void MakeViewLight(string nm, Vector3 localPos, Color c, float intensity, float range)
         {

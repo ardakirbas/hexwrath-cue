@@ -180,6 +180,10 @@ namespace Hexwrath.Gameplay
         float duration;
         float intensity;
         float timer;
+        Material spillMat;
+        float spillAlpha;
+        static Material spillSrc;
+        static bool spillLooked;
 
         public static void Spawn(Vector3 pos, Color color, float intensity, float range, float duration)
         {
@@ -203,6 +207,32 @@ namespace Hexwrath.Gameplay
             f.lightComp = l;
             f.duration = duration;
             f.intensity = intensity;
+            // Dalga 13 (Syntax wave2): spell_spill.png — büyü ışığının zemine düşen lekesi (eklemeli, ışıkla birlikte söner)
+            if (!spillLooked) { spillLooked = true; spillSrc = Resources.Load<Material>("Models/SpellSpill"); }
+            if (spillSrc != null)
+            {
+                Vector3 gp = pos;
+                if (Physics.Raycast(pos + Vector3.up * 0.2f, Vector3.down, out var hit, 8f, ~0, QueryTriggerInteraction.Ignore)) gp = hit.point;
+                else gp = pos + Vector3.down * 0.9f;
+                var q = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                q.name = "SpellSpill";
+                var qc = q.GetComponent<Collider>(); if (qc != null) Destroy(qc);
+                q.transform.SetParent(go.transform, true);
+                q.transform.position = gp + Vector3.up * 0.04f;
+                q.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+                float sz = Mathf.Clamp(range * 0.8f, 1.4f, 5.5f);
+                q.transform.localScale = new Vector3(sz, sz, 1f);
+                var qr = q.GetComponent<MeshRenderer>();
+                var sm = new Material(spillSrc);
+                sm.name = "SpellSpillInst";
+                float a0 = Mathf.Clamp01(0.55f * intensity / 6f + 0.15f);
+                sm.SetColor("_BaseColor", new Color(color.r, color.g, color.b, a0));
+                qr.sharedMaterial = sm;
+                qr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                qr.receiveShadows = false;
+                f.spillMat = sm;
+                f.spillAlpha = a0;
+            }
         }
 
         void Update()
@@ -210,7 +240,13 @@ namespace Hexwrath.Gameplay
             timer += Time.deltaTime;
             float k = Mathf.Clamp01(1f - timer / duration);
             if (lightComp != null) lightComp.intensity = intensity * k;
-            if (timer >= duration) Destroy(gameObject);
+            if (spillMat != null)
+            {
+                var c = spillMat.GetColor("_BaseColor");
+                c.a = spillAlpha * k;
+                spillMat.SetColor("_BaseColor", c);
+            }
+            if (timer >= duration) { if (spillMat != null) Destroy(spillMat); Destroy(gameObject); }
         }
     }
 

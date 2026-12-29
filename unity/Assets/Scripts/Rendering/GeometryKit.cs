@@ -34,6 +34,10 @@ namespace Hexwrath.Rendering
         static Dictionary<string, Mesh> meshMap;
         static WallBayKitAsset bayAsset;
         static Material bayMat;
+        // Dalga 13: PropsV3 biyom atlasları (Parse c73e6a5): buz / kül / asit. root_* → asit, ice_* → buz, zeminler → biyom atlası.
+        static readonly Material[] p3Biome = new Material[3];   // 0 ice, 1 ash, 2 acid
+        static readonly string[] P3BiomeNames = { "Ice", "Ash", "Acid" };
+        static readonly List<KeyValuePair<MeshRenderer, int>> p3Renderers = new List<KeyValuePair<MeshRenderer, int>>();   // cls: 0 zemin, 1 ice_*, 2 root_*
         static int bayCount;
         static readonly Material[] mats = new Material[11];
         static readonly string[] MatNames = { "Kit_Wall", "Kit_Floor", "Kit_Ceiling", "Kit_Trim", "Kit_Carved", "Kit_Prop", "Kit_Banner", "Kit_WallBay", "Kit_WallProp", "Kit_FloorBay", "Kit_CeilBay" };
@@ -69,6 +73,15 @@ namespace Hexwrath.Rendering
                 int bn = Mathf.Min(bayAsset.names.Length, bayAsset.meshes.Length);
                 for (int i = 0; i < bn; i++) if (bayAsset.meshes[i] != null) { meshMap[bayAsset.names[i]] = bayAsset.meshes[i]; bayCount++; }
                 bayMat = bayAsset.mat;
+                for (int b = 0; b < 3; b++)
+                {
+                    var src = Resources.Load<Material>("Models/WallBay_VC_" + P3BiomeNames[b]);
+                    if (src == null) continue;
+                    var bm = new Material(src);
+                    bm.name = "Kit_P3Biome_" + P3BiomeNames[b];
+                    bm.enableInstancing = true;
+                    p3Biome[b] = bm;
+                }
             }
             else Debug.LogWarning("[Hexwrath] WallBays: Resources/Models/WallBayKit.asset yok — duvarlar KayKit modülleriyle döşeniyor.");
             BuildMaterials();
@@ -123,7 +136,9 @@ namespace Hexwrath.Rendering
             Color cool = Color.Lerp(Color.white, new Color(0.80f, 0.95f, 1.15f), 0.5f);
             SetTint(KitMat.Wall, warm * Bright[(int)KitMat.Wall]);
             SetTint(KitMat.Floor, cool * Bright[(int)KitMat.Floor]);
-            SetTint(KitMat.Ceiling, warm * Bright[(int)KitMat.Ceiling]);
+            // Dalga 13: tavan kasetleri tema taş tonu (magenta) × 1,85 ile mor-pembe okunuyordu → nötr-soğuk taş tonu, daha düşük parlaklık
+            Color ceilC = Color.Lerp(Color.white, new Color(0.86f, 0.90f, 0.95f), 0.55f) * 1.40f;   // D13: nötr taş tonu (winding düzeltmesiyle tavan artık alttan görünüyor → 1.40)
+            SetTint(KitMat.Ceiling, ceilC);
             SetTint(KitMat.Trim, trimTone * Bright[(int)KitMat.Trim]);
             SetTint(KitMat.Carved, warm * Bright[(int)KitMat.Carved]);
             SetTint(KitMat.Prop, warm * Bright[(int)KitMat.Prop]);
@@ -131,7 +146,36 @@ namespace Hexwrath.Rendering
             SetTint(KitMat.WallBay, warm * Bright[(int)KitMat.WallBay]);
             SetTint(KitMat.WallProp, warm * Bright[(int)KitMat.WallProp]);
             SetTint(KitMat.FloorBay, (WarmFloor ? Color.Lerp(Color.white, warm, 0.55f) * 0.86f : Color.Lerp(Color.white, cool, 0.35f)) * Bright[(int)KitMat.FloorBay]);
-            SetTint(KitMat.CeilBay, warm * Bright[(int)KitMat.CeilBay]);
+            SetTint(KitMat.CeilBay, ceilC * 1.04f);
+            // p3 biyom atlası materyalleri: atlas kendi tonunu taşır, tema tonu WallProp tonuyla hafifçe çarpılır
+            Color propC = warm * Bright[(int)KitMat.WallProp];
+            for (int b = 0; b < 3; b++)
+            {
+                var pm = p3Biome[b];
+                if (pm == null) continue;
+                if (pm.HasProperty("_BaseColor")) pm.SetColor("_BaseColor", propC);
+            }
+            for (int i = p3Renderers.Count - 1; i >= 0; i--)
+            {
+                var mr = p3Renderers[i].Key;
+                if (mr == null) { p3Renderers.RemoveAt(i); continue; }
+                mr.sharedMaterial = P3MaterialFor(p3Renderers[i].Value, themeIndex);
+            }
+        }
+
+        /// <summary>Biyom → p3 atlası: belltower(2) buz, bonebridges(3) kül, acidpit(4) asit; diğerleri taban atlas.</summary>
+        static int ThemeBiome(int themeIndex)
+        {
+            switch (themeIndex) { case 2: return 0; case 3: return 1; case 4: return 2; default: return -1; }
+        }
+
+        static Material P3MaterialFor(int cls, int themeIndex)
+        {
+            if (cls == 1 && p3Biome[0] != null) return p3Biome[0];   // ice_* her zaman buz atlası
+            if (cls == 2 && p3Biome[2] != null) return p3Biome[2];   // root_* her zaman asit atlası
+            int tb = ThemeBiome(themeIndex);
+            if (tb >= 0 && p3Biome[tb] != null) return p3Biome[tb];
+            return mats[(int)(cls == 0 ? KitMat.FloorBay : KitMat.WallProp)];
         }
 
         public static bool WarmFloor;
@@ -157,6 +201,15 @@ namespace Hexwrath.Rendering
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
             var mr = go.AddComponent<MeshRenderer>();
             mr.sharedMaterial = mats[(int)mat];
+            if (meshName.StartsWith("wb:p3_"))
+            {
+                int cls = meshName.StartsWith("wb:p3_tile_floor") ? 0 : (meshName.StartsWith("wb:p3_ice_") ? 1 : (meshName.StartsWith("wb:p3_root_") ? 2 : -1));
+                if (cls >= 0)
+                {
+                    p3Renderers.Add(new KeyValuePair<MeshRenderer, int>(mr, cls));
+                    mr.sharedMaterial = P3MaterialFor(cls, CurrentTheme);
+                }
+            }
             mr.shadowCastingMode = shadow ? ShadowCastingMode.On : ShadowCastingMode.Off;
             mr.receiveShadows = receive;
             return go;

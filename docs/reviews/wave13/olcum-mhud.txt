@@ -1,0 +1,32 @@
+biome_1.png                    med= 48.8 p90=107.8 dark= 9.4% >220=0.08% mid40=54.0 midS=0.46 sicak= 76 soguk= 14 yesil=  0 mor= 9.5
+biome_2.png                    med= 46.0 p90=105.4 dark= 6.0% >220=0.04% mid40=53.3 midS=0.57 sicak=100 soguk=  0 yesil=  0 mor= 0.2
+biome_4.png                    med= 51.8 p90=116.2 dark=12.1% >220=0.17% mid40=54.6 midS=0.42 sicak= 98 soguk=  2 yesil=  0 mor= 0.0
+biome_5.png                    med= 50.1 p90=113.6 dark=10.9% >220=0.08% mid40=53.0 midS=0.77 sicak= 15 soguk=  0 yesil= 85 mor= 0.0
+biome_6.png                    med= 42.1 p90=125.0 dark= 6.5% >220=0.08% mid40=43.5 midS=0.74 sicak=  5 soguk= 91 yesil=  0 mor= 3.7
+boss_1_warden_phase1.png       med= 48.4 p90=105.6 dark= 4.7% >220=0.87% mid40=56.2 midS=0.41 sicak= 91 soguk=  7 yesil=  0 mor= 2.3
+boss_2_colossus_core_open.png  med= 50.6 p90=136.9 dark= 6.6% >220=0.64% mid40=49.6 midS=0.88 sicak=  9 soguk=  0 yesil= 91 mor= 0.0
+boss_3_sovereign_clock_hands.png med= 55.5 p90=134.0 dark= 4.0% >220=1.31% mid40=53.2 midS=0.72 sicak=  2 soguk= 92 yesil=  1 mor= 5.8
+boss_3_sovereign_phase1.png    med= 48.6 p90=123.3 dark= 4.1% >220=1.23% mid40=50.8 midS=0.74 sicak=  2 soguk= 93 yesil=  2 mor= 3.3
+combat_1_approach.png          med= 49.2 p90=107.5 dark= 8.9% >220=0.09% mid40=53.6 midS=0.46 sicak= 76 soguk= 14 yesil=  0 mor= 9.9
+combat_4_impact.png            med= 51.8 p90=105.7 dark= 2.2% >220=0.08% mid40=60.2 midS=0.55 sicak= 85 soguk=  3 yesil=  0 mor=11.7
+hands_1_idle.png               med= 57.6 p90=134.3 dark= 5.1% >220=0.17% mid40=55.3 midS=0.42 sicak= 96 soguk=  4 yesil=  0 mor= 0.6
+hands_3_heavy.png              med= 55.8 p90=128.1 dark= 4.7% >220=0.16% mid40=55.7 midS=0.44 sicak= 96 soguk=  4 yesil=  0 mor= 0.8
+hands_block.png                med= 54.9 p90=123.4 dark= 5.3% >220=0.17% mid40=55.6 midS=0.43 sicak= 96 soguk=  4 yesil=  0 mor= 0.6
+kinds_1_all.png                med= 56.2 p90=199.3 dark= 9.5% >220=1.76% mid40=43.2 midS=0.47 sicak= 80 soguk= 12 yesil=  0 mor= 7.8
+kinds_4_lineup.png             med= 49.6 p90=117.5 dark= 6.3% >220=0.12% mid40=53.1 midS=0.47 sicak= 82 soguk= 11 yesil=  0 mor= 7.0
+kinds_5_mold_chain.png         med= 44.6 p90=108.9 dark= 8.9% >220=0.11% mid40=49.6 midS=0.49 sicak= 81 soguk= 11 yesil=  0 mor= 8.1
+room_bridge_1.png              med= 42.4 p90=107.9 dark=13.8% >220=0.20% mid40=43.7 midS=0.41 sicak= 77 soguk= 22 yesil=  0 mor= 0.9
+room_court_1.png               med= 52.1 p90=123.2 dark= 7.8% >220=0.16% mid40=49.5 midS=0.54 sicak= 25 soguk= 74 yesil=  0 mor= 1.5
+room_cross_1.png               med= 49.3 p90=116.9 dark= 9.9% >220=1.01% mid40=50.5 midS=0.43 sicak= 54 soguk= 44 yesil=  0 mor= 1.5
+room_gallery_1.png             med= 50.5 p90=114.3 dark= 8.4% >220=0.18% mid40=48.9 midS=0.44 sicak= 55 soguk= 44 yesil=  0 mor= 0.6
+room_longhall_1.png            med= 55.5 p90=110.2 dark= 6.8% >220=0.26% mid40=58.5 midS=0.44 sicak= 94 soguk=  3 yesil=  0 mor= 2.8
+room_lshape_1.png              med= 53.6 p90=129.4 dark= 9.9% >220=0.22% mid40=50.1 midS=0.50 sicak= 98 soguk=  0 yesil=  0 mor= 1.6
+room_nave_1.png                med= 52.6 p90=120.5 dark= 9.8% >220=0.17% mid40=52.4 midS=0.50 sicak= 96 soguk=  2 yesil=  0 mor= 2.5
+room_octagon_1.png             med= 50.5 p90=102.9 dark=12.9% >220=0.09% mid40=52.4 midS=0.41 sicak= 43 soguk= 56 yesil=  0 mor= 0.6
+room_pillarforest_1.png        med= 49.0 p90=105.5 dark= 9.5% >220=0.28% mid40=52.6 midS=0.44 sicak= 57 soguk= 40 yesil=  0 mor= 2.8
+room_pit_1.png                 med= 47.5 p90=105.0 dark=11.1% >220=0.14% mid40=51.0 midS=0.41 sicak= 46 soguk= 52 yesil=  0 mor= 1.3
+room_service_1.png             med= 49.6 p90=136.8 dark= 7.2% >220=0.19% mid40=43.7 midS=0.50 sicak= 83 soguk= 16 yesil=  0 mor= 0.3
+room_square_1.png              med= 57.0 p90=122.4 dark= 8.4% >220=0.39% mid40=55.2 midS=0.43 sicak= 90 soguk=  5 yesil=  0 mor= 5.2
+room_start_1.png               med= 52.7 p90=120.8 dark= 7.1% >220=0.11% mid40=51.7 midS=0.47 sicak= 79 soguk= 21 yesil=  0 mor= 0.5
+room_terraces_1.png            med= 47.9 p90=102.1 dark= 9.8% >220=0.14% mid40=51.2 midS=0.42 sicak= 50 soguk= 49 yesil=  0 mor= 0.8
+room_warden_1.png              med= 44.8 p90=101.1 dark=12.8% >220=0.50% mid40=49.0 midS=0.40 sicak= 43 soguk= 56 yesil=  0 mor= 1.8
