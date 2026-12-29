@@ -300,3 +300,61 @@ Not: H12 kendi hedefimizi (medyan 14–22) Ziggurat 2'nin ham parlaklığına (m
 **Dalga 12 tek satır:** LUT doygunluk ve renk dengesini kurtardı (S 0,44 · soğuk %27,3 · boss >220 0,25 · p90 üç odada düzeldi · court sıcak 3 katı · zemin/tonoz/prop ve düşman modelleri geldi · HUD çakışmaları gitti) ama PropsV3 dokuları gürültüyü ikiye katladı (detay 17,15 · kenar 8,05), orta ton 56,9→50,4'e indi, kara kayalar hâlâ siyah, pala gövdesi turuncu ahşap, sovereign mor-mavi patlıyor, `biome_2` tamamen mor.
 
 **Biyom ve kinds (ayrı):** biome_1 48,5/112,7/mor 16,1 · biome_2 42,4/103,9/mor **55,7** · biome_4 **59,4**/129,4/S 0,32 · biome_5 55,4/S **0,73** · biome_6 **33,9/93,5**/koyu 9,5/soğuk %73 · kinds_1_all **63,4/168,6**/glow 10,6/oran 0,51 · kinds_4_lineup 54,2/113,7 · kinds_5 48,3/112,5/mor 11,3.
+
+### 6. Dalga 13 ölçümü — Parse propları + winding + nötr tavan denemesi + biyom çarpanları (Byte · 29 Aralık 16:40)
+
+**Kareler:** `docs/reviews/wave13/` (`5ed0531`, 33 kare: 15 oda · 4 boss · 2 savaş · 3 el · 3 kinds · 6 biyom). D12 ile ortak 32 kare (`biome_3` yeni; `boss_2_colossus_phase1` yok). Tam tablo, ROI ve gözlem: `docs/reviews/ziggurat-farklar.md` §Dalga 13.
+
+| # | Ölçü | Dalga 12 | **Dalga 13 (ortak 32)** | Ziggurat 22 | Hedef | Durum (Dalga 13) |
+|---|------|----------|--------------------------|-------------|-------|------------------|
+| H1 | Medyan parlaklık | 49,55 | **50,40** (42,6–59,8) | 59,5 | 40–55 | ◐ 28/33 bantta; 15 odanın 11'i (47,6–55,0); üstte square 57,7 · longhall 57,1 · kinds_1 59,8 · hands_1 56,9 |
+| H2 | p90 | 117,85 | **115,55** (oda 110,7) | 114,7 | ≥110 | ◐ 22/33; odalarda 8/15 ≥110 (pit, nave, start, cross, court, square, lshape, service); kalan 7: bridge/terraces/warden 104,8 · octagon 105,3 · longhall 107,8 · pillarforest 108,0 · gallery 109,6 |
+| H3 | %koyu | 6,20 | **3,15** (oda 3,5) | 1,3 | ≤8 | ✔ 33/33 ≤%10 |
+| H3b | Orta ton mid40 % | 50,02 | **52,39** (oda 52,75; 46,8–60,5) | 67,4 | ≥55 | ◐ ≥55 yalnız longhall 60,5 · square 56,0; alt: service 46,8 · court 46,9 · cross 48,0 · bridge 48,1 |
+| H3c | Orta ton S | 0,45 | **0,46** (oda 0,43) | 0,62 | 0,45–0,55 | ◐ odalarda 10/15 <0,45 (0,40–0,44); court 0,55 ✔ |
+| H7 | >220 kare % | 0,52 | **0,33** | 0,40 | <0,5 | ◐ 31/33; ✗ sovereign **3,23 / 3,25** · kinds_1 1,53 |
+| H7b | >220 HUD dışı % | 0,11 | **0,19** | 0,40 | <0,3 | ◐ 26/33; ✗ cross 1,17 · kinds_1 1,99 · lshape 0,48 · square 0,41 · sovereign 0,31 / 0,36 |
+| H8 | Sol el (ROI 300,560–380,660) | (53,33,38) L38 | **(46,34,43) L38,4** (hands_3 46,5 · block 40,0) | — | ≥(110,86,68) | ◐ menekşe-soğuk gölge; L 38–46, hedef altı |
+| H9 | Pala (ROI 1060,380–1110,470) | (147,78,34) L90 | **(82,36,14) L49,0** · hands_3 (48,23,23) · block (48,22,21) | — | ≥(120,95,70) | ◐ turuncu uç gitti, koyu kahve kaldı (R≫G≫B); geniş ROI L>150 %1,5 |
+| H11 | Duvar / zemin | duvar 61–79 · zemin 55 | duvar square (130,83,52) L94,6 · nave (152,98,51) L110,6 · zemin square (68,53,67) L57,9 · court (81,86,142) L90,7 | — | duvar 60–90 std ≥20 · zemin ≥45 | ✔ duvar; ◐ avlu zemini mavi ve parlak |
+| H12 | Sıcak / soğuk % (Byte) | 37,2 / 18,8 | **45,3 / 15,7** (Syntax 77,9 / 15,3) | 53,2 / 3,1 | 50–60 / 22–30 | ◐ sıcak +8; odalar 36,8 / 24,6. **Court 19,3 / 59,2** (Syntax 24,5 / 74,3) — ocak etkisi geriledi, hâlâ soğuk ağırlıklı |
+| H13 | Mor % (Syntax) | 3,40 | **1,55** (oda 1,3 · savaş 9,3 / 11,9 · biyom 0,05) | 0,2 | — | ◐ odalar ≤%4 ✔; savaş %9–12 hâlâ yüksek (karede kemerler mor-lavanta); `biome_2` 55,7→0,1 ✔ |
+| H14 | Merkez − kenar (px) | 21 | **17** (oda 21; boss 8) | 16,5 | ≥+10 | ◐ boss 4 karede <10 (warden +7 · colossus +9 · sovereign +6) |
+| H16 | Hale bandı % | 23,8 | **23,9** (oda 24,2) | 25,2 | 18–25 | ✔ 21/33 |
+| H17 | Glow % | 2,12 | **2,59** (oda 2,50) | 2,50 | — | ◐ ≈ Zig; ✗ sovereign 6,09 / 7,43 · colossus_core_open 5,55 |
+| H18 | Parlak leke | 15 | **13** (boss 26) | 13 | — | ✔ (sovereign 23–30) |
+| H19 | Detay | 16,85 | **13,85** (oda 13,5) | 8,6 | ~8,6 | ◐ −3,0 (derz silikleşti); hâlâ 1,6×; en yüksek biome_6 18,8 · sovereign 17,0–17,2 |
+| H20 | Kenar | 7,75 | **6,10** (oda 5,9) | 4,1 | ~4,1 | ◐ −1,65; 1,5×; ed160 57,9 (Zig 35,1) · 16×16 std 24,7 (Zig 16,5) |
+
+**Dalga 13 tek satır:** Winding tavanları getirdi, derz gürültüsü %18 azaldı (detay 13,85 · kenar 6,10), koyu 33/33 ≤%10, medyan 50,4 ve p90 8/15, `biome_2` moru 0,1; ama kara taşlar karede hâlâ siyah (nave zemin L<8 %3,55; `Greybox_Stone` etkisi yok), pala turuncu-kahve (82,36,14), kaset tavanı square/longhall'da sıcak pembe (R−B +43/+35), savaşta mor %9–12, Sovereign >220 %3,2, mid40 ≥55 yalnız longhall.
+
+**Biyom, kinds, boss (ayrı):** biome_1 48,0/108,6/mor 9,0 · biome_2 46,1/120,2/mor 0,1 · biome_3 45,4/108,1/S 0,80 · biome_4 50,0/115,1 · biome_5 48,2/112,1/S 0,76 · biome_6 42,6/142,6/mid40 42,1/detay 18,8 · kinds_1 59,8/195,0/hd 1,99/glow 15,0 · kinds_4 51,8 · kinds_5 47,4/mor 7,6 · boss warden 48,7/113,9 · colossus_core_open 50,6/140,4 · sovereign 48,9/137,3/>220 3,23 · saat 54,1/144,5/>220 3,25.
+
+### 7. Dalga 14 ölçümü — eller (parmak/manşet/kabza), Sovereign reçetesi, kontrast + bloom, avlu sıcak havuzu (Byte · 29 Aralık 16:40)
+
+**Kareler:** `docs/reviews/wave14/` (`86051f4`, 33 kare). D13 ile ortak 33 kare. LUT revizyonu yok. Tam tablo, ROI ve gözlem: `docs/reviews/ziggurat-farklar.md` §Dalga 14.
+
+| # | Ölçü | Dalga 13 | **Dalga 14 (ortak 33)** | Ziggurat 22 | Hedef | Durum (Dalga 14) |
+|---|------|----------|--------------------------|-------------|-------|------------------|
+| H1 | Medyan parlaklık | 50,20 | **50,40** (40,4–54,4) | 59,5 | 40–55 | ✔ **33/33 bantta; 15/15 oda 47,3–53,4** (D13 4 oda >55) |
+| H2 | p90 | 115,10 | **124,70** (oda 118,1) | 114,7 | ≥110 | ◐ **28/33 ≥110; odalar 11/15** (D13 8): bridge 118,1 · pit 116,9 · gallery/pillarforest 112,1 · nave 126,4 · kalan 4: **octagon 100,2** · warden 107,5 · terraces 108,0 · longhall 108,4 |
+| H3 | %koyu | 3,20 | **3,30** (oda 3,1) | 1,3 | ≤8 | ✔ 33/33 ≤%10 |
+| H3b | Orta ton mid40 % | 52,06 | **49,69** (oda 49,69; 42,0–55,4) | 67,4 | ≥55 | ✗ **düştü (−2,37)**: ≥55 yalnız longhall 55,4; ≥50: 16/33; court **42,0** · kinds_1 38,9 · biome_6 41,4 · service 45,2 · cross 45,5 |
+| H3c | Orta ton S | 0,46 | **0,51** (oda 0,47) | 0,62 | 0,45–0,55 | ✔ 20/33 (D13 11); odalar 10/15 bantta, 5'i 0,43; court 0,59 |
+| H7 | >220 kare % | 0,33 | **0,99** | 0,40 | <0,5 | ✗ **geri döndü** (bloom ×1,20 + eşik 1,00 + kontrast 0,85): 29/33 ≥0,5; kinds_1 3,59 · sovereign 2,21 / 2,39 · warden 1,88 · biyomlar 1,44–1,78 |
+| H7b | >220 HUD dışı % | 0,19 | **1,00** | 0,40 | <0,3 | ✗ 32/33 ≥0,3: kinds_1 4,98 · biyomlar 1,72–2,27 · gallery 1,86 · cross 1,83 · eller 1,39–1,42 · savaş 1,29 / 1,48 · köprü 1,24 · court 1,16 |
+| H8 | Sol el (ROI 300,560–380,660) | (46,34,43) L38,4 | **(66,28,20) L40,3** (hands_3 (70,30,20) · block (66,28,19)) | — | ≥(110,86,68) | ◐ menekşe gölge gitti, parmak/boğum seçiliyor; ama ön kol parlak turuncu benekli, el gri-kahve: ton kopukluğu, L 40–43 |
+| H9 | Pala (ROI 1060,380–1110,470) | (82,36,14) L49,0 | **(87,42,17) L54,0** · hands_3 (44,19,18) · block (43,18,16) | — | ≥(120,95,70) | ◐ damarsız tek renk; hâlâ sıcak kahve (R≫G≫B); geniş ROI L>150 %2,4 · hands_3/block L 26–27 karanlık |
+| H11 | Duvar / zemin | duvar 95–111 · zemin 58 / 91 | duvar square (128,79,44) L91,2 · nave (164,107,56) L120,2 · longhall (153,96,53) L110,2 · zemin square (67,49,59) L54,2 · court (93,100,158) L104,6 | — | duvar 60–90 std ≥20 · zemin ≥45 | ◐ duvar parladı (nave L120, >200 %9,5); avlu zemini daha parlak mavi |
+| H12 | Sıcak / soğuk % (Byte) | 45,3 / 15,7 | **50,3 / 14,3** (Syntax 81,4 / 11,6) | 53,2 / 3,1 | 50–60 / 22–30 | ◐ sıcak hedefte (13 kare 50–60); odalar 42,4 / 23,3. **Court 22,2 / 57,0** (Syntax 22 / 57) — havuz +3 puan, hâlâ soğuk ağırlıklı |
+| H13 | Mor % (Syntax) | 1,55 | **1,30** (oda 1,3 · savaş 7,1 · biyom 0,05) | 0,2 | — | ◐ odalar ≤%4 ✔; savaş 7,0–7,2 (D13 9–12) hedefe yakın; **sovereign 0,7 / 2,5** ✔; karede combat_1 kemerleri hâlâ menekşe |
+| H14 | Merkez − kenar (px) | 17 | **24** (oda 25; boss 14) | 16,5 | ≥+10 | ✔ 30/33; boss hepsi ≥+10; kinds_1 −22 · kinds_4 −1 · lshape +6 |
+| H16 | Hale bandı % | 23,8 | **21,9** (oda 23,3) | 25,2 | 18–25 | ✔ 27/33; sovereign_phase1 15,6 · biome_6 16,7 düşük |
+| H17 | Glow % | 2,56 | **4,32** (oda 3,93) | 2,50 | — | ✗ 1,7×: kinds_1 15,0 · biome_6 8,45 · sovereign 7,12 / 5,78 · colossus 6,57 · service 6,47 · hands_1 5,43 |
+| H18 | Parlak leke | 13 | **16** (boss 29,5) | 13 | — | ◐ sovereign 29–33 · warden 30 |
+| H19 | Detay | 13,90 | **14,30** (oda 13,7) | 8,6 | ~8,6 | ✗ değişmedi (1,66×); biome_6 18,9 · colossus 16,0 · sovereign saat 15,4 |
+| H20 | Kenar | 6,10 | **6,20** (oda 6,1) | 4,1 | ~4,1 | ✗ değişmedi (1,5×); ed160 57,5 · 16×16 std 25,9 |
+
+**Dalga 14 tek satır:** Medyan 33/33 bantta ve 15/15 oda 47,3–53,4, p90 28/33 ve 11/15 odayla büyük adım (bridge, pit, gallery, pillarforest, nave geçti), S 0,51, sıcak %50,3, Sovereign moru %0,7–2,5, koyu 33/33; ama bloom/kontrast >220'yi 0,33→0,99 ve HUD dışı 0,19→1,00 yaptı (32/33 kare 0,3 üstü), glow 4,32, mid40 49,7 (court 42,0), octagon p90 100,2, kara taşlar hâlâ siyah (nave %3,51), pala sıcak kahve (87,42,17), sol ön kol turuncu benekli (66,28,20), kaset tavanı square/longhall'da daha sıcak (R−B +56/+44).
+
+**Biyom, kinds, boss (ayrı):** biome_1 49,7/124,0/>220 1,44 · biome_2 48,0/127,5/mor 0,1 · biome_3 47,9/127,5/S 0,79/>220 1,76 · biome_4 48,5/124,7/>220 1,78 · biome_5 49,9/126,7/koyu 6,9/S 0,79 · biome_6 45,1/157,4/mid40 41,4/glow 8,45/detay 18,9 · kinds_1 54,2/209,1/hd 4,98/glow 15,0/mid40 38,9 · kinds_4 46,5/120,5 · kinds_5 **40,4**/106,4 · boss warden 50,2/127,3/>220 1,88 · colossus_core_open 50,8/150,8/glow 6,57 · sovereign 51,4/128,2/>220 2,21/glow 5,78 · saat 54,4/139,6/>220 2,39/glow 7,12.
