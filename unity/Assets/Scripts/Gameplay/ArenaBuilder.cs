@@ -377,6 +377,7 @@ namespace Hexwrath.Gameplay
                 }
                 if (!OpenSky) GeometryKit.CeilingVault(kitRoot, hx, hz, H, kitSeed);
                 GeometryKit.Props(kitRoot, def, kitSeed);
+                if (def.shape == RoomShape.OpenCourt) GeometryKit.CourtMonument(kitRoot);
             }
             else
             {
@@ -393,6 +394,9 @@ namespace Hexwrath.Gameplay
             {
                 Vector3 pos = def.braziers[i];
                 MakeBox("Brazier_" + i, pos, Vector3.one * 0.42f, p.brazier, ArenaSurfaceKind.Pillar, 1f, false);
+                // Dalga 12: görünmez mangal küpünün yerine PropsV3 taş mangal ayağı (alev/hale yine ArenaVisuals'ta; küp collider kalır).
+                if (kitOk && kitRoot != null && GeometryKit.BaysReady)
+                    GeometryKit.Add(kitRoot, "wb:p3_brazier_stand", new Vector3(pos.x, 0f, pos.z), Quaternion.Euler(0f, (i * 37 + 11) % 360, 0f), new Vector3(1.25f, 2.15f, 1.25f), KitMat.WallProp, true, true);
                 if (lights >= 8) continue;
                 var lgo = new GameObject("BrazierLight_" + i);
                 lgo.transform.SetParent(GeoRoot, false);
@@ -980,6 +984,7 @@ namespace Hexwrath.Gameplay
                 fillLight.color = Color.Lerp(ThemeDir[t], new Color(0.35f, 0.42f, 0.75f), 0.65f);
             }
             if (Visuals != null) Visuals.ApplyTheme(t);
+            GeometryKit.WarmFloor = OpenSky;
             GeometryKit.ApplyTheme(t);
         }
 

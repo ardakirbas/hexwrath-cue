@@ -31,6 +31,9 @@ namespace Hexwrath.Gameplay
             go.transform.localScale = new Vector3(0.68f, 0.6f, 0.66f) * scale;
             var mr = go.GetComponent<MeshRenderer>();
             if (mr != null && palette != null) mr.sharedMaterial = palette.stone;
+            // Byte D11 #1: pürüzsüz küre → düşük frekanslı gürültüyle oyulmuş kaya mesh'i (4 varyant, tek mesh paylaşılır)
+            var mf = go.GetComponent<MeshFilter>();
+            if (mf != null) mf.sharedMesh = RockMesh(Random.Range(0, 4));
             var col = go.GetComponent<SphereCollider>();
             col.radius = 0.5f;
             if (palette != null && palette.stonePhys != null) col.material = palette.stonePhys;
@@ -50,6 +53,49 @@ namespace Hexwrath.Gameplay
             return s;
         }
 
+        static Mesh[] rockMeshes;
+        /// <summary>Küre primitifinden türetilmiş düzensiz kaya mesh'i (birim yarıçap 0,5; 4 varyant).</summary>
+        static Mesh RockMesh(int variant)
+        {
+            if (rockMeshes == null) rockMeshes = new Mesh[4];
+            variant &= 3;
+            if (rockMeshes[variant] != null) return rockMeshes[variant];
+            var tmp = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            var src = tmp.GetComponent<MeshFilter>().sharedMesh;
+            var v = src.vertices;
+            var uv = src.uv;
+            var tris = src.triangles;
+            Destroy(tmp);
+            float s1 = 0.7f + variant * 1.9f;
+            for (int i = 0; i < v.Length; i++)
+            {
+                Vector3 d = v[i].normalized;
+                float k = 1f
+                    + 0.17f * Mathf.Sin(d.x * 3.1f + s1) * Mathf.Cos(d.y * 2.7f + s1 * 1.3f)
+                    + 0.12f * Mathf.Sin(d.z * 4.3f + s1 * 2.1f)
+                    + 0.07f * Mathf.Sin((d.x + d.y + d.z) * 6.5f + s1 * 0.5f);
+                v[i] = d * (0.5f * k);
+            }
+            var m = new Mesh();
+            m.name = "RockV" + variant;
+            m.vertices = v;
+            m.uv = uv;
+            m.triangles = tris;
+            m.RecalculateNormals();
+            // Dikiş dikişleri: aynı konumdaki köşelerin normallerini ortala (küre primitifinde çift köşe var)
+            var nrm = m.normals;
+            for (int i = 0; i < v.Length; i++)
+            {
+                Vector3 acc = nrm[i]; int cnt = 1;
+                for (int j = 0; j < v.Length; j++)
+                    if (j != i && (v[j] - v[i]).sqrMagnitude < 1e-6f) { acc += nrm[j]; cnt++; }
+                nrm[i] = (acc / cnt).normalized;
+            }
+            m.normals = nrm;
+            m.RecalculateBounds();
+            rockMeshes[variant] = m;
+            return m;
+        }
         public void Grab()
         {
             Held = true;

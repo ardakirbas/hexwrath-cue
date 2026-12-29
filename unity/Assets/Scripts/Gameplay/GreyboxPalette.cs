@@ -73,7 +73,7 @@ namespace Hexwrath.Gameplay
             p.trim = MakeLit("FallbackTrim", new Color(0.66f, 0.50f, 0.28f), 0.8f, 0.55f);
             p.ceiling = MakeLit("FallbackCeiling", new Color(0.12f, 0.11f, 0.16f), 0f, 0.1f);
             p.brazier = MakeEmissive("FallbackBrazier", new Color(0.25f, 0.15f, 0.08f), new Color(1f, 0.55f, 0.2f) * 3f);
-            p.stone = MakeLit("FallbackStone", new Color(0.10f, 0.08f, 0.12f), 0f, 0.2f);   // bazalt (Parse SS 50–55 #1)
+            p.stone = MakeLit("FallbackStone", new Color(0.36f, 0.33f, 0.30f), 0f, 0.24f);   // Byte D11 #1: zifiri siyah küre → açık taş
             p.debris = MakeLit("FallbackDebris", new Color(0.52f, 0.48f, 0.58f), 0f, 0.15f);
             p.player = MakeLit("FallbackPlayer", new Color(0.28f, 0.25f, 0.36f), 0.4f, 0.45f);
             p.runnerBody = MakeLit("FallbackRunnerBody", new Color(0.32f, 0.29f, 0.42f), 0.35f, 0.62f);

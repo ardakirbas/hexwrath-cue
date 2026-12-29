@@ -60,6 +60,7 @@ namespace Hexwrath.Gameplay
             palette = pal;
             if (pal == null) return;
             // Model C (Arms.fbx + Steel_Shortsword): varsa prosedürel kutu eller yedek olarak kurulmaz
+            BuildViewLights();
             model = HandsModel.Attach(transform, pal);
             if (model != null && model.Ready)
             {
@@ -74,6 +75,26 @@ namespace Hexwrath.Gameplay
             built = true;
         }
 
+        /// <summary>Dalga 12: kısa menzilli (≈1,1 m) kamera çocuğu iki nokta ışık — yalnız elleri/palayı okunur kılar
+        /// (sıcak ana + soğuk kenar). Menzil kısa olduğu için oda yüzeylerine etkisi yok denecek kadar azdır.</summary>
+        void BuildViewLights()
+        {
+            MakeViewLight("VmKey", new Vector3(0.30f, 0.22f, 0.06f), new Color(1f, 0.86f, 0.68f), 1.35f, 1.15f);
+            MakeViewLight("VmRim", new Vector3(-0.42f, 0.30f, -0.10f), new Color(0.52f, 0.68f, 1f), 0.95f, 1.0f);
+        }
+        void MakeViewLight(string nm, Vector3 localPos, Color c, float intensity, float range)
+        {
+            var go = new GameObject(nm);
+            go.transform.SetParent(transform, false);
+            go.transform.localPosition = localPos;
+            var l = go.AddComponent<Light>();
+            l.type = LightType.Point;
+            l.color = c;
+            l.intensity = intensity;
+            l.range = range;
+            l.shadows = LightShadows.None;
+            l.renderMode = LightRenderMode.ForcePixel;
+        }
         Hand BuildHand(bool isLeft)
         {
             var h = new Hand { left = isLeft, side = isLeft ? -1f : 1f };

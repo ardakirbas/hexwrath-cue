@@ -228,7 +228,7 @@ namespace Hexwrath.UI
             // form rozeti, mühür rozeti) okunuyor; ayrıntılar Büyü Çemberi'nde.
 
             // Bağlamsal ipucu: kesik köşe koyu taş + ince bronz çizgi (yazı boşken gizlenir)
-            var promptRootRt = UiFactory.Rect("PromptRoot", root, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 46f), new Vector2(700f, 46f));
+            var promptRootRt = UiFactory.Rect("PromptRoot", root, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 104f), new Vector2(700f, 46f));
             promptRoot = promptRootRt.gameObject;
             var promptPill = UiKit.Panel(promptRootRt, "PromptPill", 0f, 0f, 700f, 46f, 10, UiTheme.A(UiTheme.Panel, 0.93f), UiTheme.A(UiTheme.Bronze, 0.8f), false, 2, true, false, true, false);
             PromptText = UiFactory.MakeText("Prompt", promptPill, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(680f, 40f),
@@ -237,7 +237,7 @@ namespace Hexwrath.UI
 
             // Duyuru yazısı
             // U6: 56 px dev altın şerit başlık süsünü ve düşmanı örtüyordu → 30 px Metamorphous, başlığın altında (y −108).
-            BannerText = UiFactory.MakeText("Banner", root, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 0.5f), new Vector2(0f, -108f), new Vector2(1100f, 60f),
+            BannerText = UiFactory.MakeText("Banner", root, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 0.5f), new Vector2(0f, -(decY + 62f)), new Vector2(1100f, 60f),
                 "", 30, new Color(1f, 0.85f, 0.49f, 0f), TextAlignmentOptions.Center, true);
             BannerText.font = UiFactory.DisplayFont;
 

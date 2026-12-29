@@ -351,6 +351,12 @@ namespace Hexwrath.Enemies
                 er.KnockbackResist = Mathf.Min(er.KnockbackResist, 0.35f);
             }
             er.BuildBody(palette, pos);
+            if (boss == BossKind.None)
+            {
+                // §21e: arketip doğuşu da (eğitim odası Koşucu, eski çağrı yolları) tür modelini bağlar
+                er.AttachModel(er.Def);
+                er.AfterKindBody();
+            }
             if (boss != BossKind.None)
             {
                 er.IsBoss = true;

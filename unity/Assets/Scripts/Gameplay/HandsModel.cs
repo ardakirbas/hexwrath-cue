@@ -282,7 +282,8 @@ namespace Hexwrath.Gameplay
             return m;
         }
 
-        static Texture2D palaBladeTex;
+        static Texture2D palaBladeTex, palaEdgeEmitTex;
+        static Color[] palaEdgeEmit;
         /// <summary>İki tonlu pala dokusu (96×384): gövde koyu bronz, kenarlar açık çelik ağız, ortada dolgu oluğu.
         /// UV.x bıçağın eni (0 = sırt tarafı, 1 = ağız tarafı), UV.y boyunca; doku hem albedo hem emission haritası.</summary>
         static Texture2D PalaBladeTexture()
@@ -306,17 +307,27 @@ namespace Hexwrath.Gameplay
                     float blotch = Mathf.PerlinNoise(u * 3.1f + 11f, v * 7.3f + 2f);
                     Color c = Color.Lerp(bodyDark, body, Mathf.Clamp01(0.35f + 0.75f * streak)) * (0.80f + 0.40f * blotch);
                     float e0 = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.22f, 0.13f, u));
-                    float e1 = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.78f, 0.87f, u));
+                    float e1 = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.70f, 0.82f, u));
                     float edge = Mathf.Max(e0, e1);
                     float edgeNoise = 0.86f + 0.14f * Mathf.PerlinNoise(u * 5f + 21f, v * 40f + 5f);
                     c = Color.Lerp(c, steel * edgeNoise, edge);
                     c *= 1f - 0.30f * Mathf.Exp(-Mathf.Pow((u - 0.5f) / 0.045f, 2f));   // dolgu oluğu
                     c.a = 1f;
                     px[y * W + x] = c;
+                    if (palaEdgeEmit == null) palaEdgeEmit = new Color[W * H];
+                    palaEdgeEmit[y * W + x] = Color.Lerp(new Color(0.06f, 0.04f, 0.03f), new Color(1f, 0.92f, 0.78f), edge);
                 }
             }
             palaBladeTex.SetPixels(px);
             palaBladeTex.Apply(true, true);
+            if (palaEdgeEmitTex == null)
+            {
+                palaEdgeEmitTex = new Texture2D(W, H, TextureFormat.RGBA32, true);
+                palaEdgeEmitTex.name = "PalaBladeEdgeEmit";
+                palaEdgeEmitTex.wrapMode = TextureWrapMode.Clamp;
+                palaEdgeEmitTex.SetPixels(palaEdgeEmit);
+                palaEdgeEmitTex.Apply(true, true);
+            }
             return palaBladeTex;
         }
 
@@ -392,8 +403,8 @@ namespace Hexwrath.Gameplay
                     {
                         bm.EnableKeyword("_EMISSION");
                         // blade_pala sağ kenarı = parlak ağız → emission haritası olarak aynı doku: yalnız ağız/çentik parlar
-                        bm.SetColor("_EmissionColor", new Color(1f, 0.88f, 0.66f) * 0.40f);
-                        if (btex != null && bm.HasProperty("_EmissionMap")) bm.SetTexture("_EmissionMap", btex);
+                        bm.SetColor("_EmissionColor", new Color(1f, 0.88f, 0.66f) * 0.62f);
+                        if (palaEdgeEmitTex != null && bm.HasProperty("_EmissionMap")) bm.SetTexture("_EmissionMap", palaEdgeEmitTex);
                     }
                     var gtex = Resources.Load<Texture2D>("Art/Surfaces/glove_leather");
                     if (gtex != null) gtex.wrapMode = TextureWrapMode.Repeat;
