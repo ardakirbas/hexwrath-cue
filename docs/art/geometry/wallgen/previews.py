@@ -1,0 +1,120 @@
+#!/usr/bin/env python3
+"""Duvar 2.0 onizlemeleri: sample_wall_v2.png (3 bolme + heykel + giydirme), wall_v2_vs_kaykit.png
+(KayKit temali duvar vs Duvar 2.0, ayni isik/kamera), preview_statues.png (heykel sinifi kontakt sayfasi).
+Kullanim: python3 previews.py [sample|vs|statues|hepsi]
+"""
+import os, sys, math
+import numpy as np
+from PIL import Image, ImageDraw, ImageFont
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(HERE, '..', 'tools'))
+from render_obj import render, luma_stats, trs  # noqa
+
+
+def stats_nobg(im, bg=(13, 12, 17)):
+    a = np.asarray(im.convert('RGB')).astype(int)
+    m = (np.abs(a - np.array(bg)).sum(2) > 6)
+    st = luma_stats(im)
+    if m.sum() == 0: return st
+    Y = 0.2126 * a[..., 0] + 0.7152 * a[..., 1] + 0.0722 * a[..., 2]
+    mx = a.max(2); mn = a.min(2); S = np.where(mx > 0, (mx - mn) / np.maximum(mx, 1), 0)
+    return dict(med=float(np.median(Y[m])), p90=float(np.percentile(Y[m], 90)), dark=float((Y[m] < 12).mean() * 100), sat=float(S[m].mean()), cov=float(m.mean()))
+
+
+OUT = os.path.join(HERE, 'out')
+KAY = os.path.join(HERE, '..', 'kaykit')
+FONT = '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'
+
+# bizim isik: sicak anahtar #FFDBBD, soguk dolgu #6679C7, iki mesale noktasi (sicak #FF9E52)
+LIGHT = dict(
+    ambient=(0.105, 0.10, 0.135),
+    dir_dir=(-0.35, -0.75, -0.55), dir_col=(1.0, 0.86, 0.74), dir_int=1.0,
+    fill_dir=(0.5, -0.3, -0.6), fill_col=(0.40, 0.48, 0.78), fill_int=0.42,
+    points=[((-1.6, 2.6, 1.8), (1.0, 0.58, 0.30), 2.4, 7.0), ((2.2, 3.4, 1.6), (1.0, 0.62, 0.34), 1.6, 6.0)],
+    fog_col=(0.06, 0.055, 0.08), fog_d=0.012, exposure=1.0,
+)
+
+
+def _tex(name):
+    return Image.open(os.path.join(OUT, name)).convert('RGB')
+
+
+def label(im, txt, xy=(12, 10), size=17, fill=(232, 222, 204)):
+    d = ImageDraw.Draw(im)
+    f = ImageFont.truetype(FONT, size)
+    w = d.textlength(txt, font=f)
+    d.rectangle([xy[0] - 6, xy[1] - 4, xy[0] + w + 6, xy[1] + size + 5], fill=(12, 11, 16))
+    d.text(xy, txt, font=f, fill=fill)
+    return im
+
+
+def sample():
+    tex = _tex('wall_atlas_v2.png')
+    sc = [dict(obj=os.path.join(OUT, 'bay_niche_s0.obj'), M=trs((-4.0, 0, -0.6)), tex=tex),
+          dict(obj=os.path.join(OUT, 'bay_window_s0.obj'), M=trs((0.0, 0, 0.0)), tex=tex),
+          dict(obj=os.path.join(OUT, 'bay_broken_s0.obj'), M=trs((4.0, 0, -0.6)), tex=tex)]
+    # onde: heykel sinifi + giydirme
+    sc += [
+        dict(obj=os.path.join(OUT, 'statue_sphinx.obj'), M=trs((-2.6, 0, 2.6), ry=0.25, s=1.0), tex=tex),
+        dict(obj=os.path.join(OUT, 'statue_knight.obj'), M=trs((-0.9, 0, 2.2), ry=-0.15, s=1.0), tex=tex),
+        dict(obj=os.path.join(OUT, 'sarcophagus.obj'), M=trs((1.4, 0, 2.9), ry=-0.2, s=0.9), tex=tex),
+        dict(obj=os.path.join(OUT, 'censer.obj'), M=trs((0.4, 1.2, 2.0), s=0.9), tex=tex),
+        dict(obj=os.path.join(OUT, 'skull_pile.obj'), M=trs((3.0, 0, 2.4), ry=0.3, s=1.0), tex=tex),
+        dict(obj=os.path.join(OUT, 'banner_pole.obj'), M=trs((2.4, 0, 1.5), ry=-0.1, s=1.0), tex=tex),
+        dict(obj=os.path.join(OUT, 'broken_capital.obj'), M=trs((-3.6, 0, 2.2), ry=0.5, s=1.1), tex=tex),
+        dict(obj=os.path.join(OUT, 'corbel.obj'), M=trs((4.9, 3.9, 0.4), s=1.0), tex=tex),
+        dict(obj=os.path.join(OUT, 'gargoyle.obj'), M=trs((4.2, 3.05, 1.3), ry=-0.3, s=1.0), tex=tex),
+        dict(obj=os.path.join(OUT, 'medallion.obj'), M=trs((0.0, 7.2, 0.25), s=1.0), tex=tex),
+    ]
+    im = render(sc, (0.9, 4.4, 12.6), (0.2, 4.35, 0.0), W=1280, H=720, fov=56, light=LIGHT, bg=(13, 12, 17))
+    label(im, 'DUVAR 2.0  -  niche / window / broken + heykel sinifi + giydirme', (14, 12), 18)
+    p = os.path.join(HERE, 'sample_wall_v2.png'); im.save(p)
+    print('sample_wall_v2.png', stats_nobg(im), os.path.getsize(p) // 1024, 'KB')
+
+
+def vs():
+    tex = _tex('wall_atlas_v2.png')
+    ktex = Image.open(os.path.join(HERE, '..', 'kaykit_atlas_themed.png')).convert('RGB')
+    sc = []
+    # sol: KayKit 4 m duvar x2 kat (8 m) + pilastirli duvar; sag: Duvar 2.0 niche_s0 (9.5 m)
+    for k in range(2):
+        sc.append(dict(obj=os.path.join(KAY, 'wall.obj'), M=trs((-3.4, k * 4.0, -1.2)), tex=ktex, tint=(0.86, 0.88, 0.94)))
+        sc.append(dict(obj=os.path.join(KAY, 'wall_pillar.obj'), M=trs((0.6, k * 4.0, -1.2)), tex=ktex, tint=(0.86, 0.88, 0.94)))
+    sc.append(dict(obj=os.path.join(OUT, 'bay_niche_s0.obj'), M=trs((3.7, 0, -0.8), s=0.842), tex=tex))
+    # zemin (koyu duzlem)
+    z = os.path.join(OUT, '_floor.obj')
+    if not os.path.exists(z):
+        open(z, 'w').write('v -9 0 -3\nv 9 0 -3\nv 9 0 4\nv -9 0 4\nvt 0 0\nvt 1 0\nvt 1 1\nvt 0 1\nvn 0 1 0\nf 1/1/1 2/2/1 3/3/1 4/4/1\n')
+    sc.append(dict(obj=z, M=np.eye(4), tex=None, tint=(0.07, 0.075, 0.095), no_vc=True))
+    im = render(sc, (-0.2, 4.4, 14.0), (-0.2, 4.0, 0.0), W=1280, H=720, fov=55, light=LIGHT, bg=(13, 12, 17))
+    label(im, 'KayKit Duvar (temali atlas, 2 kat = 8 m)', (14, 12), 18)
+    label(im, 'Duvar 2.0  niche_s0 (8 m icin x0,84)', (700, 12), 18)
+    d = ImageDraw.Draw(im); d.line([(640, 0), (640, 720)], fill=(60, 56, 50), width=2)
+    p = os.path.join(HERE, 'wall_v2_vs_kaykit.png'); im.save(p)
+    print('wall_v2_vs_kaykit.png', stats_nobg(im), os.path.getsize(p) // 1024, 'KB')
+
+
+def statues():
+    tex = _tex('wall_atlas_v2.png')
+    L = dict(ambient=(0.20, 0.19, 0.22), dir_int=1.25, fill_int=0.5, fog_d=0.0)
+    names = ['statue_saint', 'statue_angel', 'statue_sphinx', 'statue_king', 'statue_knight', 'gargoyle', 'corbel', 'medallion',
+             'chained_lantern', 'banner_pole', 'tombstone', 'sarcophagus', 'broken_capital', 'thorn_ivy_wall', 'skull_pile', 'censer']
+    W, H = 300, 320; cols = 6; rows = 3
+    sheet = Image.new('RGB', (W * cols, H * rows), (16, 15, 20)); d = ImageDraw.Draw(sheet); f = ImageFont.truetype(FONT, 15)
+    from render_obj import load_obj_col
+    for i, n in enumerate(names):
+        r, c = divmod(i, cols)
+        p = os.path.join(OUT, n + '.obj')
+        pp, uv, cc = load_obj_col(p); v = pp.reshape(-1, 3); mn = v.min(0); mx = v.max(0); ctr = (mn + mx) / 2; R = np.linalg.norm(mx - mn) / 2
+        im = render([dict(obj=p, M=np.eye(4), tex=tex)], (ctr[0] + R * 0.9, ctr[1] + R * 0.35, ctr[2] + R * 2.6), ctr, W=W, H=H - 22, fov=34, light=L, bg=(17, 16, 22))
+        sheet.paste(im, (c * W, r * H)); d.text((c * W + 8, r * H + H - 22), n, font=f, fill=(230, 220, 200))
+    p = os.path.join(HERE, 'preview_statues.png'); sheet.save(p)
+    print('preview_statues.png', os.path.getsize(p) // 1024, 'KB')
+
+
+if __name__ == '__main__':
+    which = sys.argv[1] if len(sys.argv) > 1 else 'hepsi'
+    if which in ('sample', 'hepsi'): sample()
+    if which in ('vs', 'hepsi'): vs()
+    if which in ('statues', 'hepsi'): statues()

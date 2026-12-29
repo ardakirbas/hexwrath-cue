@@ -47,6 +47,35 @@ def load_obj(path):
     return tri_v, tri_uv, tri_n
 
 
+
+def load_obj_col(path):
+    """load_obj + vertex color (v satirinda 6 deger varsa r g b 0..1; yoksa beyaz)."""
+    vs, vcs, vts, faces = [], [], [], []
+    for line in open(path, errors='ignore'):
+        if line.startswith('v '):
+            p = line.split(); vs.append((float(p[1]), float(p[2]), float(p[3])))
+            vcs.append((float(p[4]), float(p[5]), float(p[6])) if len(p) >= 7 else (1.0, 1.0, 1.0))
+        elif line.startswith('vt '):
+            p = line.split(); vts.append((float(p[1]), float(p[2])))
+        elif line.startswith('f '):
+            parts = line.split()[1:]
+            idx = []
+            for q in parts:
+                a = q.split('/'); vi = int(a[0]); vi = vi - 1 if vi > 0 else len(vs) + vi
+                ti = int(a[1]) - 1 if len(a) > 1 and a[1] else -1
+                idx.append((vi, ti))
+            for k in range(1, len(idx) - 1):
+                faces.append((idx[0], idx[k], idx[k + 1]))
+    V = np.array(vs, float); VC = np.array(vcs, float)
+    VT = np.array(vts, float) if vts else np.zeros((0, 2))
+    n = len(faces)
+    tv = np.zeros((n, 3, 3)); tuv = np.zeros((n, 3, 2)); tc = np.ones((n, 3, 3))
+    for i, f in enumerate(faces):
+        for j, (vi, ti) in enumerate(f):
+            tv[i, j] = V[vi]; tc[i, j] = VC[vi]
+            if ti >= 0: tuv[i, j] = VT[ti]
+    return tv, tuv, tc
+
 def save_obj(path, tris, mtl='kaykit_themed.mtl', usemtl='texture', obj_name='mesh'):
     """tris: (n,3,3) konum + (n,3,2) uv + (n,3,3) normal (veya None)."""
     pos, uv, nrm = tris
@@ -128,7 +157,7 @@ def render(scene, eye, target, W=1280, H=720, fov=58.0, light=None, bg=(10, 9, 1
     fd = np.array(L['fill_dir'], float); fd /= np.linalg.norm(fd)
     texcache = {}
     for item in scene:
-        pos, uv, nrm = load_obj(item['obj'])
+        pos, uv, _tc = load_obj_col(item['obj'])
         M = item.get('M', np.eye(4))
         P = pos @ M[:3, :3].T + M[:3, 3]
         Rm = M[:3, :3]
@@ -196,6 +225,10 @@ def render(scene, eye, target, W=1280, H=720, fov=58.0, light=None, bg=(10, 9, 1
             else:
                 alb = np.ones(uu.shape + (3,))
             alb = srgb_to_lin(alb * 255.0) * tint
+            if not item.get('no_vc', False):
+                _tc_i = a0[..., None] * _tc[i, 0] + a1[..., None] * _tc[i, 1] + a2[..., None] * _tc[i, 2]
+            else:
+                _tc_i = 1.0
             # dunya konumu
             wx = a0 * P[i, 0, 0] + a1 * P[i, 1, 0] + a2 * P[i, 2, 0]
             wy = a0 * P[i, 0, 1] + a1 * P[i, 1, 1] + a2 * P[i, 2, 1]
@@ -214,6 +247,8 @@ def render(scene, eye, target, W=1280, H=720, fov=58.0, light=None, bg=(10, 9, 1
                 att = np.clip(1.0 - dist / pr, 0, 1) ** 2
                 col = col + np.array(pc, float)[None, None, :] * (pi * ndl * att)[..., None]
             c = alb * (col[None, None, :] if col.ndim == 1 else col)
+            if not item.get('no_vc', False):
+                c = c * _tc_i
             # sis
             if L['fog_d'] > 0:
                 fg = 1 - np.exp(-L['fog_d'] * np.maximum(0, z - 6.0))
