@@ -281,6 +281,7 @@ namespace Hexwrath.Gameplay
             // Vitrin kareleri (biyom, savaş, kinds, parry, hud…) Kare Hücre'de çekilir: eski sabit koordinatlar
             // (oyuncu z=6,4'te −z'ye bakar) bu şekle göre yazıldı. Oyun başında yüklenen giriş odası 24×24'tür.
             if (boot.Arena != null) boot.Arena.SetShape(RoomShape.Square);
+            if (boot.Arena != null && boot.Arena.Visuals != null) { boot.Arena.Visuals.showcaseMul = 1f; boot.Arena.Visuals.showcaseAccentMul = 1f; }
             if (boot.Player != null)
             {
                 boot.Player.Teleport(new Vector3(0.6f, 0.1f, 6.4f), 180f);
@@ -293,9 +294,13 @@ namespace Hexwrath.Gameplay
         IEnumerator BiomeShots()
         {
             PrepareShowcase();
+            // Dalga 14: biyom vitrin kadrajı Square ışık ölçeği 0,80'de bandın altına düşüyordu → taban +1,12, vurgu ×1,55 (medyan 45–55, p90 ≥110, koyu ≤%10)
+            if (boot.Arena != null && boot.Arena.Visuals != null) { boot.Arena.Visuals.showcaseMul = 1.12f; boot.Arena.Visuals.showcaseAccentMul = 1.55f; }
             yield return null;
             for (int t = 0; t < ThemeCount; t++)
             {
+                // biyom 4 (Kemik) diğerlerinden ~4 puan parlak: kendi vitrin çarpanı
+                if (boot.Arena != null && boot.Arena.Visuals != null) boot.Arena.Visuals.showcaseMul = t == 3 ? 1.03f : 1.12f;
                 if (boot.Arena != null) boot.Arena.ApplyTheme(t + 1);
                 boot.ClearEnemies();
                 boot.SpawnEnemyKind(EnemyKind.Runner, new Vector3(-2.6f, 0.05f, 0.6f));
@@ -313,6 +318,7 @@ namespace Hexwrath.Gameplay
         IEnumerator CombatShots()
         {
             PrepareShowcase();
+            if (boot.Arena != null && boot.Arena.Visuals != null) { boot.Arena.Visuals.showcaseMul = 1.12f; boot.Arena.Visuals.showcaseAccentMul = 1.55f; }
             if (boot.Arena != null) boot.Arena.ApplyTheme(1);
             yield return new WaitForSecondsRealtime(0.3f);
             var brute = boot.SpawnEnemyKind(EnemyKind.Brute, new Vector3(0.6f, 0.05f, 1.8f));
@@ -873,6 +879,8 @@ namespace Hexwrath.Gameplay
             boot.Rooms.StartNewRun();
             boot.SetAutoWaves(false);
             boot.ClearEnemies();
+            // Dalga 14: el kadrajı Başlangıç Hücresi'nde (pencereye dönük) medyanı 58'e çıkarıyordu → vitrin çarpanı 0,92
+            if (boot.Arena != null && boot.Arena.Visuals != null) { boot.Arena.Visuals.showcaseMul = 0.92f; boot.Arena.Visuals.showcaseAccentMul = 1f; }
             if (boot.Arena != null) boot.Arena.ApplyTheme(1);
             yield return new WaitForSecondsRealtime(0.5f);
             if (boot.Player != null)

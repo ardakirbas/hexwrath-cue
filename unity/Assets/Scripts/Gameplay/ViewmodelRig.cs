@@ -77,13 +77,21 @@ namespace Hexwrath.Gameplay
 
         /// <summary>Dalga 12: kısa menzilli (≈1,1 m) kamera çocuğu iki nokta ışık — yalnız elleri/palayı okunur kılar
         /// (sıcak ana + soğuk kenar). Menzil kısa olduğu için oda yüzeylerine etkisi yok denecek kadar azdır.</summary>
+        Light vmKey, vmRim;
+        float vmBaseKey = 0.72f, vmBaseRim = 0.98f, vmBoost = 1f;
+
         void BuildViewLights()
         {
             // Dalga 13: sıcak anahtar 1,35 → 0,80 ve daha nötr (eller turuncu kütle gibi yanıyordu); soğuk rim 0,95 → 1,10 (parmak/plaka ayrımı)
-            MakeViewLight("VmKey", new Vector3(0.30f, 0.22f, 0.06f), new Color(1f, 0.90f, 0.78f), 0.80f, 1.15f);
-            MakeViewLight("VmRim", new Vector3(-0.42f, 0.30f, -0.10f), new Color(0.45f, 0.64f, 1f), 1.10f, 1.0f);
+            // Dalga 14: poz başına çarpan (blok/ağır savur/büyü) — eller karanlık kalmasın
+            string ek = System.Environment.GetEnvironmentVariable("HEX_VMKEY");
+            if (!string.IsNullOrEmpty(ek) && float.TryParse(ek, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float kv)) vmBaseKey = kv;
+            string er = System.Environment.GetEnvironmentVariable("HEX_VMRIM");
+            if (!string.IsNullOrEmpty(er) && float.TryParse(er, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float rv)) vmBaseRim = rv;
+            vmKey = MakeViewLight("VmKey", new Vector3(0.30f, 0.22f, 0.06f), new Color(1f, 0.90f, 0.78f), vmBaseKey, 1.15f);
+            vmRim = MakeViewLight("VmRim", new Vector3(-0.42f, 0.30f, -0.10f), new Color(0.45f, 0.64f, 1f), vmBaseRim, 1.0f);
         }
-        void MakeViewLight(string nm, Vector3 localPos, Color c, float intensity, float range)
+        Light MakeViewLight(string nm, Vector3 localPos, Color c, float intensity, float range)
         {
             var go = new GameObject(nm);
             go.transform.SetParent(transform, false);
@@ -95,6 +103,7 @@ namespace Hexwrath.Gameplay
             l.range = range;
             l.shadows = LightShadows.None;
             l.renderMode = LightRenderMode.ForcePixel;
+            return l;
         }
         Hand BuildHand(bool isLeft)
         {
@@ -434,6 +443,14 @@ namespace Hexwrath.Gameplay
                 bool weapon = combat != null && combat.WeaponEquipped && !combat.WeaponFlying;
                 float swing01 = right.swingT >= 0f ? Mathf.Clamp01(right.swingT / Mathf.Max(0.05f, right.swingDur)) : -1f;
                 model.Tick(weapon, blocking, speed01, left.castT, left.castDur, swing01, right.swingDur, right.swingHeavy, swayX, swayY, breath);
+                // Dalga 14: blok / savur / büyü anında viewmodel ışığı ×1,25–1,45 (hands_3_heavy, hands_block karanlıktı)
+                float lt = 1f;
+                if (blocking) lt = 1.45f;
+                if (swing01 >= 0f) lt = Mathf.Max(lt, right.swingHeavy ? 1.42f : 1.26f);
+                if (left.castT >= 0f) lt = Mathf.Max(lt, 1.28f);
+                vmBoost = Mathf.Lerp(vmBoost, lt, 1f - Mathf.Exp(-10f * udt));
+                if (vmKey != null) vmKey.intensity = vmBaseKey * vmBoost;
+                if (vmRim != null) vmRim.intensity = vmBaseRim * vmBoost;
                 return;
             }
             AnimateHand(left, combat, dt, udt, speed01, blocking, 0f);

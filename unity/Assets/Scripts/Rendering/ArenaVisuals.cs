@@ -48,14 +48,16 @@ namespace Hexwrath.Rendering
     /// </summary>
     public class ArenaVisuals : MonoBehaviour
     {
+        // Dalga 14: AutoShot vitrin kareleri (biyom/savaş) kendi kadrajı için ayrı çarpan; oyun içi 1.
+        public float showcaseMul = 1f, showcaseAccentMul = 1f;
         static Color H(int rgb) => new Color(((rgb >> 16) & 0xFF) / 255f, ((rgb >> 8) & 0xFF) / 255f, (rgb & 0xFF) / 255f, 1f);
 
         // Kalibrasyon (ölçüm sonrası): reçete tablosu başlangıç değerleri; T2 albedo değişimi sonrası
         // hedef bantlara (medyan 45–55, p90 ≥110, koyu <8, orta ton ≥55, hale 18–25, >220 <0,5) çekmek için
         // ölçek. 1 = reçete değeri.
-        public static float CalKey = 0.61f, CalFill = 1.0f, CalAmb = 1.20f, CalSpot = 0.12f, CalContrast = 0.55f, CalExp = -0.20f, CalGround = 7.0f;   // D13: Parse winding düzeltmesi (tavanlar artık alttan görünüyor) + yeni kaset tonu → ortam 1.47→1.20, EV -0.05→-0.20
+        public static float CalKey = 0.61f, CalFill = 1.0f, CalAmb = 1.20f, CalSpot = 0.12f, CalContrast = 0.85f, CalExp = -0.10f, CalGround = 7.0f;   // D13: Parse winding düzeltmesi (tavanlar artık alttan görünüyor) + yeni kaset tonu → ortam 1.47→1.20, EV -0.05→-0.20
         // Dalga 11 (Duvar 3.0): oda ışık ölçeği kısılırken (medyan 45–55) vurgu ışıkları (okulus, huzme, pencere, ocak) geri alınır → p90 ≥110 korunur.
-        public static float CalAccent = 1.86f;   // D13: p90 100–109 odaları için vurgu +%9 (LUT revizyonu gelene kadar ikinci kaynak yerine toplu destek)
+        public static float CalAccent = 2.30f;   // D13: p90 100–109 odaları için vurgu +%9 (LUT revizyonu gelene kadar ikinci kaynak yerine toplu destek)
 
         // Işık reçetesi (docs/art/lighting-recipe.md §1): taş soğuk-nötr kalır, odaya rengi ışık verir.
         // Her biyomun tek hâkim tonu var: ana ışık + sis + Trilight ortam aynı aileden, ocak/okulus ona karşıt aksan.
@@ -1131,11 +1133,11 @@ namespace Hexwrath.Rendering
                 pgo.transform.SetParent(arena.GeoRoot, false);
                 pgo.transform.position = new Vector3(px, gy + 0.05f, pz - 0.6f);
                 pgo.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
-                pgo.transform.localScale = new Vector3(7f, 5f, 1f);
+                pgo.transform.localScale = new Vector3(8.5f, 5.6f, 1f);
                 var pm = new Material(palette.vfxAdditive);
                 pm.name = "CourtWarmPoolMat";
                 pm.SetTexture("_BaseMap", LightTex("vitrail_pool") != null ? LightTex("vitrail_pool") : ProceduralTextures.RadialGlow());
-                pm.SetColor("_BaseColor", new Color(CourtWarm.r, CourtWarm.g, CourtWarm.b, 0.40f));
+                pm.SetColor("_BaseColor", new Color(CourtWarm.r, CourtWarm.g, CourtWarm.b, 0.56f));
                 var pmr = pgo.GetComponent<MeshRenderer>();
                 pmr.sharedMaterial = pm;
                 pmr.shadowCastingMode = ShadowCastingMode.Off;
@@ -1398,11 +1400,46 @@ namespace Hexwrath.Rendering
         const float FloorTint = 1.45f;
         const float CeilingTint = 2.2f;
 
+        static Color Desat(Color c, float keep)
+        {
+            float l = c.r * 0.299f + c.g * 0.587f + c.b * 0.114f;
+            return Color.Lerp(new Color(l, l, l, c.a), c, Mathf.Clamp01(keep));
+        }
+
         public void ApplyTheme(int index)
         {
             themeIndex = ((index % Themes.Length) + Themes.Length) % Themes.Length;
             CurrentThemeIndex = themeIndex;
             theme = Themes[themeIndex];
+            // Dalga 14: Sovereign arenası kendi ışık reçetesi — timefracture biyomu mor-mavi neon veriyordu (soğuk %77,
+            // >220 %1,2–1,3). Boss odasında ton nötralize edilir, doygunluk ve bloom kısılır.
+            if (!bossLit)
+            {
+                // Dalga 14: LUT üst ucu sıkıştırdığı için p90'ı medyana dokunmadan kaldırmanın yolu parlaktan taşan hale:
+                // bloom eşiği 1,15 → 1,00, şiddet ×1,35 (yalnız normal odalar; boss >220 bütçesi korunur)
+                theme.bloomIntensity *= 1.20f;
+                theme.bloomThreshold = 1.00f;
+            }
+            if (bossLit)
+            {
+                // Dalga 14: boss odalarında >220 patlama bütçesi (D13: %0,9–1,3) kontrast/bloom artışıyla bozuldu → boss bloom kısılır
+                theme.bloomIntensity *= 0.86f;
+                theme.bloomThreshold = Mathf.Max(theme.bloomThreshold, 1.22f);
+            }
+            if (bossLit && themeIndex == 5)
+            {
+                theme.key = Desat(theme.key, 0.42f);
+                theme.fill = Desat(theme.fill, 0.35f);
+                theme.sky = Desat(theme.sky, 0.30f);
+                theme.equator = Desat(theme.equator, 0.35f);
+                theme.ground = Desat(theme.ground, 0.40f);
+                theme.fog = Desat(theme.fog, 0.45f);
+                theme.brazier = Desat(theme.brazier, 0.55f);
+                theme.rune = Desat(theme.rune, 0.70f);
+                theme.saturation = 3f;
+                theme.bloomIntensity *= 0.55f;
+                theme.bloomThreshold = 1.52f;
+            }
 
             for (int i = 0; i < slots.Count; i++)
             {
@@ -1550,9 +1587,10 @@ namespace Hexwrath.Rendering
             }
 
             // Mangal ışıkları / haleler
-            float ls = (arena != null ? arena.LightScale : 1f) * (bossLit ? BossLightMul * BossExtra(bossLitKind) : 1f);
+            // Dalga 14: vitrin çarpanı (AutoShot biyom/savaş); oyun içi 1.
+        float ls = (arena != null ? arena.LightScale : 1f) * showcaseMul * (bossLit ? BossLightMul * BossExtra(bossLitKind) : 1f);
             // Dalga 7: boss odasında ana/dolgu kısılırken vurgu ışıkları (okulus/ocak/spot) açılır → p90 yükselir, medyan sabit kalır
-            float accentLs = (arena != null ? arena.LightScale : 1f) * CalAccent * (bossLit ? BossLightMul * BossAccentMul * BossAccentExtra(bossLitKind) : 1f);
+            float accentLs = (arena != null ? arena.LightScale : 1f) * CalAccent * showcaseAccentMul * (bossLit ? BossLightMul * BossAccentMul * BossAccentExtra(bossLitKind) : 1f);
             for (int i = 0; i < brazierLights.Count; i++)
             {
                 if (brazierLights[i] == null) continue;
@@ -1629,7 +1667,7 @@ namespace Hexwrath.Rendering
                 if (lutTex != null && lutTex.height == 32 && lutTex.width == 1024) { colorLookup.texture.Override(lutTex); colorLookup.contribution.Override(1f); }
                 else colorLookup.contribution.Override(0f);
             }
-            if (whiteBalance != null) whiteBalance.tint.Override(themeIndex == 2 ? -8f : (themeIndex == 4 ? -10f : (themeIndex == 5 ? 10f : 4f)));
+            if (whiteBalance != null) whiteBalance.tint.Override(themeIndex == 2 ? -8f : (themeIndex == 4 ? -10f : ((themeIndex == 5 && !bossLit) ? 10f : 3f)));
 
             // Atmosfer: sis + ortam ışığı + ana ışık tema diline göre
             // Işık reçetesi (§1): sis rengi doğrudan tema rengi (mor-gri harmanı kaldırıldı), yoğunluk tema değeri,
@@ -1641,7 +1679,7 @@ namespace Hexwrath.Rendering
             float ambGainNow = theme.ambGain > 0f ? theme.ambGain : 1f;
             // Dalga 13: timefracture biyomu açıldı (biome_6 34→47); Sovereign arenası aynı temayı kullanıyor ve
             // 1.66 ortam çarpanı neon patlaması yaptı (med 49→70, p90 199, >220 %5) → boss odasında biyom kazancı kısılır.
-            if (bossLit && themeIndex == 5) ambGainNow = 1.05f;
+            if (bossLit && themeIndex == 5) ambGainNow = 0.86f;
             float amb = ls * CalAmb * ambGainNow;
             RenderSettings.ambientSkyColor = theme.sky * amb;
             RenderSettings.ambientEquatorColor = theme.equator * amb;

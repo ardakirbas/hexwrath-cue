@@ -139,8 +139,11 @@ namespace Hexwrath.Rendering
             // Dalga 13: tavan kasetleri tema taş tonu (magenta) × 1,85 ile mor-pembe okunuyordu → nötr-soğuk taş tonu, daha düşük parlaklık
             Color ceilC = Color.Lerp(Color.white, new Color(0.86f, 0.90f, 0.95f), 0.55f) * 1.40f;   // D13: nötr taş tonu (winding düzeltmesiyle tavan artık alttan görünüyor → 1.40)
             SetTint(KitMat.Ceiling, ceilC);
-            SetTint(KitMat.Trim, trimTone * Bright[(int)KitMat.Trim]);
-            SetTint(KitMat.Carved, warm * Bright[(int)KitMat.Carved]);
+            // Dalga 14: kemer/sütun (Carved) ve kuşak (Trim) bej-leylak okunuyordu → duvar taşı ailesine yakın nötr-soğuk ton
+            Color carvedTone = Color.Lerp(Color.white, tone, 0.20f);
+            Color trimToneN = Color.Lerp(Color.white, trimTone, 0.28f);
+            SetTint(KitMat.Trim, trimToneN * Bright[(int)KitMat.Trim]);
+            SetTint(KitMat.Carved, carvedTone * Bright[(int)KitMat.Carved]);
             SetTint(KitMat.Prop, warm * Bright[(int)KitMat.Prop]);
             SetTint(KitMat.Banner, Color.white * Bright[(int)KitMat.Banner]);
             SetTint(KitMat.WallBay, warm * Bright[(int)KitMat.WallBay]);
