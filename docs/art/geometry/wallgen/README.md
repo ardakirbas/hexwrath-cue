@@ -139,3 +139,52 @@ python3 previews.py v3_all      # sample_wall_v3_all.png + sample_wall_v3_4m.png
 - Not: `wall_normal_v2.png` tek tileable taş normali olduğundan blok başına ~1 m ölçekte kalır; 3.0'da atlas hücreleri 2.0 ile aynı.
 - Heykeller (niş içi aziz/melek/sfenks vb.) bölme mesh'ine gömülüdür; ayrı heykel OBJ'leri 2.0 `WallBays/` klasöründe durur, `WallBayV3_Themed.mat` ile aynı atlası paylaştığı için doğrudan kullanılabilir.
 - Eksik: 4 m sürümlerinde gargoyle yok (korniş üstü taşmaması için); biyom tonu için atlas tint'i hâlâ Unity tarafında.
+
+## 11. PropsV3 — prop/heykel çeşidi + zemin/tavan döşemesi + tonoz/kiriş seti (`props_v3.py`)
+Tek atlas `wall_atlas_v2.png` (hücreler `wall_atlas.py` / `wmesh._HEX`), çıktı `out_props/<ad>.obj` (vertex color'lı, `mtllib wall_bay.mtl`). **28 parça, 60–1192 üçgen, 5–104 KB (toplam ~1,0 MB)** — hepsi 3k hedefinin altında. Taban y≈0, ön +z, duvar arkası z≈0.
+
+**A) Prop / heykel çeşidi (15 parça, `sample_props_v3.png`)**
+
+| parça | üçgen / KB | ölçü (m) | ne |
+|---|---|---|---|
+| `banner_tatter` | 292 / 21 | 1,5 × 2,4 | demir çubukta yırtık kırmızı sancak: 5×10 ızgara, 4 delik hücresi, altın şerit, püsküller |
+| `banner_rune` | 176 / 14 | 1,5 × 2,6 | kuyruklu rün sancağı, altın halka + elmas, kırmızı |
+| `cage_hanging` | 1020 / 69 | 0,9 × 2,1 | tavandan zincir + kafes (y −0,62…−2,09), içinde kafatası/kemik, eğik kırık çubuk |
+| `brazier_stand` | 618 / 48 | 0,84 × 1,42 | taş kaide, 3 demir ayak, kor kasesi y≈0,98, alevler |
+| `brazier_bowl` | 583 / 45 | 1,28 × 1,05 | alçak geniş taş mangal, ağız y 0,68 R 0,60, kor yatağı, 5 alev, yan halkalar |
+| `sarcophagus_cracked` | 160 / 16 | 2,9 × 1,07 | lahit + iki yarım kapak (sağ kapak kaymış/eğik), koyu yarık, çatlak, moloz |
+| `sarcophagus_open` | 310 / 25 | 2,6 × 1,2 × 2,2 | boş karanlık iç + kemikler, kapak duvara devrik (z −1,7) |
+| `column_broken` | 266 / 23 | 1,2 × 2,66 | kaide + 2,15 m kırık gövde, çatlak, moloz |
+| `column_stump` | 334 / 26 | 1,8 × 1,07 | 0,78 m kütük + iki devrik tambur |
+| `colonnade_broken` | 790 / 57 | 4,1 × 3,73 | 4 m ortak kaide, 3 sütun (3,05 / 1,85 / 0,55 m), başlık, devrik tamburlar |
+| `ice_cluster` | 355 / 28 | 2,3 × 2,0 | zeminde 7 buz dikiti + yatay sırt + 5 parça |
+| `ice_wall` | 292 / 21 | 2,8 × 2,64 | duvardan fışkıran buzul kütlesi: 4 dikit, 7 sarkıt |
+| `root_curtain` | 940 / 82 | 3,1 × 3,1 | tavandan sarkan kök perdesi (y 0…−3,0), yapraklar |
+| `root_wall` | 1192 / 104 | 3,0 × 2,8 | duvarı kaplayan kalın kökler, dallar, yapraklar |
+| `root_mound` | 720 / 62 | 2,0 × 1,6 | zeminde kök yığını |
+
+**B) Zemin döşemeleri (6 parça, 4×4 m, x/z −2…+2, üst yüz y≈+0,05, alt harç y −0,10…+0,012)** — KayKit `floor_tile_large` ölçüsüyle birebir; Unity `FloorGrid` 4 m ızgarasına doğrudan girer.
+`tile_floor_slab_a` (322 / 21 KB, soğuk, çatlak 0,22) · `tile_floor_slab_b` (338 / 23, koyu, kırık %3) · `tile_floor_slab_c` (274 / 17, soğuk, çatlak 0,12) · `tile_floor_broken` (432 / 33, koyu, kırık %34, moloz + yosun) · `tile_floor_moss` (458 / 32, yosun %38 + yosun adacıkları) · `tile_floor_tomb` (742 / 53, koyu zemin + 1,56×3,04 m yükseltilmiş mezar plakası y 0,075 + altın rün halkası/elmas).
+Plakalar pahlı/kırık köşeli (`_slab`, `cuts`), aralarında 4,4 cm harç; alt harç yatağı `ST_XD × 0,55` (eksik plaka koyu görünür).
+
+**C) Tavan döşemeleri (3 parça, 4×4 m, alt yüz y=0, kaburgalar −y'ye sarkar → identity rot + tavan yüksekliği)**
+`tile_ceiling_coffer_a` (234 / 18 KB) ve `tile_ceiling_coffer_b` (234 / 18, seed 52): 3×3 kaset; x yönü kirişler −0,24, z yönü −0,19, ortada sarkan rozet + bronz halka. `tile_ceiling_plain` (60 / 5): büyük plakalar, derzler, çatlaklar, %6 eksik panel.
+**Not:** ilk sürümde alt yüzler ters winding'liydi (`_qdn` düzeltildi: (x0,z1)→(x1,z1)→(x1,z0)→(x0,z0)); tavanlar yalnız alttan görünür, `two_sided` gerektirmez. Kaset tonları ST_L/ST_M (önceki ST_D/ST_XD meşale ışığında neredeyse siyah kalıyordu).
+
+**D) Tonoz / kiriş seti (4 parça)**
+- `vault_rib` (320 / 28 KB): 4 m açıklık sivri tonoz kaburgası, ayaklar x ±2 y 0, tepe +2,41; 4 kenarlı `tube` (twist π/4, r 0,15) + koyu oyma şerit + kilit taşı + bronz halka + impost blokları. Tavan yüksekliğine göre `sy` ölçeklenir (ör. 4,75 m tavan için sy 2).
+- `vault_keystone` (202 / 15 KB): kilit taşı + sarkan rozet (y −0,24…−0,50), tonoz tepesine.
+- `beam_timber_4m` (264 / 16 KB): ahşap kiriş (x ekseni, 4 m), iki demir kuşak + perçinler, uçlarda taş konsollar.
+- `beam_stone_4m` (96 / 9 KB): 3 bloklu taş lento, alt oyma şerit, çatlak, hafif sarkma.
+
+**Üretim**
+```
+cd docs/art/geometry/wallgen
+python3 props_v3.py out_props                                  # 28 parça (vertex color'lı)
+python3 props_v3.py out_props - --unity ../../../unity/Assets/ArtGenerated/Models/WallBays   # + Unity kopyası p3_*.obj (vc'siz)
+python3 previews.py props    # sample_props_v3.png (15 prop, 5×3 kontakt)
+python3 previews.py tiles    # sample_tiles_v3.png (8 döşeme + setten kurulu oda, 1280×1300)
+```
+**Unity kopyası (`Models/WallBays/p3_*.obj` + `.meta`, 28 dosya)** — `GeometryKitBuilder.BuildWallBays()` `WallBaysV3/bay3_*.obj` + `WallBays/` içinde `bay_`/`bay3_` önekli olmayan her OBJ'yi `wb:<ad>` anahtarıyla okur; bu yüzden `p3_<ad>` önekli kopyalar **builder değişikliği olmadan** `wb:p3_<ad>` olarak kitte yer alır (vertex color'siz, atlas tonu; `WallBayV3_Themed.mat` / `WallBay_VC`, atlas + normal zaten ortak). Guid'ler `hexwrath-propsv3-2026:<dosya>` md5'i, meta şablonu mevcut `WallBays/*.obj.meta`'dan kopya.
+Kullanım notları: zemin `p3_tile_floor_*` → KayKit `floor_tile_large` yerine 4 m ızgara (`topY − 0,05`, y ölçeği 1); tavan `p3_tile_ceiling_*` → `Quaternion.Euler(180, yaw, 0)` yerine **identity rot** (mesh zaten −y'ye bakar) ve `topY + 0,05`; tonoz kaburgası `sy = (tavanY − 0) / 2,2`; sarkan kafes `p3_cage_hanging` tavan altına, y 0 = tavan düzlemi; `p3_ice_wall`, `p3_root_wall`, `p3_banner_*` duvara z≈0 düzleminden öne bakar.
+**Eksikler:** biyom tint'i (buz/kül/asit) hâlâ materyal `_BaseColor`/atlas tint'inde; tavan ve tonoz parçaları için ayrı collider gerekmez (görsel). Vertex color `out_props/`'ta var, Unity kopyasında yok (WallBay_VC shader'ı `p3_` için de vc okuyabilir ama builder prop'ları src mesh olarak alıyor — istenirse builder'da `p3_` önekine `ApplyBlockColors` koşulu eklenebilir; renkler zaten atlas hücresinden gelir).

@@ -178,6 +178,72 @@ def v3_all():
     print('sample_wall_v3_4m.png', os.path.getsize(p) // 1024, 'KB')
 
 
+def props():
+    """sample_props_v3.png: PropsV3 prop/heykel cesidi (15 parca, atlas wall_atlas_v2, heykel isigi)."""
+    tex = _tex('wall_atlas_v2.png')
+    OP = os.path.join(HERE, 'out_props')
+    L = dict(ambient=(0.20, 0.19, 0.22), dir_int=1.25, fill_int=0.5, fog_d=0.0)
+    L['points'] = LIGHT['points']
+    names = ['banner_tatter', 'banner_rune', 'cage_hanging', 'brazier_stand', 'brazier_bowl',
+             'sarcophagus_cracked', 'sarcophagus_open', 'column_broken', 'column_stump', 'colonnade_broken',
+             'ice_cluster', 'ice_wall', 'root_curtain', 'root_wall', 'root_mound']
+    W, H = 360, 330; cols = 5; rows = 3
+    sheet = Image.new('RGB', (W * cols, H * rows), (16, 15, 20)); d = ImageDraw.Draw(sheet); f = ImageFont.truetype(FONT, 14)
+    from render_obj import load_obj_col
+    for i, n in enumerate(names):
+        r, c = divmod(i, cols)
+        p = os.path.join(OP, n + '.obj')
+        pp, uv, cc = load_obj_col(p); v = pp.reshape(-1, 3); mn = v.min(0); mx = v.max(0); ctr = (mn + mx) / 2; R = np.linalg.norm(mx - mn) / 2
+        im = render([dict(obj=p, M=np.eye(4), tex=tex)], (ctr[0] + R * 0.85, ctr[1] + R * 0.30, ctr[2] + R * 2.55), ctr, W=W, H=H - 22, fov=36, light=L, bg=(17, 16, 22))
+        sheet.paste(im, (c * W, r * H)); d.text((c * W + 8, r * H + H - 22), n, font=f, fill=(230, 220, 200))
+    p = os.path.join(HERE, 'sample_props_v3.png'); sheet.save(p)
+    print('sample_props_v3.png', os.path.getsize(p) // 1024, 'KB')
+
+
+def tiles():
+    """sample_tiles_v3.png: zemin/tavan dosemeleri + tonoz/kiris seti: ustte 8 kare, altta yeni parcalardan kurulmus oda."""
+    tex = _tex('wall_atlas_v2.png')
+    OP = os.path.join(HERE, 'out_props'); O3 = os.path.join(HERE, 'out_v3')
+    L = dict(LIGHT); L['fog_d'] = 0.0
+    W, H = 320, 290
+    grid = ['tile_floor_slab_a', 'tile_floor_slab_b', 'tile_floor_slab_c', 'tile_floor_broken',
+            'tile_floor_moss', 'tile_floor_tomb', 'tile_ceiling_coffer_a', 'tile_ceiling_plain']
+    sheet = Image.new('RGB', (1280, H * 2 + 720), (13, 12, 17)); d = ImageDraw.Draw(sheet); f = ImageFont.truetype(FONT, 14)
+    for i, n in enumerate(grid):
+        r, c = divmod(i, 4)
+        eye, tgt = ((3.2, 4.4, 5.0), (0, 0, 0)) if n.startswith('tile_floor') else ((3.0, -4.2, 4.6), (0, 0, 0))
+        im = render([dict(obj=os.path.join(OP, n + '.obj'), M=np.eye(4), tex=tex)], eye, tgt, W=W, H=H - 22, fov=48, light=L, bg=(13, 12, 17))
+        sheet.paste(im, (c * W, r * H)); d.text((c * W + 8, r * H + H - 22), n, font=f, fill=(230, 220, 200))
+    # oda: 2x2 zemin (4x4 m kare), arka duvar Duvar 3.0 hero (4.5 m'ye olcekli), 2 kaset tavan, 2 tonoz kaburgasi (sy=2), kirisler, prop'lar
+    sc = []
+    for ix, fx in enumerate((-2, 2)):
+        for iz, fz in enumerate((-2, 2)):
+            n = [['tile_floor_slab_a', 'tile_floor_slab_c'], ['tile_floor_slab_b', 'tile_floor_tomb']][iz][ix]
+            sc.append(dict(obj=os.path.join(OP, n + '.obj'), M=trs((fx, 0, fz)), tex=tex))
+    for ix, fx in enumerate((-2, 2)):
+        for iz, fz in enumerate((-2, 2)):
+            sc.append(dict(obj=os.path.join(OP, ('tile_ceiling_coffer_a' if (ix + iz) % 2 else 'tile_ceiling_coffer_b') + '.obj'), M=trs((fx, 4.75, fz)), tex=tex))
+    sc.append(dict(obj=os.path.join(O3, 'bay3_hero_s0.obj'), M=trs((0, 0, -4.15), s=0.5), tex=tex))
+    for z in (-2.9, 1.3):
+        sc.append(dict(obj=os.path.join(OP, 'vault_rib.obj'), M=trs((0, 0, z), s=(1.0, 2.0, 1.0)), tex=tex))
+    sc.append(dict(obj=os.path.join(OP, 'beam_stone_4m.obj'), M=trs((0, 4.62, -0.8)), tex=tex))
+    sc.append(dict(obj=os.path.join(OP, 'beam_timber_4m.obj'), M=trs((0, 4.58, 2.6)), tex=tex))
+    sc += [
+        dict(obj=os.path.join(OP, 'brazier_stand.obj'), M=trs((-3.2, 0, -2.9), ry=0.4), tex=tex),
+        dict(obj=os.path.join(OP, 'brazier_bowl.obj'), M=trs((3.1, 0, 1.4), ry=-0.3), tex=tex),
+        dict(obj=os.path.join(OP, 'colonnade_broken.obj'), M=trs((3.4, 0, -3.6), ry=-0.15), tex=tex),
+        dict(obj=os.path.join(OP, 'sarcophagus_open.obj'), M=trs((-2.6, 0, -3.5), ry=0.2), tex=tex),
+        dict(obj=os.path.join(OP, 'banner_rune.obj'), M=trs((-1.05, 2.0, -3.75)), tex=tex),
+        dict(obj=os.path.join(OP, 'cage_hanging.obj'), M=trs((1.2, 4.6, -1.6)), tex=tex),
+        dict(obj=os.path.join(OP, 'column_stump.obj'), M=trs((-3.6, 0, 0.4), ry=0.6), tex=tex),
+    ]
+    im = render(sc, (0.4, 2.6, 8.4), (0.0, 2.15, -2.0), W=1280, H=720, fov=58, light=LIGHT, bg=(13, 12, 17))
+    label(im, 'PropsV3 seti: zemin dosemesi + kaset tavan + tonoz kaburgasi (sy 2) + kirisler + yeni proplar', (14, 12), 17)
+    sheet.paste(im, (0, H * 2))
+    p = os.path.join(HERE, 'sample_tiles_v3.png'); sheet.save(p)
+    print('sample_tiles_v3.png', os.path.getsize(p) // 1024, 'KB', stats_nobg(im))
+
+
 if __name__ == '__main__':
     which = sys.argv[1] if len(sys.argv) > 1 else 'hepsi'
     if which in ('sample', 'hepsi'): sample()
@@ -186,3 +252,5 @@ if __name__ == '__main__':
     if which in ('v3', 'hepsi'): v3()
     if which in ('v3_vs', 'hepsi'): v3_vs()
     if which in ('v3_all', 'hepsi'): v3_all()
+    if which in ('props', 'hepsi'): props()
+    if which in ('tiles', 'hepsi'): tiles()
