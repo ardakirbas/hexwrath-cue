@@ -342,8 +342,11 @@ namespace Hexwrath.Gameplay
             float bandY = def.gateHeight > 4.25f ? def.gateHeight + 0.8f : 4.2f;
             if (kitOk)
             {
+                // Duvar 2.0 (Dalga 11): bölmeler kendi süpürgelik + korniş + konsol dizisini taşıyor → kit bantları yalnız eski KayKit duvarında.
                 var segs = def.WallSegments;
                 int k = 0;
+                if (!GeometryKit.BaysReady)
+                {
                 for (int i = 0; i < segs.Count; i++)
                 {
                     var seg = segs[i];
@@ -370,6 +373,7 @@ namespace Hexwrath.Gameplay
                         GeometryKit.BandRun(kitRoot, face, outDir, tanDir, len, bandY - 0.98f, frieze, kitSeed, 1f);
                     }
                     k++;
+                }
                 }
                 if (!OpenSky) GeometryKit.CeilingVault(kitRoot, hx, hz, H, kitSeed);
                 GeometryKit.Props(kitRoot, def, kitSeed);

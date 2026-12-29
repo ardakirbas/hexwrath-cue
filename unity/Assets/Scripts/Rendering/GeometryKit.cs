@@ -15,6 +15,8 @@ namespace Hexwrath.Rendering
         Carved = 4,
         Prop = 5,
         Banner = 6,
+        WallBay = 7,   // Duvar 2.0 bölmeleri (vertex color: blok tonu + AO)
+        WallProp = 8,  // Duvar 2.0 heykel/gargoyle/sancak/fener (aynı atlas, vertex color beyaz)
     }
 
     /// <summary>
@@ -28,13 +30,19 @@ namespace Hexwrath.Rendering
         static GeometryKitAsset asset;
         static bool loaded;
         static Dictionary<string, Mesh> meshMap;
-        static readonly Material[] mats = new Material[7];
-        static readonly string[] MatNames = { "Kit_Wall", "Kit_Floor", "Kit_Ceiling", "Kit_Trim", "Kit_Carved", "Kit_Prop", "Kit_Banner" };
+        static WallBayKitAsset bayAsset;
+        static Material bayMat;
+        static int bayCount;
+        static readonly Material[] mats = new Material[9];
+        static readonly string[] MatNames = { "Kit_Wall", "Kit_Floor", "Kit_Ceiling", "Kit_Trim", "Kit_Carved", "Kit_Prop", "Kit_Banner", "Kit_WallBay", "Kit_WallProp" };
 
         // Atlas albedo medyanı 74 (tema albedo 100 × 1,35 duvarla aynı parlaklık için: 100×1,35/74 ≈ 1,82)
-        static readonly float[] Bright = { 1.48f, 1.53f, 1.30f, 1.85f, 1.55f, 0.95f, 1.05f };
+        // Duvar 2.0 atlas medyanı 93,9 ama vertex color (blok tonu × AO) ortalaması ~0,80 → etkin 75 → Bright ≈ 1,40.
+        static readonly float[] Bright = { 1.48f, 1.53f, 1.30f, 1.85f, 1.55f, 0.95f, 1.05f, 1.22f, 1.02f };
 
         public static bool Ready { get { Load(); return asset != null && meshMap != null && meshMap.Count > 0; } }
+        /// <summary>Duvar 2.0 bölmeleri + süsleri yüklü mü? (ArenaBuilder kit korniş bandını buna göre atlar.)</summary>
+        public static bool BaysReady { get { Load(); return bayAsset != null && bayMat != null && bayCount > 0; } }
 
         static void Load()
         {
@@ -52,6 +60,15 @@ namespace Hexwrath.Rendering
                 int n = Mathf.Min(asset.names.Length, asset.meshes.Length);
                 for (int i = 0; i < n; i++) if (asset.meshes[i] != null) meshMap[asset.names[i]] = asset.meshes[i];
             }
+            // Duvar 2.0: "wb:" bölmeleri (vertex color'lı kopyalar) + heykel/prop mesh'leri
+            bayAsset = Resources.Load<WallBayKitAsset>("Models/WallBayKit");
+            if (bayAsset != null && bayAsset.names != null && bayAsset.meshes != null)
+            {
+                int bn = Mathf.Min(bayAsset.names.Length, bayAsset.meshes.Length);
+                for (int i = 0; i < bn; i++) if (bayAsset.meshes[i] != null) { meshMap[bayAsset.names[i]] = bayAsset.meshes[i]; bayCount++; }
+                bayMat = bayAsset.mat;
+            }
+            else Debug.LogWarning("[Hexwrath] WallBays: Resources/Models/WallBayKit.asset yok — duvarlar KayKit modülleriyle döşeniyor.");
             BuildMaterials();
         }
 
@@ -59,6 +76,16 @@ namespace Hexwrath.Rendering
         {
             for (int i = 0; i < mats.Length; i++)
             {
+                if (i >= (int)KitMat.WallBay)
+                {
+                    // Duvar 2.0 materyali (Hexwrath/WallBay: URP Lit + vertex color + vitray emission maskesi)
+                    if (bayMat == null) continue;
+                    var bm = new Material(bayMat);
+                    bm.name = MatNames[i];
+                    bm.enableInstancing = true;
+                    mats[i] = bm;
+                    continue;
+                }
                 bool carved = i == (int)KitMat.Carved || i == (int)KitMat.Trim;
                 Material src = carved ? asset.carved : asset.kayKit;
                 if (src == null) src = asset.kayKit != null ? asset.kayKit : asset.carved;
@@ -99,6 +126,8 @@ namespace Hexwrath.Rendering
             SetTint(KitMat.Carved, warm * Bright[(int)KitMat.Carved]);
             SetTint(KitMat.Prop, warm * Bright[(int)KitMat.Prop]);
             SetTint(KitMat.Banner, Color.white * Bright[(int)KitMat.Banner]);
+            SetTint(KitMat.WallBay, warm * Bright[(int)KitMat.WallBay]);
+            SetTint(KitMat.WallProp, warm * Bright[(int)KitMat.WallProp]);
         }
 
         static void SetTint(KitMat k, Color c)
@@ -142,27 +171,98 @@ namespace Hexwrath.Rendering
             Quaternion rot = Quaternion.Euler(0f, yaw, 0f);
             int n = Mathf.Max(1, Mathf.RoundToInt(len / 4f));
             float w = len / n;
-            float sx = w / 4f, sy = height / 4f;
-            int archIdx = arch && n >= 5 ? n / 2 : -1;
+            float sx = w / 4f;
             Vector3 c = new Vector3(center.x, 0f, center.z);
+            // Çukur duvarı (yBase < 0, alçak) ya da Duvar 2.0 yoksa eski KayKit modül yolu
+            if (!BaysReady || yBase < -0.01f || height < 3.6f)
+            {
+                float sy = height / 4f;
+                int archIdx0 = arch && n >= 5 ? n / 2 : -1;
+                for (int i = 0; i < n; i++)
+                {
+                    Vector3 p = c + tanDir * (-len * 0.5f + w * (i + 0.5f));
+                    p.y = yBase;
+                    if (i == archIdx0)
+                    {
+                        Add(parent, "cv:arch_pointed_gothic", p, rot, new Vector3(sx, sy, 1f), KitMat.Carved);
+                        continue;
+                    }
+                    int h = Hash(seed, i, side);
+                    float r = (h & 0xFFFF) / 65535f;
+                    bool pilaster = i == 0 || i == n - 1 || (n >= 6 && (i == archIdx0 - 1 || i == archIdx0 + 1)) || (n >= 8 && i % 4 == 2);
+                    string mesh;
+                    if (pilaster) mesh = "kk:wall_pillar";
+                    else if (r < 0.07f) mesh = "kk:wall_cracked";
+                    else if (r < 0.12f) mesh = "kk:wall_broken";
+                    else mesh = "kk:wall";
+                    Add(parent, mesh, p, rot, new Vector3(sx, sy, 1f), KitMat.Wall);
+                }
+                return;
+            }
+            // ── Duvar 3.0 (düzensiz): her 4 m'lik bölme seed'li varyant ──
+            // Uzun düz duvarlarda hero / niche / window / broken karışık; kısa ara duvarlarda plain / pilastered;
+            // kemerli geçişte orta bölme portal. 9,5 m bölme dikey ölçeklenir (sy = H/9,5); alçak duvarlar 4 m bölmeyle (sy = H/4).
+            bool tall = height > 6.16f;   // 4 m bölme (h/4) ile 9,5 m bölme (h/9,5) ölçeğinden 1'e yakın olanı
+            float syB = tall ? height / 9.5f : height / 4f;
+            int archIdx = arch && n >= 5 ? n / 2 : -1;
+            Vector3 inward = -outDir;
+            Vector3 plane = c + inward * 0.52f;   // bay z=0 düzlemi: collider yüzünün 2 cm dışı (V3 gövdesi 0,17–0,41 m, korniş 0,8 m içeri taşar)
+            bool decor = height >= 7f && yBase <= 0.01f;
+            string sfx = tall ? "" : "_4m";
             for (int i = 0; i < n; i++)
             {
-                Vector3 p = c + tanDir * (-len * 0.5f + w * (i + 0.5f));
+                Vector3 p = plane + tanDir * (-len * 0.5f + w * (i + 0.5f));
                 p.y = yBase;
-                if (i == archIdx)
-                {
-                    Add(parent, "cv:arch_pointed_gothic", p, rot, new Vector3(sx, sy, 1f), KitMat.Carved);
-                    continue;
-                }
                 int h = Hash(seed, i, side);
                 float r = (h & 0xFFFF) / 65535f;
-                bool pilaster = i == 0 || i == n - 1 || (n >= 6 && (i == archIdx - 1 || i == archIdx + 1)) || (n >= 8 && i % 4 == 2);
-                string mesh;
-                if (pilaster) mesh = "kk:wall_pillar";
-                else if (r < 0.07f) mesh = "kk:wall_cracked";
-                else if (r < 0.12f) mesh = "kk:wall_broken";
-                else mesh = "kk:wall";
-                Add(parent, mesh, p, rot, new Vector3(sx, sy, 1f), KitMat.Wall);
+                int h2 = Hash(seed + 131, i, side);
+                string variant;
+                if (i == archIdx) variant = "portal";
+                else if (i == 0 || i == n - 1) variant = n >= 3 ? "pilastered" : "plain";
+                else if (n <= 4) variant = r < 0.55f ? "plain" : "pilastered";
+                else if (r < 0.20f) variant = "hero";
+                else if (r < 0.38f) variant = "niche";
+                else if (r < 0.52f) variant = "window";
+                else if (r < 0.64f) variant = "broken";
+                else if (r < 0.86f) variant = "plain";
+                else variant = "arcade";
+                int s = ((h >> 16) & 0xFFFF) % 3;
+                string mesh = "wb:bay3_" + variant + "_s" + s + sfx;
+                var go = Add(parent, mesh, p, rot, new Vector3(sx, syB, 1f), KitMat.WallBay);
+                if (go == null) { variant = "plain"; Add(parent, "wb:bay3_plain_s0" + sfx, p, rot, new Vector3(sx, syB, 1f), KitMat.WallBay); }
+                // broken: sağ üst köşe çapraz kesik → 0,30 m gerisine düz bölme koy (kesikten boşluk/sis görünmesin, duvar kalınlığı okunur)
+                if (variant == "broken")
+                    Add(parent, "wb:bay3_plain_s" + ((s + 1) % 3) + sfx, p + outDir * 0.30f, rot, new Vector3(sx, syB, 1f), KitMat.WallBay);
+                if (decor) WallDecor(parent, variant, p, inward, tanDir, rot, height, h2);
+            }
+        }
+
+        /// <summary>
+        /// Duvar 3.0 bölmesinin önüne süs koyar (her katman dopdolu): sancak direği, kornişten sarkan zincirli fener,
+        /// dipte kafatası yığını, korniş üstü gargoyle. V3 açık bölmeleri (plain/pilastered/arcade) sarmaşık + molozu
+        /// kendi taşır; hero/niche/window/portal/broken kendi heykel/cam/molozunu taşır → yalnız dibe kafatası eklenir.
+        /// V3 gövdesi 0,17–0,41 m, korniş 0,8 m içeri taştığı için süsler bu mesafelerin önüne yerleşir.
+        /// </summary>
+        static void WallDecor(Transform parent, string variant, Vector3 p, Vector3 inward, Vector3 tanDir, Quaternion rot, float height, int h2)
+        {
+            float r = (h2 & 0xFFFF) / 65535f;
+            float sgn = ((h2 >> 5) & 1) == 0 ? 1f : -1f;
+            bool open = variant == "plain" || variant == "pilastered" || variant == "arcade";
+            if (!open)
+            {
+                if (r < 0.45f) Add(parent, "wb:skull_pile", p + inward * 1.05f + Vector3.up * 0.02f + tanDir * (sgn * 0.5f), rot, Vector3.one * 1.05f, KitMat.WallProp);
+                return;
+            }
+            if (r < 0.30f)
+                Add(parent, "wb:banner_pole", p + inward * 0.32f + tanDir * (sgn * 0.6f), rot, Vector3.one * 0.92f, KitMat.WallProp);
+            else if (r < 0.55f)
+                Add(parent, "wb:chained_lantern", p + inward * 0.86f + Vector3.up * (height * 0.84f - 0.12f) + tanDir * (sgn * 0.7f), rot, Vector3.one, KitMat.WallProp, false, true);
+            else if (r < 0.86f)
+                Add(parent, "wb:skull_pile", p + inward * 1.05f + Vector3.up * 0.02f + tanDir * (sgn * 0.55f), rot, Vector3.one * 1.05f, KitMat.WallProp);
+            else
+            {
+                // korniş üstü gargoyle (V3 9,5 m bölmelerinde yalnız hero'da var → açık bölmelere ayrı eklenir)
+                Add(parent, "wb:gargoyle", p + inward * 0.52f + Vector3.up * (height * 0.84f) + tanDir * (sgn * 0.75f), rot, Vector3.one, KitMat.WallProp);
             }
         }
 
@@ -303,17 +403,17 @@ namespace Hexwrath.Rendering
             int b2 = theme == 2 ? 15 : (theme == 4 ? 14 : (theme == 3 ? 17 : (theme == 5 ? 13 : (theme == 1 ? 17 : 17))));
             switch (def.shape)
             {
-                case RoomShape.CathedralNave: return new[] { 16, 16, 18, 12, 19, 17, 4, 4, 8, 5, 2, b1, b2 };
-                case RoomShape.OpenCourt: return new[] { 18, 18, 12, 16, 19, 8, 4, 13, 5, 17, 3, b1, b2 };
-                case RoomShape.Cross: return new[] { 18, 12, 19, 13, 16, 17, 4, 10, 3, b1, b2 };
-                case RoomShape.Octagon: return new[] { 4, 4, 13, 17, 8, 5, 10, b1, b2, 12 };
+                case RoomShape.CathedralNave: return new[] { 16, 16, 18, 12, 19, 20, 20, 17, 4, 4, 8, 5, 2, b1, b2 };
+                case RoomShape.OpenCourt: return new[] { 18, 18, 12, 16, 19, 20, 20, 8, 4, 13, 5, 17, 3, b1, b2 };
+                case RoomShape.Cross: return new[] { 18, 12, 19, 20, 20, 13, 16, 17, 4, 10, 3, b1, b2 };
+                case RoomShape.Octagon: return new[] { 4, 4, 20, 20, 13, 17, 8, 5, 10, b1, b2, 12 };
                 case RoomShape.BridgeChasm: return new[] { 10, 10, 11, 3, 3, 5, 7, b1, b2, 4 };
                 case RoomShape.CenterPit: return new[] { 3, 3, 10, 0, 0, 7, 4, b1, b2, 17 };
                 case RoomShape.LShape: return new[] { 0, 0, 1, 1, 2, 3, 4, 5, 10, b1, b2 };
                 case RoomShape.Gallery: return new[] { 16, 5, 7, 11, 3, 0, 4, b1, b2, 17 };
                 case RoomShape.Terraces: return new[] { 5, 8, 3, 10, 17, 4, 7, b1, b2, 1 };
                 case RoomShape.Service: return new[] { 0, 0, 1, 1, 2, 2, 3, 17, 7, b1 };
-                default: return new[] { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 17, b1, b2 };
+                default: return new[] { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 20, 17, b1, b2 };
             }
         }
 
@@ -565,16 +665,17 @@ namespace Hexwrath.Rendering
                     Add(parent, "kk:pillar", b - tan * 0.5f + inward * 0.55f + Vector3.up * 0.36f, qb, new Vector3(0.7f, 0.5f, 0.7f), KitMat.Wall);
                     Add(parent, "cv:broken_block", b - tan * 1.2f + inward * 0.35f, qa, Vector3.one * 0.6f, KitMat.Carved);
                     Add(parent, "cv:rubble_pile", b + inward * 0.6f + tan * 0.15f, q, Vector3.one * 0.55f, KitMat.Carved);
+                    Add(parent, "wb:broken_capital", b - tan * 0.35f + inward * 0.95f, qb, Vector3.one * 0.9f, KitMat.WallProp);
                     break;
                 case 11: // zincirli kafes
                     Add(parent, "kk:barrier", b + tan * 0.4f, q, new Vector3(0.85f, 0.9f, 0.85f), KitMat.Prop);
                     Add(parent, "cv:chain", b + tan * 0.4f + Vector3.up * 2.6f, qa, new Vector3(0.8f, 1.2f, 0.8f), KitMat.Carved);
                     Add(parent, "kk:keyring_hanging", face + Vector3.up * 4.4f + tan * 1.4f, q, Vector3.one * 0.85f, KitMat.Prop);
                     break;
-                case 12: // lahit / mezar taşı
-                    Add(parent, "cv:statue_plinth", b, q, new Vector3(1.15f, 0.62f, 0.8f), KitMat.Carved);
-                    Add(parent, "cv:broken_block", b + Vector3.up * 0.72f, q, new Vector3(1.0f, 0.4f, 0.7f), KitMat.Carved);
-                    Add(parent, "kk:candle_lit", b + tan * 1.15f, qa, Vector3.one * 0.8f, KitMat.Prop, false, false);
+                case 12: // lahit + mezar taşı (Duvar 2.0 taş parçaları)
+                    Add(parent, "wb:sarcophagus", b + tan * 0.55f, q, Vector3.one * 0.85f, KitMat.WallProp);
+                    Add(parent, "wb:tombstone", b - tan * 1.25f + inward * 0.35f, qb, Vector3.one * 0.9f, KitMat.WallProp);
+                    Add(parent, "kk:candle_lit", b + tan * 1.85f + inward * 0.3f, qa, Vector3.one * 0.8f, KitMat.Prop, false, false);
                     break;
                 case 13: // rün kaidesi
                     Add(parent, "cv:statue_plinth", b, q, Vector3.one * 0.8f, KitMat.Carved);
@@ -586,6 +687,7 @@ namespace Hexwrath.Rendering
                     Add(parent, "cv:ivy", face + tan * 1.5f + Vector3.up * 2.4f, qa, new Vector3(0.9f, 1.2f, 0.9f), KitMat.Carved);
                     Add(parent, "cv:ivy", face - tan * 1.4f + Vector3.up * 0.1f, qb, new Vector3(0.95f, 0.9f, 0.9f), KitMat.Carved);
                     Add(parent, "cv:rubble_pile", b + inward * 0.5f, q, Vector3.one * 0.55f, KitMat.Carved);
+                    Add(parent, "wb:thorn_ivy_wall", face + inward * 0.16f + tan * 0.2f, q, Vector3.one * 0.95f, KitMat.WallProp);
                     break;
                 case 15: // buz kütlesi
                     Add(parent, "cv:ice_outcrop", b + tan * 0.5f, qa, Vector3.one * 0.85f, KitMat.Carved);
@@ -610,8 +712,17 @@ namespace Hexwrath.Rendering
                     Add(parent, "cv:statue_plinth", b - tan * 0.92f + inward * 0.1f, qb, new Vector3(0.38f, 0.80f, 0.26f), KitMat.Carved);
                     Add(parent, "kk:candle_triple", b + inward * 0.55f, q, Vector3.one * 0.8f, KitMat.Prop, false, false);
                     break;
-                default: // mum kümesi
+                case 20: // kaide üstünde heykel (Duvar 2.0 heykel sınıfı)
+                {
+                    Add(parent, "cv:statue_plinth", b, q, new Vector3(1.15f, 1.0f, 1.0f), KitMat.Carved);
+                    string[] st = { "wb:statue_knight", "wb:statue_angel", "wb:statue_saint", "wb:statue_king", "wb:statue_sphinx" };
+                    Add(parent, st[Mathf.Abs(seed) % st.Length], b + Vector3.up * 1.52f, qa, Vector3.one * 0.85f, KitMat.WallProp);
+                    Add(parent, "wb:censer", b + tan * 1.35f + inward * 0.35f, qb, Vector3.one * 0.85f, KitMat.WallProp);
+                    break;
+                }
+                default: // mum kümesi + buhurdan
                     Add(parent, "kk:candle_triple", b + tan * 0.5f, q, Vector3.one * 0.9f, KitMat.Prop, false, false);
+                    Add(parent, "wb:censer", b - tan * 0.9f + inward * 0.55f, qb, Vector3.one * 0.85f, KitMat.WallProp);
                     Add(parent, "kk:candle_triple", b - tan * 0.45f + inward * 0.25f, qa, Vector3.one * 0.75f, KitMat.Prop, false, false);
                     Add(parent, "kk:candle_lit", b - tan * 1.1f, qb, Vector3.one * 0.85f, KitMat.Prop, false, false);
                     Add(parent, "kk:chest_gold", b + inward * 0.9f + tan * 0.15f, q, Vector3.one * 0.55f, KitMat.Prop);

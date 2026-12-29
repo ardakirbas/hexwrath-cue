@@ -53,7 +53,9 @@ namespace Hexwrath.Rendering
         // Kalibrasyon (ölçüm sonrası): reçete tablosu başlangıç değerleri; T2 albedo değişimi sonrası
         // hedef bantlara (medyan 45–55, p90 ≥110, koyu <8, orta ton ≥55, hale 18–25, >220 <0,5) çekmek için
         // ölçek. 1 = reçete değeri.
-        public static float CalKey = 0.62f, CalFill = 1.0f, CalAmb = 1.42f, CalSpot = 0.08f, CalContrast = 0.55f, CalExp = -0.05f, CalGround = 3.3f;
+        public static float CalKey = 0.56f, CalFill = 1.0f, CalAmb = 1.56f, CalSpot = 0.11f, CalContrast = 0.55f, CalExp = -0.05f, CalGround = 3.6f;
+        // Dalga 11 (Duvar 3.0): oda ışık ölçeği kısılırken (medyan 45–55) vurgu ışıkları (okulus, huzme, pencere, ocak) geri alınır → p90 ≥110 korunur.
+        public static float CalAccent = 1.16f;
 
         // Işık reçetesi (docs/art/lighting-recipe.md §1): taş soğuk-nötr kalır, odaya rengi ışık verir.
         // Her biyomun tek hâkim tonu var: ana ışık + sis + Trilight ortam aynı aileden, ocak/okulus ona karşıt aksan.
@@ -231,9 +233,9 @@ namespace Hexwrath.Rendering
         {
             switch (bossKind)
             {
-                case (int)Hexwrath.Enemies.BossKind.Colossus: return 0.61f;
-                case (int)Hexwrath.Enemies.BossKind.Sovereign: return 0.68f;
-                case (int)Hexwrath.Enemies.BossKind.Warden: return 0.68f;
+                case (int)Hexwrath.Enemies.BossKind.Colossus: return 0.58f;
+                case (int)Hexwrath.Enemies.BossKind.Sovereign: return 0.70f;
+                case (int)Hexwrath.Enemies.BossKind.Warden: return 0.67f;
                 default: return 1f;
             }
         }
@@ -910,7 +912,8 @@ namespace Hexwrath.Rendering
             float bottom = Mathf.Max(def.gateHeight + 0.70f, 2.4f);
             if (bottom + winH > H - 1.15f) { bottom = Mathf.Max(def.gateHeight + 0.5f, H - 1.15f - winH); winH = Mathf.Max(2.0f, H - 1.15f - bottom); }
             float cy = bottom + winH * 0.5f;
-            Vector3 winPos = mid - outDir * 0.07f + Vector3.up * cy;
+            // Dalga 11: Duvar 3.0 bölme gövdesi 0,17–0,41 m, kornişi 0,8 m içeri taşar → vurgu penceresi (ve halesi) bölme ön yüzünün önüne alınır.
+            Vector3 winPos = mid - outDir * 0.46f + Vector3.up * cy;
             Quaternion winRot = Quaternion.Euler(0f, Mathf.Atan2(outDir.x, outDir.z) * Mathf.Rad2Deg, 0f);
             var wgo = GameObject.CreatePrimitive(PrimitiveType.Quad);
             wgo.name = "ViewAccentWindow";
@@ -932,7 +935,7 @@ namespace Hexwrath.Rendering
                 hgo.name = "ViewAccentHalo";
                 var hc = hgo.GetComponent<Collider>(); if (hc != null) Destroy(hc);
                 hgo.transform.SetParent(arena.GeoRoot, false);
-                hgo.transform.position = winPos - outDir * 0.05f;
+                hgo.transform.position = winPos + outDir * 0.04f;
                 hgo.transform.rotation = winRot;
                 hgo.transform.localScale = new Vector3(winW * 3.1f, winH * 2.9f, 1f);
                 accentHaloMat = new Material(palette.vfxAdditive);
@@ -954,7 +957,7 @@ namespace Hexwrath.Rendering
             var lgo2 = new GameObject("ViewAccentSpot");
             lgo2.transform.SetParent(arena.GeoRoot, false);
             Vector3 beamDir = (land - winPos).normalized;
-            lgo2.transform.position = winPos - outDir * 0.25f - beamDir * 0.4f;
+            lgo2.transform.position = winPos + outDir * 0.05f - beamDir * 0.4f;
             lgo2.transform.rotation = Quaternion.LookRotation(beamDir, Vector3.up);
             var al = lgo2.AddComponent<Light>();
             al.type = LightType.Spot;
@@ -991,7 +994,7 @@ namespace Hexwrath.Rendering
                     float h2 = Mathf.Clamp(H * 0.56f, 3.4f, 8.0f) * vw * 1.0f;
                     float bot2 = Mathf.Max(def.gateHeight + 0.70f, 2.4f);
                     if (bot2 + h2 > H - 1.15f) { bot2 = Mathf.Max(def.gateHeight + 0.5f, H - 1.15f - h2); h2 = Mathf.Max(2.0f, H - 1.15f - bot2); }
-                    Vector3 wp2 = mid2 - od2 * 0.07f + Vector3.up * (bot2 + h2 * 0.5f);
+                    Vector3 wp2 = mid2 - od2 * 0.46f + Vector3.up * (bot2 + h2 * 0.5f);
                     Quaternion wr2 = Quaternion.Euler(0f, Mathf.Atan2(od2.x, od2.z) * Mathf.Rad2Deg, 0f);
                     var wgo2 = GameObject.CreatePrimitive(PrimitiveType.Quad);
                     wgo2.name = "ViewAccentWindow2";
@@ -1011,7 +1014,7 @@ namespace Hexwrath.Rendering
                     hgo2.name = "ViewAccentHalo2";
                     var hc2 = hgo2.GetComponent<Collider>(); if (hc2 != null) Destroy(hc2);
                     hgo2.transform.SetParent(arena.GeoRoot, false);
-                    hgo2.transform.position = wp2 - od2 * 0.05f;
+                    hgo2.transform.position = wp2 + od2 * 0.04f;
                     hgo2.transform.rotation = wr2;
                     hgo2.transform.localScale = new Vector3(w2 * 3.3f, h2 * 3.0f, 1f);
                     accentHaloMat2 = new Material(palette.vfxAdditive);
@@ -1139,8 +1142,8 @@ namespace Hexwrath.Rendering
                 poolMat.SetColor("_BaseColor", new Color(c.r, c.g, c.b, poolAlpha));
             }
             // Dalga 8: görüş vurgusu — pencere/ay, huzme, havuz ve spot aynı ölçekle parlar (boss'ta vurgu açılır)
-            ApplyAccentSet(accentMat, accentHaloMat, accentBeamMat, accentLight, accentBaseAlpha, accentBeamBase, accentMul, 1.30f, accentIsSky ? 1f : ls);
-            if (hasAccent2) ApplyAccentSet(accentMat2, accentHaloMat2, accentBeamMat2, accentLight2, accentBaseAlpha2, accentBeamBase2, accentMul2, 1.95f, ls);
+            ApplyAccentSet(accentMat, accentHaloMat, accentBeamMat, accentLight, accentBaseAlpha, accentBeamBase, accentMul, 1.25f, accentIsSky ? 1f : ls);
+            if (hasAccent2) ApplyAccentSet(accentMat2, accentHaloMat2, accentBeamMat2, accentLight2, accentBaseAlpha2, accentBeamBase2, accentMul2, 1.85f, ls);
             if (moonMat != null)
             {
                 float a = Mathf.Clamp01(accentBaseAlpha * (bossLit ? 0.9f : 1f));
@@ -1441,7 +1444,7 @@ namespace Hexwrath.Rendering
             // Mangal ışıkları / haleler
             float ls = (arena != null ? arena.LightScale : 1f) * (bossLit ? BossLightMul * BossExtra(bossLitKind) : 1f);
             // Dalga 7: boss odasında ana/dolgu kısılırken vurgu ışıkları (okulus/ocak/spot) açılır → p90 yükselir, medyan sabit kalır
-            float accentLs = (arena != null ? arena.LightScale : 1f) * (bossLit ? BossLightMul * BossAccentMul * BossAccentExtra(bossLitKind) : 1f);
+            float accentLs = (arena != null ? arena.LightScale : 1f) * CalAccent * (bossLit ? BossLightMul * BossAccentMul * BossAccentExtra(bossLitKind) : 1f);
             for (int i = 0; i < brazierLights.Count; i++)
             {
                 if (brazierLights[i] == null) continue;
@@ -1534,7 +1537,7 @@ namespace Hexwrath.Rendering
         public static float BossExpCut = -0.42f;
         public static float BossContrastMul = 1.3f;
         /// <summary>Dalga 7: boss odasında zemin (tavan alt yüzü) ortam tonu çarpanı — CalGround üstüne biner, koyu%'yi düşürür.</summary>
-        public static float BossGroundMul = 2.4f;
+        public static float BossGroundMul = 3.2f;
         /// <summary>Dalga 7: boss odasında rün kuşağı/çemberi emissive çarpanı ve ocak ek çarpanı — p90'ı yukarı çeker, medyanı oynatmaz.</summary>
         public static float BossRuneMul = 2.0f;
         public static float BossBrazierMul = 1.5f;
