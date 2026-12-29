@@ -1,0 +1,38 @@
+== BOSS (mhud) ==
+boss_1_warden_ash_ring.png     med= 49.3 p90=118.7 dark= 0.7% >220=0.29% mid40=71.5 midS=0.59 sicak= 98 soguk=  0 yesil=  0 mor= 2.2
+boss_1_warden_ash_telegraph.png med= 49.7 p90=127.6 dark= 3.6% >220=0.45% mid40=64.4 midS=0.54 sicak= 95 soguk=  3 yesil=  0 mor= 2.1
+boss_1_warden_burn.png         med= 49.2 p90=113.6 dark= 0.7% >220=0.28% mid40=72.1 midS=0.59 sicak= 98 soguk=  0 yesil=  0 mor= 2.2
+boss_1_warden_phase1.png       med= 48.6 p90=122.2 dark= 3.6% >220=0.45% mid40=65.6 midS=0.50 sicak= 94 soguk=  4 yesil=  0 mor= 2.2
+boss_1_warden_phase2.png       med= 48.4 p90=101.5 dark= 3.6% >220=0.51% mid40=68.3 midS=0.51 sicak= 94 soguk=  4 yesil=  0 mor= 2.2
+boss_2_colossus_acid_pools.png med= 51.5 p90=136.4 dark= 6.8% >220=0.31% mid40=59.4 midS=0.64 sicak= 20 soguk=  0 yesil= 80 mor= 0.0
+boss_2_colossus_core_open.png  med= 51.5 p90=136.9 dark= 7.2% >220=0.35% mid40=59.0 midS=0.64 sicak= 20 soguk=  0 yesil= 80 mor= 0.0
+boss_2_colossus_phase1.png     med= 54.0 p90=135.7 dark= 1.1% >220=0.27% mid40=64.6 midS=0.71 sicak= 61 soguk=  0 yesil= 39 mor= 0.0
+boss_2_colossus_phase2.png     med= 51.9 p90=135.7 dark= 5.8% >220=0.48% mid40=59.4 midS=0.65 sicak= 19 soguk=  0 yesil= 81 mor= 0.0
+boss_3_sovereign_clock_hands.png med= 54.7 p90=145.4 dark= 8.8% >220=0.03% mid40=53.3 midS=0.49 sicak= 74 soguk= 25 yesil=  0 mor= 0.9
+boss_3_sovereign_frozen.png    med= 50.9 p90=125.3 dark= 5.4% >220=0.02% mid40=57.3 midS=0.50 sicak= 79 soguk= 20 yesil=  0 mor= 0.8
+boss_3_sovereign_phase1.png    med= 48.8 p90=108.0 dark= 9.4% >220=0.03% mid40=56.7 midS=0.49 sicak= 76 soguk= 24 yesil=  0 mor= 0.6
+boss_3_sovereign_phase2.png    med= 48.9 p90=109.6 dark= 9.4% >220=0.03% mid40=56.6 midS=0.49 sicak= 76 soguk= 24 yesil=  0 mor= 0.6
+boss_3_sovereign_time_zone.png med= 50.7 p90=149.9 dark= 9.3% >220=0.02% mid40=51.6 midS=0.49 sicak= 75 soguk= 24 yesil=  0 mor= 0.6
+
+== KINDS (mhud) ==
+kinds_1_all.png                med= 52.7 p90=164.9 dark= 8.4% >220=0.01% mid40=50.4 midS=0.59 sicak= 81 soguk= 18 yesil=  0 mor= 1.2
+kinds_2_all.png                med= 52.7 p90=164.4 dark= 8.3% >220=0.01% mid40=50.6 midS=0.60 sicak= 81 soguk= 18 yesil=  0 mor= 1.2
+kinds_3_elites.png             med= 53.5 p90=164.2 dark= 7.5% >220=0.00% mid40=52.6 midS=0.58 sicak= 80 soguk= 19 yesil=  0 mor= 1.3
+kinds_4_lineup.png             med= 50.1 p90=125.3 dark= 5.6% >220=0.00% mid40=62.8 midS=0.58 sicak= 82 soguk= 17 yesil=  0 mor= 1.1
+kinds_5_mold_chain.png         med= 49.2 p90=103.4 dark= 8.3% >220=0.00% mid40=62.7 midS=0.60 sicak= 81 soguk= 18 yesil=  0 mor= 1.3
+kinds_6_arbalest_aim.png       med= 49.3 p90= 97.0 dark= 9.7% >220=0.00% mid40=62.3 midS=0.57 sicak= 78 soguk= 21 yesil=  0 mor= 1.6
+
+== COMBAT (mhud) ==
+combat_1_approach.png          med= 54.9 p90=124.6 dark= 6.5% >220=0.02% mid40=64.3 midS=0.59 sicak= 76 soguk= 22 yesil=  0 mor= 2.1
+combat_2_windup.png            med= 53.7 p90=121.2 dark= 6.8% >220=0.02% mid40=65.1 midS=0.60 sicak= 76 soguk= 22 yesil=  0 mor= 1.9
+combat_3_cast.png              med= 56.8 p90=126.8 dark= 6.6% >220=0.01% mid40=64.0 midS=0.61 sicak= 76 soguk= 23 yesil=  0 mor= 1.9
+combat_4_impact.png            med= 54.8 p90=124.4 dark= 6.6% >220=0.03% mid40=63.6 midS=0.58 sicak= 75 soguk= 22 yesil=  0 mor= 2.1
+combat_5_spear.png             med= 56.6 p90=134.6 dark= 6.8% >220=0.01% mid40=58.3 midS=0.58 sicak= 76 soguk= 22 yesil=  0 mor= 2.9
+combat_6_after.png             med= 55.9 p90=120.8 dark= 6.4% >220=0.02% mid40=66.6 midS=0.57 sicak= 76 soguk= 22 yesil=  0 mor= 2.1
+
+== HANDS (mhud, secili) ==
+hands_1_idle.png               med= 53.9 p90=131.9 dark= 4.6% >220=0.00% mid40=65.0 midS=0.51 sicak= 82 soguk= 17 yesil=  0 mor= 1.4
+hands_2_tap.png                med= 52.9 p90=129.2 dark= 4.6% >220=0.00% mid40=66.3 midS=0.51 sicak= 81 soguk= 18 yesil=  0 mor= 1.4
+hands_3_heavy.png              med= 52.6 p90=129.4 dark= 4.6% >220=0.00% mid40=65.7 midS=0.51 sicak= 81 soguk= 17 yesil=  0 mor= 1.6
+hands_5_left_cast.png          med= 53.0 p90=128.6 dark= 5.1% >220=0.00% mid40=66.2 midS=0.52 sicak= 82 soguk= 16 yesil=  0 mor= 1.3
+hands_block.png                med= 51.9 p90=129.8 dark= 4.8% >220=0.00% mid40=64.2 midS=0.52 sicak= 82 soguk= 17 yesi

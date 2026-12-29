@@ -187,6 +187,8 @@ namespace Hexwrath.Rendering
         Light accentLight2;
         float accentBaseAlpha2, accentBeamBase2, accentMul2 = 1f;
         bool hasAccent2;
+        float accentBoost = 1f;
+        float AccentBoostNow { get { return bossLit ? 1f : accentBoost; } }
         static Texture2D lightTexOculus, lightTexShaft, lightTexGodray, lightTexHalo, lightTexDust;
         static Texture2D LightTex(string name)
         {
@@ -237,16 +239,16 @@ namespace Hexwrath.Rendering
         bool bossLit;
         int bossLitKind;
         /// <summary>Boss odası kareleri (56–65) oda karelerinin üstündeydi: boss sırasında ışık ×0,88.</summary>
-        public const float BossLightMul = 0.84f;
+        public const float BossLightMul = 0.82f;
         /// <summary>Boss türü başına ek ışık düzeltmesi: her boss odası aynı şekli (Muhafız Avlusu) kullansa da
         /// biyom/atmosfer farkı yüzünden medyanlar ayrışıyor (ölçüm: Colossus +%16, Sovereign −%13). Hedef bant 45–55.</summary>
         static float BossExtra(int bossKind)
         {
             switch (bossKind)
             {
-                case (int)Hexwrath.Enemies.BossKind.Colossus: return 0.58f;
-                case (int)Hexwrath.Enemies.BossKind.Sovereign: return 0.92f;
-                case (int)Hexwrath.Enemies.BossKind.Warden: return 0.67f;
+                case (int)Hexwrath.Enemies.BossKind.Colossus: return 0.46f;
+                case (int)Hexwrath.Enemies.BossKind.Sovereign: return 0.61f;
+                case (int)Hexwrath.Enemies.BossKind.Warden: return 0.56f;
                 default: return 1f;
             }
         }
@@ -255,7 +257,7 @@ namespace Hexwrath.Rendering
         {
             switch (bossKind)
             {
-                case (int)Hexwrath.Enemies.BossKind.Colossus: return 1.15f;
+                case (int)Hexwrath.Enemies.BossKind.Colossus: return 0.95f;
                 case (int)Hexwrath.Enemies.BossKind.Sovereign: return 1.0f;
                 default: return 1f;
             }
@@ -717,6 +719,7 @@ namespace Hexwrath.Rendering
             for (int i = 0; i < shaftMats.Count; i++) if (shaftMats[i] != null) Destroy(shaftMats[i]);
             shaftQuads.Clear(); shaftMats.Clear(); shaftAlpha.Clear();
             cookieLights.Clear();
+            viewWarmLights.Clear(); viewWarmBase.Clear();
         }
 
         void BuildLightRig()
@@ -858,6 +861,7 @@ namespace Hexwrath.Rendering
         {
             accentIsSky = openSky;
             hasAccent2 = false;
+            accentBoost = Mathf.Clamp(def.viewBoost, 0.2f, 3f);
             float hx = def.halfX, hz = def.halfZ;
             Vector3 co = new Vector3(def.center.x, 0f, def.center.y);
             float accent = Mathf.Max(0f, def.viewAccent);
@@ -1085,9 +1089,12 @@ namespace Hexwrath.Rendering
                     hasAccent2 = true;
                 }
             }
+            if (def.viewBoost > 1.01f) BuildViewWarmLamps(def);
         }
 
         readonly List<Light> courtWarmLights = new List<Light>();
+        readonly List<Light> viewWarmLights = new List<Light>();
+        readonly List<float> viewWarmBase = new List<float>();
         readonly List<Material> courtWarmHaloMats = new List<Material>();
         readonly List<Material> courtWarmPoolMats = new List<Material>();
         static readonly Color CourtWarm = new Color(1f, 0.55f, 0.26f);   // #FF8C42
@@ -1146,6 +1153,32 @@ namespace Hexwrath.Rendering
             }
         }
 
+        /// <summary>Dalga 16: zayıf p90'lı odalara iki sıcak vurgu lambası (dar menzilli, gölgesiz) — genel ışığa dokunmadan
+        /// zemini ve kemerleri sıcak tarafa çeker (Ziggurat'taki vitray/ocak vurgusu gibi). Geometri eklemez.</summary>
+        void BuildViewWarmLamps(RoomShapeDef def)
+        {
+            viewWarmLights.Clear(); viewWarmBase.Clear();
+            Vector3 co = new Vector3(def.center.x, 0f, def.center.y);
+            float k = Mathf.Clamp01((def.viewBoost - 1f) / 1.2f);   // 0..1
+            float ox = Mathf.Clamp(def.halfX * 0.38f, 5.5f, 10f);
+            float[] xs = { -ox, ox };
+            for (int i = 0; i < xs.Length; i++)
+            {
+                float px = co.x + xs[i], pz = co.z - 3.6f;
+                float gy = def.GroundY(px, pz);
+                var lgo = new GameObject("ViewWarmLamp_" + i);
+                lgo.transform.SetParent(arena.GeoRoot, false);
+                lgo.transform.position = new Vector3(px, gy + 2.6f, pz);
+                var l = lgo.AddComponent<Light>();
+                l.type = LightType.Point;
+                l.range = 9f + 4f * k + 3f * Mathf.Clamp01((def.viewBoost - 2.2f) / 1.2f);
+                l.color = new Color(1f, 0.60f, 0.32f);
+                l.intensity = 34f + 120f * k + 90f * Mathf.Clamp01((def.viewBoost - 2.2f) / 1.2f);
+                l.shadows = LightShadows.None;
+                viewWarmLights.Add(l);
+                viewWarmBase.Add(l.intensity);
+            }
+        }
         void MakeAccentBeam2(Vector3 from, Vector3 to, float width, float alpha)
         {
             Vector3 d = to - from;
@@ -1267,7 +1300,7 @@ namespace Hexwrath.Rendering
             if (accentPoolMat != null)
             {
                 var c = accentIsSky ? new Color(0.72f, 0.82f, 1f) : Color.Lerp(theme.key, theme.rune, 0.3f);
-                accentPoolMat.SetColor("_BaseColor", new Color(c.r, c.g, c.b, accentPoolBase * ls * (bossLit ? BossAccentMul * 0.6f : 1f)));
+                accentPoolMat.SetColor("_BaseColor", new Color(c.r, c.g, c.b, Mathf.Min(1f, accentPoolBase * ls * AccentBoostNow * (bossLit ? BossAccentMul * 0.6f : 1f))));
             }
         }
 
@@ -1280,19 +1313,19 @@ namespace Hexwrath.Rendering
                 // Dalga 12: vitray kendi rengini taşır → pencere yalnız alfayı taşır (beyaz)
                 // Dalga 15: vitray alfasi da vurgu çarpanindan pay alir (yuksek viewAccent'li odalarda pencere kadrajda
                 // parlak p90 tasir; medyana etkisi kucuk). mul=1 → eski deger.
-                float wg = Mathf.Max(1f, mul * 0.42f);
+                float wg = Mathf.Max(1f, mul * 0.42f) * AccentBoostNow;
                 if (bossLit) wg = 1f + (wg - 1f) * 0.35f;   // boss odaları: vitray kazancı %35 (medyan 45–55 kalsın)
                 wm.SetColor("_BaseColor", new Color(1f, 1f, 1f, Mathf.Clamp01(baseA * ls * bf * wg)));
             }
             if (hm != null)
             {
                 var c = Color.Lerp(theme.key, theme.rune, 0.25f);
-                hm.SetColor("_BaseColor", new Color(c.r, c.g, c.b, 0.19f * ls * mul * bf));
+                hm.SetColor("_BaseColor", new Color(c.r, c.g, c.b, Mathf.Min(1.2f, 0.19f * ls * mul * bf * AccentBoostNow)));
             }
             if (bm != null)
             {
                 var c = accentIsSky ? new Color(0.72f, 0.82f, 1f) : Color.Lerp(theme.key, theme.rune, 0.3f);
-                bm.SetColor("_BaseColor", new Color(c.r, c.g, c.b, beamBase * ls * bf));
+                bm.SetColor("_BaseColor", new Color(c.r, c.g, c.b, Mathf.Min(1.1f, beamBase * ls * bf * AccentBoostNow)));
             }
             if (sp != null)
             {
@@ -1615,6 +1648,12 @@ namespace Hexwrath.Rendering
                 courtWarmLights[i].color = CourtWarm;
                 courtWarmLights[i].intensity = 56f * (bossLit ? BossAccentMul * 0.6f : 1f);   // avlu ışık ölçeği 0,52: sıcak aksan ölçeklenmez
             }
+            for (int i = 0; i < viewWarmLights.Count; i++)
+            {
+                if (viewWarmLights[i] == null) continue;
+                viewWarmLights[i].color = new Color(1f, 0.60f, 0.32f);
+                viewWarmLights[i].intensity = (i < viewWarmBase.Count ? viewWarmBase[i] : 24f) * (bossLit ? 0.18f : 1f);
+            }
             for (int i = 0; i < courtWarmHaloMats.Count; i++)
                 if (courtWarmHaloMats[i] != null) courtWarmHaloMats[i].SetColor("_BaseColor", new Color(CourtWarm.r, CourtWarm.g, CourtWarm.b, 0.55f));
             for (int i = 0; i < courtWarmPoolMats.Count; i++)
@@ -1650,7 +1689,7 @@ namespace Hexwrath.Rendering
             {
                 colorAdj.colorFilter.Override(Color.white);
                 colorAdj.postExposure.Override(theme.exposure + CalExp + (bossLit ? BossExpCut : 0f));
-                colorAdj.contrast.Override(theme.contrast * CalContrast * (arena != null && arena.Shape != null ? arena.Shape.viewContrast : 1f) * (bossLit ? BossContrastMul : 1f));
+                colorAdj.contrast.Override(theme.contrast * CalContrast * (arena != null && arena.Shape != null && !bossLit ? arena.Shape.viewContrast : 1f) * (bossLit ? BossContrastMul : 1f));
                 colorAdj.saturation.Override(theme.saturation);
             }
             if (vignette != null) vignette.color.Override(Color.Lerp(new Color(0.02f, 0.01f, 0.03f), theme.fog * 2.2f, 0.6f));

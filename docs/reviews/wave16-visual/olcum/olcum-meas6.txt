@@ -1,0 +1,39 @@
+== ROOMS (meas6, tam kare 160x90, _1 kareleri) ==
+room_bridge_1.png                      med= 53.0 p90=111.3 dark= 3.4%
+room_court_1.png                       med= 54.7 p90=127.8 dark= 3.7%
+room_cross_1.png                       med= 52.9 p90=110.9 dark= 5.2%
+room_gallery_1.png                     med= 54.0 p90=117.8 dark= 2.2%
+room_longhall_1.png                    med= 54.1 p90=122.2 dark= 3.7%
+room_lshape_1.png                      med= 54.9 p90=124.7 dark= 4.8%
+room_nave_1.png                        med= 53.7 p90=113.2 dark= 4.3%
+room_octagon_1.png                     med= 52.5 p90=119.5 dark= 5.6%
+room_pillarforest_1.png                med= 54.8 p90=119.9 dark= 4.2%
+room_pit_1.png                         med= 53.5 p90=116.3 dark= 5.0%
+room_service_1.png                     med= 54.5 p90=123.7 dark= 4.5%
+room_square_1.png                      med= 53.8 p90=114.7 dark= 5.5%
+room_start_1.png                       med= 54.3 p90=111.0 dark= 4.4%
+room_terraces_1.png                    med= 53.5 p90=118.0 dark= 3.4%
+room_warden_1.png                      med= 49.8 p90=113.2 dark= 5.7%
+
+== HANDS (meas6) ==
+hands_1_idle.png                       med= 52.5 p90=120.4 dark= 4.4%
+hands_2_tap.png                        med= 51.7 p90=112.0 dark= 4.4%
+hands_3_heavy.png                      med= 52.5 p90=114.2 dark= 4.1%
+hands_5_left_cast.png                  med= 52.4 p90=113.6 dark= 4.7%
+hands_block.png                        med= 51.7 p90=114.4 dark= 4.5%
+
+== KINDS (meas6) ==
+kinds_1_all.png                        med= 55.9 p90=164.0 dark= 5.4%
+kinds_2_all.png                        med= 55.9 p90=163.3 dark= 5.4%
+kinds_3_elites.png                     med= 57.2 p90=162.9 dark= 4.7%
+kinds_4_lineup.png                     med= 53.1 p90=117.6 dark= 3.3%
+kinds_5_mold_chain.png                 med= 49.1 p90=101.2 dark= 5.3%
+kinds_6_arbalest_aim.png               med= 48.9 p90= 97.8 dark= 6.7%
+
+== COMBAT (meas6) ==
+combat_1_approach.png                  med= 54.2 p90=112.2 dark= 3.9%
+combat_2_windup.png                    med= 53.0 p90=108.4 dark= 4.2%
+combat_3_cast.png                      med= 55.2 p90=115.8 dark= 4.0%
+combat_4_impact.png                    med= 54.0 p90=111.3 dark= 3.9%
+combat_5_spear.png                     med= 55.8 p90=125.8 dark= 4.3%
+combat_6_after.png                     med= 54.7 p90=108.8 dark= 4.2%

@@ -190,8 +190,29 @@ namespace Hexwrath.Gameplay
                     float kps = Mathf.Max(1e-5f, bt.lossyScale.x);
                     kn.transform.position = bt.position + outN * 0.020f;
                     kn.transform.rotation = Quaternion.identity;
-                    kn.transform.localScale = Vector3.one * (0.040f / kps);
+                    kn.transform.localScale = Vector3.one * (0.030f / kps);
                     if (side == 0) Debug.Log("[Hands] boğum " + bn + " dünya=" + bt.position.ToString("F3") + " ölçek=" + kps.ToString("F3") + " yön=" + outN.ToString("F2"));
+                }
+                // Dalga 16: boğumlar arası oluklar (koyu V çentik). Dört kubbe tek kabartma gibi okunuyordu;
+                // komşu iki boğumun tam ortasına dışa doğru ince koyu şerit → parmak ayrımı karede çizgi olur.
+                string[] gp = { "Index2", "Middle2", "Ring2" };
+                string[] gq = { "Middle2", "Ring2", "Pinky2" };
+                for (int gi = 0; gi < gp.Length; gi++)
+                {
+                    Transform ga, gb;
+                    if (!map.TryGetValue(gp[gi] + sfx, out ga) || !map.TryGetValue(gq[gi] + sfx, out gb) || ga == null || gb == null) continue;
+                    Vector3 gax = gb.position - ga.position;
+                    if (gax.magnitude < 1e-4f) continue;
+                    Vector3 gmid = (ga.position + gb.position) * 0.5f;
+                    Vector3 gout = gmid - wr.position;
+                    if (gout.sqrMagnitude < 1e-8f) continue;
+                    gout.Normalize();
+                    var gr = MakePrim(PrimitiveType.Cube, "Oluk_" + gp[gi] + sfx, extraGroove != null ? extraGroove : plate, wr);
+                    float gps = Mathf.Max(1e-5f, wr.lossyScale.x);
+                    gr.transform.position = gmid + gout * 0.028f;
+                    gr.transform.rotation = Quaternion.LookRotation(gout, gax.normalized);
+                    gr.transform.localScale = new Vector3(0.013f, 0.034f, 0.015f) / gps;
+                    if (side == 0) Debug.Log("[Hands] oluk " + gp[gi] + " merkez=" + gmid.ToString("F3"));
                 }
                 // Boğum sırtı çubuğu (bronz/çelik kuşak): dört boğumun üstünden geçen ince plaka
                 Transform k0, k3;
@@ -400,9 +421,11 @@ namespace Hexwrath.Gameplay
             var plate = PartMat(src, "HandsPlate", null, new Color(0.215f, 0.172f, 0.152f), 0.08f, 0.12f, new Color(0.62f, 0.49f, 0.41f) * 0.042f, 1.5f);
             var sleeve = PartMat(src, "HandsSleeve", null, new Color(0.158f, 0.132f, 0.120f), 0.04f, 0.12f, new Color(0.56f, 0.48f, 0.42f) * 0.030f, 1.5f);
             extraSteel = PartMat(src, "HandsKnuckle", null, new Color(0.46f, 0.47f, 0.50f), 0.55f, 0.44f, new Color(0.72f, 0.76f, 0.86f) * 0.062f, 1.2f);
+            extraGroove = PartMat(src, "HandsGroove", null, new Color(0.050f, 0.042f, 0.038f), 0f, 0.06f, new Color(0.30f, 0.25f, 0.20f) * 0.008f, 1.2f);
             return new[] { glove, plate, sleeve };
         }
         Material extraSteel;
+        Material extraGroove;
         Material PartMat(Material src, string name, Texture2D tex, Color tint, float metallic, float smooth, Color emission, float bump)
         {
             var m = new Material(src);
