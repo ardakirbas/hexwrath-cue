@@ -533,7 +533,7 @@ namespace Hexwrath.Gameplay
             var mat = new Material(p.vfxAdditive);
             mat.name = "SkyDomeMat";
             mat.SetTexture("_BaseMap", ProceduralTextures.NightSky());
-            mat.SetColor("_BaseColor", new Color(1f, 1f, 1f, 1f));
+            mat.SetColor("_BaseColor", new Color(0.62f, 0.58f, 0.60f, 1f));   // D23: gece göğü kısıldı, mor-mavi doygunluk azaltıldı
             var mr = go.GetComponent<MeshRenderer>();
             mr.sharedMaterial = mat;
             mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
