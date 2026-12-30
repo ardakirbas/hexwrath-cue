@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -48,6 +49,8 @@ namespace Hexwrath.Gameplay
         Vector3 anchorPosition;
         Quaternion anchorRotation = Quaternion.identity;
         bool weaponVisible;
+        string handVariant = "D27";
+        string swordVariant = "D27";
 
         /// <summary>Attach signature is stable for ViewmodelRig; missing content never invokes the procedural hand fallback.</summary>
         public static HandsModel Attach(Transform parent, GreyboxPalette palette)
@@ -66,6 +69,7 @@ namespace Hexwrath.Gameplay
         {
             GameObject source = Resources.Load<GameObject>(ResourceRoot + "arms_rig");
             Texture2D atlas = Resources.Load<Texture2D>(ResourceRoot + "arms_gloves_01");
+            Texture2D d32Albedo = Resources.Load<Texture2D>(ResourceRoot + "d32_hand_albedo");
             if (source == null)
                 Debug.LogError("[Hands] Dalga 27 arms_rig FBX Resources/Hands/Drillimpact altında bulunamadı; prosedürel el fallback'i özellikle kapalı.");
             else
@@ -78,12 +82,14 @@ namespace Hexwrath.Gameplay
                 modelRoot.localScale = Vector3.one;
                 ConfigureLegacyAnimation(instance);
                 FindRigNodes(instance.transform);
-                if (rightHand == null || leftHand == null || legacyAnimation["Sword_Idle"] == null || atlas == null)
+                if (rightHand == null || leftHand == null || legacyAnimation["Sword_Idle"] == null || (atlas == null && d32Albedo == null))
                 {
                     Debug.LogError("[Hands] Dalga 27 rig, el kemikleri, idle klibi veya atlas eksik; model kurulamadı.");
                     return;
                 }
-                AssignHandMaterial(instance, atlas, palette);
+                // Dalga 32: aynı iskelet/animasyonlar üzerinde Catmull-Clark yumuşatılmış D32 mesh'i (varsa).
+                ApplyD32HandMesh(instance);
+                AssignHandMaterial(instance, d32Albedo != null ? d32Albedo : atlas, palette, d32Albedo != null);
                 // Kaynak FBX santimetre biriminde: ArmsRig/ArmsMesh kökleri ×100 ölçekli,
                 // kemik konumları ise metreye normalize. Ekipmanı bu ölçekten bağımsız metre
                 // uzayına bağlarız (aksi halde pala 40 m, küre 7 m oluyordu).
@@ -206,7 +212,67 @@ namespace Hexwrath.Gameplay
             return Quaternion.Inverse(handInRoot) * targetInRoot;
         }
 
-        void AssignHandMaterial(GameObject instance, Texture2D atlas, GreyboxPalette palette)
+        static string BoneKey(string name)
+        {
+            return name.Replace(".", "").Replace("_", "").Replace(" ", "").ToLowerInvariant();
+        }
+
+        /// <summary>
+        /// Dalga 32: Blender'da 1 seviye Catmull-Clark ile yumuşatılan ArmsMesh_D32'yi, D27'nin
+        /// iskelet/animasyon kopyası üzerine bağlar. Kemikler ad eşlemesiyle eski rig'e bağlanır;
+        /// bind pose aynı olduğundan animasyonlar değişmeden çalışır. D32 yoksa D27 kalır.
+        /// </summary>
+        bool ApplyD32HandMesh(GameObject instance)
+        {
+            GameObject d32 = Resources.Load<GameObject>(ResourceRoot + "arms_d32");
+            if (d32 == null) return false;
+            SkinnedMeshRenderer oldSmr = instance.GetComponentInChildren<SkinnedMeshRenderer>(true);
+            if (oldSmr == null) return false;
+            var temp = Instantiate(d32, transform, false);
+            temp.name = "D32MeshBake";
+            var newSmr = temp.GetComponentInChildren<SkinnedMeshRenderer>(true);
+            if (newSmr == null || newSmr.sharedMesh == null)
+            {
+                temp.SetActive(false);
+                Destroy(temp);
+                Debug.LogWarning("[Hands] arms_d32 içinde SkinnedMeshRenderer yok; D27 mesh'i kullanılıyor.");
+                return false;
+            }
+            var bones = new Dictionary<string, Transform>();
+            foreach (Transform t in instance.GetComponentsInChildren<Transform>(true))
+            {
+                string key = BoneKey(t.name);
+                if (!bones.ContainsKey(key)) bones[key] = t;
+            }
+            Transform[] sourceBones = newSmr.bones;
+            Transform[] mapped = new Transform[sourceBones.Length];
+            for (int i = 0; i < sourceBones.Length; i++)
+            {
+                if (sourceBones[i] == null || !bones.TryGetValue(BoneKey(sourceBones[i].name), out mapped[i]))
+                {
+                    temp.SetActive(false);
+                    Destroy(temp);
+                    Debug.LogWarning("[Hands] arms_d32 kemik eşlemesi başarısız (" + (sourceBones[i] != null ? sourceBones[i].name : "null") + "); D27 mesh'i kullanılıyor.");
+                    return false;
+                }
+            }
+            Transform newRootBone = null;
+            if (newSmr.rootBone != null) bones.TryGetValue(BoneKey(newSmr.rootBone.name), out newRootBone);
+            Mesh mesh = newSmr.sharedMesh;
+            oldSmr.sharedMesh = mesh;
+            oldSmr.bones = mapped;
+            if (newRootBone != null) oldSmr.rootBone = newRootBone;
+            Bounds b = mesh.bounds;
+            b.Expand(1.3f);
+            oldSmr.localBounds = b;
+            temp.SetActive(false);
+            Destroy(temp);
+            handVariant = "D32";
+            Debug.Log("[Hands] D32 el mesh'i bağlandı: verts=" + mesh.vertexCount + " bones=" + mapped.Length + " sub=" + mesh.subMeshCount);
+            return true;
+        }
+
+        void AssignHandMaterial(GameObject instance, Texture2D atlas, GreyboxPalette palette, bool useD32)
         {
             Material paletteMaterial = palette != null ? (palette.player != null ? palette.player : palette.fx) : null;
             Shader shader = paletteMaterial != null ? paletteMaterial.shader : Shader.Find("Universal Render Pipeline/Lit");
@@ -220,7 +286,15 @@ namespace Hexwrath.Gameplay
             if (handMaterial.HasProperty("_Metallic")) handMaterial.SetFloat("_Metallic", 0f);
             if (handMaterial.HasProperty("_Smoothness")) handMaterial.SetFloat("_Smoothness", 0.18f);
             if (handMaterial.HasProperty("_EmissionColor")) handMaterial.SetColor("_EmissionColor", Color.black);
-            ApplySurfaceMaps(handMaterial, "glove_leather", 0.16f);
+            if (useD32)
+            {
+                ApplyD32Maps(handMaterial, "d32_hand", 0.85f);
+                if (handMaterial.HasProperty("_BaseColor")) handMaterial.SetColor("_BaseColor", new Color(0.80f, 0.68f, 0.58f, 1f));
+                if (handMaterial.HasProperty("_BumpScale")) handMaterial.SetFloat("_BumpScale", 0.45f);
+                if (handMaterial.HasProperty("_Metallic")) handMaterial.SetFloat("_Metallic", 1f);
+                if (handMaterial.HasProperty("_Smoothness")) handMaterial.SetFloat("_Smoothness", 1f);
+            }
+            else ApplySurfaceMaps(handMaterial, "glove_leather", 0.16f);
             if (atlas == null) Debug.LogError("[Hands] arms_gloves_01 texture Resources kaynağında bulunamadı.");
 
             foreach (Renderer r in instance.GetComponentsInChildren<Renderer>(true))
@@ -230,6 +304,43 @@ namespace Hexwrath.Gameplay
                 r.sharedMaterials = mats;
                 r.shadowCastingMode = ShadowCastingMode.Off;
                 r.receiveShadows = false;
+            }
+        }
+
+        /// <summary>D32 PBR seti: albedo sRGB, normal (TangentSpace), ORM (R metalik, G AO, A smoothness).</summary>
+        static void ApplyD32Maps(Material material, string prefix, float occlusion)
+        {
+            if (material == null) return;
+            var albedo = Resources.Load<Texture2D>(ResourceRoot + prefix + "_albedo");
+            if (albedo != null)
+            {
+                if (material.HasProperty("_BaseMap")) material.SetTexture("_BaseMap", albedo);
+                if (material.HasProperty("_MainTex")) material.SetTexture("_MainTex", albedo);
+            }
+            var normal = Resources.Load<Texture2D>(ResourceRoot + prefix + "_normal");
+            if (normal != null && material.HasProperty("_BumpMap"))
+            {
+                material.SetTexture("_BumpMap", normal);
+                if (material.HasProperty("_BumpScale")) material.SetFloat("_BumpScale", 1f);
+                material.EnableKeyword("_NORMALMAP");
+            }
+            var orm = Resources.Load<Texture2D>(ResourceRoot + prefix + "_orm");
+            if (orm != null)
+            {
+                if (material.HasProperty("_MetallicGlossMap"))
+                {
+                    material.SetTexture("_MetallicGlossMap", orm);
+                    material.EnableKeyword("_METALLICSPECGLOSSMAP");
+                    if (material.HasProperty("_SmoothnessTextureChannel")) material.SetFloat("_SmoothnessTextureChannel", 0f);
+                    if (material.HasProperty("_Metallic")) material.SetFloat("_Metallic", 1f);
+                    if (material.HasProperty("_Smoothness")) material.SetFloat("_Smoothness", 1f);
+                }
+                if (material.HasProperty("_OcclusionMap"))
+                {
+                    material.SetTexture("_OcclusionMap", orm);
+                    material.EnableKeyword("_OCCLUSIONMAP");
+                    if (material.HasProperty("_OcclusionStrength")) material.SetFloat("_OcclusionStrength", occlusion);
+                }
             }
         }
 
@@ -253,6 +364,14 @@ namespace Hexwrath.Gameplay
             root.transform.localRotation = Quaternion.Euler(0f, 0f, -55f);
             root.transform.localScale = Vector3.one * 0.60f;
             swordRoot = root.transform;
+
+            // Dalga 32: Blender'da üretilen kavisli, 4 malzemeli Kör Pala (FBX) varsa onu kullan.
+            if (TryBuildD32Pala(root.transform, palette))
+            {
+                CreatePalaTrail(root.transform, new Vector3(0f, 0f, 0.452f), palette);
+                foreach (Transform t in root.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = ViewLayer;
+                return;
+            }
 
             Shader shader = handMaterial != null ? handMaterial.shader : Shader.Find("Universal Render Pipeline/Lit");
             if (shader == null) shader = Shader.Find("Standard");
@@ -304,6 +423,98 @@ namespace Hexwrath.Gameplay
             if (trailSource != null) trail.sharedMaterial = trailSource;
             trailObject.layer = ViewLayer;
             foreach (Transform t in root.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = ViewLayer;
+        }
+
+        /// <summary>D32 pala: gövde kararmış çelik, ağız açık çelik, balçak pirinç, kabza deri (4 ayrı PBR materyal).</summary>
+        bool TryBuildD32Pala(Transform root, GreyboxPalette palette)
+        {
+            GameObject prefab = Resources.Load<GameObject>(ResourceRoot + "pala_d32");
+            if (prefab == null) return false;
+            var model = Instantiate(prefab, root, false);
+            model.name = "PalaD32Mesh";
+            var mf = model.GetComponentInChildren<MeshFilter>(true);
+            if (mf == null || mf.sharedMesh == null)
+            {
+                Destroy(model);
+                return false;
+            }
+            mf.transform.localPosition = Vector3.zero;
+            // FBX'ten gelen kök 270° X dönüşü mesh uzunluğunu (yerel +Y) Unity'de +Z'ye çevirir;
+            // eski CreatePalaMesh'in bıçak ekseni de +Z olduğu için OrientSwordForIdle hedefleri
+            // (LookRotation forward) değişmeden çalışır.
+            mf.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            mf.transform.localScale = Vector3.one;
+            var mr = mf.GetComponent<MeshRenderer>();
+            Material steel = CreatePalaMaterial("PalaSteel_D32", "d32_pala_steel", 0.86f, 0.40f);
+            Material edge = CreatePalaMaterial("PalaEdge_D32", "d32_pala_edge", 0.93f, 0.62f);
+            Material brass = CreatePalaMaterial("PalaBrass_D32", "d32_pala_brass", 0.82f, 0.44f);
+            Material leather = CreatePalaMaterial("PalaLeather_D32", "d32_pala_leather", 0.0f, 0.26f);
+            bladeMaterial = steel;
+            if (mr != null)
+            {
+                // FBX alt mesh sırası Blender malzeme sırasıyla aynı değil (Unity: 0 kabza derisi,
+                // 1 balçak/pirinç, 2 bıçak gövdesi, 3 ağız şeridi). Renk kodlu testle doğrulandı.
+                mr.sharedMaterials = new[] { leather, brass, steel, edge };
+                mr.shadowCastingMode = ShadowCastingMode.Off;
+                mr.receiveShadows = false;
+            }
+            swordVariant = "D32";
+            Debug.Log("[Hands] D32 pala mesh'i bağlandı: verts=" + mf.sharedMesh.vertexCount + " sub=" + mf.sharedMesh.subMeshCount + " mats=" + (mr != null ? mr.sharedMaterials.Length : 0));
+            return true;
+        }
+
+        Material CreatePalaMaterial(string name, string texPrefix, float fallbackMetallic, float fallbackSmoothness)
+        {
+            Shader shader = handMaterial != null ? handMaterial.shader : Shader.Find("Universal Render Pipeline/Lit");
+            if (shader == null) shader = Shader.Find("Standard");
+            var m = new Material(shader) { name = name };
+            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", Color.white);
+            if (m.HasProperty("_Color")) m.SetColor("_Color", Color.white);
+            if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", fallbackMetallic);
+            if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", fallbackSmoothness);
+            if (m.HasProperty("_EmissionColor")) m.SetColor("_EmissionColor", Color.black);
+            ApplyD32Maps(m, texPrefix, 0.9f);
+            if (m.HasProperty("_MetallicGlossMap")) m.SetFloat("_Metallic", 1f);
+            if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 1f);
+            if (name == "PalaSteel_D32")
+            {
+                // Sıcak ocak ışığında metalik yansıma tüm gövdeyi pirince çeviriyordu; mat kararmış çelik.
+                if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", new Color(0.46f, 0.48f, 0.53f, 1f));
+                if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0.38f);
+                if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.55f);
+            }
+            // Karanlık grimdark sahnede ince ağız ve pirinç kabza siluette kaybolmasın diye çok hafif emissive.
+            if (name == "PalaEdge_D32" && m.HasProperty("_EmissionColor"))
+            {
+                m.EnableKeyword("_EMISSION");
+                m.SetColor("_EmissionColor", new Color(0.11f, 0.10f, 0.08f));
+            }
+            else if (name == "PalaBrass_D32" && m.HasProperty("_EmissionColor"))
+            {
+                m.EnableKeyword("_EMISSION");
+                m.SetColor("_EmissionColor", new Color(0.055f, 0.040f, 0.018f));
+            }
+            return m;
+        }
+
+        void CreatePalaTrail(Transform parent, Vector3 localPosition, GreyboxPalette palette)
+        {
+            var trailObject = new GameObject("PalaTrail");
+            trailObject.transform.SetParent(parent, false);
+            trailObject.transform.localPosition = localPosition;
+            trail = trailObject.AddComponent<TrailRenderer>();
+            trail.time = 0.10f;
+            trail.minVertexDistance = 0.012f;
+            trail.startWidth = 0.035f;
+            trail.endWidth = 0.004f;
+            trail.startColor = new Color(0.78f, 0.73f, 0.62f, 0.42f);
+            trail.endColor = new Color(0.78f, 0.73f, 0.62f, 0f);
+            trail.shadowCastingMode = ShadowCastingMode.Off;
+            trail.receiveShadows = false;
+            trail.emitting = false;
+            Material trailSource = palette != null ? (palette.vfxAdditive != null ? palette.vfxAdditive : palette.fx) : null;
+            if (trailSource != null) trail.sharedMaterial = trailSource;
+            trailObject.layer = ViewLayer;
         }
 
         static void ApplySurfaceMaps(Material material, string name, float strength)
@@ -502,7 +713,7 @@ namespace Hexwrath.Gameplay
         public string PoseInfo()
         {
             return "clip=" + currentClip + " norm=" + debugProgress.ToString("0.00") + " hold=" + debugHold + " oneShot=" + oneShotName
-                + " playing=" + (debugHold ? "" : currentClip) + " rig=DrillimpactLegacy";
+                + " playing=" + (debugHold ? "" : currentClip) + " rig=DrillimpactLegacy hands=" + handVariant + " sword=" + swordVariant;
         }
 
         public void Tick(bool weapon, bool blocking, float speed01, float castLeft01, float castDur, float swing01, float swingDur, bool swingHeavy, float swayX, float swayY, float breath)
