@@ -444,6 +444,8 @@ namespace Hexwrath.Gameplay
                 TickTimers(right, dt, udt, blocking, 1.9f);
                 bool weapon = combat != null && combat.WeaponEquipped && !combat.WeaponFlying;
                 float swing01 = right.swingT >= 0f ? Mathf.Clamp01(right.swingT / Mathf.Max(0.05f, right.swingDur)) : -1f;
+                // Dalga 25: sol avuç büyü küresi öz rengini alır
+                if (combat != null) model.leftCastColor = SpellData.GetEssence(combat.GetSpell(HandSide.Left).essence).color;
                 model.Tick(weapon, blocking, speed01, left.castT, left.castDur, swing01, right.swingDur, right.swingHeavy, swayX, swayY, breath);
                 // Dalga 14: blok / savur / büyü anında viewmodel ışığı ×1,25–1,45 (hands_3_heavy, hands_block karanlıktı)
                 float lt = 1f;

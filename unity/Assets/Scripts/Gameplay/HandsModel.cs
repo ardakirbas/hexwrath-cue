@@ -68,6 +68,7 @@ namespace Hexwrath.Gameplay
         float pHeavyScale = 1.12f;  // ağır savurma tepesinde pala ölçeği
         float pSlashStart = 0.38f;  // hafif savurma klip aralığı (Slash1: 0.38'de kol alt kenardan girer)
         float pSlashEnd = 0.74f;    // 0.74: pala ~60° eğik, BLOK ile sağ büyü düğmesi arasındaki boşlukta biter (dik kalkmaz)
+        float pBlockRoll = 62f;     // D25: blokta pala sırtı kameraya dönüktü (siyah çubuk) → uzun eksende yuvarlanıp yüzü görünür
         float pHeavyStart = 0.34f;  // ağır savurma aralığı: aynı kontrol edilmiş yay, 0,42 sn'de (0,60× hız)
         float pHeavyEnd = 0.72f;
         // ── Sol kol (Dalga 9): Sword_Idle klibi sol kolu kadrajın çok altına indiriyor (Wrist.L y −0,48) → görünmez.
@@ -78,6 +79,14 @@ namespace Hexwrath.Gameplay
         float pLHaYaw = 16f, pLHaPitch = 8f, pLHaRoll = 0f;     // el: bilekten parmaklara (sağ-yukarı)
         float pLOffX = -0.05f, pLOffY = -0.115f, pLOffZ = -0.115f; // sol kol tümüyle sola/aşağı/geri (görünüm uzayı, metre): yumruk küçülür
         float leftClipW;                                          // 0 = hedef poz, 1 = klip pozu (büyü)
+        // ── Dalga 25 / madde 2: prosedürel hareket katmanı (yürüme salınımı, nefes, silah çekme, savurma artçısı, sol avuç küresi)
+        float walkPhase, idlePhase, swingRecoil, weaponBlend = 1f;
+        bool wasSwinging;
+        public Color leftCastColor = new Color(1f, 0.82f, 0.55f, 1f);   // sol el büyüsünün öz rengi (ViewmodelRig yazar)
+        GameObject castOrb; Material castOrbMat; Vector3 orbBaseLocal;
+        float pLCastX = -0.02f, pLCastY = -0.055f, pLCastZ = -0.10f;      // büyü anında sol kol kadrajdan biraz geri/sola çekilir
+        float pOrbSize = 0.060f, pOrbEmit = 1.15f;                          // sol avuç büyü küresi çapı / ışıması
+        float pWalkBob = 1f, pIdleAmp = 1f;                               // yürüme salınımı / nefes genliği (1 = varsayılan)
 
         public bool Ready => ready;
 
@@ -142,8 +151,115 @@ namespace Hexwrath.Gameplay
             InitFingers();
             AttachSword(palette);
             AddHandDetails();
+            InitCastOrb(palette);
             ready = true;
             PlayBase("Fists_Idle", true);
+        }
+
+        /// <summary>Dalga 25: sol avuç büyü küresi — sol el büyüsünde avuçta öz renginde parlar (küçük, emissive, gölge yok).</summary>
+        void InitCastOrb(GreyboxPalette palette)
+        {
+            if (wristL == null) return;
+            Transform mid = null;
+            foreach (var t in GetComponentsInChildren<Transform>(true)) if (t.name == "Middle1.L") { mid = t; break; }
+            if (mid == null) return;
+            Vector3 a = wristL.position, b = mid.position;
+            Vector3 dir = (b - a);
+            if (dir.sqrMagnitude < 1e-8f) return;
+            dir.Normalize();
+            var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            go.name = "SolAvucKuresi";
+            var col = go.GetComponent<Collider>(); if (col != null) Destroy(col);
+            go.layer = ViewLayer;
+            go.transform.SetParent(wristL, true);
+            go.transform.position = Vector3.Lerp(a, b, 0.92f) + dir * 0.022f;
+            go.transform.rotation = Quaternion.identity;
+            var r = go.GetComponent<Renderer>();
+            Material src = palette != null ? (palette.player != null ? palette.player : palette.fx) : null;
+            if (r != null && src != null)
+            {
+                castOrbMat = new Material(src);
+                castOrbMat.name = "SolAvucKure";
+                r.sharedMaterial = castOrbMat;
+            }
+            if (r != null)
+            {
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                r.receiveShadows = false;
+            }
+            orbBaseLocal = go.transform.localPosition;
+            castOrb = go;
+            go.SetActive(false);
+        }
+
+        /// <summary>Dalga 25 / madde 2: prosedürel hareket — yürürken gövde salınımı, dururken nefes, silahı kaldırma,
+        /// savurma artçısı (klip bitince bilek söner) ve sol avuç büyü küresi. Debug poz tutucuda kapalı (kare deterministik).</summary>
+        void ApplyMotion(bool weapon, bool blocking, float speed01, float swingP, bool heavy, float castLeft01, float udt)
+        {
+            Quaternion camRot = transform.rotation;
+            Quaternion inv = Quaternion.Inverse(camRot);
+            if (!debugHold)
+            {
+                float sp = Mathf.Clamp01(speed01);
+                float moveK = sp * (blocking ? 0.30f : 1f) * (swingP >= 0f ? 0.35f : 1f) * pWalkBob;
+                walkPhase += udt * Mathf.Lerp(5.6f, 10.2f, sp);
+                idlePhase += udt * 1.25f;
+                float idleK = (1f - sp) * (swingP >= 0f ? 0.35f : 1f) * (blocking ? 0.6f : 1f) * pIdleAmp;
+                float bobX = Mathf.Sin(walkPhase) * 0.011f * moveK;
+                float bobY = (Mathf.Cos(walkPhase * 2f) - 0.5f) * 0.007f * moveK;
+                float bobRoll = Mathf.Sin(walkPhase) * 1.7f * moveK;
+                float brY = Mathf.Sin(idlePhase) * 0.0042f * idleK;
+                float brRoll = Mathf.Sin(idlePhase * 0.73f + 1.1f) * 1.25f * idleK;
+                float brPitch = Mathf.Sin(idlePhase * 0.61f + 0.4f) * 1.0f * idleK;
+                transform.localPosition += new Vector3(bobX, bobY + brY, 0f);
+                if (wristR != null && (Mathf.Abs(bobRoll) + Mathf.Abs(brRoll) + Mathf.Abs(brPitch)) > 0.0005f)
+                    wristR.rotation = camRot * Quaternion.Euler(brPitch, 0f, bobRoll + brRoll) * inv * wristR.rotation;
+            }
+            if (upperR != null && wristR != null)
+            {
+                float wt = weapon ? 1f : 0f;
+                weaponBlend = debugHold ? wt : Mathf.MoveTowards(weaponBlend, wt, udt / 0.24f);
+                float wk = 1f - Mathf.SmoothStep(0f, 1f, weaponBlend);
+                if (weapon && wk > 0.001f)
+                {
+                    // pala aşağıdan yukarı süzülür (silaha geçiş)
+                    upperR.position += camRot * new Vector3(0.02f * wk, -0.11f * wk, -0.06f * wk);
+                    wristR.rotation = camRot * Quaternion.Euler(-30f * wk, 14f * wk, 26f * wk) * inv * wristR.rotation;
+                }
+                if (!debugHold)
+                {
+                    bool swinging = swingP >= 0f;
+                    if (wasSwinging && !swinging) swingRecoil = heavy ? 1f : 0.62f;
+                    wasSwinging = swinging;
+                    swingRecoil = Mathf.Max(0f, swingRecoil - udt * 3.2f);
+                    if (swingRecoil > 0.001f)
+                    {
+                        float r = swingRecoil * swingRecoil;
+                        wristR.rotation = camRot * Quaternion.Euler(11f * r, -17f * r, -13f * r) * inv * wristR.rotation;
+                        upperR.position += camRot * new Vector3(0.015f * r, -0.02f * r, 0.01f * r);
+                    }
+                }
+            }
+            if (castOrb != null)
+            {
+                float c = castLeft01 >= 0f ? Mathf.Sin(Mathf.Clamp01(castLeft01) * Mathf.PI) : 0f;
+                bool on = c > 0.03f;
+                if (castOrb.activeSelf != on) castOrb.SetActive(on);
+                if (on)
+                {
+                    float pulse = 0.86f + 0.14f * Mathf.Sin(Time.unscaledTime * 24f);
+                    if (wristL != null)
+                        castOrb.transform.position = wristL.TransformPoint(orbBaseLocal) + camRot * new Vector3(0.030f, 0.045f, 0f);
+                    float ps = Mathf.Max(1e-5f, castOrb.transform.parent.lossyScale.x);
+                    castOrb.transform.localScale = Vector3.one * (pOrbSize * c * pulse / ps);
+                    if (castOrbMat != null && castOrbMat.HasProperty("_EmissionColor"))
+                    {
+                        castOrbMat.EnableKeyword("_EMISSION");
+                        castOrbMat.SetColor("_EmissionColor", leftCastColor * (pOrbEmit * c));
+                        if (castOrbMat.HasProperty("_BaseColor")) castOrbMat.SetColor("_BaseColor", leftCastColor * 0.45f);
+                    }
+                }
+            }
         }
 
         /// <summary>Dalga 14: prosedürel ek mesh — bilek manşeti (plaka halkası) ve boğum plakası (dört parmak boğumu üstünde tek çubuk).
@@ -187,11 +303,11 @@ namespace Hexwrath.Gameplay
                     Vector3 outN = bt.position - wr.position;
                     if (outN.sqrMagnitude < 1e-8f) continue;
                     outN.Normalize();
-                    var kn = MakePrim(PrimitiveType.Sphere, "Boğum_" + bn + sfx, plate, bt);
+                    var kn = MakePrim(PrimitiveType.Sphere, "Boğum_" + bn + sfx, steel, bt);   // D25: koyu plaka yerine çelik boğum kubbesi (taş gibi duruyordu)
                     float kps = Mathf.Max(1e-5f, bt.lossyScale.x);
-                    kn.transform.position = bt.position + outN * 0.020f;
+                    kn.transform.position = bt.position + outN * 0.015f;
                     kn.transform.rotation = Quaternion.identity;
-                    kn.transform.localScale = Vector3.one * (0.030f / kps);
+                    kn.transform.localScale = Vector3.one * (0.027f / kps);
                     if (side == 0) Debug.Log("[Hands] boğum " + bn + " dünya=" + bt.position.ToString("F3") + " ölçek=" + kps.ToString("F3") + " yön=" + outN.ToString("F2"));
                 }
                 // Dalga 16: boğumlar arası oluklar (koyu V çentik). Dört kubbe tek kabartma gibi okunuyordu;
@@ -210,9 +326,9 @@ namespace Hexwrath.Gameplay
                     gout.Normalize();
                     var gr = MakePrim(PrimitiveType.Cube, "Oluk_" + gp[gi] + sfx, extraGroove != null ? extraGroove : plate, wr);
                     float gps = Mathf.Max(1e-5f, wr.lossyScale.x);
-                    gr.transform.position = gmid + gout * 0.031f;
+                    gr.transform.position = gmid + gout * 0.027f;
                     gr.transform.rotation = Quaternion.LookRotation(gout, gax.normalized);
-                    gr.transform.localScale = new Vector3(0.016f, 0.040f, 0.022f) / gps;
+                    gr.transform.localScale = new Vector3(0.012f, 0.036f, 0.020f) / gps;
                     if (side == 0) Debug.Log("[Hands] oluk " + gp[gi] + " merkez=" + gmid.ToString("F3"));
                 }
                 // Dalga 17: parmak eklemi çizgileri — her parmağın 2. ve 3. ekleminde ince koyu bant (deri kırışığı)
@@ -459,6 +575,7 @@ namespace Hexwrath.Gameplay
             // soğuk koyu kahve-gri deri/bez (benek yok); yalnız eldiven ince çatlaklı deri (glove_leather) dokusunu korur.
             // Parmak boğumları ve manşet kenarı için ayrı soğuk çelik materyali (koyu kol üstünde okunur ayrım).
             var glove = PartMat(src, "HandsGlove", gtex, new Color(0.32f, 0.305f, 0.285f), 0f, 0.12f, new Color(0.88f, 0.80f, 0.72f) * 0.040f, 2.6f);   // Dalga 17: soğuk gri deri
+            ApplyPbr(glove, "glove_leather", 0.22f);   // D25: deri ORM (met 0, sm 0,22) + 512² normal (prosedürel 128² yerine)
             var plate = PartMat(src, "HandsPlate", null, new Color(0.20f, 0.195f, 0.185f), 0.10f, 0.12f, new Color(0.80f, 0.74f, 0.66f) * 0.034f, 1.5f);
             var sleeve = PartMat(src, "HandsSleeve", null, new Color(0.15f, 0.145f, 0.135f), 0.05f, 0.12f, new Color(0.72f, 0.66f, 0.58f) * 0.020f, 1.5f);
             extraSteel = PartMat(src, "HandsKnuckle", null, new Color(0.50f, 0.49f, 0.46f), 0.55f, 0.44f, new Color(0.90f, 0.84f, 0.76f) * 0.055f, 1.2f);
@@ -467,6 +584,39 @@ namespace Hexwrath.Gameplay
         }
         Material extraSteel;
         Material extraGroove;
+
+        /// <summary>
+        /// Dalga 25: Art/Surfaces/&lt;ad&gt;_orm.png (R=metallic, G=AO, A=smoothness) + &lt;ad&gt;_n.png normal haritasını bağlar.
+        /// URP/Lit son metallic/smoothness = ölçek × harita → ölçekler 1'e çekilir. Harita yoksa eski değerler kalır.
+        /// </summary>
+        static void ApplyPbr(Material m, string surfaceName, float bumpScale = 1f, float metallicScale = 1f)
+        {
+            if (m == null) return;
+            var orm = Resources.Load<Texture2D>("Art/Surfaces/" + surfaceName + "_orm");
+            if (orm != null && m.HasProperty("_MetallicGlossMap"))
+            {
+                orm.wrapMode = TextureWrapMode.Repeat;
+                m.SetTexture("_MetallicGlossMap", orm);
+                m.EnableKeyword("_METALLICSPECGLOSSMAP");
+                if (m.HasProperty("_SmoothnessTextureChannel")) m.SetFloat("_SmoothnessTextureChannel", 0f);
+                if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", metallicScale);
+                if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 1f);
+                if (m.HasProperty("_OcclusionMap"))
+                {
+                    m.SetTexture("_OcclusionMap", orm);
+                    m.EnableKeyword("_OCCLUSIONMAP");
+                    if (m.HasProperty("_OcclusionStrength")) m.SetFloat("_OcclusionStrength", 1f);
+                }
+            }
+            var nrm = Resources.Load<Texture2D>("Art/Surfaces/" + surfaceName + "_n");
+            if (nrm != null && m.HasProperty("_BumpMap"))
+            {
+                nrm.wrapMode = TextureWrapMode.Repeat;
+                m.SetTexture("_BumpMap", nrm);
+                m.EnableKeyword("_NORMALMAP");
+                if (m.HasProperty("_BumpScale")) m.SetFloat("_BumpScale", bumpScale);
+            }
+        }
         Material PartMat(Material src, string name, Texture2D tex, Color tint, float metallic, float smooth, Color emission, float bump)
         {
             var m = new Material(src);
@@ -535,7 +685,7 @@ namespace Hexwrath.Gameplay
                     c.a = 1f;
                     px[y * W + x] = c;
                     if (palaEdgeEmit == null) palaEdgeEmit = new Color[W * H];
-                    palaEdgeEmit[y * W + x] = Color.Lerp(new Color(0.03f, 0.03f, 0.035f), new Color(0.88f, 0.90f, 0.94f), edge);
+                    palaEdgeEmit[y * W + x] = Color.Lerp(new Color(0.085f, 0.080f, 0.070f), new Color(0.90f, 0.86f, 0.78f), edge);
                 }
             }
             palaBladeTex.SetPixels(px);
@@ -613,7 +763,7 @@ namespace Hexwrath.Gameplay
                     var bm = new Material(src);
                     bm.name = "KorPalaBlade";
                     if (bm.HasProperty("_BaseColor")) bm.SetColor("_BaseColor", Color.white);
-                    if (bm.HasProperty("_Metallic")) bm.SetFloat("_Metallic", 0.48f);   // D15: soğuk yarı metalik bronz-çelik
+                    if (bm.HasProperty("_Metallic")) bm.SetFloat("_Metallic", 0.34f);   // D25: sırt tarafı (blok) siyaha kaçıyordu → yarı metalik bronz
                     if (bm.HasProperty("_Smoothness")) bm.SetFloat("_Smoothness", 0.46f);
                     if (btex != null && bm.HasProperty("_BaseMap"))
                     {
@@ -624,9 +774,10 @@ namespace Hexwrath.Gameplay
                     {
                         bm.EnableKeyword("_EMISSION");
                         // blade_pala sağ kenarı = parlak ağız → emission haritası olarak aynı doku: yalnız ağız/çentik parlar
-                        bm.SetColor("_EmissionColor", new Color(0.80f, 0.84f, 0.92f) * 0.17f);
+                        bm.SetColor("_EmissionColor", new Color(0.95f, 0.86f, 0.72f) * 0.30f);   // D25: sıcak bronz ağız ışıması (blokta pala siyah kalmasın)
                         if (palaEdgeEmitTex != null && bm.HasProperty("_EmissionMap")) bm.SetTexture("_EmissionMap", palaEdgeEmitTex);
                     }
+                    ApplyPbr(bm, "blade_pala", 0.9f, 0.34f);   // D25: çelik ORM (met ~0,88, sm ~0,48) + normal (damar/çentik)
                     var gtex = Resources.Load<Texture2D>("Art/Surfaces/glove_leather");
                     if (gtex != null) gtex.wrapMode = TextureWrapMode.Repeat;
                     gm = new Material(src);
@@ -642,6 +793,7 @@ namespace Hexwrath.Gameplay
                     }
                     if (gm.HasProperty("_EmissionColor")) { gm.EnableKeyword("_EMISSION"); gm.SetColor("_EmissionColor", new Color(0.62f, 0.60f, 0.62f) * 0.03f); if (gtex != null && gm.HasProperty("_EmissionMap")) gm.SetTexture("_EmissionMap", gtex); }
                     if (gm.HasProperty("_BumpMap")) { gm.EnableKeyword("_NORMALMAP"); gm.SetTexture("_BumpMap", GloveNormalTexture()); if (gm.HasProperty("_BumpScale")) gm.SetFloat("_BumpScale", 1.4f); }
+                    ApplyPbr(gm, "glove_leather", 0.20f);   // D25: kabza sargısı = deri ORM + 512² normal
                     int sc = mr.sharedMaterials.Length;
                     if (sc >= 2) mr.sharedMaterials = new[] { bm, gm };
                     else if (sc == 1) mr.sharedMaterial = bm;
@@ -693,6 +845,7 @@ namespace Hexwrath.Gameplay
                 int lenAxis = 0;
                 if (sz.y > sz.x && sz.y >= sz.z) lenAxis = 1;
                 else if (sz.z > sz.x && sz.z > sz.y) lenAxis = 2;
+                swordLongAxisLocal = lenAxis == 0 ? Vector3.right : (lenAxis == 1 ? Vector3.up : Vector3.forward);
                 Vector3 c = mesh.bounds.center;
                 float half = sz[lenAxis] * 0.5f;
                 float sign = (c[lenAxis] + half) >= Mathf.Abs(c[lenAxis] - half) ? 1f : -1f;
@@ -705,6 +858,7 @@ namespace Hexwrath.Gameplay
         }
 
         int swordThickAxis;
+        Vector3 swordLongAxisLocal = Vector3.right;
         Vector3 swordMeshBaseScale = Vector3.one;
         Vector3 gripMin = Vector3.zero, gripMax = Vector3.zero;
         Material gripMat;
@@ -906,6 +1060,7 @@ namespace Hexwrath.Gameplay
             leftClipW = castLeft01 >= 0f ? Mathf.Clamp01(Mathf.Sin(Mathf.Clamp01(castLeft01) * Mathf.PI)) : 0f;
 
             ApplyPose(weapon, swingP, heavy, blocking);
+            ApplyMotion(weapon, blocking, speed01, swingP, heavy, castLeft01, Time.deltaTime);
             // Dalga 14: klip yumruğu kapatıyor → parmakları aç (sol el rahat açık, sağ el kabzayı sarar)
             float openL = pFingerOpenL;
             float openR = weapon ? pFingerOpenR : pFingerOpenL * 0.8f;
@@ -934,6 +1089,12 @@ namespace Hexwrath.Gameplay
                 upperR.position += camRot * new Vector3(pIdleX, pIdleY, pIdleZ);
             }
             ApplySwordScale(swordGo != null && swordGo.activeSelf ? (idle ? pIdleThick : 1f) : 1f, 1f);
+            // Dalga 25: blok duruşunda pala sırtı kameraya bakıyordu (koyu çubuk) → uzun eksende yuvarlanır, bronz yüz + ağız görünür
+            if (blocking && swordGo != null && swordGo.activeSelf && swordMesh != null)
+            {
+                Vector3 ax = swordMesh.TransformDirection(swordLongAxisLocal).normalized;
+                wristR.rotation = Quaternion.AngleAxis(pBlockRoll, ax) * wristR.rotation;
+            }
 
             // 2) Savurma: kol ekranı boydan boya kesmesin → tepe anında aşağı/geri çekilir, bilek kapanır
             if (swingP >= 0f)
@@ -956,6 +1117,8 @@ namespace Hexwrath.Gameplay
         void ApplyLeftArm(float clipW)
         {
             if (upperL == null || lowerL == null || wristL == null) return;
+            // Dalga 25: büyü klibi sol kolu kadrajın ortasına savuruyordu (kocaman ön kol) → kol geri/sola/aşağı çekilir
+            if (clipW > 0.001f) upperL.position += transform.rotation * new Vector3(pLCastX, pLCastY, pLCastZ) * clipW;
             float k = 1f - clipW;
             if (k <= 0.001f) return;
             Quaternion camRot = transform.rotation;
