@@ -51,3 +51,5 @@ Yeni testler:
 - Karelerde parçanın yanında ışıktan altın görünen dekoratif bir kaya/taş prop olabiliyor (collider'sız prop kümesi); mekaniğe engel değil.
 - Gerçek fare/klavye girdisiyle (xdotool) ayrıca denenmedi; yürüyerek toplama PlayMode testinde gerçek `CharacterController` ile doğrulandı.
 - Android APK bu turda derlenmedi (Arda: "apk gerek yok şuan").
+
+Commit: `039fffa` (main; push Ordis tarafında).
