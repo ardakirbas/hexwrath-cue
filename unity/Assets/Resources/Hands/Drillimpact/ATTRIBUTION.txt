@@ -1,0 +1,5 @@
+Drillimpact PSX First Person Arms
+https://drillimpact.itch.io/psx-first-person-arms-free
+License: CC0. The asset page identifies the hand-painted model/texture as made without generative AI.
+
+arms_rig.fbx and arms_gloves_01.png are the supplied source files. The atlas copy in this project has only been color-graded to dark charcoal glove and muted dark leather/cloth values; its 512x512 dimensions and UV layout are unchanged.

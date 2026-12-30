@@ -59,7 +59,8 @@ namespace Hexwrath.Gameplay
         {
             palette = pal;
             if (pal == null) return;
-            // Model C (Arms.fbx + Steel_Shortsword): varsa prosedürel kutu eller yedek olarak kurulmaz
+            // Dalga 27: yalnız sanatçı yapımı skinned rig kullanılır. Arda'nın reddettiği
+            // eski prosedürel ellere sessizce geri düşmek yok; rig kurulamazsa görünür hata bırakılır.
             BuildViewLights();
             model = HandsModel.Attach(transform, pal);
             if (model != null && model.Ready)
@@ -70,9 +71,7 @@ namespace Hexwrath.Gameplay
                 built = true;
                 return;
             }
-            left = BuildHand(true);
-            right = BuildHand(false);
-            built = true;
+            built = false;
         }
 
         /// <summary>Dalga 12: kısa menzilli (≈1,1 m) kamera çocuğu iki nokta ışık — yalnız elleri/palayı okunur kılar
@@ -392,6 +391,11 @@ namespace Hexwrath.Gameplay
         public void Jolt()
         {
             if (!built) return;
+            if (useModel && model != null)
+            {
+                model.PlayJolt();
+                return;
+            }
             left.jolt = 1f;
             right.jolt = 1f;
         }

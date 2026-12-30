@@ -1699,6 +1699,59 @@ namespace Hexwrath.Tests
             Assert.Less(e.HopOffset, 0.02f, "yükseklik ofseti sıfıra dönmeli");
         }
 
+        [UnityTest]
+        public IEnumerator Viewmodel_UsesSkinnedFingerRig_AndCastChangesFingerPose()
+        {
+            Assert.IsNotNull(player.Rig, "oyuncunun gerçek ViewmodelRig kurulumu bulunmalı");
+            var hands = player.Rig.GetComponentInChildren<HandsModel>(true);
+            Assert.IsNotNull(hands, "HandsModel rig içinde bulunmalı");
+            Assert.IsTrue(hands.Ready, "HandsModel.Ready true olmalı");
+
+            var skinnedRenderers = player.Rig.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+            var fingerBones = new System.Collections.Generic.HashSet<Transform>();
+            int usableRendererCount = 0;
+            foreach (var renderer in skinnedRenderers)
+            {
+                if (renderer == null || !renderer.enabled || !renderer.gameObject.activeInHierarchy)
+                    continue;
+
+                var mesh = renderer.sharedMesh;
+                if (mesh == null || mesh.vertexCount == 0 || mesh.bindposes.Length == 0 || renderer.bones == null || renderer.bones.Length == 0)
+                    continue;
+
+                usableRendererCount++;
+                foreach (var bone in renderer.bones)
+                {
+                    if (bone == null) continue;
+                    string name = bone.name.ToLowerInvariant();
+                    if (name.Contains("thumb") || name.Contains("index") || name.Contains("middle") || name.Contains("ring")
+                        || name.Contains("pinky") || name.Contains("little") || name.Contains("finger"))
+                        fingerBones.Add(bone);
+                }
+            }
+
+            Assert.Greater(usableRendererCount, 0,
+                "Ready tek başına yeterli değil: aktif, geometrisi/bind pose’u/kemikleri olan SkinnedMeshRenderer bulunmalı");
+            Assert.GreaterOrEqual(fingerBones.Count, 20,
+                "iki eldeki beş parmak için en az 20 benzersiz anatomik parmak kemiği bekleniyor; D26 prosedürel MeshRenderer’ları bunu sağlayamaz");
+
+            player.SetMoveInput(0f, 0f);
+            yield return new WaitForSecondsRealtime(0.12f);
+            var fingers = new Transform[fingerBones.Count];
+            fingerBones.CopyTo(fingers);
+            var restPose = new Quaternion[fingers.Length];
+            for (int i = 0; i < fingers.Length; i++) restPose[i] = fingers[i].localRotation;
+
+            player.Rig.Cast(true);
+            yield return new WaitForSecondsRealtime(0.14f);
+
+            float largestFingerDelta = 0f;
+            for (int i = 0; i < fingers.Length; i++)
+                largestFingerDelta = Mathf.Max(largestFingerDelta, Quaternion.Angle(restPose[i], fingers[i].localRotation));
+            Assert.Greater(largestFingerDelta, 1f,
+                "gerçek skinned parmak kemiklerinden en az biri cast animasyonuyla poz değiştirmeli");
+        }
+
         /// <summary>
         /// Dalga 21 (Arda: "yürürken saldırınca saldırma animasyonu takılıyor"): tek seferlik Slash1 klibi
         /// bitince yürüme klibine (Sword_Walk) dönmeli; Slash1'de ClampForever'da kilitli kalmamalı.

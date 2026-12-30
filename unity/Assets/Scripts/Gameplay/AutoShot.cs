@@ -1042,16 +1042,23 @@ namespace Hexwrath.Gameplay
             // Yazılım render'da kare süresi ~0,15 sn: savurma 0,24 sn'de bitiyor, faz tek karede ~0,6 atlıyor.
             // Bu yüzden yakalama sırasında zamanı 0,2× yavaşlatıp fazı hedefte (kare 103 fazı ~0,46) yakalıyoruz.
             GameFeel.DebugTimeScale = 0.2f;
+            // Time.timeScale GameFeel.Update'da bir sonraki karede uygulanıyor; iki kare beklemezsek
+            // ilk yazılım-render karesi tam hızda geçip 0,20 sn'lik savurma tek karede bitiyordu.
+            yield return null;
+            yield return null;
             if (boot.Combat != null) boot.Combat.WeaponTap();
             yield return WaitSwing01(0.40f, 80);
             Debug.Log("[Hexwrath] AutoShot hands tap: swing01=" + (boot.Combat != null ? boot.Combat.WeaponSwing01 : -9f).ToString("0.00"));
             Shot("hands_2_tap.png");
             GameFeel.DebugTimeScale = 1f;
-            yield return new WaitForSecondsRealtime(0.7f);
+            for (int i = 0; i < 60 && boot.Combat != null && boot.Combat.WeaponSwing01 >= 0f; i++) yield return null;
+            yield return new WaitForSecondsRealtime(0.5f);
             GameFeel.DebugTimeScale = 0.2f;
-            if (boot.Combat != null) boot.Combat.WeaponHeavy();
+            yield return null;
+            yield return null;
+            bool heavyOk = boot.Combat != null && boot.Combat.WeaponHeavy();
             yield return WaitSwing01(0.40f, 80);
-            Debug.Log("[Hexwrath] AutoShot hands heavy: swing01=" + (boot.Combat != null ? boot.Combat.WeaponSwing01 : -9f).ToString("0.00") + " heavy=" + (boot.Combat != null && boot.Combat.WeaponSwingHeavy));
+            Debug.Log("[Hexwrath] AutoShot hands heavy: ok=" + heavyOk + " swing01=" + (boot.Combat != null ? boot.Combat.WeaponSwing01 : -9f).ToString("0.00") + " heavy=" + (boot.Combat != null && boot.Combat.WeaponSwingHeavy));
             Shot("hands_3_heavy.png");
             GameFeel.DebugTimeScale = 1f;
             yield return new WaitForSecondsRealtime(0.8f);
