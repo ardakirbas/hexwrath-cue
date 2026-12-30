@@ -1,5 +1,9 @@
 # Dalga 28 — Yapay zekâ 3B adayları (Hunyuan3D-2.1, Hugging Face Spaces)
 
+> **Dalga 30 notu:** Bu klasör tarihsel kayıttır. Arda'nın 30 Aralık 22:59 kararıyla AI eldiveni ve
+> iskelet şövalye oyuna bağlanmadı, kullanılmıyor; `unity/Assets/Resources/AI3D/` ve `AutoShot` `ai3d`
+> vitrini projeden kaldırıldı. Eller Dalga 27'deki rigli Drillimpact modeliyle devam ediyor.
+
 Arda'nın isteği: "bence meshy tripo felan bi tane güzel promptla sen yaptır". Meshy ve Tripo hesap/kredi
 istiyor (bizde hesap yok, ücret yok). Bu turda **Hugging Face Spaces üzerindeki ücretsiz, anonim**
 görselden-3B alanı `tencent/Hunyuan3D-2.1` kullanıldı. Üretilen şeyler **aday**dır; oyuna bağlanmadı.

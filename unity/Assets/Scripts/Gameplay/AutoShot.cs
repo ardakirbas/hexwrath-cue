@@ -120,8 +120,6 @@ namespace Hexwrath.Gameplay
                 case "hands":
                     yield return HandsShots();
                     break;
-                case "ai3d":
-                    yield return AI3DShots();
                     break;
                 case "vfx":
                     yield return VfxShots();
@@ -991,123 +989,6 @@ namespace Hexwrath.Gameplay
         /// Eller pozu cilası (kare 123+): kare 102/103 ile aynı kadraj — bekleme, Slash1/Slash2 poz ızgarası,
         /// blok, yürüme, gerçek dokunuş (0,11 sn), gerçek ağır vuruş (0,18 sn) ve sol büyü kontrol karesi.
         /// </summary>
-        // ---- Dalga 28: AI 3B adayları (Hunyuan3D-2.1 şekli + referans/prosedürel pişirilmiş 1024² doku) ----
-        // Oyuna bağlanmadı; yalnız aday kalitesini karanlık ışıkta göstermek için kameraya ebeveynli sergi.
-        GameObject SpawnAI3D(string res, Transform parent, Vector3 lp, Vector3 euler, float scale)
-        {
-            var prefab = Resources.Load<GameObject>("AI3D/" + res);
-            if (prefab == null) { Debug.Log("[Hexwrath] AutoShot ai3d: Resources/AI3D/" + res + " yok"); return null; }
-            var go = Instantiate(prefab, parent, false);
-            go.name = res;
-            go.transform.localPosition = lp;
-            go.transform.localRotation = Quaternion.Euler(euler);
-            go.transform.localScale = Vector3.one * scale;
-            foreach (var c in go.GetComponentsInChildren<Collider>(true)) Destroy(c);
-            var tex = Resources.Load<Texture2D>("AI3D/" + res + "_albedo");
-            var sh = Shader.Find("Universal Render Pipeline/Lit");
-            if (sh == null) sh = Shader.Find("Standard");
-            var mat = new Material(sh);
-            if (tex != null) mat.SetTexture("_BaseMap", tex);
-            mat.SetColor("_BaseColor", Color.white);
-            mat.SetFloat("_Metallic", 0.35f);
-            mat.SetFloat("_Smoothness", 0.36f);
-            foreach (var r in go.GetComponentsInChildren<Renderer>(true))
-            {
-                var mats = new Material[r.sharedMaterials.Length];
-                for (int i = 0; i < mats.Length; i++) mats[i] = mat;
-                r.sharedMaterials = mats;
-                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            }
-            Debug.Log("[Hexwrath] AutoShot ai3d: " + res + " yüklendi tex=" + (tex != null) + " renderers=" + go.GetComponentsInChildren<Renderer>(true).Length);
-            return go;
-        }
-
-        GameObject AI3DKeyLight(Transform parent, Vector3 lp, float intensity, float range)
-        {
-            var lgo = new GameObject("AI3DKeyLight");
-            lgo.transform.SetParent(parent, false);
-            lgo.transform.localPosition = lp;
-            var l = lgo.AddComponent<Light>();
-            l.type = LightType.Point;
-            l.range = range;
-            l.intensity = intensity;
-            l.color = new Color(1f, 0.94f, 0.86f);
-            l.shadows = LightShadows.None;
-            return lgo;
-        }
-
-        IEnumerator AI3DShots()
-        {
-            boot.Rooms.StartNewRun();
-            boot.SetAutoWaves(false);
-            boot.ClearEnemies();
-            if (boot.Arena != null && boot.Arena.Visuals != null) { boot.Arena.Visuals.showcaseMul = 0.92f; boot.Arena.Visuals.showcaseAccentMul = 1f; }
-            if (boot.Arena != null) boot.Arena.ApplyTheme(1);
-            yield return new WaitForSecondsRealtime(0.5f);
-            if (boot.Player != null)
-            {
-                boot.Player.Teleport(new Vector3(0f, 0.1f, -6.5f), 0f);
-                boot.Player.Pitch = -4f;
-            }
-            yield return new WaitForSecondsRealtime(0.55f);
-            Transform cam = boot.Player != null && boot.Player.Cam != null ? boot.Player.Cam.transform : null;
-            if (cam == null) { Debug.Log("[Hexwrath] AutoShot ai3d: kamera yok"); yield break; }
-            // Model ışığı: 0,8 cd, kameradan ~0,4 m ileride — sahne medyanı 48 kalırken aday okunur oluyor.
-            AI3DKeyLight(cam, new Vector3(0.04f, 0.30f, 0.10f), 0.8f, 2.6f);
-
-            // 1) Eldiven tek başına (sağ el pozu: manşet sol üstte, parmaklar sağ altta)
-            var g1 = SpawnAI3D("gauntlet_ai3d", cam, new Vector3(0.07f, 0.05f, 0.62f), new Vector3(0f, 90f, 6f), 0.30f);
-            yield return new WaitForSecondsRealtime(0.25f);
-            yield return ShotNow("ai3d_1_gauntlet_dark.png");
-            if (g1 != null) Destroy(g1);
-            yield return new WaitForSecondsRealtime(0.15f);
-
-            // 2) Kör Pala tek başına (kabza sağda, ağız solda — referans yönü)
-            var p1 = SpawnAI3D("pala_ai3d", cam, new Vector3(0.02f, -0.06f, 0.72f), new Vector3(0f, 180f, -12f), 0.36f);
-            yield return new WaitForSecondsRealtime(0.25f);
-            yield return ShotNow("ai3d_2_pala_dark.png");
-            if (p1 != null) Destroy(p1);
-            yield return new WaitForSecondsRealtime(0.15f);
-
-            // 3) AI eldiven solda, mevcut eller (HandsModel) sağda — aynı karede karşılaştırma
-            var g2 = SpawnAI3D("gauntlet_ai3d", cam, new Vector3(-0.30f, 0.02f, 0.66f), new Vector3(0f, 90f, 6f), 0.26f);
-            yield return new WaitForSecondsRealtime(0.25f);
-            yield return ShotNow("ai3d_3_gauntlet_vs_hands.png");
-            if (g2 != null) Destroy(g2);
-            yield return new WaitForSecondsRealtime(0.15f);
-
-            // 4) AI pala solda, mevcut pala sağda
-            var p2 = SpawnAI3D("pala_ai3d", cam, new Vector3(-0.14f, 0.04f, 0.72f), new Vector3(0f, 180f, -12f), 0.36f);
-            yield return new WaitForSecondsRealtime(0.25f);
-            yield return ShotNow("ai3d_4_pala_vs_pala.png");
-            if (p2 != null) Destroy(p2);
-            yield return new WaitForSecondsRealtime(0.15f);
-
-            // 5) İkisi birlikte (HUD'suz), 6) aynı kompozisyon HUD'lu
-            var g3 = SpawnAI3D("gauntlet_ai3d", cam, new Vector3(0.19f, -0.02f, 0.66f), new Vector3(0f, 90f, 6f), 0.27f);
-            var p3 = SpawnAI3D("pala_ai3d", cam, new Vector3(-0.10f, 0.02f, 0.72f), new Vector3(0f, 180f, -14f), 0.36f);
-            yield return new WaitForSecondsRealtime(0.25f);
-            yield return ShotNow("ai3d_5_both_hud.png");
-            if (boot.Hud != null) boot.Hud.gameObject.SetActive(false);
-            yield return new WaitForSecondsRealtime(0.25f);
-            yield return ShotNow("ai3d_6_both_nohud.png");
-            if (g3 != null) Destroy(g3);
-            if (p3 != null) Destroy(p3);
-            // 7) Bonus: zırhlı iskelet şövalye adayı (sahneye, zemine; mevcut düşman gövdesiyle aynı karede)
-            if (boot.Hud != null) boot.Hud.gameObject.SetActive(true);
-            var kn = SpawnAI3D("skeleton_knight_ai3d", null, Vector3.zero, new Vector3(0f, 180f, 0f), 1.9f);
-            if (kn != null)
-            {
-                kn.transform.position = new Vector3(0.15f, 0.83f, -3.5f);
-                var kl = AI3DKeyLight(kn.transform, new Vector3(-0.6f, 2.0f, -1.3f), 2.4f, 4.5f);
-                yield return new WaitForSecondsRealtime(0.3f);
-                yield return ShotNow("ai3d_7_knight_dark.png");
-                Destroy(kl);
-                Destroy(kn);
-            }
-            Debug.Log("[Hexwrath] AutoShot ai3d done");
-        }
-
         IEnumerator HandsShots()
         {
             boot.Rooms.StartNewRun();

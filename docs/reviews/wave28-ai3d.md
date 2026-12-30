@@ -111,3 +111,8 @@ Pala ve eldiven adayları Dalga 27'nin mevcut ellerine göre belirgin bir sıçr
 eldiveni sabit sağ-el pozu olarak `HandsModel`'e alternatif doku/mesh katmanı yapmak (pala ayrı, mevcut
 savurma animasyonu tüm grubu döndürsün) ve mevcut pala dokusunu AI palanın oranlarıyla birleştirmek.
 Bunun için Arda'nın onayı gerekiyor; bu turda oyuna bağlanmadı.
+
+> **Dalga 30 notu:** Arda'nın 30 Aralık 22:59 kararıyla AI eldiveni, pala adayı ve iskelet şövalye
+> kullanılmıyor; oyuna bağlanmadı. `unity/Assets/Resources/AI3D/` (7,0 MB) ve `AutoShot` içindeki
+> `ai3d` modu / `SpawnAI3D` / `AI3DKeyLight` / `AI3DShots` projeden tamamen kaldırıldı. Eller Dalga
+> 27'deki rigli Drillimpact PSX First Person Arms (CC0) modeliyle kalıyor. Bu dosya tarihsel kayıttır.

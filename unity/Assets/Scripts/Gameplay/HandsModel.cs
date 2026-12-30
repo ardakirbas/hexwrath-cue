@@ -168,8 +168,10 @@ namespace Hexwrath.Gameplay
             // Kaynak rig'in camera kemiği konum referansı; kök yönü FBX'ten geldiği gibi kalır
             // (kamera kemiğini oyun kamerasına döndürmek kolları dik dev sütunlara çeviriyor).
             Vector3 sourceCameraPosition = modelRoot.InverseTransformPoint(cameraAnchor.position);
+            // Dalga 30: Arda'nın onayladığı D27 görünümü korunur; yalnız bekleme kadrajı
+            // ekranın altına fazla inmesin diye tüm pozlara +3 cm yükseklik eklenir.
             anchorPosition = new Vector3(0f, -sourceCameraPosition.y, -sourceCameraPosition.z)
-                + new Vector3(-0.055f, 0.015f, 0.18f);
+                + new Vector3(-0.055f, 0.045f, 0.18f);
             anchorRotation = Quaternion.identity;
             modelRoot.localPosition = anchorPosition;
             modelRoot.localRotation = Quaternion.identity;

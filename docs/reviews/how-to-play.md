@@ -109,7 +109,7 @@ grep "\[Hexwrath\]" /tmp/player_basic.log | tail -5
 | `-hexpanel` (veya `-hexmode map`) | Sunak kaideleri → seçim → harita → Bedel odası kaideleri → boss ödül kaidesi | `hexwrath_02_pedestals` … `hexwrath_07_boss_pedestal` |
 
 Notlar:
-- `style` modu **yok** (Borderlands stil katmanı geri alındı); bilinmeyen bir mod adı verilirse `basic` çalışır.
+- `style` ve `ai3d` modu **yok** (Borderlands stil katmanı ve Dalga 28 AI 3B adayları geri alındı); bilinmeyen bir mod adı verilirse `basic` çalışır.
 - Her modun sonunda log'a `[Hexwrath] AutoShot <mod> done ...` satırı düşer; `end`, `hub`, `tut`, `parry`, `floors`, `hud`, `kinds` ayrıca ölçüm satırları yazar (`PARRY perfect=...`, `FLOORS K1 ... kinds=...`, `AutoShot hub death: ...` gibi) — ajanlar bu satırlardan durumu okuyabilir.
 - **Kayıt/meta uyarısı:** `start` modu kaydı yazar/siler, `end` ve `hub` `MetaProgress.ResetAll` çağırır, `tut` kaydı siler, birçok mod `ApplySave` ile K3/K6 test kaydı kurar. Başka birinin kaydını korumak için `XDG_CONFIG_HOME=/tmp/hexcfg` ile çalıştırın (bkz. §1).
 - Süre: moda göre ~7–40 sn (yazılım GL'de `basic` 7,5 sn; `kinds`, `hub`, `hands` daha uzun). Zaman aşımı için `timeout 170` yeterli.
