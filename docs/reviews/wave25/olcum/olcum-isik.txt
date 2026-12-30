@@ -1,0 +1,56 @@
+room_bridge_1.png                  | havuz 1 (büyük 0) çap  1.9 kontrast  3.7 | kaynak tepe 159.5 halka 0.79/0.51/0.34/0.25/0.20/0.18 r50 0.70 düşüş2b  0.75 | döşeme p10/25/50/75/90  5.7/17.6/36.0/54.1/ 86.8 std 35.9 eşit±15 14.1% (8px 13.0%) | koyu/orta/aydın 49.6/42.8/ 7.6 p5/50/95  0.0/40.4/134.3 | yerel std 15.4 |∇| 12.4/26.0 | yön 100.2° R 0.01 kayma 0.64b  32.0° | karanlık döş 30.3% parlak döş 20.6% | Işık haritası p10/med/p90 30.0/44.7/91.8 std 23.2 (p90-p10)/med 1.38 eşit±15 24.8% | geçerli 66%
+room_court_1.png                   | havuz 1 (büyük 1) çap  2.9 kontrast  2.0 | kaynak tepe 145.8 halka 0.52/0.34/0.34/0.33/0.41/0.52 r50 0.35 düşüş2b  0.67 | döşeme p10/25/50/75/90 12.6/29.5/46.4/70.7/ 99.2 std 35.2 eşit±15 24.3% (8px 24.7%) | koyu/orta/aydın 36.3/55.7/ 8.0 p5/50/95  0.1/45.4/135.7 | yerel std 12.5 |∇| 10.9/28.5 | yön 157.0° R 0.02 kayma 1.52b 311.8° | karanlık döş 23.5% parlak döş 22.9% | Işık haritası p10/med/p90 46.9/63.1/81.4 std 13.0 (p90-p10)/med 0.55 eşit±15 50.8% | geçerli 66%
+room_cross_1.png                   | havuz 1 (büyük 0) çap  2.0 kontrast  2.1 | kaynak tepe  97.1 halka 0.60/0.60/0.46/0.43/0.37/0.33 r50 0.25 düşüş2b  0.57 | döşeme p10/25/50/75/90  7.3/18.5/35.1/52.4/ 72.6 std 29.4 eşit±15 18.3% (8px 14.0%) | koyu/orta/aydın 53.2/42.6/ 4.2 p5/50/95  0.0/35.9/110.9 | yerel std 17.6 |∇| 13.8/28.5 | yön 200.1° R 0.00 kayma 1.52b 341.5° | karanlık döş 27.8% parlak döş 20.6% | Işık haritası p10/med/p90 35.9/47.7/65.6 std 11.0 (p90-p10)/med 0.62 eşit±15 49.9% | geçerli 66%
+room_gallery_1.png                 | havuz 1 (büyük 0) çap  1.6 kontrast  3.4 | kaynak tepe 189.9 halka 0.71/0.41/0.21/0.16/0.18/0.28 r50 0.50 düşüş2b  0.84 | döşeme p10/25/50/75/90 10.0/22.9/38.6/52.8/ 95.7 std 41.2 eşit±15 19.9% (8px 19.8%) | koyu/orta/aydın 47.0/43.4/ 9.6 p5/50/95  0.0/41.7/163.0 | yerel std 18.4 |∇| 13.8/27.5 | yön 182.3° R 0.01 kayma 0.38b  33.4° | karanlık döş 25.4% parlak döş 18.7% | Işık haritası p10/med/p90 33.9/44.0/90.4 std 21.6 (p90-p10)/med 1.28 eşit±15 37.1% | geçerli 66%
+room_longhall_1.png                | havuz 1 (büyük 1) çap  3.0 kontrast  2.0 | kaynak tepe 115.9 halka 0.46/0.51/0.54/0.38/0.28/0.43 r50 0.20 düşüş2b  0.62 | döşeme p10/25/50/75/90  6.6/20.2/39.9/62.3/101.4 std 38.0 eşit±15 17.1% (8px 17.9%) | koyu/orta/aydın 46.4/44.3/ 9.3 p5/50/95  0.0/42.2/136.5 | yerel std 18.2 |∇| 15.2/33.5 | yön 176.3° R 0.02 kayma 1.77b   6.5° | karanlık döş 28.8% parlak döş 24.3% | Işık haritası p10/med/p90 38.9/58.9/68.7 std 11.4 (p90-p10)/med 0.51 eşit±15 62.5% | geçerli 66%
+room_lshape_1.png                  | havuz 2 (büyük 2) çap  2.4 kontrast  2.7 | kaynak tepe 167.5 halka 0.50/0.34/0.38/0.37/0.22/0.19 r50 0.30 düşüş2b  0.63 | döşeme p10/25/50/75/90  5.4/21.1/38.1/61.8/103.6 std 41.8 eşit±15 16.1% (8px 15.0%) | koyu/orta/aydın 47.2/42.8/10.1 p5/50/95  0.0/42.0/160.4 | yerel std 16.6 |∇| 14.1/31.5 | yön 346.7° R 0.01 kayma 1.63b 147.0° | karanlık döş 27.8% parlak döş 25.3% | Işık haritası p10/med/p90 32.8/50.3/80.2 std 18.1 (p90-p10)/med 0.94 eşit±15 30.6% | geçerli 66%
+room_nave_1.png                    | havuz 1 (büyük 1) çap  2.1 kontrast  2.9 | kaynak tepe 142.7 halka 0.44/0.32/0.36/0.30/0.25/0.31 r50 0.25 düşüş2b  0.70 | döşeme p10/25/50/75/90  7.7/18.8/37.0/56.3/ 95.8 std 35.9 eşit±15 17.1% (8px 13.3%) | koyu/orta/aydın 49.0/42.6/ 8.4 p5/50/95  0.0/40.5/130.9 | yerel std 15.9 |∇| 12.9/26.4 | yön 171.7° R 0.01 kayma 1.86b 359.9° | karanlık döş 29.2% parlak döş 21.9% | Işık haritası p10/med/p90 30.7/53.7/76.5 std 16.4 (p90-p10)/med 0.85 eşit±15 34.3% | geçerli 66%
+room_octagon_1.png                 | havuz 1 (büyük 0) çap  1.8 kontrast  2.5 | kaynak tepe 154.3 halka 0.67/0.33/0.27/0.21/0.26/0.22 r50 0.50 düşüş2b  0.79 | döşeme p10/25/50/75/90  4.9/16.1/35.9/56.2/ 79.6 std 33.8 eşit±15 12.8% (8px  9.4%) | koyu/orta/aydın 53.8/41.2/ 5.0 p5/50/95  0.0/36.4/120.3 | yerel std 18.1 |∇| 13.8/29.9 | yön  23.2° R 0.02 kayma 1.99b 338.0° | karanlık döş 33.5% parlak döş 23.3% | Işık haritası p10/med/p90 33.0/46.4/67.7 std 12.7 (p90-p10)/med 0.75 eşit±15 51.3% | geçerli 66%
+room_pillarforest_1.png            | havuz 1 (büyük 1) çap  2.2 kontrast  2.2 | kaynak tepe 129.6 halka 0.48/0.45/0.47/0.40/0.29/0.22 r50 0.30 düşüş2b  0.60 | döşeme p10/25/50/75/90  5.9/17.2/34.5/57.6/ 84.5 std 37.6 eşit±15 14.2% (8px 12.4%) | koyu/orta/aydın 54.9/38.5/ 6.7 p5/50/95  0.0/36.1/131.7 | yerel std 18.5 |∇| 15.4/32.8 | yön 120.9° R 0.01 kayma 1.80b 348.2° | karanlık döş 29.7% parlak döş 26.4% | Işık haritası p10/med/p90 38.9/55.9/75.2 std 13.6 (p90-p10)/med 0.65 eşit±15 43.0% | geçerli 66%
+room_pit_1.png                     | havuz 1 (büyük 0) çap  1.7 kontrast  2.2 | kaynak tepe 143.8 halka 0.69/0.34/0.34/0.24/0.25/0.24 r50 0.55 düşüş2b  0.76 | döşeme p10/25/50/75/90  3.2/17.1/35.6/53.1/ 71.4 std 33.0 eşit±15 14.2% (8px 12.2%) | koyu/orta/aydın 52.4/42.4/ 5.2 p5/50/95  0.0/37.3/121.6 | yerel std 16.7 |∇| 13.5/27.8 | yön 228.8° R 0.01 kayma 2.18b 350.5° | karanlık döş 30.6% parlak döş 18.7% | Işık haritası p10/med/p90 35.8/46.8/65.9 std 11.6 (p90-p10)/med 0.64 eşit±15 46.0% | geçerli 66%
+room_service_1.png                 | havuz 2 (büyük 2) çap  2.7 kontrast  2.4 | kaynak tepe 176.9 halka 0.67/0.36/0.30/0.25/0.23/0.29 r50 0.50 düşüş2b  0.75 | döşeme p10/25/50/75/90  0.7/11.8/33.2/62.0/ 99.3 std 43.3 eşit±15  9.2% (8px  8.1%) | koyu/orta/aydın 56.5/34.1/ 9.4 p5/50/95  0.0/29.9/159.5 | yerel std 17.0 |∇| 12.9/30.7 | yön 252.8° R 0.00 kayma 2.44b 357.2° | karanlık döş 36.2% parlak döş 30.4% | Işık haritası p10/med/p90 37.1/61.1/80.1 std 16.4 (p90-p10)/med 0.70 eşit±15 42.6% | geçerli 66%
+room_square_1.png                  | havuz 1 (büyük 1) çap  2.3 kontrast  2.2 | kaynak tepe 157.9 halka 0.40/0.48/0.45/0.31/0.28/0.26 r50 0.30 düşüş2b  0.69 | döşeme p10/25/50/75/90  4.6/18.2/38.9/70.1/120.9 std 46.2 eşit±15 15.6% (8px 13.2%) | koyu/orta/aydın 49.6/37.1/13.3 p5/50/95  0.0/40.3/167.9 | yerel std 19.2 |∇| 17.2/39.8 | yön   6.2° R 0.01 kayma 2.26b 354.6° | karanlık döş 30.3% parlak döş 29.3% | Işık haritası p10/med/p90 40.1/58.4/77.1 std 13.2 (p90-p10)/med 0.63 eşit±15 53.3% | geçerli 66%
+room_start_1.png                   | havuz 2 (büyük 2) çap  2.5 kontrast  2.1 | kaynak tepe 159.3 halka 0.67/0.47/0.32/0.33/0.34/0.30 r50 0.50 düşüş2b  0.67 | döşeme p10/25/50/75/90  1.8/20.3/42.6/67.3/105.6 std 40.8 eşit±15 19.4% (8px 18.8%) | koyu/orta/aydın 46.2/43.4/10.4 p5/50/95  0.0/42.6/155.6 | yerel std 18.1 |∇| 14.5/33.9 | yön 161.6° R 0.02 kayma 3.13b 351.3° | karanlık döş 30.1% parlak döş 24.3% | Işık haritası p10/med/p90 44.8/62.6/82.4 std 14.5 (p90-p10)/med 0.60 eşit±15 43.8% | geçerli 66%
+room_terraces_1.png                | havuz 1 (büyük 0) çap  1.6 kontrast  2.7 | kaynak tepe 158.9 halka 0.74/0.41/0.23/0.25/0.23/0.18 r50 0.60 düşüş2b  0.75 | döşeme p10/25/50/75/90  2.2/15.6/34.0/51.7/ 82.1 std 36.3 eşit±15 13.5% (8px 11.3%) | koyu/orta/aydın 54.0/39.7/ 6.4 p5/50/95  0.0/36.2/130.8 | yerel std 15.7 |∇| 12.6/27.5 | yön 160.3° R 0.02 kayma 2.37b 346.8° | karanlık döş 32.0% parlak döş 22.2% | Işık haritası p10/med/p90 35.5/44.7/76.1 std 15.9 (p90-p10)/med 0.91 eşit±15 47.9% | geçerli 66%
+room_warden_1.png                  | havuz 1 (büyük 0) çap  1.8 kontrast  2.9 | kaynak tepe 115.0 halka 0.70/0.59/0.42/0.29/0.29/0.37 r50 0.70 düşüş2b  0.71 | döşeme p10/25/50/75/90  8.7/18.1/35.1/52.5/ 77.9 std 35.5 eşit±15 14.5% (8px 11.6%) | koyu/orta/aydın 54.9/38.7/ 6.4 p5/50/95  0.0/35.8/129.7 | yerel std 18.3 |∇| 14.1/30.1 | yön 105.2° R 0.00 kayma 0.32b  47.2° | karanlık döş 30.0% parlak döş 19.8% | Işık haritası p10/med/p90 32.5/44.1/75.9 std 16.4 (p90-p10)/med 0.98 eşit±15 34.0% | geçerli 66%
+== hex (n=15) — medyan [çeyrekler]
+  havuz sayısı                      1.00  [   1.00 –    1.00]  (n=15)
+  büyük havuz (≥2 birim)            1.00  [   0.00 –    1.00]  (n=15)
+  havuz FWHM çapı (birim)           2.08  [   1.79 –    2.42]  (n=15)
+  havuz kontrastı (tepe/p10)        2.44  [   2.15 –    2.77]  (n=15)
+  kaynak tepe luma (sıcak çekirdek)  154.27  [ 136.16 –  159.38]  (n=15)
+  halka 0,25–0,5 / tepe             0.67  [   0.49 –    0.70]  (n=15)
+  halka 0,5–1 / tepe                0.41  [   0.34 –    0.49]  (n=15)
+  halka 1–1,5 / tepe                0.34  [   0.31 –    0.44]  (n=15)
+  halka 1,5–2 / tepe                0.30  [   0.25 –    0.35]  (n=15)
+  halka 2–3 / tepe                  0.26  [   0.23 –    0.29]  (n=15)
+  halka 3–4 / tepe                  0.28  [   0.22 –    0.32]  (n=15)
+  r50 (birim)                       0.50  [   0.30 –    0.52]  (n=15)
+  düşüş 2 birim (%)                 0.70  [   0.65 –    0.75]  (n=15)
+  döşeme p10                        5.74  [   3.92 –    7.51]  (n=15)
+  döşeme p25                       18.21  [  17.19 –   20.26]  (n=15)
+  döşeme p50                       35.98  [  35.13 –   38.75]  (n=15)
+  döşeme p75                       56.28  [  52.94 –   62.19]  (n=15)
+  döşeme p90                       95.75  [  80.85 –  100.36]  (n=15)
+  döşeme std                       36.31  [  35.35 –   41.00]  (n=15)
+  eşitlik ±%15 (16px) %            15.64  [  14.13 –   17.73]  (n=15)
+  eşitlik ±%15 (8px) %             13.17  [  11.93 –   16.44]  (n=15)
+  koyu <40 %                       49.64  [  47.08 –   53.90]  (n=15)
+  orta 40–120 %                    42.58  [  39.17 –   43.12]  (n=15)
+  aydınlık >120 %                   7.98  [   6.40 –    9.51]  (n=15)
+  piksel p5                         0.00  [   0.00 –    0.00]  (n=15)
+  piksel p50                       40.32  [  36.16 –   41.88]  (n=15)
+  piksel p95                      134.32  [ 130.20 –  157.51]  (n=15)
+  yerel std (16px)                 17.61  [  16.24 –   18.23]  (n=15)
+  |∇| ort                          13.77  [  12.93 –   14.34]  (n=15)
+  |∇| p90                          29.90  [  27.67 –   32.15]  (n=15)
+  yön birliği R                     0.01  [   0.01 –    0.02]  (n=15)
+  parlak→karanlık kayma (birim)     1.80  [   1.52 –    2.22]  (n=15)
+  karanlık döşeme <0,6×med %       30.00  [  28.28 –   30.42]  (n=15)
+  parlak döşeme >1,6×med %         22.92  [  20.57 –   24.83]  (n=15)
+  ışık haritası p10                35.79  [  32.88 –   38.87]  (n=15)
+  ışık haritası medyan             50.29  [  45.56 –   58.66]  (n=15)
+  ışık haritası p90                76.48  [  71.93 –   80.83]  (n=15)
+  ışık haritası std                14.54  [  12.86 –   16.39]  (n=15)
+  ışık haritası (p90-p10)/med       0.70  [   0.63 –    0.93]  (n=15)
+  ışık haritası eşit ±%15 %        43.79  [  35.73 –   50.37]  (n=15)
