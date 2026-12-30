@@ -107,6 +107,37 @@ namespace Hexwrath.Tests
         }
 
         [Test]
+        public void FragmentSlots_AreInteriorSafe_ForEveryCombatShape()
+        {
+            // Dalga 22: parça yuvaları duvar prop şeridinden (duvardan ~0–3,5 m; fıçı/sandık/moloz/sütun kümeleri) uzak,
+            // düz zeminli ve sütun/çukur/kaide sırasından arındırılmış iç alan noktaları olmalı.
+            foreach (RoomShape sh in System.Enum.GetValues(typeof(RoomShape)))
+            {
+                if ((int)sh > (int)RoomShape.OpenCourt) continue;   // yalnız savaş odaları
+                var d = RoomShapes.Get(sh);
+                Assert.IsTrue(d.IsCombatShape, sh + " savaş odası");
+                Assert.GreaterOrEqual(d.fragmentSlots.Count, 3, sh + " parça yuvası sayısı");
+                var uniq = new HashSet<Vector2>();
+                foreach (var f in d.fragmentSlots)
+                {
+                    string tag = sh + " yuva (" + f.x.ToString("0.0") + "," + f.y.ToString("0.0") + ")";
+                    Assert.IsTrue(RoomShapes.FragmentSpotClear(d, f), tag + " güvenli değil");
+                    Assert.IsTrue(d.InBounds(new Vector3(f.x, 0f, f.y), 3.8f), tag + " duvar prop şeridinde");
+                    Assert.Less(Mathf.Abs(d.GroundY(f.x, f.y)), 0.05f, tag + " düz zemin değil");
+                    Assert.Less(Mathf.Abs(f.x), d.halfX - 3.0f, tag + " x içeride");
+                    Assert.Less(Mathf.Abs(f.y), d.halfZ - 3.0f, tag + " z içeride");
+                    uniq.Add(f);
+                }
+                Assert.AreEqual(d.fragmentSlots.Count, uniq.Count, sh + " yuvalar benzersiz");
+                // Tohumlar birden çok yuvayı dolaşır
+                var seen = new HashSet<int>();
+                for (int seed = 1; seed <= 40; seed++)
+                    for (int i = 0; i < d.fragmentSlots.Count; i++)
+                        if (d.fragmentSlots[i] == d.FragmentSlot(seed)) seen.Add(i);
+                Assert.GreaterOrEqual(seen.Count, 2, sh + " tohum yuvayı çeşitlendirir");
+            }
+        }
+        [Test]
         public void FragmentSlot_And_PickSpawns_AreDeterministic()
         {
             foreach (var sh in new[] { RoomShape.Square, RoomShape.LongHall, RoomShape.PillarForest })

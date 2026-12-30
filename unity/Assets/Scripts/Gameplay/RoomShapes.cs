@@ -253,7 +253,6 @@ namespace Hexwrath.Gameplay
             if (fragmentSlots.Count == 0) return new Vector2(center.x, halfZ - 2.2f);
             return fragmentSlots[Mathf.Abs(seed) % fragmentSlots.Count];
         }
-
         /// <summary>Merkeze göre sektör (0 = KD, 1 = KB, 2 = GB, 3 = GD).</summary>
         public int Sector(Vector3 p)
         {
@@ -431,6 +430,62 @@ namespace Hexwrath.Gameplay
         static readonly RoomShapeDef[] Table = BuildTable();
         static readonly float[][] Weights = BuildWeights();
 
+        /// <summary>Dalga 22: parça yuvası oyun alanı için güvenli mi — duvar prop şeridinden (≈3,5 m) uzak, düz zemin,
+        /// sütun / çukur / rampa / kaide sırası / doğuş noktası / mangal / taş / ped üstünde değil.</summary>
+        public static bool FragmentSpotClear(RoomShapeDef d, Vector2 p)
+        {
+            if (d == null) return false;
+            if (!d.InBounds(new Vector3(p.x, 0f, p.y), 3.8f)) return false;
+            float gy = d.GroundY(p.x, p.y);
+            if (gy < -0.05f || gy > 0.05f) return false;                        // çukur, teras, köprü, rampa olmasın
+            if ((p - d.pedestalAnchor).sqrMagnitude < 3.8f * 3.8f) return false; // kaide sırası
+            if ((p - d.exitPos).sqrMagnitude < 2.4f * 2.4f) return false;
+            for (int i = 0; i < d.pillars.Count; i++)
+            {
+                var pl = d.pillars[i];
+                float r = pl.size * 0.5f + 1.5f;
+                float dx = pl.x - p.x, dz = pl.z - p.y;
+                if (dx * dx + dz * dz < r * r) return false;
+            }
+            for (int i = 0; i < d.pits.Count; i++)
+            {
+                var q = d.pits[i];
+                if (p.x > q.xMin - 0.8f && p.x < q.xMax + 0.8f && p.y > q.zMin - 0.8f && p.y < q.zMax + 0.8f) return false;
+            }
+            for (int i = 0; i < d.stones.Count; i++) if ((d.stones[i] - p).sqrMagnitude < 1.8f * 1.8f) return false;
+            for (int i = 0; i < d.braziers.Count; i++) { var b = d.braziers[i]; float dx = b.x - p.x, dz = b.z - p.y; if (dx * dx + dz * dz < 1.6f * 1.6f) return false; }
+            for (int i = 0; i < d.spawns.Count; i++) { var s = d.spawns[i]; float dx = s.x - p.x, dz = s.z - p.y; if (dx * dx + dz * dz < 2.2f * 2.2f) return false; }
+            for (int i = 0; i < d.pads.Count; i++) { var pd = d.pads[i]; float dx = pd.x - p.x, dz = pd.z - p.y; if (dx * dx + dz * dz < 2.2f * 2.2f) return false; }
+            return true;
+        }
+        /// <summary>Dalga 22: savaş odalarının parça yuvalarını iç alanda deterministik üretir.
+        /// Eski köşe yuvaları duvardan ~2 m içerideydi; prop kümeleri (fıçı/sandık/moloz/sütun) tam o şeride (duvardan 0–3,5 m) dikildiği için
+        /// parça sık sık bir kümenin içinde/arkasında kalıyordu. Yeni yuvalar merkez çevresindeki halkalardan seçilir.</summary>
+        static void BuildFragmentSlots(RoomShapeDef d)
+        {
+            var picked = new List<Vector2>();
+            float minHalf = Mathf.Min(d.halfX, d.halfZ);
+            Vector2 c = d.center;
+            float[] radii = { minHalf * 0.62f, minHalf * 0.50f, minHalf * 0.38f, minHalf * 0.26f, minHalf * 0.15f };
+            for (int ri = 0; ri < radii.Length && picked.Count < 4; ri++)
+            {
+                float r = radii[ri];
+                for (int k = 0; k < 24 && picked.Count < 4; k++)
+                {
+                    float ang = (k + ri * 0.37f) * (Mathf.PI * 2f / 24f) + 0.31f;
+                    var p = new Vector2(c.x + Mathf.Cos(ang) * r, c.y + Mathf.Sin(ang) * r);
+                    if (!FragmentSpotClear(d, p)) continue;
+                    bool tooNear = false;
+                    for (int i = 0; i < picked.Count; i++) if ((picked[i] - p).sqrMagnitude < 5.0f * 5.0f) { tooNear = true; break; }
+                    if (tooNear) continue;
+                    picked.Add(p);
+                }
+            }
+            if (picked.Count == 0) picked.Add(new Vector2(c.x, c.y + Mathf.Min(3.0f, minHalf * 0.2f)));
+            d.fragmentSlots.Clear();
+            d.fragmentSlots.AddRange(picked);
+        }
+
         public static RoomShapeDef Get(RoomShape s)
         {
             int i = Mathf.Clamp((int)s, 0, Table.Length - 1);
@@ -497,7 +552,12 @@ namespace Hexwrath.Gameplay
             t[(int)RoomShape.Start] = Start();
             t[(int)RoomShape.Service] = Service();
             t[(int)RoomShape.Warden] = Warden();
-            for (int i = 0; i < t.Length; i++) InitDoors(t[i]);
+            for (int i = 0; i < t.Length; i++)
+            {
+                // Dalga 22: parça yalnız savaş odalarında doğar → yuvalar duvar prop şeridinden uzak iç alanda üretilir
+                if (t[i] != null && t[i].IsCombatShape) BuildFragmentSlots(t[i]);
+                InitDoors(t[i]);
+            }
             return t;
         }
 

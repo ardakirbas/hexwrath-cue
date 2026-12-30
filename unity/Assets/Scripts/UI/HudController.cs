@@ -43,9 +43,13 @@ namespace Hexwrath.UI
         const float HpStripX = 46f, HpStripW = 470f, HpStripH = 30f, HpFillW = 464f, HpFillH = 24f;
         static float HpStripY => 42f + 68f * UiKit.NF;
         public bool BannerVisible => bannerTimer > 0f;
+        /// <summary>Görünen banner metni (test / ekran görüntüsü).</summary>
+        public string BannerTextValue => BannerText != null ? BannerText.text : "";
         /// <summary>Mini harita kökü ve son çizilen düğüm sayısı (test / ekran görüntüsü).</summary>
         public GameObject MinimapRoot { get; private set; }
         public int MinimapNodeCount => minimapNodeCount;
+        /// <summary>Dalga 22: mini haritada çizilen anahtar parçası işareti (◆) sayısı.</summary>
+        public int MinimapFragmentMarkers => minimapFragmentMarkers;
 
         TouchControls controls;
         PlayerController player;
@@ -66,6 +70,8 @@ namespace Hexwrath.UI
         Image hpEdge;
         float bannerTimer;
         float bannerDuration;
+        string queuedBanner;
+        float queuedBannerDuration;
         float hitmarkerPulse;
         float shownHpRatio = 1f;
         readonly List<FloatingEntry> floating = new List<FloatingEntry>();
@@ -76,6 +82,7 @@ namespace Hexwrath.UI
         // Mini harita (sol üst, CAN panelinin altında): düğümler katman katman, bağlantılar bronz çizgi
         RectTransform minimapContent;
         int minimapNodeCount;
+        int minimapFragmentMarkers;
         int shownMapVersion = -1;
 
         // Run sonu ekranı (ölüm / zafer) — mockup: docs/ui-mockups/preview-runend.png
@@ -299,6 +306,7 @@ namespace Hexwrath.UI
             var map = rooms.Map;
             int n = map.Count;
             minimapNodeCount = n;
+            minimapFragmentMarkers = 0;
             if (n == 0) return;
 
             // Yerleşim: x = katman (soldan sağa), y = katman içi sıra (ortalanmış). Özel odalar ebeveynin yan dalı.
@@ -430,6 +438,14 @@ namespace Hexwrath.UI
                 {
                     UiTheme.C(minimapContent, "CurGlow", p.x, p.y, 68f, 68f, UiTheme.A(UiTheme.Gold, 0.34f), UiTheme.GlowSprite);
                     UiTheme.C(minimapContent, "CurRing", p.x, p.y, 48f, 48f, UiTheme.Gold, UiTheme.RingSprite);
+                }
+                // Dalga 22: bu odada henüz toplanmamış anahtar parçası var → düğümün sağ-alt köşesinde altın ◆ (ziyaret edilmemişte de görünür)
+                if (r.kind == RoomKind.Combat && r.hasFragment && !r.fragmentTaken)
+                {
+                    minimapFragmentMarkers++;
+                    UiTheme.C(minimapContent, "FragGlow" + i, p.x + 17f, p.y + 16f, 34f, 34f, UiTheme.A(UiTheme.Gold, 0.32f), UiTheme.GlowSprite);
+                    UiTheme.C(minimapContent, "FragMarkBg" + i, p.x + 17f, p.y + 16f, 22f, 22f, UiTheme.A(ink, 0.96f), UiTheme.DiamondSprite);
+                    UiTheme.C(minimapContent, "FragMark" + i, p.x + 17f, p.y + 16f, 13f, 13f, UiTheme.Gold, UiTheme.DiamondSprite);
                 }
             }
         }
@@ -739,9 +755,18 @@ namespace Hexwrath.UI
         public void ShowBanner(string text, float duration)
         {
             if (BannerText == null) return;
+            queuedBanner = null;
             BannerText.text = text;
             bannerDuration = Mathf.Max(0.1f, duration);
             bannerTimer = bannerDuration;
+        }
+        /// <summary>Dalga 22: görünen banner (ör. oda adı) kesilmesin diye sıraya alır; sıra boşsa hemen gösterir.</summary>
+        public void EnqueueBanner(string text, float duration)
+        {
+            if (BannerText == null) return;
+            if (bannerTimer <= 0.05f) { ShowBanner(text, duration); return; }
+            queuedBanner = text;
+            queuedBannerDuration = Mathf.Max(0.1f, duration);
         }
 
         /// <summary>§20d: ekran kenarında kısa kor (ember) vinyeti (dirilme anı).</summary>
@@ -1008,6 +1033,15 @@ namespace Hexwrath.UI
         {
             if (BannerText == null) return;
             if (bannerTimer > 0f) bannerTimer = Mathf.Max(0f, bannerTimer - udt);
+            // Sıradaki banner (ör. "ANAHTAR PARÇASI BURADA") üst ortadaki ipucu şeridi kalkmadan gösterilmesin; ikisi aynı yere çiziliyor
+            if (bannerTimer <= 0f && queuedBanner != null && tipTimer <= 0f)
+            {
+                string q = queuedBanner; float qd = queuedBannerDuration;
+                queuedBanner = null;
+                BannerText.text = q;
+                bannerDuration = qd;
+                bannerTimer = qd;
+            }
             float elapsed = bannerDuration - bannerTimer;
             // U6: 0,25 sn giriş / 0,4 sn çıkış (eski 0,1 / 0,28 sertti)
             float alpha = bannerTimer <= 0f ? 0f : Mathf.Clamp01(elapsed / 0.25f) * Mathf.Clamp01(bannerTimer / 0.4f);

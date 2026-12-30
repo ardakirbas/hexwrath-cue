@@ -150,6 +150,9 @@ namespace Hexwrath.Gameplay
                 case "hud":
                     yield return HudShots();
                     break;
+                case "key":
+                    yield return KeyShots();
+                    break;
                 default:
                     yield return BasicShots();
                     break;
@@ -1375,6 +1378,112 @@ namespace Hexwrath.Gameplay
             }
             Debug.Log("[Hexwrath] AutoShot rooms done.");
         }
+        /// <summary>Dalga 22: anahtar parçası keşfedilebilirliği — sabit tohum K1'de parça odasına gir;
+        /// (1) uzaktan sütun/hale/havuz + "ANAHTAR PARÇASI BURADA" bandı + mini haritada ◆,
+        /// (2) yakın plan, (3) toplandıktan sonra sayaç bandı + işaretin azalması, (4) kilitli Muhafız kapısı ipucu.</summary>
+        IEnumerator KeyShots()
+        {
+            RunSaveSystem.Clear();
+            MetaProgress.ResetAll(false);
+            // ilk run ipuçları (üst ortada, bantla aynı yerde) kareyi kapatmasın
+            PlayerPrefs.SetInt("tiprun_korPala", 9);
+            PlayerPrefs.SetInt("tip_korPala", 1);
+            PlayerPrefs.SetInt("tip_solEl", 1);
+            PlayerPrefs.SetInt("tip_agirVurus", 1);
+            boot.SetAutoWaves(false);
+            boot.Rooms.AutoAdvance = false;
+            boot.Rooms.StartNewRun();
+            yield return null;
+            var map = boot.Rooms.Map;
+            map.Generate(1, 0, 4242);
+            int fragId = -1;
+            for (int i = 0; i < map.Count; i++) if (map.rooms[i].hasFragment) { fragId = i; break; }
+            if (fragId < 0) { Debug.Log("[Hexwrath] KEY parça odası yok"); yield break; }
+            map.rooms[fragId].cleared = true;
+            boot.Rooms.JumpToRoom(fragId);
+            yield return null;
+            yield return null;
+            var kf = UnityEngine.Object.FindFirstObjectByType<KeyFragment>();
+            if (kf == null) { Debug.Log("[Hexwrath] KEY parça doğmadı"); yield break; }
+            var shape = boot.Arena.Shape;
+            Vector3 cp = kf.CrystalWorldPosition;
+            Vector2 c = shape.center;
+            Vector2 dir = new Vector2(c.x - cp.x, c.y - cp.z);
+            if (dir.sqrMagnitude < 0.01f) dir = Vector2.up;
+            dir.Normalize();
+            float gy = shape.GroundY(cp.x, cp.z);
+            Debug.Log("[Hexwrath] KEY seed=4242 room=" + fragId + " shape=" + shape.shape + " frag=(" + cp.x.ToString("0.00") + "," + cp.y.ToString("0.00") + "," + cp.z.ToString("0.00") + ") groundY=" + gy.ToString("0.00") + " total=" + map.FragmentTotal + " markers=" + boot.Hud.MinimapFragmentMarkers + " light=" + (kf.GetComponentInChildren<Light>() != null ? kf.GetComponentInChildren<Light>().intensity.ToString("0.0") : "yok"));
+
+            // (1) uzaktan: ışık sütunu, hale, zemin havuzu, bant, mini harita işareti
+            Vector2 p1 = new Vector2(cp.x, cp.z) + dir * 7.4f;
+            if (!shape.InBounds(new Vector3(p1.x, 0f, p1.y), 1.6f)) p1 = new Vector2(cp.x, cp.z) + dir * 4.4f;
+            Vector3 pos1 = new Vector3(p1.x, shape.GroundY(p1.x, p1.y) + 0.1f, p1.y);
+            boot.Player.Teleport(pos1, Mathf.Atan2(cp.x - pos1.x, cp.z - pos1.z) * Mathf.Rad2Deg);
+            boot.Player.Pitch = 5f;
+            // oda adı bandı ("GİRİŞ"/oda türü) bittikten sonra sıradaki "ANAHTAR PARÇASI BURADA" bandı görünene kadar bekle
+            float tb = Time.unscaledTime;
+            while (Time.unscaledTime - tb < 6f && boot.Hud.BannerTextValue != "ANAHTAR PARÇASI BURADA") yield return null;
+            yield return new WaitForSecondsRealtime(0.25f);
+            Shot("key_1_beacon.png");
+            Debug.Log("[Hexwrath] KEY beacon banner='" + boot.Hud.BannerTextValue + "' markers=" + boot.Hud.MinimapFragmentMarkers);
+            yield return new WaitForSecondsRealtime(0.15f);
+
+            // (2) yakın plan (3,4 m): kristal, sütun, hale
+            Vector2 p2 = new Vector2(cp.x, cp.z) + dir * 3.4f;
+            Vector3 pos2 = new Vector3(p2.x, shape.GroundY(p2.x, p2.y) + 0.1f, p2.y);
+            boot.Player.Teleport(pos2, Mathf.Atan2(cp.x - pos2.x, cp.z - pos2.z) * Mathf.Rad2Deg);
+            boot.Player.Pitch = 3f;
+            yield return new WaitForSecondsRealtime(0.35f);
+            Shot("key_2_closeup.png");
+            yield return new WaitForSecondsRealtime(0.15f);
+
+            // (3) topla: parçaya 1,3 m → TickFragment toplar; bant "ANAHTAR PARÇASI 1/2", ◆ azalır
+            Vector2 p3 = new Vector2(cp.x, cp.z) + dir * 1.3f;
+            boot.Player.Teleport(new Vector3(p3.x, shape.GroundY(p3.x, p3.y) + 0.1f, p3.y), Mathf.Atan2(cp.x - p3.x, cp.z - p3.y) * Mathf.Rad2Deg);
+            yield return new WaitForSecondsRealtime(0.3f);
+            Shot("key_3_collected.png");
+            Debug.Log("[Hexwrath] KEY collected taken=" + map.FragmentsTaken + "/" + map.FragmentTotal + " banner='" + boot.Hud.BannerTextValue + "' markers=" + boot.Hud.MinimapFragmentMarkers + " hint='" + boot.Rooms.FragmentRoomHint() + "'");
+            yield return new WaitForSecondsRealtime(0.15f);
+
+            // (4) kilitli Muhafız kapısı: hangi odada parça kaldığını söyleyen ipucu bandı
+            int bossNb = -1, bossSide = -1;
+            for (int i = 0; i < map.Count && bossNb < 0; i++)
+            {
+                var r = map.rooms[i];
+                if (r.kind == RoomKind.Boss || r.IsSpecial) continue;
+                for (int s = 0; s < 4; s++) if (map.Slot(i, (DoorSide)s) == map.bossId) { bossNb = i; bossSide = s; break; }
+            }
+            if (bossNb >= 0)
+            {
+                map.rooms[bossNb].cleared = true;
+                boot.Rooms.AutoAdvance = true;
+                boot.Rooms.JumpToRoom(bossNb);
+                yield return null;
+                yield return null;
+                var sh2 = boot.Arena.Shape;
+                Vector2 dp = sh2.doorPos[bossSide];
+                float ox = FloorMap.DX[bossSide], oz = FloorMap.DY[bossSide];
+                Vector3 zp = new Vector3(dp.x - ox * 0.5f, 0f, dp.y - oz * 0.5f);
+                zp.y = sh2.GroundY(zp.x, zp.z) + 0.1f;
+                boot.Player.Teleport(zp, Mathf.Atan2(ox, oz) * Mathf.Rad2Deg);
+                boot.Player.Pitch = 2f;
+                // bant gelene kadar kapı bölgesinde kal, sonra kamerayı 3,6 m geri çek ki kilitli kapı kadraja gelsin
+                float th = Time.unscaledTime;
+                while (Time.unscaledTime - th < 3f && !(boot.Hud.BannerTextValue != null && boot.Hud.BannerTextValue.Contains("MÜHÜRLÜ"))) yield return null;
+                Vector3 zb = new Vector3(dp.x - ox * 3.6f, 0f, dp.y - oz * 3.6f);
+                zb.y = sh2.GroundY(zb.x, zb.z) + 0.1f;
+                boot.Player.Teleport(zb, Mathf.Atan2(ox, oz) * Mathf.Rad2Deg);
+                boot.Player.Pitch = 6f;
+                yield return new WaitForSecondsRealtime(0.2f);
+                Shot("key_4_locked_hint.png");
+                Debug.Log("[Hexwrath] KEY locked side=" + bossSide + " zone=" + boot.Arena.DoorZoneAt(boot.Player.transform.position) + " locked=" + boot.Arena.IsDoorLocked(bossSide) + " banner='" + boot.Hud.BannerTextValue + "'");
+                yield return new WaitForSecondsRealtime(0.15f);
+            }
+            boot.Rooms.AutoAdvance = false;
+            RunSaveSystem.Clear();
+            Debug.Log("[Hexwrath] AutoShot key done.");
+        }
+
         IEnumerator HudShots()
         {
             PrepareShowcase();

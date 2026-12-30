@@ -124,6 +124,7 @@ namespace Hexwrath.Gameplay
         public bool TutorialRoomActive { get; private set; }
         bool tutorialPending;
         KeyFragment fragment;
+        int fragmentRoomId = -1;      // Dalga 22: parçanın doğduğu oda (toplama o odaya yazılır)
         float lockedBannerAt;
         float tutClock;
         bool tutSpawnedA, tutSpawnedB;
@@ -323,8 +324,12 @@ namespace Hexwrath.Gameplay
                 ClearFragment();
                 if (room.hasFragment && !room.fragmentTaken && arena.Shape != null)
                 {
-                    Vector2 slot = arena.Shape.FragmentSlot(room.seed);
-                    fragment = KeyFragment.Spawn(arena.GeoRoot, Boot.Palette, new Vector3(slot.x, 1.1f, slot.y), new Color(1f, 0.82f, 0.42f));
+                    // Dalga 22: yuva iç alanda seçilir (duvar prop şeridinden uzak, fiziksel olarak boş); ışık sütunu zeminden yükselir
+                    Vector2 slot = PickFragmentSpot(arena.Shape, room.seed, out float gy);
+                    fragment = KeyFragment.Spawn(arena.GeoRoot, Boot.Palette, new Vector3(slot.x, gy + 1.25f, slot.y), new Color(1f, 0.82f, 0.42f));
+                    fragmentRoomId = room.id;
+                    // Odaya girer girmez nerede olduğu yazsın (oda adı bandı hemen kesilmesin diye sıraya alınır)
+                    Boot.Hud?.EnqueueBanner("ANAHTAR PARÇASI BURADA", 1.8f);
                 }
             }
             if (Boot != null)
@@ -534,6 +539,76 @@ namespace Hexwrath.Gameplay
         void ClearFragment()
         {
             if (fragment != null) { Destroy(fragment.gameObject); fragment = null; }
+            fragmentRoomId = -1;
+        }
+        /// <summary>Dalga 22: kalan anahtar parçalarının hangi odalarda olduğunu söyleyen kısa ipucu (" · parça: Uzun Salon +1").</summary>
+        public string FragmentRoomHint()
+        {
+            if (Map == null) return "";
+            string first = null;
+            int count = 0;
+            for (int i = 0; i < Map.Count; i++)
+            {
+                var r = Map.rooms[i];
+                if (r.kind != RoomKind.Combat || !r.hasFragment || r.fragmentTaken) continue;
+                count++;
+                if (first == null)
+                {
+                    var sh = RoomShapes.Get(ShapeOf(r));
+                    first = sh != null ? sh.nameTr : "";
+                }
+            }
+            if (count == 0 || string.IsNullOrEmpty(first)) return "";
+            return " · parça: " + first + (count > 1 ? " +" + (count - 1) : "");
+        }
+
+        /// <summary>Dalga 22: parçanın doğacağı yeri seçer — şeklin iç alan yuvalarını tohumdan başlayarak sırayla dener,
+        /// fiziksel olarak (sütun/prop/duvar/kaide) kapalı olanı atlar; hiçbiri olmazsa merkez çevresini ızgara gibi tarar.</summary>
+        Vector2 PickFragmentSpot(RoomShapeDef shape, int seed, out float groundY)
+        {
+            groundY = 0f;
+            if (shape == null) return Vector2.zero;
+            var slots = shape.fragmentSlots;
+            int n = slots != null ? slots.Count : 0;
+            int start = n > 0 ? Mathf.Abs(seed) % n : 0;
+            Physics.SyncTransforms();
+            for (int k = 0; k < n; k++)
+            {
+                Vector2 c = slots[(start + k) % n];
+                if (TryFragmentSpot(shape, c, out groundY)) return c;
+            }
+            Vector2 ctr = shape.center;
+            float minHalf = Mathf.Min(shape.halfX, shape.halfZ);
+            for (float r = minHalf * 0.18f; r <= minHalf * 0.72f; r += 1.2f)
+            {
+                for (int a = 0; a < 20; a++)
+                {
+                    float ang = (a + r * 0.37f) * (Mathf.PI * 2f / 20f);
+                    var c = new Vector2(ctr.x + Mathf.Cos(ang) * r, ctr.y + Mathf.Sin(ang) * r);
+                    if (TryFragmentSpot(shape, c, out groundY)) return c;
+                }
+            }
+            groundY = shape.GroundY(ctr.x, ctr.y);
+            return ctr;
+        }
+        bool TryFragmentSpot(RoomShapeDef shape, Vector2 c, out float groundY)
+        {
+            groundY = shape.GroundY(c.x, c.y);
+            if (!RoomShapes.FragmentSpotClear(shape, c)) return false;
+            // zemin rayı: ızgara zeminin tam bu kotunda mı (çukur/teras/rampa dışı)
+            var origin = new Vector3(c.x, groundY + 2.5f, c.y);
+            if (!Physics.Raycast(origin, Vector3.down, out var hit, 6f, ~0, QueryTriggerInteraction.Ignore)) return false;
+            if (hit.normal.y < 0.9f) return false;
+            float gy = hit.point.y;
+            if (Mathf.Abs(gy - groundY) > 0.3f) return false;
+            groundY = gy;
+            // 1,05 m yarıçaplı kapsül: sütun, prop, moloz, taş, kaide olmasın (parça görünür ve yürünebilir olsun).
+            // Kapsülün alt ucu gy+0,05'te kalır: p0 gy+0,55 olunca alt küre zemine (gy'nin altına) giriyor, CheckCapsule
+            // her yerde zemine değip true dönüyordu → bütün yuvalar reddediliyor, parça oda merkezine düşüyordu.
+            var p0 = new Vector3(c.x, gy + 1.10f, c.y);
+            var p1 = new Vector3(c.x, gy + 1.75f, c.y);
+            if (Physics.CheckCapsule(p0, p1, 1.05f, ~0, QueryTriggerInteraction.Ignore)) return false;
+            return true;
         }
 
         /// <summary>§5: oyuncu parçanın 1,9 m yakınına gelince toplanır; kayıt hemen yazılır, kilitler açılır.</summary>
@@ -548,9 +623,12 @@ namespace Hexwrath.Gameplay
 
         void CollectFragment()
         {
-            var room = Map != null ? Map.Current : null;
+            // Dalga 22: parça hangi odada doğduysa o oda işaretlenir (LoadRoom doğrudan çağrıldığında Map.Current farklı olabilir)
+            var room = Map != null ? (fragmentRoomId >= 0 ? Map.ById(fragmentRoomId) : null) : null;
+            if (room == null && Map != null) room = Map.Current;
             ClearFragment();
             if (room != null) room.fragmentTaken = true;
+            MapVersion++;   // mini haritadaki ◆ parça işareti kalksın
             Sfx.PlayNamed("pedestal_accept_1", 0.8f);
             var arena = Boot != null ? Boot.Arena : null;
             if (arena != null && Map != null && room != null) arena.ConfigureDoors(Map, room);
@@ -984,7 +1062,7 @@ namespace Hexwrath.Gameplay
                     lockedBannerAt = Time.unscaledTime + 2.2f;
                     var lockedNb = Map.Neighbor(Map.Current, (DoorSide)side);
                     string label = lockedNb != null && lockedNb.kind == RoomKind.Boss ? "MUHAFIZ KAPISI MÜHÜRLÜ" : "GİZLİ ODA MÜHÜRLÜ";
-                    Boot.Hud?.ShowBanner(label + " · " + Map.FragmentsTaken + "/" + Map.FragmentTotal, 1.4f);
+                    Boot.Hud?.ShowBanner(label + " · " + Map.FragmentsTaken + "/" + Map.FragmentTotal + FragmentRoomHint(), 1.8f);
                 }
                 return;
             }

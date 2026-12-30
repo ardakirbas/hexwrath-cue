@@ -193,6 +193,53 @@ namespace Hexwrath.Tests
         }
 
         [Test]
+        public void FragmentRooms_AreReachable_WithoutLockedDoors()
+        {
+            // Dalga 22: kilitli kapı yalnız boss ve özel odalara açılır. Parça odaları savaş odası olduğundan
+            // başlangıçtan yalnız savaş odaları üzerinden yürüyerek (kilitli kapıya hiç dokunmadan) ulaşılabilmeli.
+            for (int f = 1; f <= 10; f++)
+            {
+                for (int loop = 0; loop <= 1; loop++)
+                {
+                    for (int seed = 1; seed <= 8; seed++)
+                    {
+                        var map = new FloorMap();
+                        map.Generate(f, loop, seed * 419 + f * 17);
+                        string tag = "K" + f + " L" + loop + " s" + seed;
+                        var seen = new bool[map.Count];
+                        var q = new Queue<int>();
+                        seen[map.startId] = true;
+                        q.Enqueue(map.startId);
+                        while (q.Count > 0)
+                        {
+                            int cur = q.Dequeue();
+                            var r = map.rooms[cur];
+                            for (int k = 0; k < r.next.Length; k++) TryPush(map, seen, q, r.next[k]);
+                            for (int k = 0; k < r.prev.Length; k++) TryPush(map, seen, q, r.prev[k]);
+                        }
+                        int fragRooms = 0;
+                        for (int i = 0; i < map.Count; i++)
+                        {
+                            var r = map.rooms[i];
+                            if (!r.hasFragment) continue;
+                            fragRooms++;
+                            Assert.AreEqual(RoomKind.Combat, r.kind, tag + " parça yalnız savaş odasında");
+                            Assert.IsTrue(seen[i], tag + " parça odası " + i + " kilitli kapı olmadan ulaşılamıyor");
+                        }
+                        Assert.GreaterOrEqual(fragRooms, 1, tag + " parça odası var");
+                    }
+                }
+            }
+        }
+        static void TryPush(FloorMap map, bool[] seen, Queue<int> q, int id)
+        {
+            if (id < 0 || id >= map.Count || seen[id]) return;
+            var r = map.rooms[id];
+            if (r.kind == RoomKind.Boss || r.IsSpecial) return;   // kilitli kapı arkasında
+            seen[id] = true;
+            q.Enqueue(id);
+        }
+        [Test]
         public void KeyFragments_CountAndGate_AcrossFloorsAndSeeds()
         {
             for (int f = 1; f <= 10; f++)

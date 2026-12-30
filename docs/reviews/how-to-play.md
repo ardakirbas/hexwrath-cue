@@ -104,6 +104,8 @@ grep "\[Hexwrath\]" /tmp/player_basic.log | tail -5
 | `hud` | Düşman barı kırpma, vuruş kıvılcımı/flaş, aşılanmış ağır vuruş yayı | `hud_1_bar_clamp`, `hud_2_hit_spark` (+`hud_2b`), `hud_3_infused_arc` |
 | `weapon` | Yeni run çekilişi + sağ el silahı: HUD, savurma, kilitli çark, Öz Yükü, silah fırlatma, aşılı ağır vuruş | `weapon_1_hud` … `weapon_6_infused_heavy` |
 | `hands` | Eller pozu: bekleme, Slash1/Slash2 poz ızgarası, blok, yürüme, gerçek dokunuş/ağır vuruş, sol büyü | `hands_1_idle`, `hands_slash1_10..90`, `hands_slash2_10..90`, `hands_block`, `hands_walk`, `hands_2_tap`, `hands_3_heavy`, `hands_4_heavy_late`, `hands_5_left_cast` |
+| `spells` | Dalga 21: 12 özün 4 formlu gövde modeli/dokusu vitrini (her öz tek kare) + gerçek mermi uçuşu | `spells_01_light` … `spells_12_time`, `spells_13_flight` |
+| `key` | Dalga 22: anahtar parçası — ışık sütunu + hale + zemin havuzu + bant + mini harita ◆ işareti (uzak/1,3 m), toplama bandı, kilitli boss kapısında "parça: <oda>" ipucu. Log'a `KEY seed=... frag=... markers=...` satırları yazar | `key_1_beacon`, `key_2_closeup`, `key_3_collected`, `key_4_locked_hint` |
 | `-hexpanel` (veya `-hexmode map`) | Sunak kaideleri → seçim → harita → Bedel odası kaideleri → boss ödül kaidesi | `hexwrath_02_pedestals` … `hexwrath_07_boss_pedestal` |
 
 Notlar:
