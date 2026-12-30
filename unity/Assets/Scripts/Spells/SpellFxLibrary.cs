@@ -43,27 +43,39 @@ namespace Hexwrath.Spells
         }
 
         // ── Gövde materyali ────────────────────────────────────────────────────────
-        static readonly Dictionary<(GreyboxPalette, EssenceType), Material> bodyCache = new Dictionary<(GreyboxPalette, EssenceType), Material>();
+        static readonly Dictionary<(GreyboxPalette, EssenceType, int), Material> bodyCache = new Dictionary<(GreyboxPalette, EssenceType, int), Material>();
         static readonly Dictionary<(GreyboxPalette, EssenceType), Material> glowCache = new Dictionary<(GreyboxPalette, EssenceType), Material>();
         static readonly Dictionary<(GreyboxPalette, EssenceType), Material> trailCache = new Dictionary<(GreyboxPalette, EssenceType), Material>();
         static readonly Dictionary<(GreyboxPalette, EssenceType), Material> burstCache = new Dictionary<(GreyboxPalette, EssenceType), Material>();
         static readonly Dictionary<(GreyboxPalette, EssenceType), Material> moteCache = new Dictionary<(GreyboxPalette, EssenceType), Material>();
 
-        /// <summary>Öz gövde materyali: paletin öz materyalinin kopyası + öz deseni (_BaseMap ve _EmissionMap) + öz ışıması.</summary>
-        public static Material BodyMaterial(GreyboxPalette palette, EssenceType es)
+        /// <summary>Dalga 21: öz × form gövde dokusu — Resources/Art/Vfx/spell_&lt;öz&gt;_&lt;form&gt;.png (yoksa eski öz desenine düşer).</summary>
+        public static Texture2D BodyTexture(EssenceType es, ProjectileKind kind)
+        {
+            Texture2D tex = GameArt.VfxTexture("spell_" + es.ToString().ToLowerInvariant() + "_" + kind.ToString().ToLowerInvariant());
+            return tex != null ? tex : ProceduralTextures.EssencePattern(es);
+        }
+
+        public static Material BodyMaterial(GreyboxPalette palette, EssenceType es) { return BodyMaterial(palette, es, ProjectileKind.Orb); }
+
+        /// <summary>
+        /// Dalga 21: öz × form gövde materyali. Paletin öz materyalinin kopyası + forma özel 256² doku (_BaseMap ve
+        /// _EmissionMap) + öz ışıması. Doku artık öz rengini de taşıdığı için taban renk nötr açık gri (0,82).
+        /// </summary>
+        public static Material BodyMaterial(GreyboxPalette palette, EssenceType es, ProjectileKind kind)
         {
             if (palette == null) return null;
-            var key = (palette, es);
+            var key = (palette, es, (int)kind);
             if (bodyCache.TryGetValue(key, out var cached) && cached != null) return cached;
             Material src = palette.Essence(es);
             if (src == null) return null;
             EssenceDef def = SpellData.GetEssence(es);
             var m = new Material(src);
-            m.name = "SpellBody_" + es;
-            Texture2D tex = ProceduralTextures.EssencePattern(es);
+            m.name = "SpellBody_" + es + "_" + kind;
+            Texture2D tex = BodyTexture(es, kind);
             if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", tex);
             if (m.HasProperty("_EmissionMap")) m.SetTexture("_EmissionMap", tex);
-            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", def.color * 0.55f);
+            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", new Color(0.82f, 0.82f, 0.82f, 1f));
             if (m.HasProperty("_EmissionColor"))
             {
                 m.EnableKeyword("_EMISSION");

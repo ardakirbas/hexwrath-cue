@@ -15,7 +15,8 @@ namespace Hexwrath.Gameplay
     /// Otomatik ekran görüntüsü / duman testi yardımcısı. Yalnızca komut satırında "-hexshot &lt;klasör&gt;" verilirse çalışır.
     /// Modlar (-hexmode): "basic" (varsayılan: HUD, gülle, çarpma, mızrak), "biomes" (6 biyom),
     /// "combat" (düşman yaklaşma/windup/ragdoll/parçacık), "craft" (Büyü Dairesi: daire, imzalar,
-    /// uyumsuzluk, Daireyi Kır, Kıyamet Güllesi/Sessiz Mızrak atışları), "end" (ölüm, diriliş, zafer ekranı).
+    /// uyumsuzluk, Daireyi Kır, Kıyamet Güllesi/Sessiz Mızrak atışları), "end" (ölüm, diriliş, zafer ekranı),
+    /// "spells" (Dalga 21: 12 öz × 4 form gövde modeli/dokusu vitrini + gerçek uçuş).
     /// "-hexpanel" verilirse sunak paneli görüntüsü alır.
     /// Telefonda/derlemede hiçbir etkisi yoktur.
     /// </summary>
@@ -56,6 +57,18 @@ namespace Hexwrath.Gameplay
         void Shot(string name)
         {
             ScreenCapture.CaptureScreenshot(Path.Combine(dir, name));
+        }
+        /// <summary>Dalga 21: senkron kare — asenkron CaptureScreenshot yazılım GL'de birkaç kare geriden geliyor,
+        /// bu yüzden kare içeriği kare değiştikten sonra eski kalıyordu. EndOfFrame'de arka tamponu okuyup yazar.</summary>
+        IEnumerator ShotNow(string name)
+        {
+            yield return new WaitForEndOfFrame();
+            var tex = ScreenCapture.CaptureScreenshotAsTexture();
+            if (tex != null)
+            {
+                try { File.WriteAllBytes(Path.Combine(dir, name), tex.EncodeToPNG()); }
+                finally { Destroy(tex); }
+            }
         }
 
         IEnumerator Start()
@@ -124,6 +137,9 @@ namespace Hexwrath.Gameplay
                     break;
                 case "essences":
                     yield return EssenceShots();
+                    break;
+                case "spells":
+                    yield return SpellShots();
                     break;
                 case "floors":
                     yield return FloorShots();
@@ -366,7 +382,8 @@ namespace Hexwrath.Gameplay
                     {
                         Vector3 sp = scam.WorldToScreenPoint(showPos[i]);
                         if (sp.z <= 0.1f) continue;
-                        var r = new Rect(sp.x - 62f, Screen.height - sp.y - 10f, 124f, 20f);
+                        float lw = Mathf.Max(124f, showName[i].Length * 8.4f + 20f);
+                        var r = new Rect(sp.x - lw * 0.5f, Screen.height - sp.y - 10f, lw, 20f);
                         if (pass == 0)
                         {
                             GUI.color = new Color(0.04f, 0.03f, 0.05f, 0.8f);
@@ -415,25 +432,13 @@ namespace Hexwrath.Gameplay
             for (int i = 0; i < showMovers.Count; i++) if (showMovers[i] != null) Destroy(showMovers[i]);
             showMovers.Clear(); showHome.Clear(); showPos.Clear(); showName.Clear();
         }
-        GameObject MakeShowOrb(Vector3 pos, float radius, EssenceType es, bool spear)
+        /// <summary>Dalga 21: vitrin gövdesi — oyunla aynı yol (SpellBodyVisuals.AttachBody/ApplyScale) + iz, parçacık, ışık.</summary>
+        GameObject MakeShowBody(Vector3 pos, float radius, EssenceType es, ProjectileKind kind, Vector3 dir)
         {
-            var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            go.name = "Show_" + es + (spear ? "_Spear" : "_Orb");
-            var col = go.GetComponent<Collider>();
-            if (col != null) Destroy(col);
+            var go = new GameObject("Show_" + es + "_" + kind);
             go.transform.position = pos;
-            if (spear)
-            {
-                go.transform.localScale = new Vector3(radius * 2f, radius * 2f, radius * 6f);
-                go.transform.rotation = Quaternion.Euler(-90f, 0f, 0f);   // yerel Z (uzun eksen) yukarı baksın
-            }
-            else go.transform.localScale = Vector3.one * (radius * 2f);
-            var mr = go.GetComponent<MeshRenderer>();
-            if (mr != null && boot.Palette != null)
-            {
-                mr.sharedMaterial = SpellFxLibrary.BodyMaterial(boot.Palette, es);
-                mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            }
+            SpellBodyVisuals.AttachBody(go, boot.Palette, es, kind);
+            SpellBodyVisuals.ApplyScale(go, kind, radius, dir);
             if (boot.Palette != null)
             {
                 SpellFxLibrary.AttachTrail(go, boot.Palette, es, radius * 1.6f, 0.22f);
@@ -448,6 +453,81 @@ namespace Hexwrath.Gameplay
             l.range = 2.6f;
             l.shadows = LightShadows.None;
             return go;
+        }
+        GameObject MakeShowOrb(Vector3 pos, float radius, EssenceType es, bool spear)
+        {
+            return MakeShowBody(pos, radius, es, spear ? ProjectileKind.Spear : ProjectileKind.Orb, Vector3.up);
+        }
+        /// <summary>Dalga 21: öz × form vitrini — her öz için 4 form (küre, mızrak, burgaç, zincir) yan yana, sonra gerçek uçuş.</summary>
+        IEnumerator SpellShots()
+        {
+            PrepareShowcase();
+            yield return null;
+            if (boot.Arena != null) boot.Arena.ApplyTheme(0);
+            // Vitrin kadrajı oyun kadrajından geride (z 7,5): p90'ı oyun bandında tutmak için vurgu kaynakları (pencere, ocak) bir tık açık
+            if (boot.Arena != null && boot.Arena.Visuals != null) { boot.Arena.Visuals.showcaseMul = 1f; boot.Arena.Visuals.showcaseAccentMul = 1.45f; }
+            if (boot.Controls != null && boot.Controls.Canvas != null) boot.Controls.Canvas.enabled = false;
+            // Eller/silah vitrini kapatır: ViewmodelRig kameranın kendi GameObject'inde duruyor (PlayerController.BuildViewmodel),
+            // kökü SetActive(false) etmek kamerayı da kapatıp ekranı donduruyordu. Bunun yerine görünüm katmanı kamera maskesinden çıkarılır.
+            int savedMask = 0;
+            var shotCam = Phase1Bootstrap.MainCamera;
+            if (shotCam != null)
+            {
+                savedMask = shotCam.cullingMask;
+                shotCam.cullingMask = savedMask & ~(1 << ViewmodelRig.ViewLayer);
+            }
+            if (boot.Player != null) { boot.Player.Teleport(new Vector3(0f, 0.1f, 7.5f), 180f); boot.Player.Pitch = 3.5f; }
+            ClearShowcase();
+            showOn = true;
+            Debug.Log("[Hexwrath] SpellShots: camMask=" + (shotCam != null ? shotCam.cullingMask.ToString() : "-")
+                + " canvas=" + (boot.Controls != null && boot.Controls.Canvas != null && boot.Controls.Canvas.enabled)
+                + " (görünüm katmanı " + ViewmodelRig.ViewLayer + " maskeden çıkarıldı)");
+            string[] formTr = { "Küre", "Mızrak", "Burgaç", "Zincir" };
+            ProjectileKind[] kinds = { ProjectileKind.Orb, ProjectileKind.Spear, ProjectileKind.Vortex, ProjectileKind.Chain };
+            float[] xs = { -2.42f, -0.98f, 0.62f, 2.28f };
+            float[] rad = { 0.30f, 0.16f, 0.44f, 0.22f };
+            float[] labelY = { 0.78f, 0.70f, 0.86f, 0.70f };
+            for (int i = 0; i < 12; i++)
+            {
+                var es = (EssenceType)i;
+                ClearShowcase();
+                for (int f = 0; f < 4; f++)
+                {
+                    var p = new Vector3(xs[f], 1.78f, 4.7f);
+                    showMovers.Add(MakeShowBody(p, rad[f], es, kinds[f], Vector3.up)); showHome.Add(p);
+                    showPos.Add(p + Vector3.down * labelY[f]);
+                    showName.Add(SpellData.GetEssence(es).nameTr + " · " + formTr[f]);
+                }
+                yield return new WaitForSecondsRealtime(0.75f);
+                yield return ShotNow("spells_" + (i + 1).ToString("00") + "_" + es.ToString().ToLowerInvariant() + ".png");
+                yield return null;
+                yield return new WaitForSecondsRealtime(0.25f);
+            }
+            ClearShowcase();
+            showOn = false;
+            // 2) gerçek uçuş: 3 öz × 4 form (SpellProjectile.Create) — gövde, iz, parçacık, hale, ışık birlikte
+            // 4 mermi: iki öz (Ateş, Buz) × iki form (küre, mızrak) — 8 mermilik yığın kareyi ışıktan bant dışına itiyordu
+            var fly = new List<SpellProjectile>();
+            EssenceType[] flyEs = { EssenceType.Fire, EssenceType.Frost };
+            float[] flyRad = { 0.17f, 0.13f };
+            float[] flyX = { -1.15f, 0.95f };
+            float[] flyY = { 2.02f, 1.48f };
+            for (int r = 0; r < flyEs.Length; r++)
+            {
+                for (int f = 0; f < 2; f++)
+                {
+                    var p = new Vector3(flyX[f], flyY[r], 6.2f);
+                    var sp = new CraftedSpell(flyEs[r], f == 0 ? SpellFormType.HeavyOrb : SpellFormType.ThinSpear, SpellSealType.None);
+                    fly.Add(SpellProjectile.Create(boot.Combat, sp, p, new Vector3(0f, 0.10f, -0.9f), kinds[f], flyRad[f], 0.3f, 5f, 0f, 0f, 0.01f, 0, false));
+                }
+            }
+            yield return new WaitForSecondsRealtime(0.45f);
+            yield return ShotNow("spells_13_flight.png");
+            yield return null;
+            yield return new WaitForSecondsRealtime(0.35f);
+            for (int i = 0; i < fly.Count; i++) if (fly[i] != null) Destroy(fly[i].gameObject);
+            if (shotCam != null) shotCam.cullingMask = savedMask;
+            Debug.Log("[Hexwrath] AutoShot spells done.");
         }
         IEnumerator EssenceShots()
         {

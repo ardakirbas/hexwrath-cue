@@ -81,31 +81,12 @@ namespace Hexwrath.Spells
             for (int i = 0; i < active.Count; i++) if (active[i] != null && active[i].spell.essence != spell.essence) { otherEssence = true; break; }
             float dimWidth = otherEssence ? 0.8f : 1f;
             float dimRate = otherEssence ? 0.6f : 1f;
-            var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            go.name = kind == ProjectileKind.Vortex ? "Vortex" : (kind == ProjectileKind.Chain ? "ChainHead" : (isOrb ? "HeavyOrb" : "ThinSpear"));
+            // Dalga 21: küre primitifi yerine öz × forma özel prosedürel mesh (SpellBodyModels) + forma özel 256² doku
+            // (SpellFxLibrary.BodyMaterial(palette, es, kind)) — 48 gövde: küre, mızrak, girdap, zincir başı her özde ayrı.
+            var go = new GameObject(kind == ProjectileKind.Vortex ? "Vortex" : (kind == ProjectileKind.Chain ? "ChainHead" : (isOrb ? "HeavyOrb" : "ThinSpear")));
             go.transform.position = pos;
-            var col = go.GetComponent<Collider>();
-            if (col != null) Destroy(col);
-
-            if (kind == ProjectileKind.Vortex)
-                go.transform.localScale = Vector3.one * (radius * 2f);
-            else if (kind == ProjectileKind.Chain)
-                go.transform.localScale = Vector3.one * (radius * 2.4f);
-            else if (isOrb)
-                go.transform.localScale = Vector3.one * (radius * 2f);
-            else
-            {
-                go.transform.localScale = new Vector3(radius * 2f, radius * 2f, radius * 9f);   // VFX paketi: mızrak 6r → 9r (daha ince, daha uzun)
-                go.transform.rotation = Quaternion.LookRotation(velocity.normalized);
-            }
-
-            var mr = go.GetComponent<MeshRenderer>();
-            if (mr != null && owner.Palette != null)
-            {
-                // §21e: öz gövde materyali — öz başına 256² desen (_BaseMap + _EmissionMap) + öz ışıması
-                mr.sharedMaterial = SpellFxLibrary.BodyMaterial(owner.Palette, spell.essence);
-                mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            }
+            SpellBodyVisuals.AttachBody(go, owner.Palette, spell.essence, kind);
+            SpellBodyVisuals.ApplyScale(go, kind, radius, velocity);
             var p = go.AddComponent<SpellProjectile>();
             p.owner = owner;
             p.spell = spell;
@@ -132,16 +113,8 @@ namespace Hexwrath.Spells
             p.velocity = velocity / Mathf.Sqrt(size);
             if (kind == ProjectileKind.Vortex) p.radius = radius * p.vortexSizeMult;
 
-            // Işık (mobil için gölgesiz)
-            var lgo = new GameObject("ProjectileLight");
-            lgo.transform.SetParent(go.transform, false);
-            var l = lgo.AddComponent<Light>();
-            l.type = LightType.Point;
-            l.color = SpellData.GetEssence(spell.essence).emissive;
-            // VFX paketi §1: öz başına ışık şiddeti/menzili (5–9 / 4–6), burgaç ×1,3
-            l.intensity = SpellFxLibrary.LightIntensity(spell.essence) * (kind == ProjectileKind.Vortex ? 1.3f : 1f);
-            l.range = SpellFxLibrary.LightReach(spell.essence) * (kind == ProjectileKind.Vortex ? 1.2f : 1f);
-            l.shadows = LightShadows.None;
+            // Işık (mobil için gölgesiz) — VFX paketi §1: öz başına şiddet/menzil (5–9 / 4–6), burgaç ×1,3
+            SpellBodyVisuals.AttachLight(go, spell.essence, kind);
 
             if (owner.Palette != null)
             {
@@ -270,7 +243,17 @@ namespace Hexwrath.Spells
             }
 
             transform.position = pos + velocity * dt;
-            if (kind == ProjectileKind.Spear) transform.rotation = Quaternion.LookRotation(dir);
+            if (kind == ProjectileKind.Spear)
+            {
+                transform.rotation = Quaternion.LookRotation(dir);
+                // Dalga 21: mızrak kendi ekseninde burgu gibi döner (mesh artık tek parça simetrik küre değil)
+                transform.Rotate(Vector3.forward, 420f * dt, Space.Self);
+            }
+            else if (kind == ProjectileKind.Orb)
+            {
+                // Dalga 21: küre gövde uçuş ekseninde yavaşça döner (rün halkaları/çekirdek yüzeyi canlansın)
+                transform.Rotate(dir, 200f * dt, Space.World);
+            }
 
             life -= dt;
             if (life <= 0f) Explode(transform.position, null);
@@ -352,6 +335,9 @@ namespace Hexwrath.Spells
             }
 
             transform.position = pos + velocity * dt;
+
+            // Dalga 21: burgaç gövdesi kendi ekseninde hızlı döner (sarmal kollar, halka)
+            transform.Rotate(Vector3.up, 320f * dt, Space.World);
 
             var boot = owner != null ? owner.Bootstrap : null;
             if (boot != null)
