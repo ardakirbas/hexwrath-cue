@@ -202,7 +202,7 @@ namespace Hexwrath.Spells
 
         /// <summary>Gülle patlaması / mızrak çarpma etkisi. directHit zaten doğrudan hasar aldıysa atlanır.</summary>
         public static void Explode(PlayerCombat owner, CraftedSpell spell, Vector3 center, float radius, float damage, float force,
-            Vector3 travelDir, EnemyRagdoll directHit, bool isOrb)
+            Vector3 travelDir, EnemyBody directHit, bool isOrb)
         {
             var boot = owner.Bootstrap;
             var palette = owner.Palette;

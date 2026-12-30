@@ -75,7 +75,7 @@ namespace Hexwrath.Enemies
         }
 
         // ── 3) Rün Fıçısı ──────────────────────────────────────────────────────────
-        public static void RuneBarrelExplode(EnemyRagdoll self)
+        public static void RuneBarrelExplode(EnemyBody self)
         {
             if (self == null) return;
             Vector3 c = self.TorsoPosition;
@@ -157,7 +157,7 @@ namespace Hexwrath.Enemies
         }
 
         // ── 4) Kırağı Kristali ─────────────────────────────────────────────────────
-        public static void FrostCrystalExplode(EnemyRagdoll self)
+        public static void FrostCrystalExplode(EnemyBody self)
         {
             if (self == null) return;
             Vector3 c = self.TorsoPosition;
@@ -235,7 +235,7 @@ namespace Hexwrath.Enemies
             }
         }
         // ── Patlayıcı sıfatı ───────────────────────────────────────────────────────
-        public static void VolatileBurst(EnemyRagdoll self)
+        public static void VolatileBurst(EnemyBody self)
         {
             if (self == null) return;
             float dmg = self.Def != null ? self.Def.damage * 0.8f : 12f;
@@ -277,7 +277,7 @@ namespace Hexwrath.Enemies
         }
 
         // ── T5 Siper Duvarı ────────────────────────────────────────────────────────
-        public static bool GuardCovers(EnemyRagdoll target)
+        public static bool GuardCovers(EnemyBody target)
         {
             var boot = Phase1Bootstrap.Instance;
             if (boot == null || target == null) return false;
@@ -298,7 +298,7 @@ namespace Hexwrath.Enemies
         }
 
         // ── T8 Tek Kemik, Tek Vuruş ───────────────────────────────────────────────
-        public static void CheckSwarmCrumble(EnemyRagdoll member)
+        public static void CheckSwarmCrumble(EnemyBody member)
         {
             if (member == null || member.SwarmGroup == 0) return;
             var boot = Phase1Bootstrap.Instance;
@@ -323,7 +323,7 @@ namespace Hexwrath.Enemies
         }
 
         // ── T10 Zincir Bağı ────────────────────────────────────────────────────────
-        public static void SummonBoundRunner(EnemyRagdoll captain)
+        public static void SummonBoundRunner(EnemyBody captain)
         {
             var boot = Phase1Bootstrap.Instance;
             if (boot == null || captain == null) return;
@@ -338,13 +338,13 @@ namespace Hexwrath.Enemies
         }
 
         // ── Kemik Çağırıcı / Küf Anası çağırma ────────────────────────────────────
-        public static EnemyRagdoll SummonMinion(EnemyKind kind, Vector3 center, float angleDeg, float radius, int swarmGroup = 0)
+        public static EnemyBody SummonMinion(EnemyKind kind, Vector3 center, float angleDeg, float radius, int swarmGroup = 0)
         {
             var boot = Phase1Bootstrap.Instance;
             if (boot == null) return null;
             float a = angleDeg * Mathf.Deg2Rad;
             Vector3 pos = new Vector3(center.x + Mathf.Sin(a) * radius, 0.05f, center.z + Mathf.Cos(a) * radius);
-            var e = EnemyRagdoll.CreateKind(boot.Palette, kind, pos, false, -1, swarmGroup);
+            var e = EnemyBody.CreateKind(boot.Palette, kind, pos, false, -1, swarmGroup);
             if (e != null) boot.Enemies.Add(e);
             if (boot.Palette != null)
                 RingVfx.Spawn(boot.Palette.FxGlow, new Vector3(pos.x, 0.08f, pos.z), kind == EnemyKind.Mushnub ? AcidCol : new Color(0.83f, 0.8f, 0.72f), 0.2f, 1.2f, 0.4f, Vector3.up, 0.1f);

@@ -41,7 +41,7 @@ namespace Hexwrath.Enemies
         SummonChannel = 1 << 1,   // kanallı çağırma (Kemik Çağırıcı, Küf Anası)
         StaticMine = 1 << 2,      // hareket etmez, tetiklenince patlar (Kırağı Kristali)
         Blink = 1 << 3,           // ışınlanma (Sessiz Suikastçı)
-        ObjectBody = 1 << 4,      // ragdoll değil, obje gövdesi (Rün Fıçısı)
+        ObjectBody = 1 << 4,      // obje gövdesi (Rün Fıçısı)
         Swarm = 1 << 5,           // sürü üyesi (Kemik Sürüsü)
         EliteRole = 1 << 6,       // her zaman elit, sıfat almaz
         FanVolley = 1 << 7,       // üçlü ok yelpazesi (Kâhin)
@@ -79,7 +79,7 @@ namespace Hexwrath.Enemies
         public Color rune;          // tek rün emission rengi (öz rengi)
         public Color body;          // gövde bazalt tonu
         public Color armor;         // zırh/kenar bronz tonu
-        public float scaleMul = 1f; // ragdoll iskelet ölçeği (hedef boydan)
+        public float scaleMul = 1f; // model iskelet ölçeği (hedef boydan)
         public int minFloor, maxFloor;
         public int biomes;          // bit mask: 1<<biome (0 KK,1 ZM,2 DÇK,3 YKK,4 AK,5 ZÇ)
         public int loopMin;         // biyom kısıtı için en az döngü (KK sürüsü: 2)

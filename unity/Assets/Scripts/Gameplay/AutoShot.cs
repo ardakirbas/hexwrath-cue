@@ -14,7 +14,7 @@ namespace Hexwrath.Gameplay
     /// <summary>
     /// Otomatik ekran görüntüsü / duman testi yardımcısı. Yalnızca komut satırında "-hexshot &lt;klasör&gt;" verilirse çalışır.
     /// Modlar (-hexmode): "basic" (varsayılan: HUD, gülle, çarpma, mızrak), "biomes" (6 biyom),
-    /// "combat" (düşman yaklaşma/windup/ragdoll/parçacık), "craft" (Büyü Dairesi: daire, imzalar,
+    /// "combat" (düşman yaklaşma/windup/savrulma/parçacık), "craft" (Büyü Dairesi: daire, imzalar,
     /// uyumsuzluk, Daireyi Kır, Kıyamet Güllesi/Sessiz Mızrak atışları), "end" (ölüm, diriliş, zafer ekranı),
     /// "spells" (Dalga 21: 12 öz × 4 form gövde modeli/dokusu vitrini + gerçek uçuş).
     /// "-hexpanel" verilirse sunak paneli görüntüsü alır.
@@ -104,6 +104,9 @@ namespace Hexwrath.Gameplay
                     break;
                 case "combat":
                     yield return CombatShots();
+                    break;
+                case "death":
+                    yield return DeathShots();
                     break;
                 case "craft":
                     yield return CraftShots();
@@ -259,7 +262,7 @@ namespace Hexwrath.Gameplay
             boot.Rooms.JumpToBoss();
             yield return null;
             // Boss'u devir → ödül kaideleri (eser / form-mühür / kırık) + MERDİVEN kaidesi açılır
-            EnemyRagdoll boss = null;
+            EnemyBody boss = null;
             if (boot.Enemies != null) foreach (var e in boot.Enemies) if (e != null && e.IsBoss) boss = e;
             if (boss != null)
             {
@@ -361,8 +364,34 @@ namespace Hexwrath.Gameplay
             Debug.Log("[Hexwrath] AutoShot combat done. bruteDead=" + (brute == null || brute.Dead) + " runnerDead=" + (runner == null || runner.Dead));
         }
 
+        /// <summary>Dalga 25: ragdoll'suz ölüm sunumu — gövde devrilir, yere çarpar (toz + sarsıntı), bekler, toprağa gömülüp silinir.</summary>
+        IEnumerator DeathShots()
+        {
+            PrepareShowcase();
+            if (boot.Arena != null && boot.Arena.Visuals != null) { boot.Arena.Visuals.showcaseMul = 1.02f; boot.Arena.Visuals.showcaseAccentMul = 1.35f; }
+            if (boot.Arena != null) boot.Arena.ApplyTheme(1);
+            yield return new WaitForSecondsRealtime(0.3f);
+            var brute = boot.SpawnEnemyKind(EnemyKind.Brute, new Vector3(0.4f, 0.05f, -0.4f));
+            var runner = boot.SpawnEnemyKind(EnemyKind.Runner, new Vector3(-2.4f, 0.05f, 0.2f));
+            var caster = boot.SpawnEnemyKind(EnemyKind.Caster, new Vector3(2.4f, 0.05f, 0.0f));
+            yield return new WaitForSecondsRealtime(0.5f);
+            Shot("death_0_alive.png");
+            if (brute != null && !brute.Dead) brute.TakeHit(999f, Vector3.left, 8f, brute.AimPoint, 1f);
+            if (runner != null && !runner.Dead) runner.TakeHit(999f, Vector3.left, 8f, runner.AimPoint, 1f);
+            if (caster != null && !caster.Dead) caster.TakeHit(999f, Vector3.right, 8f, caster.AimPoint, 1f);
+            yield return new WaitForSecondsRealtime(0.16f);
+            Shot("death_1_falling.png");
+            yield return new WaitForSecondsRealtime(0.30f);
+            Shot("death_2_impact.png");
+            yield return new WaitForSecondsRealtime(0.55f);
+            Shot("death_3_down.png");
+            yield return new WaitForSecondsRealtime(1.6f);
+            Shot("death_4_linger.png");
+            Debug.Log("[Hexwrath] AutoShot death done. bruteDead=" + (brute == null || brute.Dead) + " runnerDead=" + (runner == null || runner.Dead) + " casterDead=" + (caster == null || caster.Dead));
+        }
+
         // §19b denetim: kinds karelerinde düşman adlarını ekrana yazar (yalnız AutoShot; oyunda etkisi yok)
-        readonly List<EnemyRagdoll> tagTargets = new List<EnemyRagdoll>();
+        readonly List<EnemyBody> tagTargets = new List<EnemyBody>();
         bool tagsOn;
         GUIStyle tagStyle;
         void OnGUI()
@@ -775,7 +804,7 @@ namespace Hexwrath.Gameplay
                 boot.ClearEnemies();
                 if (boot.Arena != null) { boot.Arena.ApplyTheme(floors[i]); boot.Arena.SetBossArena(true, boot.Arena.CurrentTheme, tags[i]); }
                 if (boot.Player != null) { boot.Player.Teleport(new Vector3(0f, 0.1f, -7.4f), 0f); boot.Player.Pitch = 6f; }
-                var boss = EnemyRagdoll.CreateBoss(boot.Palette, kinds[i], new Vector3(0f, 0.05f, 4f), -1f);
+                var boss = EnemyBody.CreateBoss(boot.Palette, kinds[i], new Vector3(0f, 0.05f, 4f), -1f);
                 if (boss == null) continue;
                 boot.Enemies.Add(boss);
                 if (boss.AI != null) boss.AI.enabled = false;
@@ -1164,7 +1193,7 @@ namespace Hexwrath.Gameplay
             Shot("tut_1_o1.png");
             Debug.Log("[Hexwrath] TUT o1 active=" + boot.Rooms.TutorialRoomActive + " enemies=" + boot.AliveEnemies + " tip=" + boot.Hud.TipVisible + " chargeSuppressed=" + boot.Combat.EssenceChargeSuppressed);
             yield return new WaitForSecondsRealtime(1.05f);
-            EnemyRagdoll r0 = boot.Enemies.Count > 0 ? boot.Enemies[0] : null;
+            EnemyBody r0 = boot.Enemies.Count > 0 ? boot.Enemies[0] : null;
             Debug.Log("[Hexwrath] TUT runner hp=" + (r0 != null ? r0.Hp + "/" + r0.MaxHp : "yok") + " enemies=" + boot.AliveEnemies);
             Shot("tut_2_runner.png");
             if (r0 != null) r0.TakeHit(6f, Vector3.back, 2f, r0.AimPoint, 1f);
@@ -1178,7 +1207,7 @@ namespace Hexwrath.Gameplay
             Debug.Log("[Hexwrath] TUT o3 seen=" + Tips.Seen("tut_duvar"));
             yield return new WaitForSecondsRealtime(0.6f);
             int embersBefore = boot.Rooms.Embers;
-            var snapshot = new System.Collections.Generic.List<EnemyRagdoll>(boot.Enemies);
+            var snapshot = new System.Collections.Generic.List<EnemyBody>(boot.Enemies);
             foreach (var e in snapshot) if (e != null && !e.Dead) e.TakeHit(999f, Vector3.forward, 4f, e.AimPoint, 1f);
             yield return new WaitForSecondsRealtime(1.3f);
             Shot("tut_5_cleared.png");

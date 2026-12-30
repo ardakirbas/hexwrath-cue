@@ -16,7 +16,7 @@ namespace Hexwrath.Enemies
         public bool Reflected;
         public Vector3 Velocity;
         // T6: Arbaletçi oku — parry ile yansıtılınca ok atıcıya döner (20 hasar + 1 sn sersem)
-        public EnemyRagdoll ReturnTo;
+        public EnemyBody ReturnTo;
         public float ReturnDamage;
         public float ReturnStun;
 
@@ -24,7 +24,7 @@ namespace Hexwrath.Enemies
         Transform visual;
         Light glow;
 
-        public static EnemyProjectile Spawn(Vector3 pos, Vector3 dir, float speed, float radius, float damage, Color color, float knockback = 5f, EnemyRagdoll returnTo = null, float returnDamage = 0f, float returnStun = 0f)
+        public static EnemyProjectile Spawn(Vector3 pos, Vector3 dir, float speed, float radius, float damage, Color color, float knockback = 5f, EnemyBody returnTo = null, float returnDamage = 0f, float returnStun = 0f)
         {
             var go = new GameObject("EnemyOrb");
             go.transform.position = pos;
@@ -109,7 +109,7 @@ namespace Hexwrath.Enemies
                         // Yansıt: en yakın canlı düşmana doğru 32 m/s, 65 hasar
                         // T6: arbaletçi okuysa (ve atıcı sağsa) doğrudan atıcıya döner: 20 hasar + 1 sn sersem
                         bool toShooter = ReturnTo != null && !ReturnTo.Dead;
-                        EnemyRagdoll target = toShooter ? ReturnTo : NearestEnemy(boot, pos);
+                        EnemyBody target = toShooter ? ReturnTo : NearestEnemy(boot, pos);
                         Vector3 dir = target != null ? (target.AimPoint - pos).normalized : -Velocity.normalized;
                         Velocity = dir * 32f;
                         // §18d: donmuş (Saat Kadranı sonrası) Zaman Hükümdarı'na yansıyan mermi 80, diğerleri 65
@@ -152,9 +152,9 @@ namespace Hexwrath.Enemies
             }
         }
 
-        static EnemyRagdoll NearestEnemy(Phase1Bootstrap boot, Vector3 pos)
+        static EnemyBody NearestEnemy(Phase1Bootstrap boot, Vector3 pos)
         {
-            EnemyRagdoll best = null;
+            EnemyBody best = null;
             float bestD = float.MaxValue;
             for (int i = 0; i < boot.Enemies.Count; i++)
             {

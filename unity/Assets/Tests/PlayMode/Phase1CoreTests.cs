@@ -16,7 +16,7 @@ using TMPro;
 namespace Hexwrath.Tests
 {
     /// <summary>
-    /// Faz 1 çekirdeği oyun içi (PlayMode) testleri: Phase1Arena sahnesi yüklenir, gerçek ragdoll fiziğiyle
+    /// Faz 1 çekirdeği oyun içi (PlayMode) testleri: Phase1Arena sahnesi yüklenir, kinematik düşman gövdesiyle (ragdoll yok)
     /// büyüler, duvar çarpması, taş fırlatma, blok/parry/atılma, düşman yapay zekası ve HUD doğrulanır.
     /// </summary>
     public class Phase1CoreTests
@@ -97,7 +97,7 @@ namespace Hexwrath.Tests
             combat.SetSpell(HandSide.Right, PlayerCombat.DefaultRight);
         }
 
-        EnemyRagdoll SpawnDummy(EnemyArchetype type, Vector3 pos)
+        EnemyBody SpawnDummy(EnemyArchetype type, Vector3 pos)
         {
             var e = boot.SpawnEnemy(type, pos);
             e.AI.enabled = false;
@@ -220,7 +220,7 @@ namespace Hexwrath.Tests
             Assert.Greater(shielder.ShieldMax, 0f, "kalkanlı kalkan taşır");
             Assert.Greater(shielder.ShieldHp, 0f);
             Assert.Less(bomber.MaxHp, runner.MaxHp, "bombacı daha kırılgan");
-            Assert.Greater(runner.Torso.mass, bomber.Torso.mass * 1.2f, "bombacı daha hafif olmalı");
+            Assert.Greater(runner.Mass, bomber.Mass * 1.2f, "bombacı daha hafif olmalı");
         }
 
         [UnityTest]
@@ -332,7 +332,7 @@ namespace Hexwrath.Tests
             Assert.Greater(brute.MaxKnockbackSpeed, 7f, "şok dalgası savurması");
         }
 
-        // ------------------------------------------------------------------ Ragdoll & duvar
+        // ------------------------------------------------------------------ Duvar çarpması & fizik yokluğu
 
         [UnityTest]
         public IEnumerator WallSlam_AddsDamage_StunsAndSpawnsDebris()
@@ -351,6 +351,31 @@ namespace Hexwrath.Tests
             var debris = Object.FindObjectsByType<DebrisPiece>(FindObjectsSortMode.None);
             Assert.GreaterOrEqual(debris.Length, 3, "duvar çarpması moloz üretmeli");
         }
+        [UnityTest]
+        public IEnumerator NoRagdoll_EnemiesHaveNoPhysics_AndCorpsesDespawn()
+        {
+            var e = SpawnDummy(EnemyArchetype.Runner, new Vector3(2f, 0.05f, 5f));
+            yield return new WaitForSecondsRealtime(0.4f);
+            Assert.AreEqual(0, e.GetComponentsInChildren<Rigidbody>(true).Length, "düşman gövdesinde Rigidbody olmamalı");
+            Assert.AreEqual(0, e.GetComponentsInChildren<ConfigurableJoint>(true).Length, "düşman gövdesinde eklem olmamalı");
+            Assert.IsNotNull(e.Torso, "gövde transformu olmalı");
+            foreach (var rb in Object.FindObjectsByType<Rigidbody>(FindObjectsSortMode.None))
+                Assert.IsNull(rb.GetComponentInParent<EnemyBody>(), "düşman altında ragdoll Rigidbody'si kaldı: " + rb.name);
+
+            // Ölüm: fizik yok, gövde vuruş yönüne devrilir, bir süre sonra silinir
+            e.TakeHit(9999f, Vector3.forward, 8f, e.AimPoint);
+            yield return null;
+            Assert.IsTrue(e.Dead, "düşman ölmeli");
+            Assert.AreEqual(0, e.GetComponentsInChildren<Rigidbody>(true).Length, "ölü bedende Rigidbody olmamalı");
+            float t = 0f;
+            while (t < 0.7f) { t += Time.unscaledDeltaTime; yield return null; }
+            Assert.IsTrue(e != null && e.Torso != null && Quaternion.Angle(e.Torso.rotation, Quaternion.identity) > 45f, "ölü beden devrilmeli");
+            Assert.IsTrue(e.transform.position.z > 5.5f, "ölü beden vuruş yönüne savrulmalı: " + e.transform.position.z);
+            float w = 0f;
+            while (e != null && w < 8f) { w += Time.unscaledDeltaTime; yield return null; }
+            Assert.IsTrue(e == null, "ölü beden ~5 sn içinde silinmeli");
+            Assert.Greater(w, 3f, "ceset anında silinmemeli");
+        }
 
         [UnityTest]
         public IEnumerator Brute_IsTankierAndHeavierThanRunner()
@@ -362,7 +387,7 @@ namespace Hexwrath.Tests
             Assert.Greater(brute.MaxHp, runner.MaxHp, "dev daha fazla HP");
             Assert.Less(brute.ArmorDamageMult, 1f, "dev zırhı hasar azaltmalı");
             Assert.Less(brute.KnockbackResist, 1f, "dev daha az savrulmalı");
-            Assert.Greater(brute.Torso.mass, runner.Torso.mass * 2f, "dev belirgin şekilde ağır olmalı");
+            Assert.Greater(brute.Mass, runner.Mass * 2f, "dev belirgin şekilde ağır olmalı");
 
             float hp = brute.Hp;
             brute.TakeHit(10f, Vector3.back, 5f, brute.AimPoint);
@@ -560,7 +585,7 @@ namespace Hexwrath.Tests
         {
             var e = SpawnDummy(EnemyArchetype.Runner, new Vector3(0.8f, 0.05f, 1.5f)); // ~8 m ileride, ~5.7° yanda
             yield return new WaitForSecondsRealtime(0.3f);
-            Vector3 dir = AimAssist.GetAimDirection(player, SpellFormType.HeavyOrb, out EnemyRagdoll target);
+            Vector3 dir = AimAssist.GetAimDirection(player, SpellFormType.HeavyOrb, out EnemyBody target);
             Assert.AreEqual(e, target, "yakın açıdaki hedef seçilmeli");
             Assert.Greater(Vector3.Dot(dir, player.AimDirection), 0.99f, "yumuşak yardım yönü fazla sapmamalı");
             Assert.Less(Vector3.Dot(dir, player.AimDirection), 0.99999f, "yardım yönü hedefe doğru hafifçe kaymalı");
@@ -569,7 +594,7 @@ namespace Hexwrath.Tests
             yield return null;
             var far = SpawnDummy(EnemyArchetype.Runner, new Vector3(6f, 0.05f, 1.5f)); // ~37° yanda
             yield return new WaitForSecondsRealtime(0.2f);
-            AimAssist.GetAimDirection(player, SpellFormType.HeavyOrb, out EnemyRagdoll target2);
+            AimAssist.GetAimDirection(player, SpellFormType.HeavyOrb, out EnemyBody target2);
             Assert.IsNull(target2, "geniş açıdaki hedef için yardım olmamalı");
             Assert.IsNotNull(far);
         }
@@ -689,7 +714,7 @@ namespace Hexwrath.Tests
             Assert.IsTrue(Tips.Seen("tut_duvar"), "O3 bayrağı yazılmalı");
             // Temizlik: kor yok, kapı 0,6 sn sonra, Öz Yükü yeniden açık
             int embers = boot.Rooms.Embers;
-            var snap = new System.Collections.Generic.List<EnemyRagdoll>(boot.Enemies);
+            var snap = new System.Collections.Generic.List<EnemyBody>(boot.Enemies);
             foreach (var e in snap) if (e != null && !e.Dead) e.TakeHit(999f, Vector3.forward, 3f, e.AimPoint, 1f);
             yield return new WaitForSeconds(0.9f);
             Assert.IsTrue(boot.Rooms.RoomCleared, "oda temizlendi");
@@ -1113,7 +1138,7 @@ namespace Hexwrath.Tests
             yield return null;
             Assert.AreEqual(RoomKind.Boss, boot.Rooms.CurrentKind);
             Assert.AreEqual(boot.Rooms.RoomCount - 1, boot.Rooms.Map.bossId, "boss haritanın son odası");
-            EnemyRagdoll boss = null;
+            EnemyBody boss = null;
             foreach (var e in boot.Enemies) if (e != null && e.IsBoss) boss = e;
             Assert.IsNotNull(boss, "boss doğmalı");
             Assert.AreEqual(BossKind.Warden, boss.Boss, "kat 1 bossu Muhafız");
@@ -1148,7 +1173,7 @@ namespace Hexwrath.Tests
             Assert.IsTrue(boot.Rooms.JumpToBoss());
             yield return null;
             // Boss ölümünü tetikle → ödül kaideleri + MERDİVEN kaidesi
-            EnemyRagdoll boss = null;
+            EnemyBody boss = null;
             foreach (var e in boot.Enemies) if (e != null && e.IsBoss) boss = e;
             Assert.IsNotNull(boss, "boss bulunamadı");
             boot.Rooms.AutoAdvance = true; // boss ölümü ödül kaidelerini yalnız otomatik akışta açar
@@ -1258,7 +1283,7 @@ namespace Hexwrath.Tests
         }
 
         /// <summary>Oyuncuyu düşmanın 2 m gerisine, +z yönüne bakar şekilde koyar (silah menzili içi).</summary>
-        void StandInFrontOf(EnemyRagdoll e, float dist = 2.0f)
+        void StandInFrontOf(EnemyBody e, float dist = 2.0f)
         {
             Vector3 p = e.TorsoPosition;
             player.Teleport(new Vector3(p.x, 0f, p.z - dist), 0f);
@@ -1548,7 +1573,7 @@ namespace Hexwrath.Tests
             yield return null;
             SpellCombat.ApplyHit(combat, e1, S(EssenceType.Blood), 40f, Vector3.forward, 1f);
             Assert.Greater(combat.Hp, 50f, "Kan imzası hasarın %15'ini can olarak döndürmeli");
-            Assert.AreEqual(EnemyRagdoll.BleedDps, 4.0f, 0.001f, "Kanama 4/sn");
+            Assert.AreEqual(EnemyBody.BleedDps, 4.0f, 0.001f, "Kanama 4/sn");
             float hp1 = e1.Hp, hp2 = e2.Hp;
             SpellCombat.ApplyHit(combat, e1, S(EssenceType.Void), 10f, Vector3.forward, 1f);
             SpellCombat.ApplyHit(combat, e2, S(EssenceType.Fire), 10f, Vector3.forward, 1f);

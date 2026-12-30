@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Hexwrath.Gameplay
 {
     /// <summary>
-    /// Atılabilir taş gövde: yakınındayken kapılır, ileri fırlatılır; uçarken düşmana çarparsa ağır hasar + ragdoll savurma.
+    /// Atılabilir taş gövde: yakınındayken kapılır, ileri fırlatılır; uçarken düşmana çarparsa ağır hasar + savrulma.
     /// </summary>
     public class ThrowableStone : MonoBehaviour
     {
@@ -179,7 +179,7 @@ namespace Hexwrath.Gameplay
             float speed = c.relativeVelocity.magnitude;
             if (ThrownTimer <= 0f || speed < 6.5f) return;
 
-            var enemy = c.collider.GetComponentInParent<EnemyRagdoll>();
+            var enemy = c.collider.GetComponentInParent<EnemyBody>();
             Vector3 point = c.contactCount > 0 ? c.GetContact(0).point : transform.position;
             if (enemy != null && !enemy.Dead)
             {

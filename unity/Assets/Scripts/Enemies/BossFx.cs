@@ -138,7 +138,7 @@ namespace Hexwrath.Enemies
         }
 
         // ── Kül Halkası: ayağından dışa genişleyen şok halkası (parry edilebilir alan saldırısı) ─────────
-        public static void RingWave(EnemyRagdoll boss, Vector3 center, float r0, float r1, float duration, float dmg)
+        public static void RingWave(EnemyBody boss, Vector3 center, float r0, float r1, float duration, float dmg)
         {
             var boot = Phase1Bootstrap.Instance;
             if (boot == null) return;
@@ -421,7 +421,7 @@ namespace Hexwrath.Enemies
     /// <summary>Kül Halkası: 0,5 sn'de r0→r1 genişler; halka oyuncuya değince bir kez hasar (parry/blok PlayerCombat'ta).</summary>
     public class BossRingWave : MonoBehaviour
     {
-        public EnemyRagdoll boss;
+        public EnemyBody boss;
         public Vector3 center;
         public float r0 = 0.6f, r1 = 6f, duration = 0.5f, dmg = 18f;
         float t;

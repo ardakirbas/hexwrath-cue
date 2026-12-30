@@ -26,7 +26,7 @@ namespace Hexwrath.Gameplay
         public TouchControls Controls { get; private set; }
         public RunManager Rooms { get; private set; }
         public MenuScreens Menu { get; private set; }
-        public readonly List<EnemyRagdoll> Enemies = new List<EnemyRagdoll>();
+        public readonly List<EnemyBody> Enemies = new List<EnemyBody>();
 
         public bool AutoWaves = true;
         /// <summary>Şu anki oda numarası (1 tabanlı).</summary>
@@ -66,9 +66,6 @@ namespace Hexwrath.Gameplay
             built = true;
             if (Palette == null) Palette = GreyboxPalette.CreateRuntimeFallback();
 
-            // Ragdoll eklemleri için biraz daha fazla çözücü adımı
-            Physics.defaultSolverIterations = 8;
-            Physics.defaultSolverVelocityIterations = 2;
             Time.fixedDeltaTime = 1f / 60f;
             GameFeel.Ensure();
             Sfx.Ensure();
@@ -102,14 +99,14 @@ namespace Hexwrath.Gameplay
             Rooms?.SpawnRoomEnemies();
         }
 
-        public EnemyRagdoll SpawnEnemy(EnemyArchetype archetype, Vector3 pos)
+        public EnemyBody SpawnEnemy(EnemyArchetype archetype, Vector3 pos)
         {
             return SpawnEnemy(archetype, pos, BossKind.None, -1f);
         }
 
-        public EnemyRagdoll SpawnEnemy(EnemyArchetype archetype, Vector3 pos, BossKind boss, float bossHp)
+        public EnemyBody SpawnEnemy(EnemyArchetype archetype, Vector3 pos, BossKind boss, float bossHp)
         {
-            var e = EnemyRagdoll.Create(Palette, archetype, pos, boss, bossHp);
+            var e = EnemyBody.Create(Palette, archetype, pos, boss, bossHp);
             if (e != null)
             {
                 Enemies.Add(e);
@@ -124,9 +121,9 @@ namespace Hexwrath.Gameplay
         }
 
         /// <summary>§17: yeni düşman türüyle doğurur (model + animasyon + elit/efsanevi sıfat).</summary>
-        public EnemyRagdoll SpawnEnemyKind(EnemyKind kind, Vector3 pos, bool elite = false, int affix = -1, int swarmGroup = 0)
+        public EnemyBody SpawnEnemyKind(EnemyKind kind, Vector3 pos, bool elite = false, int affix = -1, int swarmGroup = 0)
         {
-            var e = EnemyRagdoll.CreateKind(Palette, kind, pos, elite, affix, swarmGroup);
+            var e = EnemyBody.CreateKind(Palette, kind, pos, elite, affix, swarmGroup);
             if (e != null)
             {
                 Enemies.Add(e);
@@ -157,20 +154,20 @@ namespace Hexwrath.Gameplay
 
         // ------------------------------------------------------------------ Olaylar
 
-        public void OnEnemyDied(EnemyRagdoll enemy)
+        public void OnEnemyDied(EnemyBody enemy)
         {
             Kills++;
             Hud?.PulseHitmarker();
             Rooms?.OnEnemyKilled(enemy);
         }
 
-        public void NotifyEnemyRemoved(EnemyRagdoll enemy)
+        public void NotifyEnemyRemoved(EnemyBody enemy)
         {
             Enemies.Remove(enemy);
         }
 
         /// <summary>Düşman duvara/sütuna çarptı: ek hasar, moloz, sarsıntı, yazı.</summary>
-        public void OnWallSlam(EnemyRagdoll enemy, float dmg, Vector3 point, float strength)
+        public void OnWallSlam(EnemyBody enemy, float dmg, Vector3 point, float strength)
         {
             if (Rooms != null) Rooms.NotifyWallSlam(enemy);   // §20b O3: öğreticide duvar çarpması
             if (Palette != null)

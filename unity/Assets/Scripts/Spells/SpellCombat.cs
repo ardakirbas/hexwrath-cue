@@ -44,7 +44,7 @@ namespace Hexwrath.Spells
             c.a = 1f;
             return c;
         }
-        public static float ApplyHit(PlayerCombat owner, EnemyRagdoll enemy, CraftedSpell spell, float damage, Vector3 dir, float force,
+        public static float ApplyHit(PlayerCombat owner, EnemyBody enemy, CraftedSpell spell, float damage, Vector3 dir, float force,
             bool allowChain = true, bool fromProjectile = false, float wallSlamMult = -1f, bool signature = true)
         {
             if (enemy == null || enemy.Dead) return 0f;
@@ -197,10 +197,10 @@ namespace Hexwrath.Spells
             return dmg;
         }
 
-        static EnemyRagdoll NearestOther(Phase1Bootstrap boot, EnemyRagdoll from, float range, HashSet<EnemyRagdoll> exclude)
+        static EnemyBody NearestOther(Phase1Bootstrap boot, EnemyBody from, float range, HashSet<EnemyBody> exclude)
         {
             if (boot == null) return null;
-            EnemyRagdoll best = null;
+            EnemyBody best = null;
             float bestD = range;
             var enemies = boot.Enemies;
             for (int i = 0; i < enemies.Count; i++)
@@ -335,8 +335,8 @@ namespace Hexwrath.Spells
     {
         class Bond
         {
-            public EnemyRagdoll a;
-            public EnemyRagdoll b;
+            public EnemyBody a;
+            public EnemyBody b;
             public float timer;
             public float share;
             public Color color;
@@ -350,14 +350,14 @@ namespace Hexwrath.Spells
         public static float LastShared { get; private set; }
         public const float BreakDistance = 11f;
 
-        public static void Link(PlayerCombat owner, EnemyRagdoll source, int maxTargets, float range, float duration, Color color, float share)
+        public static void Link(PlayerCombat owner, EnemyBody source, int maxTargets, float range, float duration, Color color, float share)
         {
             var boot = owner != null ? owner.Bootstrap : Phase1Bootstrap.Instance;
             if (boot == null || source == null) return;
             int added = 0;
             for (int k = 0; k < maxTargets; k++)
             {
-                EnemyRagdoll best = null;
+                EnemyBody best = null;
                 float bestD = range;
                 var enemies = boot.Enemies;
                 for (int i = 0; i < enemies.Count; i++)
@@ -379,7 +379,7 @@ namespace Hexwrath.Spells
             if (added > 0) Sfx.Play(SfxId.ChainLink, 0.85f);
         }
 
-        static bool IsBonded(EnemyRagdoll a, EnemyRagdoll b)
+        static bool IsBonded(EnemyBody a, EnemyBody b)
         {
             for (int i = 0; i < bonds.Count; i++)
             {
@@ -390,13 +390,13 @@ namespace Hexwrath.Spells
         }
 
         /// <summary>Vurulan düşmana bağlı ortaklara hasarın bir kısmını sıçratır (tek kademe).</summary>
-        public static void Share(EnemyRagdoll hit, float rawDamage, float shareFraction)
+        public static void Share(EnemyBody hit, float rawDamage, float shareFraction)
         {
             if (hit == null || rawDamage <= 0f || bonds.Count == 0) return;
             for (int i = bonds.Count - 1; i >= 0; i--)
             {
                 var bond = bonds[i];
-                EnemyRagdoll other = bond.a == hit ? bond.b : (bond.b == hit ? bond.a : null);
+                EnemyBody other = bond.a == hit ? bond.b : (bond.b == hit ? bond.a : null);
                 if (other == null || other.Dead) continue;
                 float share = rawDamage * shareFraction;
                 float dealt = other.ApplyRawDamage(share);

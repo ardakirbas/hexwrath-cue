@@ -59,7 +59,7 @@ namespace Hexwrath.Gameplay
         float bashTimer;
         float bashCd;
         Vector3 bashDir;
-        readonly HashSet<EnemyRagdoll> bashHit = new HashSet<EnemyRagdoll>();
+        readonly HashSet<EnemyBody> bashHit = new HashSet<EnemyBody>();
 
         float damageFlash;
         float hitmarker;
@@ -336,7 +336,7 @@ namespace Hexwrath.Gameplay
                 RunMods.DamageMult = oldDmg * 1.5f;
                 RunMods.SpellSizeMult = oldSize * 1.5f;
             }
-            Vector3 dir = AimAssist.GetAimDirection(Player, spell.form, out EnemyRagdoll _);
+            Vector3 dir = AimAssist.GetAimDirection(Player, spell.form, out EnemyBody _);
             switch (spell.form)
             {
                 case SpellFormType.HeavyOrb:
@@ -482,7 +482,7 @@ namespace Hexwrath.Gameplay
         // ── Hasar ──────────────────────────────────────────────────────────────────
 
         /// <summary>Düşman vuruşu. Blok açıksa: parry penceresindeyse saldırıyı yansıtır, değilse hasar %25'e iner.</summary>
-        public void ReceiveEnemyAttack(float dmg, Vector3 attackerPos, EnemyRagdoll attacker, float knockback = 0f, bool parryable = true)
+        public void ReceiveEnemyAttack(float dmg, Vector3 attackerPos, EnemyBody attacker, float knockback = 0f, bool parryable = true)
         {
             if (Hp <= 0f) return;
             // §21 Işık imzası: kör edilmiş düşman %40 ıskalar
@@ -501,7 +501,7 @@ namespace Hexwrath.Gameplay
                 // §6c / B2: pencerenin ilk yarısında yakalanan parry "mükemmel" sayılır
                 bool perfect = parryWindow > ParryWindow * 0.5f;
                 LastParryPerfect = perfect;
-                // PARRY: hasar yok, saldırgan 2.4 sn ragdoll + 24 hasar + geri savrulur
+                // PARRY: hasar yok, saldırgan 2.4 sn sersemler + 24 hasar + geri savrulur
                 parryWindow = 0f;
                 ParryCount++;
                 if (perfect) PerfectParryCount++;
@@ -560,7 +560,7 @@ namespace Hexwrath.Gameplay
             // Dikenli Zırh eseri: kalkanla bloklanan darbe en yakın düşmana 10 hasar + savurma
             if (blocking && RunMods.HasRelic("thorns") && Bootstrap != null)
             {
-                EnemyRagdoll near = null;
+                EnemyBody near = null;
                 float best = 3.2f;
                 for (int i = 0; i < Bootstrap.Enemies.Count; i++)
                 {

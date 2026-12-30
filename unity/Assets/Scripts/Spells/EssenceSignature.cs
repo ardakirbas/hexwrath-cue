@@ -81,7 +81,7 @@ namespace Hexwrath.Spells
         /// §21 imza girişi. ApplyHit içinde TakeHit sonrası çağrılır.
         /// rawDmg: TakeHit'e giden son hasar (can çalma ve yıldırım sıçraması bunun üzerinden hesaplanır).
         /// </summary>
-        public static void Apply(PlayerCombat owner, CraftedSpell spell, EnemyRagdoll enemy, float rawDmg, Vector3 dir, float force, float slamMult)
+        public static void Apply(PlayerCombat owner, CraftedSpell spell, EnemyBody enemy, float rawDmg, Vector3 dir, float force, float slamMult)
         {
             if (enemy == null || enemy.Dead) return;
             EssenceType es = spell.essence;
@@ -118,7 +118,7 @@ namespace Hexwrath.Spells
             }
         }
 
-        static void ApplyOne(PlayerCombat owner, CraftedSpell spell, EnemyRagdoll t, float rawDmg, Vector3 dir, float force, float slamMult, float guc, bool primary)
+        static void ApplyOne(PlayerCombat owner, CraftedSpell spell, EnemyBody t, float rawDmg, Vector3 dir, float force, float slamMult, float guc, bool primary)
         {
             if (t == null || t.Dead) return;
             var boot = owner != null ? owner.Bootstrap : Phase1Bootstrap.Instance;
@@ -159,7 +159,7 @@ namespace Hexwrath.Spells
                     break;
 
                 case EssenceType.Blood:
-                    t.SetBleed(EnemyRagdoll.BleedDps, 4.0f * guc);
+                    t.SetBleed(EnemyBody.BleedDps, 4.0f * guc);
                     if (owner != null && rawDmg > 0f)
                     {
                         float before = owner.Hp;
@@ -177,7 +177,7 @@ namespace Hexwrath.Spells
                     break;
 
                 case EssenceType.Bone:
-                    t.SetBleed(EnemyRagdoll.BleedDps, 3.0f * guc);
+                    t.SetBleed(EnemyBody.BleedDps, 3.0f * guc);
                     if (SpellCombat.IsMeleeForm(spell.form)) t.ApplyKnockback(dir, force * 0.15f, 0.2f, 0.2f);
                     break;
 
@@ -237,19 +237,19 @@ namespace Hexwrath.Spells
         }
 
         /// <summary>Yıldırım sıçraması: 3 m içindeki düşmana %40 hasar (Zincir formunda 4 hedefe %40→%30→%25).</summary>
-        static void ChainLightning(PlayerCombat owner, CraftedSpell spell, EnemyRagdoll from, float rawDmg, float force, float slamMult, float guc)
+        static void ChainLightning(PlayerCombat owner, CraftedSpell spell, EnemyBody from, float rawDmg, float force, float slamMult, float guc)
         {
             var boot = owner != null ? owner.Bootstrap : Phase1Bootstrap.Instance;
             if (boot == null) return;
             var palette = owner != null ? owner.Palette : boot.Palette;
             bool chainForm = spell.form == SpellFormType.Chain;
             int maxJumps = chainForm ? 4 : 1;
-            var used = new HashSet<EnemyRagdoll> { from };
+            var used = new HashSet<EnemyBody> { from };
             var ratios = new[] { 0.40f, 0.30f, 0.25f, 0.25f };
-            EnemyRagdoll cur = from;
+            EnemyBody cur = from;
             for (int j = 0; j < maxJumps; j++)
             {
-                EnemyRagdoll next = null;
+                EnemyBody next = null;
                 float best = LightningRange;
                 var enemies = boot.Enemies;
                 for (int i = 0; i < enemies.Count; i++)

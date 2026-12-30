@@ -42,7 +42,7 @@ namespace Hexwrath.Spells
         bool exploded;
         bool canSplit;
         int bouncesLeft;
-        readonly HashSet<EnemyRagdoll> hitEnemies = new HashSet<EnemyRagdoll>();
+        readonly HashSet<EnemyBody> hitEnemies = new HashSet<EnemyBody>();
 
         // Vortex
         const float VortexTickInterval = 0.34f;
@@ -57,7 +57,7 @@ namespace Hexwrath.Spells
         int chainHitsLeft = ChainMaxHits;
         int hop;
         int chainHitCount;
-        EnemyRagdoll chainTarget;
+        EnemyBody chainTarget;
         LineRenderer chainLine;
 
         public ProjectileKind Kind => kind;
@@ -179,7 +179,7 @@ namespace Hexwrath.Spells
 
             if (step > 0.0001f && Physics.SphereCast(pos, radius * 0.85f, dir, out RaycastHit hit, step + 0.04f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
             {
-                var enemy = hit.collider.GetComponentInParent<EnemyRagdoll>();
+                var enemy = hit.collider.GetComponentInParent<EnemyBody>();
                 if (enemy != null && !enemy.Dead)
                 {
                     if (!hitEnemies.Contains(enemy))
@@ -277,7 +277,7 @@ namespace Hexwrath.Spells
         }
 
         /// <summary>Mermi patlaması: Çekim/Gecikme mühründe normal patlama yerine gecikmeli nabız kurar.</summary>
-        public void Explode(Vector3 point, EnemyRagdoll directHit)
+        public void Explode(Vector3 point, EnemyBody directHit)
         {
             if (exploded) return;
             exploded = true;
@@ -326,7 +326,7 @@ namespace Hexwrath.Spells
 
             if (Physics.SphereCast(pos, radius * 0.85f, dir, out RaycastHit hit, step + 0.05f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
             {
-                var e = hit.collider.GetComponentInParent<EnemyRagdoll>();
+                var e = hit.collider.GetComponentInParent<EnemyBody>();
                 if (e == null)
                 {
                     Implode(hit.point);
@@ -352,10 +352,10 @@ namespace Hexwrath.Spells
                     if (d > vortexPullRadius || d < 0.05f) continue;
                     float k = Mathf.Clamp01(dt * 5.2f * (1f - d / (vortexPullRadius * 1.35f)));
                     Vector3 desired = -(to / d) * 9.8f;
-                    Vector3 v = e.Torso.linearVelocity;
+                    Vector3 v = e.Velocity;
                     Vector3 hv = new Vector3(v.x, 0f, v.z);
                     Vector3 nv = Vector3.Lerp(hv, desired, k);
-                    e.Torso.linearVelocity = new Vector3(nv.x, v.y, nv.z);
+                    e.Push(new Vector3(nv.x - hv.x, 0f, nv.z - hv.z));
                 }
             }
 
@@ -460,7 +460,7 @@ namespace Hexwrath.Spells
 
             if (Physics.SphereCast(pos, radius, dir, out RaycastHit hit, step + 0.06f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
             {
-                var e = hit.collider.GetComponentInParent<EnemyRagdoll>();
+                var e = hit.collider.GetComponentInParent<EnemyBody>();
                 if (e != null && !e.Dead)
                 {
                     if (!hitEnemies.Contains(e))
@@ -499,7 +499,7 @@ namespace Hexwrath.Spells
             chainLine.SetPosition(1, transform.position);
         }
 
-        void ChainHit(EnemyRagdoll e, Vector3 point, Vector3 dir)
+        void ChainHit(EnemyBody e, Vector3 point, Vector3 dir)
         {
             hitEnemies.Add(e);
             chainHitCount++;
@@ -524,7 +524,7 @@ namespace Hexwrath.Spells
             }
 
             // Sonraki hedef: 8.5 m içindeki en yakın vurulmamış düşman
-            EnemyRagdoll next = null;
+            EnemyBody next = null;
             float best = ChainHopRange;
             var boot = owner != null ? owner.Bootstrap : Phase1Bootstrap.Instance;
             if (boot != null)

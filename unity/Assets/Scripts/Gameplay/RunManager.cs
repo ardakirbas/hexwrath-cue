@@ -128,7 +128,7 @@ namespace Hexwrath.Gameplay
         float lockedBannerAt;
         float tutClock;
         bool tutSpawnedA, tutSpawnedB;
-        EnemyRagdoll tutFirstRunner;
+        EnemyBody tutFirstRunner;
         bool tutO2Done, tutO3Done;
         float tutO2Timer = -1f, tutO3Timer = -1f;
         const float TutO1At = 0.8f, TutSpawnAAt = 1.6f, TutRunnerGap = 1.2f;
@@ -453,7 +453,7 @@ namespace Hexwrath.Gameplay
         }
 
         /// <summary>Duvar çarpması (Phase1Bootstrap.OnWallSlam): öğreticide O3'ü 0,3 sn sonra tetikler.</summary>
-        public void NotifyWallSlam(EnemyRagdoll enemy)
+        public void NotifyWallSlam(EnemyBody enemy)
         {
             if (!TutorialRoomActive) return;
             if (enemy == null || enemy.IsBoss) return;
@@ -885,8 +885,8 @@ namespace Hexwrath.Gameplay
             // Muhafız Avlusu: boss kuzeyde, (0; +4); oyuncu güneyde (−19,5) karşılar
             var bossShape = Boot.Arena != null ? Boot.Arena.Shape : null;
             var pos = bossShape != null ? bossShape.BossSpawn : new Vector3(0f, 0.05f, 4f);
-            // §18: bosslar zırh parçaları + model + ikinci faz ile doğar (EnemyRagdoll.CreateBoss)
-            var e = EnemyRagdoll.CreateBoss(Boot.Palette, kind, pos, hp);
+            // §18: bosslar zırh parçaları + model + ikinci faz ile doğar (EnemyBody.CreateBoss)
+            var e = EnemyBody.CreateBoss(Boot.Palette, kind, pos, hp);
             if (e != null)
             {
                 Boot.Enemies.Add(e);
@@ -904,7 +904,7 @@ namespace Hexwrath.Gameplay
         // ── Ölüm / temizlik ────────────────────────────────────────────────────────
 
         /// <summary>Phase1Bootstrap.OnEnemyDied tarafından çağrılır.</summary>
-        public void OnEnemyKilled(EnemyRagdoll enemy)
+        public void OnEnemyKilled(EnemyBody enemy)
         {
             Kills++;
             if (enemy == null) return;

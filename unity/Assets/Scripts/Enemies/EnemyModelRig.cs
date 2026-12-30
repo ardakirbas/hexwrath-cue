@@ -6,7 +6,7 @@ using UnityEngine.Playables;
 namespace Hexwrath.Enemies
 {
     /// <summary>
-    /// §17a: düşman modeli (FBX/GLB → Resources/Models) ragdoll gövdesine görsel olarak bağlanır.
+    /// §17a: düşman modeli (FBX/GLB → Resources/Models) kinematik gövdeye (EnemyBody.Torso) görsel olarak bağlanır.
     /// • Hedef boya normalize edilir (ölçek = hedef boy ÷ model AABB yüksekliği), pivot ayak tabanında kalır.
     /// • Tek tema recolor: gövde bazalt tonuna çekilir, tek rün emission'u öz renginde düşük yoğunlukta parlar.
     /// • Animasyon: FBX (Legacy) → Animation bileşeni; GLB (glTFast, Animator) → Playables ile klip oynatılır.
@@ -15,7 +15,7 @@ namespace Hexwrath.Enemies
     /// </summary>
     public class EnemyModelRig : MonoBehaviour
     {
-        public EnemyRagdoll owner;
+        public EnemyBody owner;
         public float standHeight = 1.2f;
         public float yawOffset = 0f;
         public Renderer[] Renderers { get; private set; }
@@ -43,7 +43,7 @@ namespace Hexwrath.Enemies
         bool hasGraph;
         AnimationClip graphClip;
 
-        public static EnemyModelRig Attach(EnemyRagdoll enemy, KindDef def)
+        public static EnemyModelRig Attach(EnemyBody enemy, KindDef def)
         {
             if (enemy == null || def == null || string.IsNullOrEmpty(def.model)) return null;
             var prefab = Resources.Load<GameObject>("Models/" + def.model);

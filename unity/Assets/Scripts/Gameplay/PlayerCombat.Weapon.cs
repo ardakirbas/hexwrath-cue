@@ -54,10 +54,10 @@ namespace Hexwrath.Gameplay
         Vector3 flyDir;
         float flyT;
         float flyAngle;
-        readonly HashSet<EnemyRagdoll> flyHit = new HashSet<EnemyRagdoll>();
+        readonly HashSet<EnemyBody> flyHit = new HashSet<EnemyBody>();
 
         // Yankı (Gecikme mührü taşıma): 0.5 sn sonra hayalet kesik
-        struct PendingCut { public EnemyRagdoll enemy; public float time; public float dmg; public Vector3 dir; public float force; public CraftedSpell spell; }
+        struct PendingCut { public EnemyBody enemy; public float time; public float dmg; public Vector3 dir; public float force; public CraftedSpell spell; }
         readonly List<PendingCut> pendingCuts = new List<PendingCut>();
 
         public WeaponDef WeaponDef => WeaponData.Get(Weapon);
@@ -272,13 +272,13 @@ namespace Hexwrath.Gameplay
             if (sealCarry && LeftSpell.seal == SpellSealType.HeavyMass) force *= 1.4f;
 
             bool anyHit = false;
-            EnemyRagdoll first = null;
+            EnemyBody first = null;
             var enemies = Bootstrap.Enemies;
             float cosArc = Mathf.Cos(def.arcDeg * Mathf.Deg2Rad);
             if (def.passThrough > 0f)
             {
                 // §15a Kırık Mızrak: ilk hedef %100; hattın gerisindeki en çok 2 düşmana %60
-                EnemyRagdoll nearest = null; float nearestProj = float.MaxValue;
+                EnemyBody nearest = null; float nearestProj = float.MaxValue;
                 for (int i = 0; i < enemies.Count; i++)
                 {
                     var e = enemies[i];
@@ -294,7 +294,7 @@ namespace Hexwrath.Gameplay
                 {
                     anyHit = true; first = nearest;
                     ApplyWeaponDamage(nearest, hitSpell, baseDmg, dir, force, heavy, sealCarry, def);
-                    var extras = new List<EnemyRagdoll>();
+                    var extras = new List<EnemyBody>();
                     for (int i = 0; i < enemies.Count; i++)
                     {
                         var e = enemies[i];
@@ -383,7 +383,7 @@ namespace Hexwrath.Gameplay
                 switch (LeftSpell.seal)
                 {
                     case SpellSealType.Split:
-                        EnemyRagdoll second = NearestOtherEnemy(first, 6f);
+                        EnemyBody second = NearestOtherEnemy(first, 6f);
                         if (second != null)
                         {
                             Vector3 d2 = second.TorsoPosition - first.TorsoPosition; d2.y = 0f;
@@ -476,7 +476,7 @@ namespace Hexwrath.Gameplay
         }
 
         /// <summary>Tek düşmana silah hasarı: aşılama varsa öz etkileriyle (SpellCombat), yoksa ham vuruş.</summary>
-        void ApplyWeaponDamage(EnemyRagdoll e, CraftedSpell hitSpell, float baseDmg, Vector3 dir, float force, bool heavy, bool sealCarry, WeaponDef def)
+        void ApplyWeaponDamage(EnemyBody e, CraftedSpell hitSpell, float baseDmg, Vector3 dir, float force, bool heavy, bool sealCarry, WeaponDef def)
         {
             if (WeaponInfusion > 0)
             {
@@ -495,10 +495,10 @@ namespace Hexwrath.Gameplay
             }
         }
 
-        EnemyRagdoll NearestOtherEnemy(EnemyRagdoll from, float range)
+        EnemyBody NearestOtherEnemy(EnemyBody from, float range)
         {
             if (Bootstrap == null) return null;
-            EnemyRagdoll best = null;
+            EnemyBody best = null;
             float bestD = range;
             var list = Bootstrap.Enemies;
             for (int i = 0; i < list.Count; i++)

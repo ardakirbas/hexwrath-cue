@@ -10,7 +10,7 @@ namespace Hexwrath.Gameplay
     /// </summary>
     public static class AimAssist
     {
-        public static Vector3 GetAimDirection(PlayerController player, SpellFormType form, out EnemyRagdoll target)
+        public static Vector3 GetAimDirection(PlayerController player, SpellFormType form, out EnemyBody target)
         {
             target = null;
             Vector3 camPos = player.EyePosition;
@@ -27,7 +27,7 @@ namespace Hexwrath.Gameplay
             }
 
             float bestScore = float.MaxValue;
-            EnemyRagdoll best = null;
+            EnemyBody best = null;
             var list = Phase1Bootstrap.Instance.Enemies;
             for (int i = 0; i < list.Count; i++)
             {

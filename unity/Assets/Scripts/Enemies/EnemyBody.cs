@@ -42,24 +42,36 @@ namespace Hexwrath.Enemies
         Sovereign = 3  // Zaman Hükümdarı (kat 6, 12...)
     }
 
-    /// <summary>Parça çarpışmalarını gövdeye ileten küçük yardımcı (her uzuv kendi Rigidbody'sine sahip).</summary>
-    public class EnemyPartCollider : MonoBehaviour
+    /// <summary>Kırılan boss zırh parçası: Rigidbody'siz savrulma (dışa uçar, dönerek küçülüp söner).</summary>
+    public class DebrisTumble : MonoBehaviour
     {
-        public EnemyRagdoll owner;
-        public Rigidbody partBody;
-
-        void OnCollisionEnter(Collision c)
+        public Vector3 velocity;
+        public Vector3 spinAxis = Vector3.right;
+        public float spinSpeed = 260f;
+        public float life = 1.15f;
+        float t;
+        Vector3 startScale;
+        void Start() { startScale = transform.localScale; }
+        void Update()
         {
-            if (owner != null) owner.HandlePartCollision(partBody, c);
+            float dt = Time.deltaTime;
+            t += dt;
+            velocity += Vector3.down * 9f * dt;
+            transform.position += velocity * dt;
+            transform.Rotate(spinAxis, spinSpeed * dt, Space.World);
+            float k = Mathf.Clamp01(t / life);
+            transform.localScale = startScale * Mathf.Max(0.01f, 1f - k * k);
+            if (t >= life) Destroy(gameObject);
         }
     }
 
     /// <summary>
-    /// Aktif ragdoll düşman: gövde (torso) + kafa + 2 kol + 2 bacak, ConfigurableJoint ile bağlı.
-    /// Uyanıkken: dik durma torku + yükseklik yayı + hız servosu + yürüme salınımı (aktif ragdoll).
-    /// Sersem/knockback anında: eklem yayları kapanır, gövde gerçek ragdoll gibi savrulur; duvara/sütuna çarpınca ekstra hasar + taş.
+    /// Kinematik düşman gövdesi (Dalga 25: ragdoll tamamen kaldırıldı).
+    /// Hiyerarşi: kök (ayaklar, yaw) → pivot (devrilme) → Torso (gövde merkezi). Model rig'i Torso'yu izler.
+    /// Uyanıkken: AI'nin istediği hıza ivmeyle uyar, savrulma/atılım hızı sönümlenir, duvara çarpınca ekstra hasar + taş.
+    /// Ölümde: fizik yok — gövde vuruş yönüne doğru devrilir, yere çarpar, bir süre sonra toprağa gömülüp silinir.
     /// </summary>
-    public class EnemyRagdoll : MonoBehaviour
+    public class EnemyBody : MonoBehaviour
     {
         // ── Arketip parametreleri (web prototipi ragdoll.ts değerleri) ──────────────
         public EnemyArchetype Archetype;
@@ -91,7 +103,10 @@ namespace Hexwrath.Enemies
         public float SlamMassFactor = 1f;    // duvar çarpması şiddet çarpanı
         public float BodyRadius = 0.45f;
 
-        public Rigidbody Torso;
+        /// <summary>Gövde merkezi (kinematik Transform; model rig'i ve çekirdek buna bağlı).</summary>
+        public Transform Torso;
+        /// <summary>Eski ragdoll gövde kütlesi (test/telemetri için korunur).</summary>
+        public float Mass => 4.2f * Density * Scale * Scale * Scale;
         public Transform Core;
         Transform shadowBlob;   // §VFX: zemine yatan yumuşak gölge (enemy_shadow_blob.png)
         public EnemyAI AI;
@@ -206,7 +221,7 @@ namespace Hexwrath.Enemies
         public Vector3 TorsoPosition => Torso != null ? Torso.position : transform.position;
         public Vector3 AimPoint => TorsoPosition + Vector3.up * (0.15f * Scale);
         public bool IsStunned => StunTimer > 0f;
-        public event Action<EnemyRagdoll> OnDied;
+        public event Action<EnemyBody> OnDied;
 
         public float GetMark(StatusMark m) => marks[(int)m];
         public bool HasMark(StatusMark m) => marks[(int)m] > 0f;
@@ -313,28 +328,33 @@ namespace Hexwrath.Enemies
             }
         }
 
+        // ── Kinematik gövde (ragdoll yok) ──────────────────────────────────────────
         const int PartTorso = 0, PartHead = 1, PartArmL = 2, PartArmR = 3, PartLegL = 4, PartLegR = 5;
-        Rigidbody[] parts;
-        ConfigurableJoint[] joints;
-        float[] jointSprings;
-        float[] jointDampers;
-        Renderer[] partRenderers;
+        Transform pivot;              // ayak pivotu: ölüm devrilmesi buradan döner
+        Renderer[] partRenderers;     // prosedürel yedek gövde parçaları (vuruş flaşı için)
         MeshRenderer coreRenderer;
-        bool driveActive = true;
+        CapsuleCollider bodyCollider;
+        Vector3 planarVel;            // AI hız servosunun ürettiği yatay hız (m/s)
+        Vector3 knockVel;             // savrulma / atılım / çekilme hızı (sönümlenir)
+        float airY, airVel;           // savrulma zıplaması: yükseklik (m) ve düşey hız
         float deadTimer;
-        float walkPhase;
-        float swingCurrent;
         float telegraph;
-        float attackSnap;      // saldırı anı: kollar öne savrulur (1 → 0 sönümlenir)
+        float attackSnap;      // saldırı anı: gövde öne atılır (1 → 0 sönümlenir)
         float coreBaseScale;
-        Vector3[] partSinkOffsets;
+        // ölüm devrilmesi
+        Vector3 tipAxis = Vector3.right;
+        float tipAngle;
+        bool deathThudDone;
+        float dominoCooldown;
+        static readonly Collider[] wallHits = new Collider[12];
+        static readonly Collider[] dominoHits = new Collider[16];
 
-        public static EnemyRagdoll Create(GreyboxPalette palette, EnemyArchetype archetype, Vector3 pos, BossKind boss = BossKind.None, float bossHp = -1f)
+        public static EnemyBody Create(GreyboxPalette palette, EnemyArchetype archetype, Vector3 pos, BossKind boss = BossKind.None, float bossHp = -1f)
         {
             string name = "Enemy_" + archetype;
             var root = new GameObject(name);
             root.transform.position = pos;
-            var er = root.AddComponent<EnemyRagdoll>();
+            var er = root.AddComponent<EnemyBody>();
             er.Archetype = archetype;
             er.Boss = boss;
             er.ConfigureArchetype();
@@ -375,36 +395,33 @@ namespace Hexwrath.Enemies
                 case EnemyArchetype.Brute:
                     Scale = 1.30f; Density = 3.2f; MaxHp = 155f; StandHeight = 1.66f;
                     KnockbackResist = 0.78f; ArmorDamageMult = 0.72f; SlamMassFactor = 0.9f; BodyRadius = 0.62f;
-                    UprightKp = 85f; UprightKd = 14f; HeightKp = 14f; MoveAccel = 7f;
+                    MoveAccel = 7f;
                     break;
                 case EnemyArchetype.Caster:
                     Scale = 1.04f; Density = 1.4f; MaxHp = 78f; StandHeight = 1.36f;
                     KnockbackResist = 1.0f; ArmorDamageMult = 1.0f; SlamMassFactor = 1.0f; BodyRadius = 0.5f;
-                    UprightKp = 74f; UprightKd = 12f; HeightKp = 12f; MoveAccel = 9f;
+                    MoveAccel = 9f;
                     break;
                 case EnemyArchetype.Shielder:
                     Scale = 1.10f; Density = 2.6f; MaxHp = 115f; StandHeight = 1.48f;
                     KnockbackResist = 0.86f; ArmorDamageMult = 0.85f; SlamMassFactor = 0.95f; BodyRadius = 0.56f;
-                    UprightKp = 82f; UprightKd = 13f; HeightKp = 13f; MoveAccel = 8f;
+                    MoveAccel = 8f;
                     ShieldMax = 70f; ShieldHp = ShieldMax;
                     break;
                 case EnemyArchetype.Bomber:
                     Scale = 0.76f; Density = 1.7f; MaxHp = 46f; StandHeight = 1.08f;
                     KnockbackResist = 1.0f; ArmorDamageMult = 1.0f; SlamMassFactor = 1.15f; BodyRadius = 0.4f;
-                    UprightKp = 68f; UprightKd = 10f; HeightKp = 12f; MoveAccel = 11f;
+                    MoveAccel = 11f;
                     break;
                 default:
                     Scale = 0.96f; Density = 1.7f; MaxHp = 68f; StandHeight = 1.30f;
                     KnockbackResist = 1.0f; ArmorDamageMult = 1.0f; SlamMassFactor = 1.0f; BodyRadius = 0.46f;
-                    UprightKp = 70f; UprightKd = 11f; HeightKp = 12f; MoveAccel = 10f;
+                    MoveAccel = 10f;
                     break;
             }
             Hp = MaxHp;
         }
 
-        float UprightKp = 70f;
-        float UprightKd = 11f;
-        float HeightKp = 12f;
         float MoveAccel = 10f;
 
         // Yüz siperi materyali: çekirdek materyalinin daha parlak bir kopyası (çekirdek başına bir kez üretilir).
@@ -437,7 +454,6 @@ namespace Hexwrath.Enemies
         void BuildBody(GreyboxPalette p, Vector3 origin)
         {
             float s = Scale;
-            float m = Density * s * s * s;
             Vector3 torsoPos = origin + Vector3.up * StandHeight;
             bool heavy = Archetype == EnemyArchetype.Brute || Archetype == EnemyArchetype.Shielder;
             bool brute = heavy;
@@ -448,53 +464,43 @@ namespace Hexwrath.Enemies
                 coreMat = p.essenceMaterials[(int)Hexwrath.Magic.EssenceType.Void];
             if (Archetype == EnemyArchetype.Bomber && p.essenceMaterials != null && p.essenceMaterials.Length > (int)Hexwrath.Magic.EssenceType.Fire)
                 coreMat = p.essenceMaterials[(int)Hexwrath.Magic.EssenceType.Fire];
-            PhysicsMaterial phys = p != null ? p.bodyPhys : null;
 
-            parts = new Rigidbody[6];
-            joints = new ConfigurableJoint[5];
-            jointSprings = new float[5];
-            jointDampers = new float[5];
+            // Dalga 25: ragdoll yok — gövde kinematik. Kök ayaklarda; pivot devrilme için; Torso gövde merkezi.
+            FacingYaw = 0f;
+            transform.rotation = Quaternion.identity;
+            pivot = new GameObject("Pivot").transform;
+            pivot.SetParent(transform, false);
+            pivot.localPosition = Vector3.zero;
+            pivot.localRotation = Quaternion.identity;
+
             partRenderers = new Renderer[6];
-
-            // Torso
-            var torsoGo = MakePart("Torso", PrimitiveType.Cube, new Vector3(0.62f * s, 0.78f * s, 0.36f * s), torsoPos, 4.2f * m, bodyMat, phys);
-            Torso = torsoGo.GetComponent<Rigidbody>();
-            Torso.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
-            parts[PartTorso] = Torso;
+            var torsoGo = MakePart("Torso", PrimitiveType.Cube, new Vector3(0.62f * s, 0.78f * s, 0.36f * s), pivot, new Vector3(0f, StandHeight, 0f), bodyMat);
+            Torso = torsoGo.transform;
             partRenderers[PartTorso] = torsoGo.GetComponent<Renderer>();
 
-            // Kafa
-            Vector3 headPos = torsoPos + Vector3.up * (0.65f * s);
-            var headGo = MakePart("Head", PrimitiveType.Sphere, Vector3.one * (0.46f * s), headPos, 0.75f * m, bodyMat, phys);
-            parts[PartHead] = headGo.GetComponent<Rigidbody>();
+            var headGo = MakePart("Head", PrimitiveType.Sphere, Vector3.one * (0.46f * s), Torso, new Vector3(0f, 0.65f * s, 0f), bodyMat);
             partRenderers[PartHead] = headGo.GetComponent<Renderer>();
-            joints[0] = MakeJoint(headGo.GetComponent<Rigidbody>(), headPos - torsoPos, 40f, 55f, 35f, 900f, 60f, 3000f, 0);
 
-            // Kollar
-            Vector3 armLPos = torsoPos + new Vector3(-0.43f * s, 0.02f * s, 0f);
-            var armL = MakePart("ArmL", PrimitiveType.Cube, new Vector3(0.17f * s, 0.64f * s, 0.17f * s), armLPos, 0.9f * m, armorMat, phys);
-            parts[PartArmL] = armL.GetComponent<Rigidbody>();
+            var armL = MakePart("ArmL", PrimitiveType.Cube, new Vector3(0.17f * s, 0.64f * s, 0.17f * s), Torso, new Vector3(-0.43f * s, 0.02f * s, 0f), armorMat);
             partRenderers[PartArmL] = armL.GetComponent<Renderer>();
-            joints[1] = MakeJoint(armL.GetComponent<Rigidbody>(), armLPos - torsoPos, 115f, 55f, 55f, 500f, 35f, 1500f, 1);
 
-            Vector3 armRPos = torsoPos + new Vector3(0.43f * s, 0.02f * s, 0f);
-            var armR = MakePart("ArmR", PrimitiveType.Cube, new Vector3(0.17f * s, 0.64f * s, 0.17f * s), armRPos, 0.9f * m, armorMat, phys);
-            parts[PartArmR] = armR.GetComponent<Rigidbody>();
+            var armR = MakePart("ArmR", PrimitiveType.Cube, new Vector3(0.17f * s, 0.64f * s, 0.17f * s), Torso, new Vector3(0.43f * s, 0.02f * s, 0f), armorMat);
             partRenderers[PartArmR] = armR.GetComponent<Renderer>();
-            joints[2] = MakeJoint(armR.GetComponent<Rigidbody>(), armRPos - torsoPos, 115f, 55f, 55f, 500f, 35f, 1500f, 2);
 
-            // Bacaklar
-            Vector3 legLPos = torsoPos + new Vector3(-0.17f * s, -0.81f * s, 0f);
-            var legL = MakePart("LegL", PrimitiveType.Cube, new Vector3(0.2f * s, 0.84f * s, 0.2f * s), legLPos, 1.4f * m, bodyMat, phys);
-            parts[PartLegL] = legL.GetComponent<Rigidbody>();
+            var legL = MakePart("LegL", PrimitiveType.Cube, new Vector3(0.2f * s, 0.84f * s, 0.2f * s), Torso, new Vector3(-0.17f * s, -0.81f * s, 0f), bodyMat);
             partRenderers[PartLegL] = legL.GetComponent<Renderer>();
-            joints[3] = MakeJoint(legL.GetComponent<Rigidbody>(), legLPos - torsoPos, 90f, 35f, 35f, 700f, 45f, 1800f, 3);
 
-            Vector3 legRPos = torsoPos + new Vector3(0.17f * s, -0.81f * s, 0f);
-            var legR = MakePart("LegR", PrimitiveType.Cube, new Vector3(0.2f * s, 0.84f * s, 0.2f * s), legRPos, 1.4f * m, bodyMat, phys);
-            parts[PartLegR] = legR.GetComponent<Rigidbody>();
+            var legR = MakePart("LegR", PrimitiveType.Cube, new Vector3(0.2f * s, 0.84f * s, 0.2f * s), Torso, new Vector3(0.17f * s, -0.81f * s, 0f), bodyMat);
             partRenderers[PartLegR] = legR.GetComponent<Renderer>();
-            joints[4] = MakeJoint(legR.GetComponent<Rigidbody>(), legRPos - torsoPos, 90f, 35f, 35f, 700f, 45f, 1800f, 4);
+
+            // Gövde çarpışma kutusu (tek kapsül, Rigidbody YOK): mermi/büyü/aim-assist tespiti GetComponentInParent<EnemyBody> ile çalışır.
+            float capH = Mathf.Max(1.1f, StandHeight * 1.75f);
+            float capR = Mathf.Max(0.22f, Mathf.Min(0.5f * s, BodyRadius * 0.85f));
+            bodyCollider = torsoGo.AddComponent<CapsuleCollider>();
+            bodyCollider.radius = capR;
+            bodyCollider.height = Mathf.Max(capH, capR * 2.05f);
+            bodyCollider.center = new Vector3(0f, -StandHeight + bodyCollider.height * 0.5f, 0f);
+            bodyCollider.direction = 1;
 
             // Dekor: göğüs zırhı (torso çocuğu), omuzluklar (kol çocuğu), kor çekirdeği
             var chest = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -613,93 +619,37 @@ namespace Hexwrath.Enemies
                 HealthBar = WorldHealthBar.Create(transform, p, brute ? 1.15f : 0.85f, brute ? 0.14f : 0.11f);
             }
 
-            partSinkOffsets = new Vector3[6];
-            FacingYaw = 0f;
         }
 
-        GameObject MakePart(string name, PrimitiveType primitive, Vector3 size, Vector3 worldPos, float mass, Material mat, PhysicsMaterial phys)
+        /// <summary>Prosedürel yedek gövde parçası: yalnız görsel (collider/Rigidbody yok).</summary>
+        GameObject MakePart(string name, PrimitiveType primitive, Vector3 size, Transform parent, Vector3 localPos, Material mat)
         {
             var go = GameObject.CreatePrimitive(primitive);
             go.name = name;
-            go.transform.SetParent(transform, true);
-            go.transform.position = worldPos;
+            var col = go.GetComponent<Collider>(); if (col != null) Destroy(col);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPos;
+            go.transform.localRotation = Quaternion.identity;
             go.transform.localScale = size;
-            var col = go.GetComponent<Collider>();
-            if (col != null && phys != null) col.material = phys;
             var mr = go.GetComponent<MeshRenderer>();
             if (mr != null && mat != null) mr.sharedMaterial = mat;
-            var rb = go.AddComponent<Rigidbody>();
-            rb.mass = mass;
-            rb.linearDamping = 0.35f;
-            rb.angularDamping = 1.2f;
-            rb.interpolation = RigidbodyInterpolation.Interpolate;
-            rb.maxAngularVelocity = 18f;
-            var helper = go.AddComponent<EnemyPartCollider>();
-            helper.owner = this;
-            helper.partBody = rb;
             return go;
         }
 
-        ConfigurableJoint MakeJoint(Rigidbody part, Vector3 connectedAnchorLocal, float limitX, float limitY, float limitZ, float spring, float damper, float maxForce, int idx)
-        {
-            var j = part.gameObject.AddComponent<ConfigurableJoint>();
-            j.connectedBody = Torso;
-            j.autoConfigureConnectedAnchor = false;
-            j.anchor = Vector3.zero;
-            j.connectedAnchor = connectedAnchorLocal;
-            j.xMotion = ConfigurableJointMotion.Locked;
-            j.yMotion = ConfigurableJointMotion.Locked;
-            j.zMotion = ConfigurableJointMotion.Locked;
-            j.angularXMotion = ConfigurableJointMotion.Limited;
-            j.lowAngularXLimit = new SoftJointLimit { limit = -limitX };
-            j.highAngularXLimit = new SoftJointLimit { limit = limitX };
-            j.angularYMotion = ConfigurableJointMotion.Limited;
-            j.angularYLimit = new SoftJointLimit { limit = limitY };
-            j.angularZMotion = ConfigurableJointMotion.Limited;
-            j.angularZLimit = new SoftJointLimit { limit = limitZ };
-            j.enableCollision = false;
-            j.enablePreprocessing = false;
-            j.rotationDriveMode = RotationDriveMode.Slerp;
-            j.slerpDrive = new JointDrive { positionSpring = spring, positionDamper = damper, maximumForce = maxForce };
-            j.targetRotation = Quaternion.identity;
-            jointSprings[idx] = spring;
-            jointDampers[idx] = damper;
-            return j;
-        }
 
-        void SetDriveActive(bool active)
-        {
-            if (driveActive == active || joints == null) return;
-            driveActive = active;
-            for (int i = 0; i < joints.Length; i++)
-            {
-                if (joints[i] == null) continue;
-                joints[i].slerpDrive = active
-                    ? new JointDrive { positionSpring = jointSprings[i], positionDamper = jointDampers[i], maximumForce = 3000f }
-                    : new JointDrive { positionSpring = 0f, positionDamper = 0f, maximumForce = 0f };
-            }
-        }
+        // ── Kinematik gövde denetleyicisi (ragdoll yok) ────────────────────────────
 
-        // ── Fizik: aktif ragdoll denetleyicisi ─────────────────────────────────────
+        /// <summary>Gövdenin anlık hızı (yatay servo + savrulma + düşey).</summary>
+        public Vector3 Velocity => planarVel + knockVel + Vector3.up * airVel;
+        /// <summary>Dış itme: yatay hıza anlık ekleme (rüzgâr vb.).</summary>
+        public void Push(Vector3 delta) { knockVel += new Vector3(delta.x, 0f, delta.z); }
 
         void FixedUpdate()
         {
-            if (Torso == null) return;
+            if (Torso == null || pivot == null) return;
             float dt = Time.fixedDeltaTime;
 
-            if (Dead)
-            {
-                deadTimer += dt;
-                if (deadTimer > 4.2f)
-                {
-                    for (int i = 0; i < parts.Length; i++)
-                    {
-                        if (parts[i] != null) parts[i].MovePosition(parts[i].position + Vector3.down * dt * 1.1f);
-                    }
-                }
-                if (deadTimer > 5.3f) Destroy(gameObject);
-                return;
-            }
+            if (Dead) { TickDeath(dt); return; }
 
             if (WardHp > 0f && WardHp < WardMax && EliteAffix == 2)
             {
@@ -708,84 +658,127 @@ namespace Hexwrath.Enemies
             }
             if (SlamCooldown > 0f) SlamCooldown = Mathf.Max(0f, SlamCooldown - dt);
             if (ExtraSlowTimer > 0f) ExtraSlowTimer = Mathf.Max(0f, ExtraSlowTimer - dt);
+            if (dominoCooldown > 0f) dominoCooldown = Mathf.Max(0f, dominoCooldown - dt);
 
             // Durum işaretleri: yanma/kanama/asit hasarı sersemlikte de işler
             TickMarks(dt);
             if (Dead) return;
 
-            if (StunTimer > 0f)
+            bool stunned = StunTimer > 0f;
+            if (stunned)
             {
                 StunTimer -= dt;
-                SetDriveActive(false);
-                if (StunTimer <= 0f)
+                if (StunTimer <= 0f) StunTimer = 0f;
+            }
+
+            // 1) Yatay hız: AI isteğine ivmeyle uy (sersemken sadece sönümlenir)
+            Vector3 target = stunned ? Vector3.zero : new Vector3(DesiredVelocity.x, 0f, DesiredVelocity.z);
+            planarVel = Vector3.MoveTowards(planarVel, target, MoveAccel * dt);
+
+            // 2) Savrulma zıplaması: yerçekimi
+            if (airY > 0f || airVel > 0f)
+            {
+                airVel -= HopG * dt;
+                airY += airVel * dt;
+                if (airY <= 0f) { airY = 0f; airVel = 0f; }
+            }
+
+            // 3) Konum: yatay adım + duvar kontrolü (savrulma hızıyla çarpınca slam)
+            Vector3 vel = planarVel + knockVel;
+            Vector3 step = vel * dt;
+            Vector3 pos = transform.position;
+            if (step.sqrMagnitude > 1e-10f)
+            {
+                float dist = step.magnitude;
+                Vector3 dir = step / dist;
+                Vector3 probe = new Vector3(pos.x, FloorY + Mathf.Clamp(StandHeight * 0.55f, 0.45f, 1.4f), pos.z);
+                float speed = vel.magnitude;
+                if (TryFindWall(probe, dir, dist, out var hitSurf, out var hitPoint))
                 {
-                    // Kalkış: eklem yayları geri açılır, denetleyici gövdeyi ayağa kaldırır
-                    StunTimer = 0f;
-                    SetDriveActive(true);
+                    HandleWallImpact(hitSurf, speed, hitPoint, dir);
+                    // Duvara yapış: duvar yönündeki hızı kes
+                    float into = Vector3.Dot(knockVel, dir);
+                    if (into > 0f) knockVel -= dir * into;
+                    float intoP = Vector3.Dot(planarVel, dir);
+                    if (intoP > 0f) planarVel -= dir * intoP;
+                    step = Vector3.zero;
                 }
-                UpdateHealthBar();
-                return;
             }
+            pos += step;
+            transform.position = new Vector3(pos.x, FloorY + HopOffset + airY, pos.z);
 
-            SetDriveActive(true);
+            // 4) Yön: FacingYaw'a yumuşak dönüş
+            Quaternion wantRot = Quaternion.Euler(0f, FacingYaw, 0f);
+            transform.rotation = Quaternion.RotateTowards(transform.rotation, wantRot, 540f * dt);
 
-            // 1) Dik durma torku (PD)
-            Quaternion targetRot = Quaternion.Euler(0f, FacingYaw, 0f);
-            Quaternion delta = targetRot * Quaternion.Inverse(Torso.rotation);
-            delta.ToAngleAxis(out float angle, out Vector3 axis);
-            if (angle > 180f) angle -= 360f;
-            if (float.IsNaN(angle)) angle = 0f;
-            Vector3 torque = axis * (angle * Mathf.Deg2Rad * UprightKp) - Torso.angularVelocity * UprightKd;
-            Torso.AddTorque(torque, ForceMode.Acceleration);
+            // 5) Sönümleme (havada hafif, yerde sürtünme)
+            float kd = (airY > 0.01f || airVel > 0f) ? 0.5f : 3.2f;
+            knockVel *= Mathf.Exp(-kd * dt);
+            if (knockVel.sqrMagnitude < 0.01f) knockVel = Vector3.zero;
+            if (stunned) planarVel *= Mathf.Exp(-2.5f * dt);
 
-            // 2) Yükseklik yayı: pelvis hedef yüksekliğe çekilir (gökyüzüne roketlemez, yere gömülmez)
-            float y = Torso.position.y;
-            float vy = Torso.linearVelocity.y;
-            float desiredVy = Mathf.Clamp((StandHeight + FloorY + HopOffset - y) * 7.5f, -5.5f, Hopping ? 6.5f : 4.2f);
-            float ay = Mathf.Clamp((desiredVy - vy) * HeightKp, -70f, 70f);
-            Torso.AddForce(Vector3.up * ay, ForceMode.Acceleration);
+            // 6) Savrulan gövde başka düşmanın içinden geçerken ona küçük hasar verir (devrilme dominosu yerine)
+            float sp = knockVel.magnitude;
+            if (sp > 4.5f && dominoCooldown <= 0f) DominoSweep(sp);
 
-            // 3) Yatay hız servosu (AI'nin istediği hız)
-            Vector3 v = Torso.linearVelocity;
-            Vector3 hv = new Vector3(v.x, 0f, v.z);
-            Vector3 dv = DesiredVelocity - hv;
-            Vector3 accel = new Vector3(dv.x, 0f, dv.z) * MoveAccel;
-            accel = Vector3.ClampMagnitude(accel, 45f);
-            Torso.AddForce(accel, ForceMode.Acceleration);
+            if (sp > MaxKnockbackSpeed) MaxKnockbackSpeed = sp;
+            if (planarVel.magnitude > MaxKnockbackSpeed) MaxKnockbackSpeed = planarVel.magnitude;
 
-            // 4) Yürüme salınımı (aktif ragdoll hissi): bacaklar/ kollar zıt fazda sallanır
-            float moveMag = new Vector2(DesiredVelocity.x, DesiredVelocity.z).magnitude;
-            float targetSwing = 0f;
-            if (moveMag > 0.4f)
-            {
-                walkPhase += dt * (5.0f + moveMag * 1.3f);
-                targetSwing = Mathf.Sin(walkPhase) * (Archetype == EnemyArchetype.Brute ? 24f : 34f);
-            }
-            swingCurrent = Mathf.Lerp(swingCurrent, targetSwing, Mathf.Clamp01(dt * 12f));
-            // Saldırı hazırlığı (windup): iki kol yukarı-geri kalkar, gövde hafifçe geri yaslanır.
-            // Saldırı anı (snap): kollar öne savrulur, gövde öne atılır.
-            float w = telegraph;
-            float snap = attackSnap;
-            float armUp = Archetype == EnemyArchetype.Brute ? 78f : (Archetype == EnemyArchetype.Caster ? 62f : 52f);
-            float armFwd = Archetype == EnemyArchetype.Brute ? 88f : 74f;
-            float armL = -w * armUp + snap * armFwd - swingCurrent * 0.7f * (1f - Mathf.Max(w, snap));
-            float armR = w * armUp - snap * armFwd + swingCurrent * 0.7f * (1f - Mathf.Max(w, snap));
-            if (joints != null)
-            {
-                joints[3].targetRotation = Quaternion.Euler(swingCurrent - w * 10f, 0f, 0f);
-                joints[4].targetRotation = Quaternion.Euler(-swingCurrent + w * 10f, 0f, 0f);
-                joints[1].targetRotation = Quaternion.Euler(armL, 0f, w * 16f);
-                joints[2].targetRotation = Quaternion.Euler(armR, 0f, -w * 16f);
-            }
-            if (w > 0.05f)
-            {
-                // Hazırlıkta gövdeyi hafifçe geriye yasla (denge için ayaklar yerde kalır)
-                Vector3 back = Quaternion.Euler(0f, FacingYaw, 0f) * Vector3.back;
-                Torso.AddForce(back * (w * 6.5f), ForceMode.Acceleration);
-            }
+            // 7) Saldırı hazırlığında gövde hafifçe geri yaslanır
+            if (telegraph > 0.05f)
+                pivot.localRotation = Quaternion.Euler(-telegraph * 9f, 0f, 0f);
+            else if (pivot.localRotation != Quaternion.identity)
+                pivot.localRotation = Quaternion.RotateTowards(pivot.localRotation, Quaternion.identity, 220f * dt);
 
-            if (moveMag > MaxKnockbackSpeed) MaxKnockbackSpeed = moveMag;
             UpdateHealthBar();
+        }
+
+        static readonly RaycastHit[] castHits = new RaycastHit[12];
+
+        /// <summary>Hareket yönünde ArenaSurface duvarı/sütunu var mı? (kendi collider'ı yok sayılır)</summary>
+        bool TryFindWall(Vector3 probe, Vector3 dir, float dist, out ArenaSurface surf, out Vector3 point)
+        {
+            surf = null; point = Vector3.zero;
+            float best = float.MaxValue;
+            int n = Physics.SphereCastNonAlloc(probe, Mathf.Max(0.18f, BodyRadius * 0.55f), dir, castHits, dist + 0.12f, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < n; i++)
+            {
+                var h = castHits[i];
+                if (h.collider == null) continue;
+                if (h.collider.transform.IsChildOf(transform)) continue;
+                var sf = h.collider.GetComponentInParent<ArenaSurface>();
+                if (sf == null || !sf.IsWallOrPillar) continue;
+                if (h.distance < best)
+                {
+                    best = h.distance;
+                    surf = sf;
+                    point = h.point.sqrMagnitude > 0.0001f ? h.point : probe + dir * h.distance;
+                }
+            }
+            return surf != null;
+        }
+
+        /// <summary>Savrulan gövde başka bir düşmana çarpar: küçük hasar + kısa sersem + itme (fizik yok).</summary>
+        void DominoSweep(float speed)
+        {
+            dominoCooldown = 0.3f;
+            Vector3 c = TorsoPosition;
+            int n = Physics.OverlapSphereNonAlloc(c, BodyRadius + 0.8f, dominoHits, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < n; i++)
+            {
+                var col = dominoHits[i];
+                if (col == null || col.transform.IsChildOf(transform)) continue;
+                var other = col.GetComponentInParent<EnemyBody>();
+                if (other == null || other == this || other.Dead) continue;
+                Vector3 d = other.TorsoPosition - c; d.y = 0f;
+                if (d.magnitude > BodyRadius + other.BodyRadius + 0.5f) continue;
+                Vector3 pushDir = d.sqrMagnitude > 0.001f ? d.normalized : knockVel.normalized;
+                float dmg = 3f + speed * 0.8f;
+                other.ExtendStun(0.35f);
+                other.ApplyKnockback(pushDir, speed * 0.35f, 1.4f, 0.4f);
+                float dealt = other.ApplyRawDamage(dmg);
+                if (dealt > 0f && Phase1Bootstrap.Instance != null) Phase1Bootstrap.Instance.OnWallSlam(other, dealt, other.TorsoPosition, speed * 0.35f);
+            }
         }
 
         void Update()
@@ -891,7 +884,7 @@ namespace Hexwrath.Enemies
             UpdateArmorVisuals();
             // Parse/Byte #2 (SS 71): Koşucu kameraya 0,6 m'ye girince kolları ekranın sağ altını bembeyaz kaplıyordu.
             // Gövde kameraya 0,9 m'den yakınsa renderer'lar kapanır, uzaklaşınca geri açılır.
-            // Ölü bedenler de aynı kurala uyar: ragdoll kameraya savrulunca parlak kor/siper ekranı kaplamasın.
+            // Ölü bedenler de aynı kurala uyar: ölü beden kameraya savrulunca parlak kor/siper ekranı kaplamasın.
             {
                 var camN = Phase1Bootstrap.MainCamera;
                 if (camN != null)
@@ -950,7 +943,7 @@ namespace Hexwrath.Enemies
                 else
                 {
                     Vector3 tp = TorsoPosition;
-                    shadowBlob.position = new Vector3(tp.x, 0.03f, tp.z);
+                    shadowBlob.position = new Vector3(tp.x, FloorY + 0.03f, tp.z);
                 }
             }
             if (HealthBar == null || Dead) return;
@@ -987,14 +980,14 @@ namespace Hexwrath.Enemies
             attackSnap = 1f;
             if (ModelRig != null && Def != null)
                 ModelRig.PlayAttack(Def.attackAnim, new[] { "Headbutt", "Weapon", "1H_Melee_Attack_Chop", "1H_Ranged_Shoot", "Spellcast_Summon", "2H_Melee_Attack_Slice", "Dualwield_Melee_Attack_Stab", "Unarmed_Melee_Attack_Punch_A", "Bite_Front" });
-            if (Torso != null && forwardSpeed > 0f)
+            if (forwardSpeed > 0f)
             {
                 Vector3 fwd = Quaternion.Euler(0f, FacingYaw, 0f) * Vector3.forward;
-                Torso.AddForce(fwd * forwardSpeed, ForceMode.VelocityChange);
+                knockVel += fwd * forwardSpeed;
             }
         }
 
-        // ── Hasar & ragdoll ────────────────────────────────────────────────────────
+        // ── Hasar ve savrulma ────────────────────────────────────────────
 
         public void TakeHit(float damage, Vector3 dir, float forceSpeed, Vector3 hitPoint, float wallSlamMult = 1f, float armorPierce = 0f)
         {
@@ -1153,60 +1146,44 @@ namespace Hexwrath.Enemies
             StunTimer = Mathf.Max(StunTimer, seconds);
         }
 
-        /// <summary>Koşucunun kısa atılımı: gövdeye yatay hız verir, dik duruş korunur.</summary>
-        /// <summary>Sessiz Suikastçı ışınlanması: tüm parçaları hedef noktaya taşır, hızları sıfırlar.</summary>
+        /// <summary>Sessiz Suikastçı ışınlanması: gövdeyi hedef noktaya taşır, hızları sıfırlar.</summary>
         public void TeleportTo(Vector3 pos)
         {
-            if (parts == null || Torso == null) return;
+            if (Torso == null) return;
             Vector3 delta = pos - Torso.position;
-            for (int i = 0; i < parts.Length; i++)
-            {
-                if (parts[i] == null) continue;
-                parts[i].position += delta;
-                parts[i].linearVelocity = Vector3.zero;
-                parts[i].angularVelocity = Vector3.zero;
-            }
+            transform.position += delta;
+            planarVel = Vector3.zero; knockVel = Vector3.zero; airVel = 0f; airY = 0f;
         }
 
+        /// <summary>Koşucunun/bossun kısa atılımı: gövdeye yatay hız verir, dik duruş korunur.</summary>
         public void AddLunge(Vector3 dir, float speed)
         {
             if (Dead || Torso == null) return;
             dir.y = 0f;
             if (dir.sqrMagnitude < 0.001f) return;
-            Vector3 v = dir.normalized * speed;
-            Torso.linearVelocity = new Vector3(v.x, Torso.linearVelocity.y, v.z);
+            knockVel = dir.normalized * speed;
         }
 
         public void PullToward(Vector3 point, float speed, float stun)
         {
             if (Dead) return;
-            Vector3 to = point - Torso.position;
-            to.y = 0f;
+            Vector3 to = point - Torso.position; to.y = 0f;
             if (to.sqrMagnitude < 0.01f) return;
             StunTimer = Mathf.Max(StunTimer, stun);
-            Vector3 v = to.normalized * speed + Vector3.up * 1.2f;
-            for (int i = 0; i < parts.Length; i++)
-            {
-                if (parts[i] != null) parts[i].linearVelocity = v;
-            }
+            knockVel = to.normalized * speed;
+            airVel = Mathf.Max(airVel, 1.2f);
         }
 
         public void ApplyKnockback(Vector3 dir, float targetSpeed, float liftSpeed, float spin)
         {
-            if (parts == null || Torso == null) return;
+            if (Torso == null) return;
             float speed = Mathf.Min(20f, targetSpeed);
             float lift = Mathf.Min(5.6f, Mathf.Max(0.6f, liftSpeed * (Archetype == EnemyArchetype.Brute ? 0.8f : 1f)));
             Vector3 horiz = new Vector3(dir.x, 0f, dir.z);
             if (horiz.sqrMagnitude > 0.0001f) horiz.Normalize();
-            Vector3 v = horiz * speed + Vector3.up * lift;
-
-            parts[PartTorso].linearVelocity = v;
-            if (parts[PartHead] != null) parts[PartHead].linearVelocity = new Vector3(v.x * 0.9f, v.y * 0.85f, v.z * 0.9f);
-            if (parts[PartArmL] != null) parts[PartArmL].linearVelocity = new Vector3(v.x * 1.05f, v.y * 0.7f, v.z * 1.05f);
-            if (parts[PartArmR] != null) parts[PartArmR].linearVelocity = new Vector3(v.x * 1.05f, v.y * 0.7f, v.z * 1.05f);
-            if (parts[PartLegL] != null) parts[PartLegL].linearVelocity = new Vector3(v.x, v.y * 0.55f, v.z);
-            if (parts[PartLegR] != null) parts[PartLegR].linearVelocity = new Vector3(v.x, v.y * 0.55f, v.z);
-            Torso.angularVelocity += UnityEngine.Random.insideUnitSphere * spin;
+            knockVel = horiz * speed;
+            airVel = lift;
+            if (!Dead) attackSnap = Mathf.Max(attackSnap, Mathf.Clamp01(spin * 0.25f));
             if (speed > MaxKnockbackSpeed) MaxKnockbackSpeed = speed;
         }
 
@@ -1217,15 +1194,29 @@ namespace Hexwrath.Enemies
             Hp = 0f;
             StunTimer = 9999f;
             deadTimer = 0f;
+            deathThudDone = false;
             DesiredVelocity = Vector3.zero;
-            SetDriveActive(false);
-            ApplyKnockback(dir, forceSpeed * 0.9f, 3.2f, 2.4f);
+            planarVel = Vector3.zero;
 
-            // Ceset görünümü
-            for (int i = 0; i < partRenderers.Length; i++)
+            // Vuruş yönüne savrulma + devrilme yönü (vuruş yoksa arkaya doğru yığılır)
+            Vector3 h = new Vector3(dir.x, 0f, dir.z);
+            Vector3 fwd = Quaternion.Euler(0f, FacingYaw, 0f) * Vector3.forward;
+            Vector3 fall = h.sqrMagnitude > 0.001f ? h.normalized : -fwd;
+            tipDir = fall;
+            tipAxis = Vector3.Cross(Vector3.up, fall).normalized;
+            tipAngle = 0f;
+            knockVel = fall * Mathf.Min(16f, forceSpeed * 0.9f);
+            airVel = Mathf.Min(4.2f, Mathf.Max(1.2f, 3.2f * (Archetype == EnemyArchetype.Brute ? 0.7f : 1f)));
+            if (bodyCollider != null) bodyCollider.enabled = false;
+
+            // Ceset görünümü (prosedürel yedek parçalar; model varsa model rig'i ölüm klibini oynar)
+            if (partRenderers != null && Phase1Bootstrap.Instance != null && Phase1Bootstrap.Instance.Palette != null)
             {
-                if (partRenderers[i] != null && Phase1Bootstrap.Instance != null && Phase1Bootstrap.Instance.Palette != null)
-                    partRenderers[i].sharedMaterial = Phase1Bootstrap.Instance.Palette.corpse;
+                for (int i = 0; i < partRenderers.Length; i++)
+                {
+                    if (partRenderers[i] != null && partRenderers[i].enabled)
+                        partRenderers[i].sharedMaterial = Phase1Bootstrap.Instance.Palette.corpse;
+                }
             }
             if (coreRenderer != null) coreRenderer.enabled = false;
             if (ModelRig != null && Def != null) ModelRig.PlayDeath(Def.deathAnim);
@@ -1236,7 +1227,7 @@ namespace Hexwrath.Enemies
             // H5: zemine kül lekesi (ash_stain_1..3)
             if (Phase1Bootstrap.Instance != null && Phase1Bootstrap.Instance.Palette != null)
             {
-                Vector3 floorPos = new Vector3(TorsoPosition.x, 0f, TorsoPosition.z);
+                Vector3 floorPos = new Vector3(TorsoPosition.x, FloorY, TorsoPosition.z);
                 HitFeedback.AshStain(floorPos);
             }
 
@@ -1262,38 +1253,73 @@ namespace Hexwrath.Enemies
             if (Phase1Bootstrap.Instance != null) Phase1Bootstrap.Instance.OnEnemyDied(this);
         }
 
-        public void HandlePartCollision(Rigidbody rb, Collision c)
+        Vector3 tipDir = Vector3.forward;
+
+        /// <summary>Ragdoll'suz ölüm sunumu: gövde vuruş yönüne devrilir (hızlanan düşüş), yere çarpar (toz + sarsıntı), sonra toprağa gömülüp silinir.</summary>
+        void TickDeath(float dt)
+        {
+            deadTimer += dt;
+            Vector3 pos = transform.position;
+            pos += knockVel * dt;
+            knockVel *= Mathf.Exp(-3.4f * dt);
+            if (airY > 0f || airVel > 0f)
+            {
+                airVel -= HopG * dt;
+                airY = Mathf.Max(0f, airY + airVel * dt);
+            }
+            // devrilme: 0 → 86° yerçekimi gibi hızlanarak; 0,42 sn'de yere çarpar
+            const float fallTime = 0.42f;
+            float t = Mathf.Clamp01(deadTimer / fallTime);
+            float target = 86f * (t * t);
+            if (deadTimer > fallTime)
+            {
+                // hafif sekme: 86 → ~79 → 86
+                float b = Mathf.Clamp01((deadTimer - fallTime) / 0.32f);
+                target = 86f - Mathf.Sin(b * Mathf.PI) * 7f;
+            }
+            tipAngle = target;
+            if (!deathThudDone && deadTimer >= fallTime)
+            {
+                deathThudDone = true;
+                Vector3 hit = new Vector3(pos.x, FloorY + 0.1f, pos.z) + tipDir * (StandHeight * 0.72f);
+                var boot = Phase1Bootstrap.Instance;
+                if (boot != null && boot.Palette != null)
+                    SpellEffects.SpawnDebris(boot.Palette, hit, IsBoss ? 6 : 3, 1.7f, 0.05f, 0.12f);
+                Phase1Bootstrap.Shake(IsBoss ? 0.28f : 0.09f);
+            }
+            // toprağa gömülme ve silinme (eski ragdoll 4,2–5,3 sn ritmiyle aynı)
+            float sink = Mathf.Max(0f, deadTimer - 3.6f) * 1.15f;
+            transform.position = new Vector3(pos.x, FloorY + HopOffset + airY - sink, pos.z);
+            // pivot devrilmesi: kökün yaw'ı üzerine dünya ekseninde eğim
+            pivot.rotation = Quaternion.AngleAxis(tipAngle, tipAxis) * Quaternion.Euler(0f, FacingYaw, 0f);
+            if (deadTimer > 4.9f) Destroy(gameObject);
+        }
+
+        /// <summary>Kinematik gövde duvara/sütuna çarptı: slam hasarı + (boss hücumunda) sersemleme. Hareket çağıran tarafta kesilir.</summary>
+        void HandleWallImpact(ArenaSurface surf, float impact, Vector3 point, Vector3 dir)
         {
             if (Dead || SlamCooldown > 0f) return;
             if (IsBoss)
             {
                 // §18h-2: boss yalnız duvara hücumla çarparsa sersemler (1,9 sn); zırh hasarı ×1,5
                 if (AI == null || !AI.IsCharging) return;
-                var wsurf = c.collider.GetComponentInParent<ArenaSurface>();
-                if (wsurf == null || !wsurf.IsWallOrPillar) return;
-                float wImpact = c.relativeVelocity.magnitude;
-                if (wImpact < 5f) return;
-                float wStr = Mathf.Min(18f, wImpact) * SlamMassFactor;
+                if (impact < 5f) return;
+                float wStr = Mathf.Min(18f, impact) * SlamMassFactor;
                 SlamCooldown = 0.5f;
                 SlamDamageMult = 1f;
-                Vector3 wPoint = c.contactCount > 0 ? c.GetContact(0).point : rb.position;
                 LastSlamDamage = Mathf.Round(wStr * 3f);
                 SlamCount++;
-                if (Phase1Bootstrap.Instance != null) Phase1Bootstrap.Instance.OnWallSlam(this, LastSlamDamage, wPoint, wStr);
+                if (Phase1Bootstrap.Instance != null) Phase1Bootstrap.Instance.OnWallSlam(this, LastSlamDamage, point, wStr);
                 ExtendStun(1.9f);
                 float armorDmg = Mathf.Round(wStr * 2.5f) * 1.5f;
                 if (ArmorAlive > 0) DamageArmor(armorDmg);
                 else { Hp -= armorDmg; if (Hp <= 0f) { Hp = 0f; Die(Vector3.zero, 0f); } UpdateHealthBar(); }
-                Vector3 wdir = rb.linearVelocity.sqrMagnitude > 0.01f ? -rb.linearVelocity.normalized : Vector3.forward;
-                HitSparkFx.Spark(wPoint, wdir, Gold, true, false);
+                HitSparkFx.Spark(point, -dir, Gold, true, false);
                 Sfx.PlayNamed("enemy_shield_break_1", 0.9f);
                 Phase1Bootstrap.Shake(0.5f);
                 if (AI != null) AI.OnBossWallCrash();
                 return;
             }
-            var surf = c.collider.GetComponentInParent<ArenaSurface>();
-            if (surf == null || !surf.IsWallOrPillar) return;
-            float impact = c.relativeVelocity.magnitude;
             if (impact < 6.0f) return;
             float slamStrength = Mathf.Min(18f, impact) * SlamMassFactor;
             if (slamStrength < 5.8f) return;
@@ -1302,7 +1328,6 @@ namespace Hexwrath.Enemies
             if (Hexwrath.Core.RunMods.HasRelic("wallbreaker")) dmg *= 1.6f;
             SlamCooldown = 0.5f;
             SlamDamageMult = 1f;
-            Vector3 point = c.contactCount > 0 ? c.GetContact(0).point : rb.position;
             LastSlamDamage = dmg;
             SlamCount++;
 
@@ -1338,7 +1363,7 @@ namespace Hexwrath.Enemies
             return m;
         }
         /// <summary>§18: boss yarat — tür tablosundan gövde + model + zırh parçaları.</summary>
-        public static EnemyRagdoll CreateBoss(GreyboxPalette palette, BossKind boss, Vector3 pos, float hp)
+        public static EnemyBody CreateBoss(GreyboxPalette palette, BossKind boss, Vector3 pos, float hp)
         {
             var def = EnemyKinds.KindForBoss(boss);
             var er = CreateKind(palette, def.kind, pos);
@@ -1435,18 +1460,17 @@ namespace Hexwrath.Enemies
             var go = part.visual;
             if (go != null)
             {
-                Vector3 pos = go.transform.position; Quaternion rot = go.transform.rotation; Vector3 sc = go.transform.localScale;
+                Vector3 pos = go.transform.position; Vector3 sc = go.transform.localScale;
                 go.transform.SetParent(null, true);
-                go.transform.position = pos; go.transform.rotation = rot; go.transform.localScale = sc;
-                var bc = go.AddComponent<BoxCollider>();
-                bc.size = new Vector3(1f, 1f, 0.3f);
-                var rb = go.AddComponent<Rigidbody>();
-                rb.mass = 3f;
+                go.transform.position = pos; go.transform.localScale = sc;
                 Vector3 away = pos - TorsoPosition; away.y = 0f;
                 if (away.sqrMagnitude < 0.01f) away = Vector3.forward;
-                rb.linearVelocity = away.normalized * 4.5f + Vector3.up * 3.2f;
-                rb.angularVelocity = UnityEngine.Random.insideUnitSphere * 6f;
-                Destroy(go, 6f);
+                // Dalga 25: Rigidbody'siz süzülme — parça dışa savrulur, dönerek küçülüp söner
+                var tumble = go.AddComponent<DebrisTumble>();
+                tumble.velocity = away.normalized * 3.4f + Vector3.up * 2.6f;
+                tumble.spinAxis = UnityEngine.Random.onUnitSphere;
+                tumble.spinSpeed = 260f;
+                tumble.life = 1.15f;
                 part.visual = null;
             }
             Sfx.PlayNamed("enemy_shield_break_1", 0.9f);
@@ -1536,12 +1560,12 @@ namespace Hexwrath.Enemies
 
         // ── §17: tür kurulumu ───────────────────────────────────────────────────────
 
-        public static EnemyRagdoll CreateKind(GreyboxPalette palette, EnemyKind kind, Vector3 pos, bool elite = false, int affix = -1, int swarmGroup = 0)
+        public static EnemyBody CreateKind(GreyboxPalette palette, EnemyKind kind, Vector3 pos, bool elite = false, int affix = -1, int swarmGroup = 0)
         {
             var def = EnemyKinds.Get(kind);
             var root = new GameObject("Enemy_" + kind);
             root.transform.position = pos;
-            var er = root.AddComponent<EnemyRagdoll>();
+            var er = root.AddComponent<EnemyBody>();
             er.Kind = kind;
             er.Def = def;
             er.Archetype = def.archetype;
