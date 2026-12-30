@@ -1673,5 +1673,41 @@ namespace Hexwrath.Tests
             Assert.IsFalse(e.Hopping, "sıçrama yere inmeli");
             Assert.Less(e.HopOffset, 0.02f, "yükseklik ofseti sıfıra dönmeli");
         }
+
+        /// <summary>
+        /// Dalga 21 (Arda: "yürürken saldırınca saldırma animasyonu takılıyor"): tek seferlik Slash1 klibi
+        /// bitince yürüme klibine (Sword_Walk) dönmeli; Slash1'de ClampForever'da kilitli kalmamalı.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator Viewmodel_WalkingAttack_AnimationReturnsToWalk_NotStuck()
+        {
+            combat.EquipStarterWeapon();
+            yield return null;
+            var hm = player.Rig != null ? player.Rig.GetComponentInChildren<HandsModel>(true) : null;
+            Assert.IsNotNull(hm, "HandsModel bulunmalı (Arms.fbx modeli)");
+            Assert.IsTrue(hm.Ready, "HandsModel hazır olmalı");
+            player.SetMoveInput(0f, 1f);
+            yield return new WaitForSeconds(0.4f);
+            string walk = hm.PoseInfo();
+            StringAssert.Contains("Sword_Walk", walk, "yürürken taban klip Sword_Walk olmalı: " + walk);
+            for (int i = 0; i < 3; i++)
+            {
+                Assert.IsTrue(combat.WeaponTap(), "savurma başlatılmalı (deneme " + i + ")");
+                yield return new WaitForSeconds(0.10f);
+                string mid = hm.PoseInfo();
+                StringAssert.Contains("Sword_Slash1", mid, "savurma sırasında Slash1 oynuyor olmalı: " + mid);
+                yield return new WaitForSeconds(0.60f);
+                string after = hm.PoseInfo();
+                StringAssert.Contains("Sword_Walk", after, "savurma sonrası yürüme klibine dönmeli: " + after);
+                StringAssert.DoesNotContain("Sword_Slash1", after, "Slash1'de takılı kalmamalı: " + after);
+            }
+            player.SetMoveInput(0f, 0f);
+            yield return new WaitForSeconds(0.55f);
+            Assert.IsTrue(combat.WeaponTap(), "durarak savurma başlatılmalı");
+            yield return new WaitForSeconds(0.80f);
+            string idle = hm.PoseInfo();
+            StringAssert.Contains("Sword_Idle", idle, "durarak savurma sonrası Sword_Idle'a dönmeli: " + idle);
+            StringAssert.DoesNotContain("Sword_Slash1", idle, "durarak savurmada da Slash1'de kalmamalı: " + idle);
+        }
     }
 }

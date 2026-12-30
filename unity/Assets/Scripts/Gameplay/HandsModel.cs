@@ -787,6 +787,17 @@ namespace Hexwrath.Gameplay
             st.enabled = true;
             oneShotName = name;
             oneShotUntil = Time.time + duration;
+            // Dalga 21 düzeltmesi (Arda: "yürürken saldırınca saldırma animasyonu takılıyor"): tek seferlik klip
+            // currentClip'e yazılmıyordu. Savurma bitince PlayBase(want) "currentClip == want" diye erken çıkıyor,
+            // Animator ClampForever'lı Sword_Slash1'de kilitli kalıyordu (yürürken want = Sword_Walk = eski currentClip).
+            currentClip = name;
+        }
+
+        /// <summary>Yeni savurma/atış başlarken tek seferlik kilidi aç (hızlı ardışık vuruşlar klibi yeniden başlatsın).</summary>
+        public void RestartOneShot()
+        {
+            oneShotName = "";
+            oneShotUntil = 0f;
         }
 
         // ── Debug poz tutucu ──────────────────────────────────────────────────────
@@ -839,7 +850,11 @@ namespace Hexwrath.Gameplay
 
         public string PoseInfo()
         {
-            return "clip=" + currentClip + " norm=" + dbgNorm.ToString("0.00") + " hold=" + debugHold + " oneShot=" + oneShotName;
+            string playing = "";
+            if (anim != null)
+                foreach (var kv in clips)
+                    if (kv.Value != null && anim.IsPlaying(kv.Key)) playing += (playing.Length > 0 ? "," : "") + kv.Key;
+            return "clip=" + currentClip + " norm=" + dbgNorm.ToString("0.00") + " hold=" + debugHold + " oneShot=" + oneShotName + " playing=" + playing;
         }
 
         // ── Kare başına ───────────────────────────────────────────────────────────

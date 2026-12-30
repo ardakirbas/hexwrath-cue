@@ -367,6 +367,7 @@ namespace Hexwrath.Gameplay
             var h = isLeft ? left : right;
             h.castT = 0f;
             h.castDur = isLeft ? 0.30f : 0.34f;
+            if (useModel && model != null && isLeft) model.RestartOneShot();   // Dalga 21: hızlı ardışık atış klibi yeniden başlasın
         }
 
         public void Bash()
@@ -380,6 +381,7 @@ namespace Hexwrath.Gameplay
         public void WeaponSwing(bool heavy, int step)
         {
             if (!built || right == null) return;
+            if (useModel && model != null) model.RestartOneShot();   // Dalga 21: ardışık savurmalar animasyonu yeniden başlatsın
             right.swingT = 0f;
             right.swingDur = heavy ? 0.42f : 0.24f;
             right.swingHeavy = heavy;
