@@ -583,7 +583,7 @@ namespace Hexwrath.Gameplay
 
         static RoomShapeDef Square()
         {
-            var d = new RoomShapeDef { shape = RoomShape.Square, nameTr = "Kare Hücre", halfX = 15f, halfZ = 15f, height = 9.5f, ringSize = 10.6f, runeCircle = 15f, lightScale = 0.80f, viewAccent = 1.00f, viewWindow = 1.45f, ambScale = 0.86f };
+            var d = new RoomShapeDef { shape = RoomShape.Square, nameTr = "Kare Hücre", halfX = 15f, halfZ = 15f, height = 9.5f, ringSize = 10.6f, runeCircle = 15f, lightScale = 0.70f, viewAccent = 1.00f, viewWindow = 1.45f, ambScale = 0.86f };
             for (int i = 0; i < 4; i++) d.doors[i] = true;
             float[] p = { -7.5f, 7.5f };
             foreach (float x in p) foreach (float z in p)
@@ -603,7 +603,7 @@ namespace Hexwrath.Gameplay
 
         static RoomShapeDef LongHall()
         {
-            var d = new RoomShapeDef { shape = RoomShape.LongHall, nameTr = "Uzun Salon", halfX = 22f, halfZ = 14f, height = 9.5f, ringSize = 12f, runeCircle = 16f, lightScale = 0.750f, viewAccent = 2.80f, viewBoost = 1.22f, viewContrast = 1.10f, viewWindow = 1.62f };
+            var d = new RoomShapeDef { shape = RoomShape.LongHall, nameTr = "Uzun Salon", halfX = 22f, halfZ = 14f, height = 9.5f, ringSize = 12f, runeCircle = 16f, lightScale = 0.680f, viewAccent = 2.80f, viewBoost = 1.22f, viewContrast = 1.10f, viewWindow = 1.62f };
             for (int i = 0; i < 4; i++) d.doors[i] = true;
             float[] px = { -8f, 8f }, pz = { -8.5f, 8.5f };
             foreach (float x in px) foreach (float z in pz)
@@ -629,7 +629,7 @@ namespace Hexwrath.Gameplay
 
         static RoomShapeDef PillarForest()
         {
-            var d = new RoomShapeDef { shape = RoomShape.PillarForest, nameTr = "Sütun Ormanı", halfX = 21f, halfZ = 18f, height = 10f, ringSize = 12f, runeCircle = 16f, lightScale = 0.88f, viewAccent = 2.60f, viewBoost = 1.80f, viewContrast = 1.55f, viewWindow = 1.78f };
+            var d = new RoomShapeDef { shape = RoomShape.PillarForest, nameTr = "Sütun Ormanı", halfX = 21f, halfZ = 18f, height = 10f, ringSize = 12f, runeCircle = 16f, lightScale = 0.88f, viewAccent = 3.60f, viewBoost = 1.80f, viewContrast = 1.55f, viewWindow = 1.78f };
             for (int i = 0; i < 4; i++) d.doors[i] = true;
             float[] px = { -14f, -7f, 7f, 14f }, pz = { -11f, -4f, 4f, 11f };
             foreach (float x in px) foreach (float z in pz)
@@ -664,7 +664,7 @@ namespace Hexwrath.Gameplay
             var d = new RoomShapeDef
             {
                 shape = RoomShape.LShape, nameTr = "L Avlu", halfX = 23f, halfZ = 19f, height = 9.5f,
-                ringSize = 12f, runeCircle = 16f, lightScale = 0.93f, viewAccent = 1.6f, ambScale = 0.93f, center = new Vector2(-8f, -8f)
+                ringSize = 12f, runeCircle = 16f, lightScale = 0.84f, viewAccent = 1.6f, ambScale = 0.93f, center = new Vector2(-8f, -8f)
             };
             for (int i = 0; i < 4; i++) d.doors[i] = true;
             d.cells = new List<Rect> { R(-23f, -19f, 23f, -3f), R(-23f, -3f, -3f, 19f) };
@@ -704,7 +704,7 @@ namespace Hexwrath.Gameplay
             var d = new RoomShapeDef
             {
                 shape = RoomShape.CenterPit, nameTr = "Çukur Salon", halfX = 20f, halfZ = 20f, height = 11f,
-                ringSize = 0f, runeCircle = 0f, lightScale = 1.00f, viewAccent = 3.1f, viewBoost = 2.15f, ambScale = 0.92f, viewContrast = 1.18f, viewWindow = 1.60f, pitFloor = -1.5f, upperShelter = false
+                ringSize = 0f, runeCircle = 0f, lightScale = 1.00f, viewAccent = 4.4f, viewBoost = 2.15f, ambScale = 0.92f, viewContrast = 1.18f, viewWindow = 1.60f, pitFloor = -1.5f, upperShelter = false
             };
             for (int i = 0; i < 4; i++) d.doors[i] = true;
             // çukur x∈[−8;8], z∈[−11;11] + rampa boşlukları x∈[±8;±13], z∈[−2;2]
@@ -790,7 +790,7 @@ namespace Hexwrath.Gameplay
             var d = new RoomShapeDef
             {
                 shape = RoomShape.Terraces, nameTr = "Teraslar", halfX = 19f, halfZ = 17f, height = 11f,
-                ringSize = 12f, runeCircle = 16f, lightScale = 0.94f, viewAccent = 3.3f, viewBoost = 2.20f, ambScale = 0.93f, viewContrast = 1.55f, viewWindow = 1.95f, upperShelter = true
+                ringSize = 12f, runeCircle = 16f, lightScale = 0.94f, viewAccent = 4.6f, viewBoost = 2.20f, ambScale = 0.93f, viewContrast = 1.55f, viewWindow = 1.95f, upperShelter = true
             };
             for (int i = 0; i < 4; i++) d.doors[i] = true;
             d.decks.Add(new DeckDef(6f, -9f, 12f, 9f, 1.5f));
@@ -828,7 +828,7 @@ namespace Hexwrath.Gameplay
             var d = new RoomShapeDef
             {
                 shape = RoomShape.Octagon, nameTr = "Sekizgen Rotunda", halfX = 21f, halfZ = 21f, height = 11.5f,
-                ringSize = 0f, runeCircle = 0f, lightScale = 0.90f, viewAccent = 3.8f, viewBoost = 2.8f, ambScale = 0.97f, viewContrast = 1.72f, viewWindow = 1.75f
+                ringSize = 0f, runeCircle = 0f, lightScale = 0.90f, viewAccent = 4.6f, viewBoost = 2.8f, ambScale = 0.97f, viewContrast = 1.72f, viewWindow = 1.75f
             };
             for (int i = 0; i < 4; i++) d.doors[i] = true;
             const float v = 8.70f, e = 21f;
@@ -910,7 +910,7 @@ namespace Hexwrath.Gameplay
             var d = new RoomShapeDef
             {
                 shape = RoomShape.BridgeChasm, nameTr = "Köprülü Uçurum", halfX = 24f, halfZ = 15f, height = 12f,
-                ringSize = 0f, runeCircle = 0f, lightScale = 0.87f, viewAccent = 3.8f, viewBoost = 2.10f, viewContrast = 1.12f, viewWindow = 2.10f, pitFloor = -3.5f
+                ringSize = 0f, runeCircle = 0f, lightScale = 0.87f, viewAccent = 4.8f, viewBoost = 2.10f, viewContrast = 1.12f, viewWindow = 2.10f, pitFloor = -3.5f
             };
             for (int i = 0; i < 4; i++) d.doors[i] = true;
             d.cells = new List<Rect>
@@ -950,7 +950,7 @@ namespace Hexwrath.Gameplay
             var d = new RoomShapeDef
             {
                 shape = RoomShape.CathedralNave, nameTr = "Katedral Nefi", halfX = 26f, halfZ = 13f, height = 13f,
-                ringSize = 12f, runeCircle = 18f, lightScale = 0.74f, viewAccent = 2.7f, viewBoost = 1.30f, viewWindow = 1.25f
+                ringSize = 12f, runeCircle = 18f, lightScale = 0.66f, viewAccent = 2.7f, viewBoost = 1.30f, viewWindow = 1.25f
             };
             for (int i = 0; i < 4; i++) d.doors[i] = true;
             float[] px = { -21f, -14f, -7f, 7f, 14f, 21f };
@@ -988,7 +988,7 @@ namespace Hexwrath.Gameplay
             var d = new RoomShapeDef
             {
                 shape = RoomShape.OpenCourt, nameTr = "Açık Avlu", halfX = 26f, halfZ = 21f, height = 22f,
-                ringSize = 0f, runeCircle = 0f, lightScale = 0.42f, viewAccent = 4.2f, viewBoost = 1.65f, viewContrast = 1.30f, arcadeRoof = 5.5f, skyHeight = 22f
+                ringSize = 0f, runeCircle = 0f, lightScale = 0.36f, viewAccent = 4.2f, viewBoost = 1.65f, viewContrast = 1.30f, arcadeRoof = 5.5f, skyHeight = 22f
             };
             for (int i = 0; i < 4; i++) d.doors[i] = true;
             // kemeraltı iç kenarında sütunlar (kare 1,0; ~5–6 m aralık)
@@ -1029,7 +1029,7 @@ namespace Hexwrath.Gameplay
 
         static RoomShapeDef Start()
         {
-            var d = new RoomShapeDef { shape = RoomShape.Start, nameTr = "Başlangıç Hücresi", halfX = 12f, halfZ = 12f, height = 9f, ringSize = 6f, runeCircle = 12f, lightScale = 0.70f, viewAccent = 2.30f, viewBoost = 1.50f, viewWindow = 1.20f };
+            var d = new RoomShapeDef { shape = RoomShape.Start, nameTr = "Başlangıç Hücresi", halfX = 12f, halfZ = 12f, height = 9f, ringSize = 6f, runeCircle = 12f, lightScale = 0.62f, viewAccent = 2.30f, viewBoost = 1.50f, viewWindow = 1.20f };
             // Giriş odasının güney kapısı yoktur; graf 1–3 ileri bağ verebildiği için K, D, B kapı yuvaları açıktır
             d.doors[(int)DoorSide.North] = true; d.doors[(int)DoorSide.East] = true; d.doors[(int)DoorSide.West] = true;
             d.braziers.AddRange(new[] { Br(-9.6f, 9.6f), Br(9.6f, 9.6f), Br(-9.6f, -9.6f), Br(9.6f, -9.6f) });
@@ -1041,7 +1041,7 @@ namespace Hexwrath.Gameplay
 
         static RoomShapeDef Service()
         {
-            var d = new RoomShapeDef { shape = RoomShape.Service, nameTr = "Servis Hücresi", halfX = 9f, halfZ = 9f, height = 8.5f, ringSize = 0f, runeCircle = 6f, lightScale = 0.80f, viewAccent = 0.6f, ambScale = 0.70f };
+            var d = new RoomShapeDef { shape = RoomShape.Service, nameTr = "Servis Hücresi", halfX = 9f, halfZ = 9f, height = 8.5f, ringSize = 0f, runeCircle = 6f, lightScale = 0.44f, viewAccent = 0.6f, ambScale = 0.50f };
             d.doors[(int)DoorSide.South] = true;
             d.braziers.AddRange(new[] { Br(-6f, 7.4f), Br(6f, 7.4f) });
             d.pedestalAnchor = new Vector2(0f, 5.4f);
@@ -1051,7 +1051,7 @@ namespace Hexwrath.Gameplay
 
         static RoomShapeDef Warden()
         {
-            var d = new RoomShapeDef { shape = RoomShape.Warden, nameTr = "Muhafız Avlusu", halfX = 24f, halfZ = 22f, height = 14f, ringSize = 0f, runeCircle = 20f, lightScale = 0.93f, viewAccent = 3.2f, viewBoost = 2.85f, viewContrast = 1.64f, viewWindow = 1.74f };
+            var d = new RoomShapeDef { shape = RoomShape.Warden, nameTr = "Muhafız Avlusu", halfX = 24f, halfZ = 22f, height = 14f, ringSize = 0f, runeCircle = 20f, lightScale = 0.93f, viewAccent = 4.4f, viewBoost = 2.85f, viewContrast = 1.64f, viewWindow = 1.74f };
             d.doors[(int)DoorSide.South] = true;
             d.gateHalfWidth = 2.8f; d.gateHeight = 6f;
             for (int k = 0; k < 8; k++)
