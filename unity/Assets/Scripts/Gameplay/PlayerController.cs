@@ -78,7 +78,7 @@ namespace Hexwrath.Gameplay
             cam.fieldOfView = 74f;
             cam.nearClipPlane = 0.05f;
             cam.farClipPlane = 90f;
-            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.clearFlags = CameraClearFlags.Skybox;   // Dalga 25: HDRI gece göğü açık avluda görünür (iç mekânlar tavanla kapalı; skybox yoksa URP renge düşer)
             cam.backgroundColor = new Color(0.045f, 0.038f, 0.065f);
             var urp = cam.GetUniversalAdditionalCameraData();
             urp.renderPostProcessing = true;

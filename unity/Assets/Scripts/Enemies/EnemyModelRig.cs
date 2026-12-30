@@ -298,6 +298,33 @@ namespace Hexwrath.Enemies
                         }
                         if (idx < 2) Debug.Log("[Hexwrath] Surface " + def.model + " r=" + r.name + " role=" + role + " tex=" + surf.name + " uv=" + uvOk + " c=" + c.ToString("F3") + " dl=" + darkLift);
                     }
+                    // Dalga 25 PBR: yüzeyin ORM (R=metallic, G=AO, A=smoothness) ve normal haritası — aynı triplanar UV
+                    if (surf != null)
+                    {
+                        var orm = Surf(surf.name + "_orm");
+                        if (orm != null && m.HasProperty("_MetallicGlossMap"))
+                        {
+                            m.SetTexture("_MetallicGlossMap", orm);
+                            m.EnableKeyword("_METALLICSPECGLOSSMAP");
+                            if (m.HasProperty("_SmoothnessTextureChannel")) m.SetFloat("_SmoothnessTextureChannel", 0f);
+                            if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 1f);
+                            if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 1f);
+                            if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", 1f);
+                            if (m.HasProperty("_OcclusionMap"))
+                            {
+                                m.SetTexture("_OcclusionMap", orm);
+                                m.EnableKeyword("_OCCLUSIONMAP");
+                                if (m.HasProperty("_OcclusionStrength")) m.SetFloat("_OcclusionStrength", 1f);
+                            }
+                        }
+                        var nrm = Surf(surf.name + "_n");
+                        if (nrm != null && m.HasProperty("_BumpMap"))
+                        {
+                            m.SetTexture("_BumpMap", nrm);
+                            if (m.HasProperty("_BumpScale")) m.SetFloat("_BumpScale", 0.85f);
+                            m.EnableKeyword("_NORMALMAP");
+                        }
+                    }
                     if (idx == 0) first = "#" + ColorUtility.ToHtmlStringRGB(c) + "(" + tag + ")";
                     if (detail.Length < 400) detail += (role == "base" ? "" : role + ":") + src.name + "=#" + ColorUtility.ToHtmlStringRGB(c) + "(" + tag + ") ";
                     done[key] = m;

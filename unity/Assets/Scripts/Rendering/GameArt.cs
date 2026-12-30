@@ -83,6 +83,82 @@ namespace Hexwrath.Rendering
             }
             return themeFloorNormals[index];
         }
+
+        // ── Dalga 25: PBR harita seti (ORM: R=metallic, G=AO, B=0, A=smoothness) ────────
+        static readonly Texture2D[] themeWallOrms = new Texture2D[6];
+        static readonly Texture2D[] themeFloorOrms = new Texture2D[6];
+        static readonly bool[] themeWallOrmTried = new bool[6];
+        static readonly bool[] themeFloorOrmTried = new bool[6];
+        static Texture2D bronzeOrm; static bool bronzeOrmTried;
+        static readonly Dictionary<string, Texture2D> pbrCache = new Dictionary<string, Texture2D>();
+
+        /// <summary>Biyoma özel duvar ORM haritası (512², sRGB kapalı). Yoksa null → eski düz smoothness.</summary>
+        public static Texture2D ThemeWallORM(int index)
+        {
+            if (index < 0 || index >= ThemeIds.Length) return null;
+            if (!themeWallOrmTried[index])
+            {
+                themeWallOrmTried[index] = true;
+                themeWallOrms[index] = Resources.Load<Texture2D>("Art/Env/Themes/" + ThemeIds[index] + "_wall_orm");
+            }
+            return themeWallOrms[index];
+        }
+
+        /// <summary>Biyoma özel zemin ORM haritası (512²). Yoksa null.</summary>
+        public static Texture2D ThemeFloorORM(int index)
+        {
+            if (index < 0 || index >= ThemeIds.Length) return null;
+            if (!themeFloorOrmTried[index])
+            {
+                themeFloorOrmTried[index] = true;
+                themeFloorOrms[index] = Resources.Load<Texture2D>("Art/Env/Themes/" + ThemeIds[index] + "_floor_orm");
+            }
+            return themeFloorOrms[index];
+        }
+
+        /// <summary>Paslı bronz trim ORM haritası (1024x256, metallic ~0,39 + patina). Yoksa null.</summary>
+        public static Texture2D BronzeORM
+        {
+            get
+            {
+                if (!bronzeOrmTried) { bronzeOrmTried = true; bronzeOrm = Resources.Load<Texture2D>("Art/Env/bronze_trim_strip_orm"); }
+                return bronzeOrm;
+            }
+        }
+
+        /// <summary>Art/Surfaces altındaki PBR haritası: name="_orm" ya da "_n" (örn. "glove_leather_orm"). Yoksa null.</summary>
+        public static Texture2D SurfaceMap(string fileName)
+        {
+            if (string.IsNullOrEmpty(fileName)) return null;
+            if (pbrCache.TryGetValue(fileName, out var t)) return t;
+            t = Resources.Load<Texture2D>("Art/Surfaces/" + fileName);
+            pbrCache[fileName] = t;
+            return t;
+        }
+
+        // ── Dalga 25: HDRI gece göğü (Poly Haven CC0, dikhololo_night_2k → 1024 küp, BC6H) ──────
+        static Cubemap hdriCube; static bool hdriCubeTried;
+        static Material hdriSkyMat; static bool hdriSkyTried;
+
+        /// <summary>Gece göğü HDRI küp haritası (yansımalar için). Yoksa null.</summary>
+        public static Cubemap HdriCube
+        {
+            get
+            {
+                if (!hdriCubeTried) { hdriCubeTried = true; hdriCube = Resources.Load<Cubemap>("Art/Sky/night_sky_2k"); }
+                return hdriCube;
+            }
+        }
+
+        /// <summary>Skybox/Cubemap materyali (açık avluda görünen gece göğü). Yoksa null.</summary>
+        public static Material HdriSkyMaterial
+        {
+            get
+            {
+                if (!hdriSkyTried) { hdriSkyTried = true; hdriSkyMat = Resources.Load<Material>("Art/Sky/NightSky"); }
+                return hdriSkyMat;
+            }
+        }
         // ── VFX dokuları (Resources/Art/Vfx) ──────────────────────────────────────
         static readonly Dictionary<string, Texture2D> vfxTexCache = new Dictionary<string, Texture2D>();
         static readonly Dictionary<string, Sprite> vfxSpriteCache = new Dictionary<string, Sprite>();

@@ -67,6 +67,10 @@ namespace Hexwrath.Rendering
         /// <summary>Dalga 24: yukarı bakan yüzey (zemin) gök ambiyansı çarpanı — zemin koyulaşır, duvarlar (ekvator) kalır.</summary>
         public static float CalSky = 0.68f;   // D23: yerel kaynak (okulus/vitray spotu/kova) çarpanı — ortamdan daha az kısılır, tepe korunur (D20 2,9 → 3,9)
         public static float CalVignette = 0.22f; // D23: vinyet hafif artar (D20 0,20 → 0,24) — kenar kararması, düz karartma değil
+        // Dalga 25 / madde 4 (HDRI): gece göğü yansıması açık avluda tam, iç mekân odalarında düşük yoğunlukta
+        // (D24 karanlığı ve kaynaktan uzaklaşma korunur; taş mat kalır, metal/parlak yüzeyler hafif gökyüzü yansıtır).
+        public static float CalSkyRefl = 0.30f, CalInteriorRefl = 0.22f;
+        public static float CalSkyExposure = 0.45f;
         // D23: gölge tonu koyu is-kömür + hafif soğuk — ortam renkleri %24 nötrleşir ve soğuk gölgeye kayar (mor/renkli değil)
         static readonly Color SootTint = new Color(0.90f, 0.93f, 0.98f, 1f);
         static Color Soot(Color c) { float y = c.r * 0.30f + c.g * 0.59f + c.b * 0.11f; return Color.Lerp(c, new Color(y, y, y, 1f), 0.22f) * SootTint; }
@@ -485,6 +489,27 @@ namespace Hexwrath.Rendering
             if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c);
             if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", metallic);
             if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", smoothness);
+        }
+
+        /// <summary>
+        /// Dalga 25: PBR ORM haritası bağla (R=metallic, G=AO, B=0, A=smoothness; sRGB kapalı).
+        /// URP/Lit son metallic = _Metallic × R, smoothness = _Smoothness × A olduğu için ölçekler 1'e çekilir;
+        /// AO _OcclusionMap'e bağlanır (dolaylı ışığı oyuklarda kısar). orm null ise eski düz değerler kalır.
+        /// </summary>
+        static void SetPbr(Material m, Texture orm, float metallicScale = 1f, float smoothScale = 1f)
+        {
+            if (m == null || orm == null || !m.HasProperty("_MetallicGlossMap")) return;
+            m.SetTexture("_MetallicGlossMap", orm);
+            m.EnableKeyword("_METALLICSPECGLOSSMAP");
+            if (m.HasProperty("_SmoothnessTextureChannel")) m.SetFloat("_SmoothnessTextureChannel", 0f);
+            if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", metallicScale);
+            if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", smoothScale);
+            if (m.HasProperty("_OcclusionMap"))
+            {
+                m.SetTexture("_OcclusionMap", orm);
+                m.EnableKeyword("_OCCLUSIONMAP");
+                if (m.HasProperty("_OcclusionStrength")) m.SetFloat("_OcclusionStrength", 1f);
+            }
         }
 
         static void SetEmission(Material m, Color c)
@@ -1745,6 +1770,7 @@ namespace Hexwrath.Rendering
                             // T1/T2: albedo medyanı 32–45 → 100 oldu; tint 2,8 → WallTint (2,0), normal haritası bağlı.
                             SetTint(s.m, Tinted(Color.white, WallTint), 0f, 0.28f);
                             SetNormal(s.m, GameArt.ThemeWallNormal(themeIndex), 0.8f);
+                            SetPbr(s.m, GameArt.ThemeWallORM(themeIndex));   // D25: duvar ORM (sm ort 0,29, derz AO)
                         }
                         else
                         {
@@ -1768,6 +1794,7 @@ namespace Hexwrath.Rendering
                             // Dalga 2: zemin tinti serin (0,86 · 0,97 · 1,12) — sıcak ışıkta pembe/kırmızı kaymasın (kırmızı piksel %37 → ≤%20).
                             SetTint(s.m, Tinted(new Color(0.93f, 0.96f, 1.02f), bright), 0f, smooth);
                             SetNormal(s.m, GameArt.ThemeFloorNormal(themeIndex), 0.8f);
+                            SetPbr(s.m, GameArt.ThemeFloorORM(themeIndex), 1f, isDais ? 0.86f : 1f);   // D25: zemin ORM (sm ort 0,39)
                         }
                         else
                         {
@@ -1785,6 +1812,7 @@ namespace Hexwrath.Rendering
                             SetTex(s.m, themed, s.tiling);
                             SetTint(s.m, Tinted(Color.white, PillarTint), 0f, 0.28f);
                             SetNormal(s.m, GameArt.ThemeWallNormal(themeIndex), 0.8f);
+                            SetPbr(s.m, GameArt.ThemeWallORM(themeIndex));
                         }
                         else
                         {
@@ -1803,6 +1831,7 @@ namespace Hexwrath.Rendering
                             // Tavan karanlık kalır (L1): yeni albedoyla 0,34 → CeilingTint (0,13) aynı ürünü korur.
                             SetTint(s.m, Tinted(new Color(0.86f, 0.87f, 0.91f), CeilingTint), 0f, 0.12f);
                             SetNormal(s.m, GameArt.ThemeWallNormal(themeIndex), 0.8f);
+                            SetPbr(s.m, GameArt.ThemeWallORM(themeIndex), 1f, 0.45f);   // tavan mat kalır (0,12 ≈ 0,29 × 0,45)
                         }
                         else
                         {
@@ -1815,10 +1844,12 @@ namespace Hexwrath.Rendering
                     case Kind.Trim:
                         SetTex(s.m, GameArt.Bronze ?? ProceduralTextures.Bronze(themeIndex, theme.trim, theme.patina), s.tiling);
                         SetTint(s.m, Tinted(theme.trim, 1.9f), 0.45f, 0.36f);
+                        SetPbr(s.m, GameArt.BronzeORM);   // D25: bronz ORM (met ort 0,39, patina AO)
                         break;
                     case Kind.Gate:
                         SetTex(s.m, GameArt.Bronze ?? ProceduralTextures.Bronze(themeIndex, theme.trim * 0.7f, theme.patina * 0.8f), s.tiling);
                         SetTint(s.m, Tinted(theme.trim, 1.35f), 0.4f, 0.3f);
+                        SetPbr(s.m, GameArt.BronzeORM, 1f, 0.85f);
                         break;
                     case Kind.RuneBand:
                         if (GameArt.RuneH != null)
@@ -2004,6 +2035,21 @@ namespace Hexwrath.Rendering
             RenderSettings.ambientEquatorColor = Soot(theme.equator) * amb;
             RenderSettings.ambientGroundColor = Soot(theme.ground) * (amb * CalGround * (bossLit ? BossGroundMul : 1f));   // CalGround: tavan (aşağı bakan yüz) köşeleri kaldırır, merkez/köşe oranını 1,3–1,8'e çeker
             RenderSettings.ambientLight = Soot(theme.equator) * amb;
+
+            // Dalga 25 / madde 4: HDRI gece göğü (Poly Haven CC0) — açık avluda görünür gökyüzü + tam yansıma,
+            // iç mekân odalarında yalnız düşük yoğunluklu yansıma (ortam Trilight kalır → D24 karanlığı bozulmaz).
+            bool openSkyNow = arena != null && arena.OpenSky;
+            var hdriCube = GameArt.HdriCube;
+            var hdriSky = GameArt.HdriSkyMaterial;
+            if (hdriCube != null)
+            {
+                RenderSettings.defaultReflectionMode = DefaultReflectionMode.Custom;
+                RenderSettings.customReflectionTexture = hdriCube;
+                RenderSettings.reflectionIntensity = openSkyNow ? CalSkyRefl : CalInteriorRefl;
+                RenderSettings.reflectionBounces = 1;
+            }
+            RenderSettings.skybox = hdriSky;
+            if (hdriSky != null && hdriSky.HasProperty("_Exposure")) hdriSky.SetFloat("_Exposure", openSkyNow ? CalSkyExposure : CalSkyExposure * 0.6f);
             if (arena != null)
             {
                 if (arena.keyLight != null)

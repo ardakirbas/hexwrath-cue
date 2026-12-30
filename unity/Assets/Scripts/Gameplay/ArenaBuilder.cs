@@ -277,7 +277,8 @@ namespace Hexwrath.Gameplay
             BuildWallsFromSegments(p);
             Gate = Gates[(int)DoorSide.South];
             PortalGlow = DoorGlows[(int)DoorSide.South];
-            if (OpenSky) BuildSkyDome(p);
+            // Dalga 25 / madde 4: HDRI gece göğü varsa Skybox (NightSky.mat) çizilir — prosedürel kubbe eklenmez (çift yıldız olmaz)
+            if (OpenSky && GameArt.HdriSkyMaterial == null) BuildSkyDome(p);
 
             // ── Dikeylik: çukur tabanı, platform, rampa, zıplama pedi, kemeraltı ──
             BuildVertical(p);
