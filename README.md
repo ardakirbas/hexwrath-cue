@@ -104,7 +104,7 @@ hexwrath-web/
 
 **Unity WebGL sürümü (asıl oyun):** https://ardakirbas.github.io/hexwrath-cue/
 
-Tarayıcıda çalışan Unity 6000.7.1f1 WebGL derlemesi. `main` dalına giden her değişiklikten sonra GitHub Actions `deploy-webgl.yml` iş akışıyla bulutta derlenip GitHub Pages'e yayınlanır (yerel Unity kurulumu gerekmez). İlk açılış ~80 MB veri indirdiği için telefonda biraz sürebilir; dokunmatik kontroller yatay ekran için tasarlandı.
+Tarayıcıda çalışan Unity 6000.7.1f1 WebGL derlemesi. GitHub Actions `deploy-webgl.yml` iş akışıyla bulutta derlenip GitHub Pages'e yayınlanır (yerel Unity kurulumu gerekmez); yeni derleme için iş akışı elle tetiklenir. İlk açılış ~80 MB veri indirdiği için telefonda biraz sürebilir; dokunmatik kontroller yatay ekran için tasarlandı.
 
 **Eski Three.js prototipi:** https://ardakirbas.github.io/hexwrath-cue/prototype/
 
