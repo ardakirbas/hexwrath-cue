@@ -59,12 +59,15 @@ jobs:
           du -sh "$dir"
 
       - name: Build classic web prototype (kept at /prototype/)
-        working-directory: web-prototype
         run: |
+          cd web-prototype
           npm ci
           npm run build
-          mkdir -p "../${{ steps.out.outputs.dir }}/prototype"
-          cp -r dist/. "../${{ steps.out.outputs.dir }}/prototype/"
+          cd ..
+          sudo chown -R "$(id -u):$(id -g)" build
+          mkdir -p "${{ steps.out.outputs.dir }}/prototype"
+          cp -r web-prototype/dist/. "${{ steps.out.outputs.dir }}/prototype/"
+          ls "${{ steps.out.outputs.dir }}" "${{ steps.out.outputs.dir }}/prototype" | head -20
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
