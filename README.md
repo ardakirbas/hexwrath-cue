@@ -76,7 +76,7 @@ Solda D27 (Drillimpact PSX First Person Arms, CC0), sağda D32. D32'de aynı isk
 | Ses | Kodla sentezlenen SFX (`SfxSynth.cs`), WAV ambiyans ve müzik, kompresörlü master bus |
 | Arayüz | R1 Metamorphous (başlık, OFL) + Alegreya (gövde, OFL); ikonlar ve mockup'lar `docs/ui-mockups/` |
 | Web prototipi | Three.js 0.170 + Rapier3D 0.14, Vite 6 + TypeScript |
-| CI | GitHub Actions: GitHub Pages yayını (`deploy-web-prototype.yml`), GameCI Android (`unity-build.yml`) |
+| CI | GitHub Actions: Unity WebGL bulut derlemesi + GitHub Pages (`deploy-webgl.yml`), eski Android iş akışı (`unity-build.yml`) |
 
 ## Klasör yapısı
 
@@ -95,16 +95,20 @@ hexwrath-web/
 ├── web-prototype/                Tarayıcı prototipi — Three.js + Rapier3D, Vite + TypeScript
 ├── docs/                         Tasarım, sanat, inceleme ve ölçüm belgeleri (dizin: docs/README.md)
 ├── tools/                        fetch-models.sh — ham KayKit/Quaternius modellerini indirir
-└── .github/workflows/            GitHub Pages yayını ve Unity Android derlemesi
+└── .github/workflows/            Unity WebGL derleme + Pages yayını, eski Android ve prototip iş akışları
 ```
 
 `unity/Library/`, `unity/Builds/`, `unity/Temp/` ve ham model klasörü `_raw/` `.gitignore` kapsamında; depoda yok.
 
-## Web prototipi
+## Web'de oyna
 
-Telefondan aç: **https://ardakirbas.github.io/hexwrath-cue/**
+**Unity WebGL sürümü (asıl oyun):** https://ardakirbas.github.io/hexwrath-cue/
 
-Three.js + Rapier3D ile yazılmış, Unity sürümünden önce gelen tam oynanabilir prototip: 12 öz, 10 form, 6 mühür, 6 istisna reaksiyonu, 14 eser, 10 bedel, 6 tema, 3 boss ve döngü ölçeklemesi burada kuruldu. Hızlı mekanik denemeleri için hâlâ kullanılıyor; asıl oyun `unity/` altında.
+Tarayıcıda çalışan Unity 6000.7.1f1 WebGL derlemesi. `main` dalına giden her değişiklikten sonra GitHub Actions `deploy-webgl.yml` iş akışıyla bulutta derlenip GitHub Pages'e yayınlanır (yerel Unity kurulumu gerekmez). İlk açılış ~80 MB veri indirdiği için telefonda biraz sürebilir; dokunmatik kontroller yatay ekran için tasarlandı.
+
+**Eski Three.js prototipi:** https://ardakirbas.github.io/hexwrath-cue/prototype/
+
+Three.js + Rapier3D ile yazılmış, Unity sürümünden önce gelen oynanabilir prototip: 12 öz, 10 form, 6 mühür, 6 istisna reaksiyonu, 14 eser, 10 bedel, 6 tema, 3 boss ve döngü ölçeklemesi burada kuruldu. Hızlı mekanik denemeleri için hâlâ kullanılıyor; asıl oyun `unity/` altında.
 
 ## Nasıl çalıştırılır
 
@@ -146,7 +150,9 @@ npm ci
 npm run dev      # http://localhost:5173
 ```
 
-`main` dalına `web-prototype/` altında bir değişiklik gidince GitHub Pages otomatik yayınlanır.
+### WebGL bulut derlemesi
+
+`deploy-webgl.yml` elle tetiklenir (Actions → Deploy WebGL → Run workflow) ve Pages'in köküne Unity WebGL çıktısını, `/prototype/` altına da eski prototipi koyar. Gereken depo secret'ları: `UNITY_EMAIL`, `UNITY_PASSWORD`, `UNITY_LICENSE` (`.ulf` lisans dosyası; makineye bağlıysa CI'da hesap girişiyle etkinleşir). Prototip iş akışı (`deploy-web-prototype.yml`) yalnızca elle çalıştırılır; çalıştırılırsa kökteki WebGL yayınının üzerine prototipi yazar, normalde gerek yok.
 
 ## Dokümanlar
 

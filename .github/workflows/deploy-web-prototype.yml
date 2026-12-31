@@ -1,11 +1,9 @@
 name: Deploy Web 3D Prototype (GitHub Pages)
 
+# NOT: Bu iş akışı Pages'in KÖKÜNE eski Three.js prototipini yazar. Kök artık
+# Unity WebGL yayını (deploy-webgl.yml) olduğu için otomatik tetikleme kaldırıldı;
+# yalnızca bilinçli olarak elle çalıştırılırsa WebGL yayınının üzerine yazar.
 on:
-  push:
-    branches: ["main"]
-    paths:
-      - "web-prototype/**"
-      - ".github/workflows/deploy-web-prototype.yml"
   workflow_dispatch:
 
 permissions:
