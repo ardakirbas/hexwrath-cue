@@ -47,18 +47,24 @@ jobs:
           customImage: unityci/editor:ubuntu-6000.7.1f1-webgl-4.0.0
           enableGpu: "false"
 
-      - name: List build output
+      - name: Locate build output
+        id: out
         run: |
-          ls -la build build/Hexwrath 2>/dev/null | head -40
-          du -sh build/Hexwrath 2>/dev/null || true
+          echo "== build tree =="
+          find build -maxdepth 3 -type d | head -30
+          find build -maxdepth 4 -name index.html | head -5
+          dir=$(dirname "$(find build -maxdepth 4 -name index.html | head -1)")
+          if [ -z "$dir" ] || [ "$dir" = "." ]; then echo "index.html bulunamadi"; exit 1; fi
+          echo "dir=$dir" >> "$GITHUB_OUTPUT"
+          du -sh "$dir"
 
       - name: Build classic web prototype (kept at /prototype/)
         working-directory: web-prototype
         run: |
           npm ci
           npm run build
-          mkdir -p ../build/Hexwrath/prototype
-          cp -r dist/. ../build/Hexwrath/prototype/
+          mkdir -p "../${{ steps.out.outputs.dir }}/prototype"
+          cp -r dist/. "../${{ steps.out.outputs.dir }}/prototype/"
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
@@ -66,7 +72,7 @@ jobs:
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: build/Hexwrath
+          path: ${{ steps.out.outputs.dir }}
 
   deploy:
     environment:

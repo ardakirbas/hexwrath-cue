@@ -1,7 +1,9 @@
 using System;
 using System.Reflection;
 using UnityEditor;
+#if UNITY_ANDROID
 using UnityEditor.Android;
+#endif
 using UnityEditor.Build;
 using UnityEngine;
 
@@ -47,7 +49,11 @@ namespace Hexwrath.EditorTools
 
         static PlatformIconKind AdaptiveKind()
         {
+#if UNITY_ANDROID
             return AndroidPlatformIconKind.Adaptive;
+#else
+            return null; // Android modulu olmayan editorlerde (or. WebGL-only CI imaji) atlanir
+#endif
         }
 
         static void LogSlots(string label, PlatformIconKind kind)
