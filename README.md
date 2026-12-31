@@ -1,57 +1,186 @@
 # Hexwrath
 
-3D, First-Person, Klasik Roguelite, **Aktif Ragdoll** mobil oyun projesi.
+**Birinci şahıs, grimdark roguelite** · Unity 6 (URP) · yatay mobil (Android) + Linux
 
-## Proje Yapısı
+Hexwrath, kül taşından bir katedralin katlarını birer birer inen birinci şahıs roguelite. Her run sağ elde çıplak bir **Kör Pala**, sol elde rastgele **2 öz + 1 form + 0 mühür** ile başlar; odalarda topladığın parçalarla büyünü kendin kurarsın:
 
-- `unity/` — Asıl **Unity (URP)** proje iskeleti ve C# çekirdek sistemleri.
-- `web-prototype/` — Hızlı iterasyon için tarayıcı tabanlı 3D prototip (`Three.js` + `Rapier3D`).
-- `.github/workflows/` — PC olmadan bulutta Android `.apk` üretmek için **GameCI / GitHub Actions** iş akışları:
-  - `unity-activation.yml`: Tek seferlik ücretsiz Unity Personal lisans isteği (`.alf`) üretir.
-  - `unity-build.yml`: Android `.apk` derlemesini bulutta çalıştırıp indirilebilir çıktı üretir.
+```text
+[ ÖZ ]  +  [ FORM ]  +  [ MÜHÜR ]  =  sol el büyüsü
+ (güç)      (şekil)     (davranış)
+```
 
-## PC Olmadan Unity Lisans Kurulumu (Telefondan Tek Seferlik)
+![Küllü Katedral'de birinci şahıs görünüm: D32 Blender elleri ve Kör Pala](docs/reviews/wave32/hands_1_idle.png)
 
-Unity hesabını **Google** ile açtığın için en sorunsuz yöntem `.alf` → `.ulf` (manuel aktivasyon) yöntemidir:
+## Şu anki durum
 
-1. GitHub uygulamasından veya tarayıcıdan bu deponun **Actions** sekmesine gir.
-2. Soldan **"Unity License Activation (.alf)"** iş akışını seçip **"Run workflow"** butonuna bas.
-3. İşlem bitince oluşan **`Unity_v2022.3.50f1.alf`** dosyasını (Artifacts bölümünden) indir.
-4. [license.unity3d.com/manual](https://license.unity3d.com/manual) adresine Unity hesabınla girip `.alf` dosyasını yükle; **Personal (ücretsiz)** seçeneğini işaretle ve sana verilen **`.ulf`** dosyasını indir.
-5. Bu deponun **Settings → Secrets and variables → Actions** bölümüne şu Secret'ı ekle:
-   - `UNITY_LICENSE` → İndirdiğin `.ulf` dosyasının içindeki tüm metin.
-   - *(Opsiyonel ama önerilir)* Unity ID ayarlarından bir şifre eklersen `UNITY_EMAIL` ve `UNITY_PASSWORD` da ekleyebilirsin.
-6. Artık **Actions → "Build Android APK (Unity)"** iş akışını çalıştırdığında bulutta gerçek **`.apk`** üretilecek!
+- **Oynanabilir çekirdek Unity projesinde** (`unity/`, tek sahne `Phase1Arena.unity`). D32 itibarıyla EditMode 64/64, PlayMode 57/57 test geçiyor; Linux release player ve Android release APK bu projeden derleniyor.
+- **Görsel faz sürüyor (Dalga 32).** Son adım birinci şahıs eller ve Kör Pala oldu: ikisi de Blender 4.2.3 ile yeniden üretildi (D32). D27'nin Drillimpact PSX elleri (CC0) iskeleti ve 18 animasyon klibi yerinde duruyor; D32 dosyaları bulunamazsa oyun otomatik D27'ye düşüyor.
+- **Ragdoll kaldırıldı.** Düşmanlar kinematik `EnemyBody` ile animasyonlu devriliyor; savrulma, domino çarpması ve girdap çekimi kinematik hesapla korunuyor.
+- **Web prototipi canlı:** https://ardakirbas.github.io/hexwrath-cue/ — Unity sürümünün mekanik atası ve hızlı deneme tahtası.
+- **Yapay zekâ 3B adayları kullanılmıyor.** Dalga 28'de Hunyuan3D ile üretilen eldiven, pala ve iskelet şövalye denendi; hiçbiri oyuna bağlanmadı, arşiv `docs/art/ai3d/` altında duruyor.
 
-## Geliştirme Stratejisi
+## Ekran görüntüleri
 
-1. **Altyapı (Hazır):** GitHub + Unity URP iskeleti + GameCI Android `.apk` workflow'ları.
-2. **Prototip:** `web-prototype/` ile 12'li Öz Dairesi, `[ÖZ] + [FORM] + [MÜHÜR]`, Aktif Ragdoll ve Model 1 çift el kontrollerini telefonunda saniyeler içinde test et.
-3. **Final:** Cilalanmış mekanikleri `unity/` projesine taşıyıp GitHub Actions üzerinden Android `.apk` çıkar.
+| | |
+|:--:|:--:|
+| ![Blok pozu: D32 elleri ve Kör Pala](docs/reviews/wave32/hands_block.png) | ![Su özüyle atılan mermi](docs/reviews/wave32/combat_5_spear.png) |
+| **D32 eller + Kör Pala** — blok pozu; kıvrık çelik ağız, pirinç balçak ve oluklu deri kabza | **Savaş** — sol elden atılan Su mermisi, düşmanlarda hasar sayıları ve sol elin büyü göstergesi |
+| ![Sütun Ormanı odası](docs/reviews/wave25/room_pillarforest_1.png) | ![Asit Kolosu boss savaşı](docs/reviews/wave25/boss_2_colossus_phase1.png) |
+| **Sütun Ormanı** — 42 × 36 m, 16 sütun, 10 m yükseklik; görünür ocaklardan düşen ışık | **Asit Kolosu** — kat 5 boss'u; asit havuzları ve yeşil sis |
 
-## Web Prototipi — Oynanabilir Sürüm
+*(Dalga 25 kareleri o günkü D27 elleriyle çekildi; ortam, düşman ve ışık hâlâ güncel.)*
 
-Telefondan aç: https://ardakirbas.github.io/hexwrath-cue/
+## Öne çıkan özellikler
 
-- **12 Öz (tamamı):** Ateş, Buz, Boşluk (başlangıç) + Işık, Kaya, Yıldırım, Rüzgar, Su, Kan, Asit, Kemik, Zaman (Sunak odasında sırayla açılır). Her özün kendi işareti var: Rüzgar savurur/sersemletir, Su sıçrama dalgası verir, Kan yaralar (saniyede 4.5 hasar, yaralıyı öldürünce +2 can), Asit çürütür (saniyede 3.5 hasar, zırhı ×1.25, kalkanı ×1.5 yer), Kemik ruh zayıflığı bırakır, Zaman düşmanı yavaşlatır
-- **İstisna reaksiyonları (6):** Termal Şok (Buz↔Ateş), Tutulma (Işık↔Boşluk), **Zaman Kanaması** (Kan↔Zaman), **Deprem Akıntısı** (Su↔Kaya), **Ruh Şoku** (Kemik↔Yıldırım — öldürdüğü her düşman +10 can), **Zehir Fırtınası** (Rüzgar↔Asit)
-- **Daire kuralı:** İki el aynı öz veya dairede komşu öz olmalı; istisna çiftleri reaksiyonu tetikler
-- **10 Form:** Ağır Gülle, İnce Mızrak, Şok Dalgası, Ağır Yumruk, Ruh Tırpanı, Rün Totemi, Girdap Küresi, Zincir, Yere Çakılan Çekiç, Zincirli Gürz
-- **6 Mühür:** Ağır Kütle, Çekim, Sekme, Gecikme, Bölünme (3 parça), Zincirleme (görünür bağ + hasar paylaşımı)
-- **Eserler (Relic, 14):** Zaman Kıymığı, Kadim Kor, Kemik Zırh, Şarapnel Duvarı, Kum Saati, Kan Dikişi, Kor Kalp, Dikenli Zırh (blokta yakın düşmana diken hasarı + savurma), Kor Kesesi (öldürmede +2 kor, ocakta %25 indirim), Duvar Kırıcı (duvara çarpma hasarı ×1.6), Burgaç Kalbi (girdap çekimi ve patlaması ×1.3), **Kırık Ayna** (iki el aynı özse +%35 hasar), **Son Nefes** (can %30 altındayken +%40 hasar, bekleme ×0.75), **Yankı Çanı** (başarılı parry iki elin beklemesini sıfırlar)
-- **Bedeller (Lanet, 10 + Reddet):** Kan Bedeli, Devin Bedeli (2× büyüklük), Cam Bedeli, Kaynayan Kan, **Titreşen El** (bekleme ×0.7 · boyut ×0.8 · hasar +%20), **Taş Kalp** (alınan hasar −%30 · hareket −%20 · bekleme +%15), Avcı Yemini, Kör Nöbet (oda sisi kalınlaşır · +%25 hasar · bekleme −%15), Çürük Kemikler (−15 maksimum can · her oda temizliğinde +12 can), **DAİREYİ KIR** (çok nadir: öz dairesi kuralı kalıcı olarak kalkar — her öz her özle eşleşir, çapraz ellerde +%25 "kırık uyum" hasarı; −30 maks can, düşmanlar +%15 hız)
-- **Görsel yön:** Loş, sisli el boyaması taş (prosedürel Canvas dokuları), paslı bronz süpürgelik ve demir kirişler, duvarlarda ve sütunlarda yüksek kontrastlı additive rün frizleri, zeminde dönen 12 mühür glifi, tavan, brazier + kapı halo ışıkları; her temanın kendi paleti, sisi ve partikülü (katedral kor, mahzen kül, çan kulesi kar, kemik köprüleri toz, asit kuyusu yeşil buhar, zaman çöküğü mor kıvılcım)
-- **Ses yönü:** Ortak master + kompresör bus, sessizleştirme (ducking); **Kıyamet Güllesi** (Ateş + Ağır Gülle) düşük frekanslı sub patlaması, **Sessiz Mızrak** (Buz + İnce Mızrak) boğuk sessizlik + cam kırılması; diğer formların da kendi imza sesleri var
-- **Oda akışı:** Savaş, Sunak, Zanaat Ocağı, Bedel, Gizli Oda + kat sonu boss; **6 tema** (Küllü Katedral, Zincirli Mahzen, Donmuş Çan Kulesi, Yüzen Kemik Köprüleri, Asit Kuyusu, Zaman Çöküğü), 6 kat = 1 döngü, otomatik kayıt (sürüm 4; eski kayıtlar eksik alanları varsayılanla tamamlar)
-- **Boss'lar (3 tip):** **Muhafız** (zırhlı, duvara çarpınca büyük hasar), **Asit Kolosu** (kat 5 — dev zırh, yavaş ama yıkıcı; canı yarıya inince 2 runner çağırır), **Zaman Hükümdarı** (kat 6 — 5'li orb yağmuru, yansıtılabilir; öfkeliyken ışınlanır)
-- **Döngü 2+ ölçekleme:** her döngüde düşman canı ×1.25, verilen hasar ×1.15, kazanılan kor ×1.2, dalga boyutu +1, düşman ölçeği +%12
-- **Pürüz düzeltmeleri:** Bomber cesedi patlamadan sonra 4.6 sn kalır, için için söner (kor → is), zemine küçülerek gömülür; patlama yerinde sönümlenen is lekesi; hasar vinyeti
+### Roguelite akış
 
-## Ham Model Kütüphanesi (KayKit + Quaternius)
+- **6 tema, 6 kat = 1 döngü:** Küllü Katedral, Zincirli Mahzen, Donmuş Çan Kulesi, Yüzen Kemik Köprüleri, Asit Kuyusu, Zaman Çöküğü. Döngü 2+'da düşman canı ×1,25, verilen hasar ×1,15, kazanılan kor ×1,2, dalga boyu +1.
+- **15 oda şekli** (Kare Hücre, Uzun Salon, Sütun Ormanı, 48 × 44 m'ye 14 m yüksekliğindeki Muhafız Avlusu, çapraz, nef, galeri, köprü, çukur, teraslar…) ve **seed'li kat haritası**: şekil seçimi, doğuş noktaları, kaide ve çıkış yerleşimi tohumdan deterministik gelir; aynı seed aynı haritayı verir.
+- **Oda tipleri:** savaş, sunak, zanaat ocağı, bedel, gizli oda ve kat sonu boss odası. Her katta 2–3 **anahtar parçası** ve kilitli kapılar var.
+- **Düşmanlar:** 5 temel tür (Koşucu, Avcı, Dev, Asit, Gölge) + 11 yeni tür (uçan Kül Yarasası, Süzülen Kâhin, Kemik Arbaletçisi, Mezar Muhafızı, Küf Anası, Sessiz Suikastçı…) ve **3 boss:** Kül Muhafızı, Asit Kolosu, Zaman Hükümdarı.
+- **Silahlar (7):** Kör Pala, Paslı Pala, Kırık Mızrak, Savaş Baltası, Zincirli Topuz, Kemik Orak, Taş Çekiç. Sağ ele silah kuşanmak sol el büyüsünden vazgeçmek değil: sol eldeki öz ve mühür silahın davranışına işliyor.
+- **Meta ilerleme:** ÇEMBER ve "Daireyi Sen Çiz" — 36 oyma, öz dairelerini kalıcı olarak başlangıç havuzuna kilitliyor; run başına 2 öz çekilişi zamanla daralıyor.
 
-Oyundaki iskelet/şövalye karakterleri ve arena parçaları KayKit (CC0) ve Quaternius paketlerinden geliyor; hangi modelin seçildiği, poligon/animasyon bilgisi ve tema kararı [docs/models/catalog-props.md](docs/models/catalog-props.md) kataloğunda.
+### Büyü sistemi: `[ÖZ] + [FORM] + [MÜHÜR]`
 
-Ham model dosyaları (`.glb`, `.fbx`, dokular) repoda tutulmuyor, `.gitignore` ile dışarıda: `unity/Assets/ArtGenerated/Models/_raw/`. Quaternius paket sayfaları CC0 dese de sitenin genel lisansı (QAL v1.0) ham varlıkların başlı başına yeniden dağıtımını yasaklıyor; KayKit CC0 olsa da tutarlılık için iki kaynağın ham dosyaları da depoya girmiyor.
+- **12 öz:** Işık, Ateş, Kaya, Yıldırım, Rüzgar, Su, Kan, Asit, Kemik, Boşluk, Buz, Zaman. Her birinin kendi işareti, rengi ve davranışı var (Rüzgar savurur, Kan yaralar, Asit zırhı eritir, Zaman yavaşlatır…).
+- **10 form:** Ağır Küre, İnce Mızrak, Şok Dalgası, Ağır Yumruk, Ruh Tırpanı, Rün Totemi, Girdap Küresi, Zincir, Yere Çakılan Çekiç, Zincirli Gürz.
+- **6 mühür:** Ağır Kütle, Çekim, Sekme, Gecikme, Bölünme, Zincirleme.
+- **6 istisna reaksiyonu:** Termal Şok (Buz ↔ Ateş), Tutulma (Işık ↔ Boşluk), Zaman Kanaması (Kan ↔ Zaman), Deprem Akıntısı (Su ↔ Kaya), Ruh Şoku (Kemik ↔ Yıldırım), Zehir Fırtınası (Rüzgar ↔ Asit).
+- **Daire kuralı:** iki el aynı öz ya da dairede komşu öz olmalı; istisna çiftleri reaksiyonu tetikler. **DAİREYİ KIR** bedeli bu kuralı kalıcı olarak kaldırır.
+- **14 eser, 10 bedel:** her eser bir avantaj, her bedel bir lanet + ödül pazarlığı. 48 ayrı öz × form gövdesi (12 öz × 4 form) kendi mesh'i, dokusu ve materyaliyle geliyor.
 
-- **Başka bir makinede derleyecek olan** depo kökünde bir kez `bash tools/fetch-models.sh` çalıştırmalı (curl + python3 gerekir, ~80 MB indirir, var olan dosyaların üzerine yazmaz; `--dry-run` sadece listeler). Script dosyaları kataloğun beklediği klasör düzeniyle `_raw/` altına indirir.
-- **Oyuna paketlenmiş hâli serbest:** Modeller ileride Unity sahnesine/derlemeye konduğunda oyunun içinde gitmeleri sorun değil; kısıt yalnızca ham dosyaların depoda durmaması.
+### Görsel faz
+
+- **Grimdark ışık reçetesi:** ortam ışığı kısık (CalAmb 0,40 · CalFill 0,09 · CalKey 0,96 · CalExp −0,35), ışık görünür kaynaklardan (ocak, şamdan, kapı halesi) düşüyor, uzaklaştıkça kararıyor; 4096 gölge, SSAO, sis ve LUT renk kalibrasyonu. Her temanın kendi paleti, sisi ve partikülü var.
+- **PBR yüzeyler:** her tema için duvar ve zemin albedo + normal + ORM haritası; betikle üretilen (numpy + Pillow) ve ölçümle hedeflenen parlaklık histogramı. Viewmodel ve düşmanlar için ayrı PBR setleri.
+- **HDRI gökyüzü:** Poly Haven `dikhololo_night` (CC0); avluda tam, iç mekânda düşük yoğunlukta.
+- **Gerçek geometrik derinlik:** düz dokulu duvar yok — modüler duvar kiti (`WallBaysV3`), oyma taş paneller, kırık sütunlar, mazgallı tepelik, niş heykelleri, kemerler, tavan kasetleri.
+- **Birinci şahıs eller ve silah** görsel kimliğin merkezinde: 67 kemikli rig, 18 klip, PBR eldiven ve ayrı malzemeli (çelik, ağız, pirinç, deri) Kör Pala.
+
+### D27 → D32: ellerin yeniden doğuşu
+
+![D27 (Drillimpact PSX) ve D32 (Blender Subdiv1) eller karşılaştırması](docs/reviews/wave32/compare_d27_d32.png)
+
+Solda D27 (Drillimpact PSX First Person Arms, CC0), sağda D32. D32'de aynı iskelet ve 18 Legacy klibi korunarak mesh Blender'da 1 seviye Catmull-Clark ile yumuşatıldı (1.176 → 5.424 üçgen) ve yeni 1024² PBR seti (albedo, normal, ORM) giydirildi. Kör Pala sıfırdan Blender Python ile modellendi: kavisli tek ağızlı gövde, parlak ağız şeridi, oluklu deri kabza, pirinç balçak ve uç topuzları.
+
+## Teknoloji yığını
+
+| Katman | Seçim |
+|---|---|
+| Oyun motoru | Unity **6000.7.1f1**, URP 17.7.0, Input System 6.7.0, Cinemachine 3.1.8, glTFast 6.2.0 |
+| Hedef | Android (IL2CPP, ARM64, release) ve Linux standalone; yatay mobil, dokunmatik kontroller |
+| 3B modelleme | Blender 4.2.3 (D32 eller, Kör Pala, geometri kiti); KayKit / Quaternius / Drillimpact temel modeller (CC0) |
+| Dokular | Python (numpy + Pillow) ile prosedürel albedo, normal, ORM, grunge; tema başına ayrı palet |
+| Işık ve atmosfer | URP ışıkları + gölge, SSAO, sis, LUT renk kalibrasyonu, HDRI (Poly Haven) |
+| Ses | Kodla sentezlenen SFX (`SfxSynth.cs`), WAV ambiyans ve müzik, kompresörlü master bus |
+| Arayüz | R1 Metamorphous (başlık, OFL) + Alegreya (gövde, OFL); ikonlar ve mockup'lar `docs/ui-mockups/` |
+| Web prototipi | Three.js 0.170 + Rapier3D 0.14, Vite 6 + TypeScript |
+| CI | GitHub Actions: GitHub Pages yayını (`deploy-web-prototype.yml`), GameCI Android (`unity-build.yml`) |
+
+## Klasör yapısı
+
+```text
+hexwrath-web/
+├── unity/                        Asıl oyun projesi (Unity 6000.7.1f1, URP)
+│   ├── Assets/
+│   │   ├── Scripts/              Audio · Core · Enemies · Gameplay · Magic · Rendering · Spells · UI
+│   │   ├── Editor/               Sahne kurucu ve içe aktarma araçları (Phase1SceneBuilder, GeometryKitBuilder…)
+│   │   ├── Scenes/               Phase1Arena.unity — oyunun tek sahnesi
+│   │   ├── Resources/            Art (Env, Sky, Vfx, Surfaces, Light, PbrRef), Audio, Fonts, Hands, Icons, Models
+│   │   ├── ArtGenerated/         Geometri kiti ve duvar modülleri (WallBays, WallBaysV3, Carved, KayKit); _raw git dışı
+│   │   └── Tests/                EditMode + PlayMode testleri
+│   ├── Packages/                 manifest.json — URP, Input System, Cinemachine, glTFast…
+│   └── ProjectSettings/          Proje ayarları (6000.7.1f1)
+├── web-prototype/                Tarayıcı prototipi — Three.js + Rapier3D, Vite + TypeScript
+├── docs/                         Tasarım, sanat, inceleme ve ölçüm belgeleri (dizin: docs/README.md)
+├── tools/                        fetch-models.sh — ham KayKit/Quaternius modellerini indirir
+└── .github/workflows/            GitHub Pages yayını ve Unity Android derlemesi
+```
+
+`unity/Library/`, `unity/Builds/`, `unity/Temp/` ve ham model klasörü `_raw/` `.gitignore` kapsamında; depoda yok.
+
+## Web prototipi
+
+Telefondan aç: **https://ardakirbas.github.io/hexwrath-cue/**
+
+Three.js + Rapier3D ile yazılmış, Unity sürümünden önce gelen tam oynanabilir prototip: 12 öz, 10 form, 6 mühür, 6 istisna reaksiyonu, 14 eser, 10 bedel, 6 tema, 3 boss ve döngü ölçeklemesi burada kuruldu. Hızlı mekanik denemeleri için hâlâ kullanılıyor; asıl oyun `unity/` altında.
+
+## Nasıl çalıştırılır
+
+### Unity projesi
+
+Gereken: **Unity 6000.7.1f1**. Unity Hub'dan `unity/` klasörünü proje olarak ekle, `Assets/Scenes/Phase1Arena.unity` sahnesini aç ve Play'e bas.
+
+İlk açılıştan önce ham modelleri indir (KayKit + Quaternius, ~80 MB; depoda tutulmuyorlar):
+
+```bash
+bash tools/fetch-models.sh          # --dry-run yalnızca listeler
+```
+
+Komut satırından derleme:
+
+```bash
+UNITY=/path/to/Unity/6000.7.1f1/Editor/Unity
+
+# Linux (x86_64) release
+"$UNITY" -batchmode -nographics -quit -buildTarget StandaloneLinux64 \
+  -executeMethod Hexwrath.EditorTools.Phase1SceneBuilder.BuildLinuxRelease \
+  -projectPath "$PWD/unity" -logFile /tmp/linux.log
+
+# Android (IL2CPP, ARM64) release — Android SDK/NDK kurulu olmalı
+"$UNITY" -batchmode -nographics -quit -buildTarget Android \
+  -executeMethod Hexwrath.EditorTools.Phase1SceneBuilder.BuildAndroidRelease \
+  -projectPath "$PWD/unity" -logFile /tmp/android.log
+```
+
+Çıktılar `unity/Builds/` altına düşer (git dışı). `BuildLinuxDev` ve `BuildAndroidDev` aynı yere geliştirme sürümü derler. Testler Unity Test Runner'dan (EditMode + PlayMode) ya da `-runTests` ile çalıştırılır. Kontroller, otomatik oynanış ve ayrıntılar: [docs/reviews/how-to-play.md](docs/reviews/how-to-play.md).
+
+> `.github/workflows/unity-build.yml` içindeki bulut Android derlemesi hâlâ `unityVersion: 2022.3.50f1` ve `UNITY_LICENSE` secret'larına bakıyor; 6000.7.1f1'e çekilmeden çalışmaz.
+
+### Web prototipi
+
+```bash
+cd web-prototype
+npm ci
+npm run dev      # http://localhost:5173
+```
+
+`main` dalına `web-prototype/` altında bir değişiklik gidince GitHub Pages otomatik yayınlanır.
+
+## Dokümanlar
+
+Bütün belgelerin dizini: [docs/README.md](docs/README.md). Öne çıkanlar:
+
+- [docs/GDD.md](docs/GDD.md) — oyun tasarım belgesi: döngü, büyü sistemi, oda akışı.
+- [docs/reviews/wave32-hands.md](docs/reviews/wave32-hands.md) — son dalganın raporu (D32 eller ve Kör Pala).
+- [docs/reviews/how-to-play.md](docs/reviews/how-to-play.md) — çalıştırma, kontroller, otomatik oynanış.
+- [docs/art/style-bible.md](docs/art/style-bible.md) — görsel stil rehberi; [docs/art/visual-quality-plan.md](docs/art/visual-quality-plan.md) — görsel kalite planı.
+- [docs/models/catalog-props.md](docs/models/catalog-props.md) — model kataloğu ve lisans notları.
+
+## Kaynaklar ve lisanslar
+
+| Kaynak | Ne için | Lisans |
+|---|---|---|
+| KayKit (Skeletons, Adventurers, Dungeon…) | düşman ve arena modelleri | CC0 |
+| Quaternius (Animated Knight, Modular Dungeons, Ultimate Monsters…) | düşman ve dekor modelleri | CC0 (indirilen kopya; sitenin genel lisansı QAL v1.0) |
+| Drillimpact — PSX First Person Arms | birinci şahıs kol iskeleti ve 18 animasyon klibi (D27; D32'nin tabanı) | CC0 |
+| Poly Haven — `dikhololo_night` HDRI | gökyüzü ve dış mekân ışığı | CC0 |
+| R1 Metamorphous, Alegreya | başlık ve gövde yazı tipleri | OFL 1.1 |
+| Hunyuan3D adayları | oyuna bağlanmadı, yalnız arşiv | — |
+
+Ham model dosyaları (`.glb`, `.fbx`, dokular) depoda tutulmuyor: Quaternius paket sayfaları CC0 dese de sitenin genel lisansı (QAL v1.0) ham varlıkların başlı başına yeniden dağıtımını yasaklıyor; KayKit CC0 olsa da tutarlılık için iki kaynağın ham dosyaları da `.gitignore` ile dışarıda (`unity/Assets/ArtGenerated/Models/_raw/`). Başka bir makinede derleyecek olan depo kökünde bir kez `bash tools/fetch-models.sh` çalıştırmalı (curl + python3 gerekir, ~80 MB indirir, var olan dosyaların üzerine yazmaz). Oyuna paketlenmiş hâli serbest; kısıt yalnızca ham dosyaların depoda durmaması.
+
+## Geliştirme süreci
+
+Oyun tek bir yol haritası yerine numaralı **dalgalarla** ilerledi; her dalganın kendi raporu, ölçümü ve ekran görüntüleri `docs/reviews/` altında.
+
+| Dalgalar | Odak |
+|---|---|
+| 1–14 | Işık, atmosfer, HUD ve eller: Ziggurat 2 hedefiyle ölçülen ilk görsel geçiş, biyom paletleri, LUT kalibrasyonu |
+| 15–22 | Oda ve düşman çeşitliliği: boss odaları, 11 yeni düşman türü, anahtar parçaları, 48 öz × form gövdesi |
+| 23–25 | Grimdark ışığa dönüş, ragdoll'ın kaldırılması (kinematik `EnemyBody`), PBR + ORM harita seti, HDRI |
+| 26–31 | Eller ve kaynak araştırması: prosedürel el (D26, reddedildi), Drillimpact PSX (D27), yapay zekâ adayları (D28, kullanılmadı), Asset Store taraması |
+| 32 | Blender 4.2.3 ile D32 elleri (Subdiv1 + PBR) ve yeni Kör Pala mesh'i; D27 fallback korunuyor |
+
+Ayrıntılı ölçümler, karşılaştırma tabloları ve açık kalan işler ilgili dalga raporlarında.

@@ -45,6 +45,8 @@ Hedefler (`docs/art/visual-quality-plan.md` T1, `docs/art/ziggurat2-target.md`):
 | `unity/Assets/Resources/Art/Env/Themes/<id>_{wall,floor}_n.png(.meta)` | 12 normal + meta (sRGB kapalı, `textureType: 1` Normal map, aniso 4, wrap Repeat, mipmap açık) |
 | `unity/Assets/Resources/Art/Env/Themes/grunge_blend.png(.meta)` | gri maske katmanı, 1024² L, sRGB kapalı (`sRGBTexture: 0`), wrap Repeat |
 Mevcut 12 albedo (`<id>_{wall,floor}.png`) git'te değişmedi; yeni albedolar `out/themes/` altında hazır, Unity'ye kopyalamak tek adım.
+
+> **Not — `cathedral/` klasörü:** 28.12 22:06'daki tek tema denemesinin (`--only cathedral`) ilk çıktısıdır; depoda izlenmez. Normal haritaları `out/themes/cathedral_*` ile birebir aynı, albedoları ise sonraki tam üretimden farklı (eski sürüm). Oyunda ve Unity'de kullanılan set `out/themes/cathedral_*` (Unity kopyası `Resources/Art/Env/Themes/cathedral_*`); `cathedral/` yalnızca eski taslak olarak duruyor, hiçbir betik veya belge oraya bakmıyor.
 ## 6 tema ve ton (hedef palet `ziggurat2-target.md` "Altı mevcut biyom için önerilen palet")
 | id | Hâkim (duvar tint, sRGB) | Aksan (harç sızması/yıkama) | Zemin RGB ort. | Duvar RGB ort. |
 |---|---|---|---|---|
