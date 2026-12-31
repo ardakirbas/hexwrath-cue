@@ -170,7 +170,7 @@ namespace Hexwrath.Gameplay
 
         public void Heal(float amount)
         {
-            Hp = Mathf.Min(MaxHp, Hp + Mathf.Max(0f, amount));
+            Hp = Mathf.Min(MaxHp, Hp + Mathf.Max(0f, amount) * RunMods.HealTakenMult);
         }
 
         public CraftedSpell GetSpell(HandSide hand) => hand == HandSide.Left ? LeftSpell : RightSpell;
@@ -662,6 +662,34 @@ namespace Hexwrath.Gameplay
             Sfx.PlayNamed("player_hurt_1", 0.85f);
             if (Hp <= 0f)
             {
+                if (RunMods.RevivesLeft > 0)
+                {
+                    RunMods.RevivesLeft--;
+                    Hp = Mathf.Max(1f, Mathf.Round(MaxHp * 0.35f));
+                    damageFlash = 0.4f;
+                    GameFeel.HitStop(0.14f);
+                    Bootstrap?.DoShake(0.6f);
+                    Bootstrap?.Hud?.ShowBanner("İKİNCİ ŞANS!", 1.4f);
+                    Sfx.Play(SfxId.Parry, 1f, 0.8f);
+                    if (Bootstrap != null && Player != null)
+                    {
+                        Vector3 p = Player.transform.position;
+                        if (Palette != null)
+                            RingVfx.Spawn(Palette.FxGlow, p + Vector3.up * 0.9f, new Color(1f, 0.85f, 0.49f), 0.6f, 6.2f, 0.4f, Vector3.up, 0.2f);
+                        var enemies = Bootstrap.Enemies;
+                        for (int i = enemies.Count - 1; i >= 0; i--)
+                        {
+                            var e = enemies[i];
+                            if (e == null || e.Dead) continue;
+                            Vector3 away = e.TorsoPosition - p;
+                            away.y = 0f;
+                            if (away.magnitude > 6.5f) continue;
+                            e.ApplyKnockback(away.sqrMagnitude > 0.001f ? away.normalized : Player.Forward, 16f, 3.2f, 1.8f);
+                            e.ExtendStun(1.4f);
+                        }
+                    }
+                    return;
+                }
                 Sfx.Play(SfxId.PlayerDeath, 0.9f);
                 Bootstrap?.OnPlayerDied();
             }

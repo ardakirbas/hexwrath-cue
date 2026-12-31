@@ -68,7 +68,8 @@ namespace Hexwrath.Core
                 int j = rng.Next(i + 1);
                 var t = pool[i]; pool[i] = pool[j]; pool[j] = t;
             }
-            int count = Mathf.Min(pool.Count, loopCount > 0 ? 3 : 2);
+            int extra = MetaProgress.PerkLevel(MetaPerkId.ExtraChoice);
+            int count = Mathf.Min(pool.Count, (loopCount > 0 ? 3 : 2) + extra);
             return pool.GetRange(0, count);
         }
 

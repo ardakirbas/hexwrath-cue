@@ -18,9 +18,18 @@ namespace Hexwrath.Core
         public static float SpellSizeMult = 1f;
         public static float MoveMult = 1f;      // Taş Kalp anlaşması: hareket −%20
         public static float FogMult = 1f;       // Kör Nöbet anlaşması: oda sisi kalınlaşır
+        public static float HealTakenMult = 1f; // Heat (LessHeal) çarpanı
+        public static float EnemyDmgTakenMult = 1f; // Heat (IronFoes) çarpanı
         public static bool WheelBroken;
 
         public static int Embers;
+        public static int RevivesLeft;          // İkinci Şans (Death Defiance)
+        public static int RerollsLeft;          // Yeniden Zar hakkı
+        public static int BloodKeysLeft;        // Kanlı Anahtar hakkı
+        public static int DeathEchoFloor;       // Son ölüm katı (0 = yok)
+        public static bool DeathEchoClaimed;    // Bu koşuda mezar yankısı alındı mı
+        public static StartVowId ActiveVow;
+        public static HeatFlags ActiveHeat;
 
         /// <summary>Bu run'da açık silah katmanları (WeaponData.Layer* bitmask). 0 = ham silah.</summary>
         public static int WeaponLayers;
@@ -42,8 +51,17 @@ namespace Hexwrath.Core
             SpellSizeMult = 1f;
             MoveMult = 1f;
             FogMult = 1f;
+            HealTakenMult = 1f;
+            EnemyDmgTakenMult = 1f;
             WheelBroken = false;
             Embers = 0;
+            RevivesLeft = 0;
+            RerollsLeft = 0;
+            BloodKeysLeft = 0;
+            DeathEchoFloor = 0;
+            DeathEchoClaimed = false;
+            ActiveVow = StartVowId.None;
+            ActiveHeat = HeatFlags.None;
             WeaponLayers = 0;
             UnlockedEssences.Clear();
             UnlockedEssences.Add(EssenceType.Fire);

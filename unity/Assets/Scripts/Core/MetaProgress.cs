@@ -35,6 +35,18 @@ namespace Hexwrath.Core
         public int lastRunBosses = 0;
         public int lastRunElites = 0;
         public bool lastRunVictory = false;
+
+        // ── Ölüm → Dönüş → Yeni Koşu genişlemesi ─────────────────────────────
+        public int totalDeaths = 0;
+        public int lastDeathFloor = 0;
+        public int lastDeathKind = -1;
+        public string heirloomRelicId = "";
+        public int heirloomSealId = -1;
+        public int[] perkLevels = new int[5];
+        public int selectedVow = 0;
+        public int heatFlags = 0;
+        public int[] bossDeaths = new int[4];
+        public int[] bossKills = new int[4];
     }
 
     public static class MetaProgress
@@ -78,6 +90,14 @@ namespace Hexwrath.Core
             if (!d.unlockedWeapons.Contains(d.equippedWeapon)) d.equippedWeapon = (int)WeaponId.KorPala;
             d.shards = Mathf.Max(0, d.shards);
             d.forgeLayers &= WeaponData.LayerAll;
+            if (d.perkLevels == null || d.perkLevels.Length != DeathEchoSystem.Perks.Length)
+                d.perkLevels = new int[DeathEchoSystem.Perks.Length];
+            for (int i = 0; i < d.perkLevels.Length; i++)
+                d.perkLevels[i] = Mathf.Clamp(d.perkLevels[i], 0, DeathEchoSystem.Perks[i].costs.Length);
+            if (d.bossDeaths == null || d.bossDeaths.Length != 4) d.bossDeaths = new int[4];
+            if (d.bossKills == null || d.bossKills.Length != 4) d.bossKills = new int[4];
+            d.selectedVow = Mathf.Clamp(d.selectedVow, 0, DeathEchoSystem.Vows.Length - 1);
+            if (d.heirloomRelicId == null) d.heirloomRelicId = "";
         }
 
         public static void Save()
@@ -104,15 +124,18 @@ namespace Hexwrath.Core
             return Mathf.Max(1, Mathf.CeilToInt(full * 0.5f));
         }
 
-        /// <summary>Run bitti: kırığı kalıcı toplama ekler, hub yağmuru için bekleyen kırığa yazar.</summary>
+        /// <summary>Run bitti: kırığı kalıcı toplama ekler (aktif Isı/Zorluk çarpanı dahil), hub yağmuru için bekleyen kırığa yazar.</summary>
         public static int AwardRun(bool victory, int floorReached, int elites, int bosses, int loop = 0)
         {
             var d = Data;
-            int gained = ComputeRunShards(victory, floorReached, elites, bosses);
+            int baseGained = ComputeRunShards(victory, floorReached, elites, bosses);
+            float heatMult = DeathEchoSystem.HeatShardMultiplier((HeatFlags)d.heatFlags);
+            int gained = Mathf.Max(1, Mathf.RoundToInt(baseGained * heatMult));
             d.shards += gained;
             d.lastRunShards = gained;
             d.pendingShards += gained;
             d.runsFinished++;
+            if (!victory) d.totalDeaths++;
             d.bestFloor = Mathf.Max(d.bestFloor, floorReached);
             d.bestLoop = Mathf.Max(d.bestLoop, loop);
             d.lastRunFloor = floorReached;
@@ -237,5 +260,99 @@ namespace Hexwrath.Core
             }
         }
         public static string EssenceName(EssenceType e) => SpellData.Essences[(int)e].nameTr;
+
+        // ── Kural Değiştiren Meta Yükseltmeler (Perks) ─────────────────────────
+        public static int PerkLevel(MetaPerkId id)
+        {
+            var d = Data;
+            int idx = (int)id;
+            if (d.perkLevels == null || idx < 0 || idx >= d.perkLevels.Length) return 0;
+            return d.perkLevels[idx];
+        }
+
+        public static int NextPerkCost(MetaPerkId id)
+        {
+            var def = DeathEchoSystem.GetPerk(id);
+            int lvl = PerkLevel(id);
+            return lvl >= def.costs.Length ? 0 : def.costs[lvl];
+        }
+
+        public static bool CanBuyPerk(MetaPerkId id)
+        {
+            int cost = NextPerkCost(id);
+            return cost > 0 && Data.shards >= cost;
+        }
+
+        public static bool BuyPerk(MetaPerkId id)
+        {
+            int cost = NextPerkCost(id);
+            if (cost <= 0 || Data.shards < cost) return false;
+            Data.shards -= cost;
+            Data.perkLevels[(int)id]++;
+            Save();
+            return true;
+        }
+
+        // ── İlk Mühür / Yemin (Start Vow) & Zorluk Mühürleri (Heat) ───────────
+        public static StartVowId SelectedVow => (StartVowId)Mathf.Clamp(Data.selectedVow, 0, DeathEchoSystem.Vows.Length - 1);
+
+        public static void SetSelectedVow(StartVowId vow)
+        {
+            Data.selectedVow = (int)vow;
+            Save();
+        }
+
+        public static HeatFlags ActiveHeat => (HeatFlags)Data.heatFlags;
+
+        public static void ToggleHeat(HeatFlags flag)
+        {
+            Data.heatFlags ^= (int)flag;
+            Save();
+        }
+
+        public static float HeatMultiplier => DeathEchoSystem.HeatShardMultiplier(ActiveHeat);
+
+        // ── Emanet Mühür (Heirloom) & Ölüm Yankısı ─────────────────────────────
+        public static void SetHeirloomRelic(string relicId)
+        {
+            Data.heirloomRelicId = relicId ?? "";
+            if (!string.IsNullOrEmpty(Data.heirloomRelicId)) Data.heirloomSealId = -1;
+            Save();
+        }
+
+        public static void SetHeirloomSeal(SpellSealType seal)
+        {
+            Data.heirloomSealId = SpellData.IsRealSeal(seal) ? (int)seal : -1;
+            if (Data.heirloomSealId >= 0) Data.heirloomRelicId = "";
+            Save();
+        }
+
+        public static void RecordDeathEcho(int floorReached, int roomKindId)
+        {
+            var d = Data;
+            d.lastDeathFloor = Mathf.Max(1, floorReached);
+            d.lastDeathKind = roomKindId;
+            Save();
+        }
+
+        public static void RecordBossDeath(int bossKindId)
+        {
+            var d = Data;
+            if (bossKindId >= 0 && bossKindId < d.bossDeaths.Length)
+            {
+                d.bossDeaths[bossKindId]++;
+                Save();
+            }
+        }
+
+        public static void RecordBossKill(int bossKindId)
+        {
+            var d = Data;
+            if (bossKindId >= 0 && bossKindId < d.bossKills.Length)
+            {
+                d.bossKills[bossKindId]++;
+                Save();
+            }
+        }
     }
 }

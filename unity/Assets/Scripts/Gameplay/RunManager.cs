@@ -231,6 +231,8 @@ namespace Hexwrath.Gameplay
             runAwarded = false;
             ReviveUsed = false;
             RunMods.Embers = 0;
+            ApplyDeathReturnSetup(combat, meta, FloorSeed);
+            Embers = RunMods.Embers;
             RoomCleared = false;
             RunOver = false;
             Victory = false;
@@ -242,6 +244,95 @@ namespace Hexwrath.Gameplay
             if (AutoAdvance) SaveNow();
             // U6: banner yalnız oda adı (kat/biyom zaten üst başlıkta yazıyor) — 56 px şerit başlığı/düşmanı örtüyordu.
             Boot?.Hud?.ShowBanner(KindLabel(CurrentKind), 1.85f);
+        }
+
+        void ApplyDeathReturnSetup(PlayerCombat combat, MetaData meta, int seed)
+        {
+            if (meta == null) return;
+            RunMods.DeathEchoFloor = meta.lastDeathFloor;
+            RunMods.DeathEchoClaimed = false;
+
+            // Kural değiştiren meta yükseltmeler (Perks)
+            RunMods.RerollsLeft = MetaProgress.PerkLevel(MetaPerkId.Reroll);
+            RunMods.BloodKeysLeft = MetaProgress.PerkLevel(MetaPerkId.BloodKey);
+            RunMods.RevivesLeft = MetaProgress.PerkLevel(MetaPerkId.Revive);
+            int echoLvl = MetaProgress.PerkLevel(MetaPerkId.EchoStart);
+            if (echoLvl >= 1 && SpellData.Seals.Length > 0)
+            {
+                var seal = SpellData.Seals[Mathf.Abs(seed) % SpellData.Seals.Length].type;
+                RunMods.UnlockSeal(seal);
+            }
+            if (echoLvl >= 2)
+            {
+                RunMods.Embers += 15;
+            }
+
+            // Emanet Mühür (Heirloom): önceki koşudan taşınan 1 Eser veya 1 Mühür
+            if (!string.IsNullOrEmpty(meta.heirloomRelicId))
+            {
+                RelicData.Apply(meta.heirloomRelicId);
+            }
+            else if (meta.heirloomSealId >= 0)
+            {
+                var hs = (SpellSealType)meta.heirloomSealId;
+                if (SpellData.IsRealSeal(hs)) RunMods.UnlockSeal(hs);
+            }
+
+            // Run başı İlk Mühür / Yemin (Start Vow)
+            var vow = MetaProgress.SelectedVow;
+            RunMods.ActiveVow = vow;
+            switch (vow)
+            {
+                case StartVowId.GlassWill:
+                    if (combat != null) { combat.MaxHp = Mathf.Max(40f, combat.MaxHp - 25f); combat.Hp = combat.MaxHp; }
+                    RunMods.DamageMult += 0.30f;
+                    break;
+                case StartVowId.BlindOath:
+                    RunMods.FogMult *= 1.35f;
+                    if (RelicData.All.Length > 0)
+                    {
+                        var r = RelicData.All[Mathf.Abs(seed / 7) % RelicData.All.Length];
+                        RelicData.Apply(r.id);
+                    }
+                    break;
+                case StartVowId.BloodPact:
+                    RunMods.DamageTakenMult *= 1.20f;
+                    break;
+                case StartVowId.SwiftSeal:
+                    if (combat != null) { combat.MaxHp = Mathf.Max(40f, combat.MaxHp - 15f); combat.Hp = combat.MaxHp; }
+                    RunMods.MoveMult *= 1.15f;
+                    RunMods.CooldownMult *= 0.85f;
+                    break;
+            }
+
+            // Zorluk Mühürleri / Isı (Heat Flags)
+            var heat = MetaProgress.ActiveHeat;
+            RunMods.ActiveHeat = heat;
+            if ((heat & HeatFlags.FastFoes) != 0) RunMods.EnemySpeedMult += 0.18f;
+            if ((heat & HeatFlags.HeavyFog) != 0) RunMods.FogMult *= 1.30f;
+            if ((heat & HeatFlags.LessHeal) != 0) RunMods.HealTakenMult *= 0.70f;
+            if ((heat & HeatFlags.IronFoes) != 0) RunMods.EnemyDmgTakenMult *= 0.85f;
+        }
+
+        /// <summary>Kanlı Anahtar meta yükseltmesi: 20 can ödeyerek mühürlü bir kapıyı kırar.</summary>
+        public bool TryUseBloodKey()
+        {
+            if (RunMods.BloodKeysLeft <= 0 || Boot == null || Boot.Combat == null) return false;
+            if (Boot.Combat.Hp <= 21f) return false;
+            Boot.Combat.TakeDamage(20f, Boot.Player != null ? Boot.Player.transform.position : Vector3.zero);
+            RunMods.BloodKeysLeft--;
+            Boot.Hud?.ShowBanner("KANLI ANAHTAR!", 1.0f);
+            Sfx.Play(SfxId.ShieldBreak, 0.9f);
+            return true;
+        }
+
+        /// <summary>Yeniden Zar meta yükseltmesi: sunak / bedel teklifini yeniler.</summary>
+        public bool TryConsumeReroll()
+        {
+            if (RunMods.RerollsLeft <= 0) return false;
+            RunMods.RerollsLeft--;
+            Sfx.Play(SfxId.CastOrb, 0.7f, 1.25f);
+            return true;
         }
 
         /// <summary>Kat haritasını tohumlu üretir (dallanan düğüm grafiği: 7→15 oda + boss).</summary>
@@ -1089,9 +1180,11 @@ namespace Hexwrath.Gameplay
             RunOver = true;
             Victory = victory;
             RunEndTitle = victory ? "ZAFER" : "ÖLDÜN";
-            RunEndSubtitle = victory
+            string whisper = DeathEchoSystem.PickWhisper(victory, MetaProgress.Data.totalDeaths + (victory ? 0 : 1), RunEndFloor);
+            RunEndSubtitle = (victory
                 ? "Döngü " + Mathf.Max(1, Loop) + " tamamlandı — " + SpellData.FloorsPerLoop + ". katın muhafızı düştü"
-                : "Kat " + Floor + " · Oda " + (Map != null ? Map.ClearedCount : 0) + "/" + Mathf.Max(1, RoomCount) + " — " + KindLabel(CurrentKind) + " odasında düştün";
+                : "Kat " + Floor + " · Oda " + (Map != null ? Map.ClearedCount : 0) + "/" + Mathf.Max(1, RoomCount) + " — " + KindLabel(CurrentKind) + " odasında düştün")
+                + "\n" + whisper;
             RunEndVersion++;
             waitingClear = false;
             if (TutorialRoomActive)
@@ -1105,6 +1198,7 @@ namespace Hexwrath.Gameplay
                 runAwarded = true;
                 var cmb = Boot != null ? Boot.Combat : null;
                 if (cmb != null) MetaProgress.Data.lastEssence = (int)cmb.LeftSpell.essence;
+                if (!victory) MetaProgress.RecordDeathEcho(RunEndFloor, (int)CurrentKind);
                 RunShardsGained = MetaProgress.AwardRun(victory, RunEndFloor, ElitesKilled, BossKills, Loop);
                 RunShardsTotal = MetaProgress.Data.shards;
             }
