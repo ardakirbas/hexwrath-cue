@@ -42,6 +42,9 @@ namespace Hexwrath.Gameplay
         bool weaponSwingHitDone;
         bool weaponSwingFinisher; // kombo 3. vuruşu (Kör Pala: hasar ×1.0, savurma +%20)
         float chargeAccum;      // kesirli Öz Yükü birikimi (Paslı Pala 1.5/vuruş)
+        public const float AttackBufferWindow = 0.18f;
+        float weaponTapBuffer;
+        float weaponHeavyBuffer;
         float weaponGap;        // sonraki vuruşa kadar
         int weaponComboStep;    // 0,1,2
         float weaponComboTimer; // kombo penceresi
@@ -82,6 +85,8 @@ namespace Hexwrath.Gameplay
             weaponSwinging = false;
             weaponSwingT = 0f;
             weaponGap = 0f;
+            weaponTapBuffer = 0f;
+            weaponHeavyBuffer = 0f;
             weaponComboStep = 0;
             weaponComboTimer = 0f;
             chargeAccum = 0f;
@@ -170,10 +175,16 @@ namespace Hexwrath.Gameplay
 
         // ── Vuruş girişleri ────────────────────────────────────────────────────────
 
-        /// <summary>Sağ el düğmesine kısa dokunuş: kombo vuruşu (3. vuruş ağır sayılır).</summary>
+        /// <summary>Sağ el düğmesine kısa dokunuş: kombo vuruşu (3. vuruş ağır sayılır, 0.18 sn girdi tamponlu).</summary>
         public bool WeaponTap()
         {
-            if (!WeaponEquipped || WeaponFlying || weaponSwinging || weaponGap > 0f) return false;
+            if (!WeaponEquipped || WeaponFlying) return false;
+            if (weaponSwinging || weaponGap > 0f)
+            {
+                weaponTapBuffer = AttackBufferWindow;
+                return false;
+            }
+            weaponTapBuffer = 0f;
             int step = weaponComboTimer > 0f ? weaponComboStep : 0;
             bool heavy = step >= 2;     // Kör Pala 3. vuruşu her zaman ağır vuruş sayılır (§F5)
             StartWeaponSwing(heavy, step, step >= 2);
@@ -182,10 +193,16 @@ namespace Hexwrath.Gameplay
             return true;
         }
 
-        /// <summary>Sağ el düğmesini basılı tutma: ağır vuruş.</summary>
+        /// <summary>Sağ el düğmesini basılı tutma: ağır vuruş (0.18 sn girdi tamponlu).</summary>
         public bool WeaponHeavy()
         {
-            if (!WeaponEquipped || WeaponFlying || weaponSwinging || weaponGap > 0f) return false;
+            if (!WeaponEquipped || WeaponFlying) return false;
+            if (weaponSwinging || weaponGap > 0f)
+            {
+                weaponHeavyBuffer = AttackBufferWindow;
+                return false;
+            }
+            weaponHeavyBuffer = 0f;
             StartWeaponSwing(true, -1);
             weaponComboStep = 0;
             weaponComboTimer = 0f;
@@ -204,8 +221,14 @@ namespace Hexwrath.Gameplay
             weaponSwingFinisher = finisher;
             weaponSwingHitDone = false;
             PlayWeaponSfx(false, heavy);
-            if (Player != null && Player.Rig != null) Player.Rig.WeaponSwing(heavy, step);
-            Player?.Recoil(false);
+            if (Player != null)
+            {
+                // Kombo micro-lunge: ağır / bitirici vuruşlarda hafif ileri momentum
+                float lunge = finisher ? 2.4f : heavy ? 2.8f : 1.35f;
+                Player.AddImpulse(Player.Forward * lunge);
+                if (Player.Rig != null) Player.Rig.WeaponSwing(heavy, step);
+                Player.Recoil(false);
+            }
         }
 
         void UpdateWeapon(float dt)
@@ -213,6 +236,8 @@ namespace Hexwrath.Gameplay
             chargeFlash = Mathf.Max(0f, chargeFlash - Time.unscaledDeltaTime * 2.4f);
             if (weaponGap > 0f) weaponGap = Mathf.Max(0f, weaponGap - dt);
             if (weaponComboTimer > 0f) weaponComboTimer = Mathf.Max(0f, weaponComboTimer - dt);
+            if (weaponTapBuffer > 0f) weaponTapBuffer = Mathf.Max(0f, weaponTapBuffer - dt);
+            if (weaponHeavyBuffer > 0f) weaponHeavyBuffer = Mathf.Max(0f, weaponHeavyBuffer - dt);
             if (weaponSwinging)
             {
                 weaponSwingT += dt;
@@ -227,6 +252,11 @@ namespace Hexwrath.Gameplay
                     weaponSwinging = false;
                     weaponGap = Mathf.Max(0.05f, WeaponDef.comboGap * WeaponDef.cooldownMult - weaponSwingDur * 0.5f);
                 }
+            }
+            if (!weaponSwinging && weaponGap <= 0f && WeaponEquipped && !WeaponFlying)
+            {
+                if (weaponHeavyBuffer > 0f) WeaponHeavy();
+                else if (weaponTapBuffer > 0f) WeaponTap();
             }
             UpdatePendingCuts(dt);
             if (WeaponFlying) UpdateWeaponFlight(dt);
@@ -263,11 +293,18 @@ namespace Hexwrath.Gameplay
             CraftedSpell hitSpell = new CraftedSpell(LeftSpell.essence, LeftSpell.form, sealCarry ? LeftSpell.seal : SpellSealType.None);
             float baseDmg = WeaponHitDamage(heavy);
             float force = (heavy ? def.heavyForce : def.force) * RunMods.ForceMult;
-            // §15a Kör Pala: serinin 3. vuruşu → hasar ×1,0, savurma +%20
-            if (weaponSwingFinisher && def.id == WeaponId.KorPala)
+            // §15a Kör Pala: serinin 3. vuruşu → hasar ×1,0, savurma +%20; diğer silahlarda bitirici +%15 savurma
+            if (weaponSwingFinisher)
             {
-                baseDmg = WeaponHitDamage(false);
-                force = def.force * 1.2f * RunMods.ForceMult;
+                if (def.id == WeaponId.KorPala)
+                {
+                    baseDmg = WeaponHitDamage(false);
+                    force = def.force * 1.2f * RunMods.ForceMult;
+                }
+                else
+                {
+                    force *= 1.15f;
+                }
             }
             if (sealCarry && LeftSpell.seal == SpellSealType.HeavyMass) force *= 1.4f;
 
@@ -475,23 +512,40 @@ namespace Hexwrath.Gameplay
             Sfx.Play(heavy ? SfxId.WeaponHeavy : SfxId.Impact, v);
         }
 
-        /// <summary>Tek düşmana silah hasarı: aşılama varsa öz etkileriyle (SpellCombat), yoksa ham vuruş.</summary>
+        static bool HasAnyStatusMark(EnemyBody e)
+        {
+            if (e == null) return false;
+            for (int m = 0; m < 12; m++)
+            {
+                if (e.HasMark((StatusMark)m)) return true;
+            }
+            return false;
+        }
+
+        /// <summary>Tek düşmana silah hasarı: aşılama varsa öz etkileriyle (SpellCombat), yoksa ham vuruş.
+        /// Sol elden öz işareti almış düşmana ağır/bitirici vuruş +%15 REZONANS bonusu verir.</summary>
         void ApplyWeaponDamage(EnemyBody e, CraftedSpell hitSpell, float baseDmg, Vector3 dir, float force, bool heavy, bool sealCarry, WeaponDef def)
         {
+            bool resonance = (heavy || weaponSwingFinisher) && HasAnyStatusMark(e);
+            float effectiveDmg = resonance ? baseDmg * 1.15f : baseDmg;
             if (WeaponInfusion > 0)
             {
                 // Aşılama: sol öz hasar türü (yanma/buz/zincir/kan/...) SpellCombat.ApplyHit üzerinden işlenir.
-                SpellCombat.ApplyHit(this, e, hitSpell, baseDmg, dir, force, sealCarry, false, 1f, false);   // §21: silah aşılaması kendi kurallarını kullanır, form imzası yok
+                SpellCombat.ApplyHit(this, e, hitSpell, effectiveDmg, dir, force, sealCarry, false, 1f, false);   // §21: silah aşılaması kendi kurallarını kullanır, form imzası yok
             }
             else
             {
-                float dmg = baseDmg * RunMods.DamageMult;
+                float dmg = effectiveDmg * RunMods.DamageMult;
                 e.TakeHit(dmg, dir, force, e.AimPoint, 1f);
                 HitCounter++;
                 PulseHitmarker();
                 // H3: normal ink #f0e9dd, ağır vuruş gold #ffd97d (aşılanmış vuruş rengi SpellCombat'ten öz rengiyle gelir)
-                Color col = heavy ? HitFeedback.Gold : HitFeedback.Ink;
+                Color col = (heavy || resonance) ? HitFeedback.Gold : HitFeedback.Ink;
                 Bootstrap?.DoFloatText(e.TorsoPosition + Vector3.up * 0.75f, Mathf.RoundToInt(dmg).ToString(), col);   // H3: düşmanın 0,45 m üstü
+            }
+            if (resonance)
+            {
+                Bootstrap?.DoFloatText(e.TorsoPosition + Vector3.up * 1.05f, "REZONANS!", HitFeedback.Gold);
             }
         }
 
@@ -530,6 +584,18 @@ namespace Hexwrath.Gameplay
             // Önce uçan nesne kurulur (BuildFlyObject eski uçuşu iptal eder), sonra bayrak açılır.
             BuildFlyObject(Player.EyePosition + dir * 0.7f);
             WeaponFlying = true;
+            return true;
+        }
+
+        /// <summary>Uçan silahı beklemeden oyuncuya dönüş aşamasına alır.</summary>
+        public bool RecallWeapon()
+        {
+            if (!WeaponFlying) return false;
+            if (flyT < 0.42f)
+            {
+                flyT = 0.42f;
+                Sfx.Play(SfxId.WeaponThrow, 0.7f, 1.25f);
+            }
             return true;
         }
 

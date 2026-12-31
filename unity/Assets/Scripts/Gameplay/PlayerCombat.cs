@@ -53,6 +53,8 @@ namespace Hexwrath.Gameplay
 
         readonly float[] cooldowns = new float[2];
         readonly float[] cooldownMax = new float[2];
+        public const float LeftCastBufferWindow = 0.16f;
+        float leftCastBuffer;
 
         bool blocking;
         float parryWindow;
@@ -150,6 +152,7 @@ namespace Hexwrath.Gameplay
             Hp = MaxHp;
             cooldowns[0] = cooldowns[1] = 0f;
             cooldownMax[0] = cooldownMax[1] = 0f;
+            leftCastBuffer = 0f;
             blocking = false;
             parryWindow = 0f;
             bashTimer = 0f;
@@ -396,10 +399,26 @@ namespace Hexwrath.Gameplay
         /// İleri yürürken (moveY > 0.35) ve atılma hazırsa: Ağır Atılma (bash).
         /// Aksi halde: Blok / Parry (ilk 0.32 sn parry penceresi).
         /// </summary>
+        bool HasIncomingThreat()
+        {
+            if (Bootstrap == null || Player == null) return false;
+            Vector3 p = Player.transform.position;
+            var enemies = Bootstrap.Enemies;
+            for (int i = 0; i < enemies.Count; i++)
+            {
+                var e = enemies[i];
+                if (e == null || e.Dead || e.AI == null) continue;
+                if (e.AI.State != EnemyAI.AiState.Windup) continue;
+                float range = e.IsBoss ? 7.5f : 5.5f;
+                if ((e.TorsoPosition - p).sqrMagnitude <= range * range) return true;
+            }
+            return false;
+        }
+
         public void TriggerDefenseDown()
         {
             if (Player == null) return;
-            if (Player.MoveInput.y > 0.35f && bashCd <= 0f)
+            if (Player.MoveInput.y > 0.35f && bashCd <= 0f && !HasIncomingThreat())
             {
                 bashTimer = BashDuration;
                 bashCd = BashCooldown;
@@ -457,6 +476,9 @@ namespace Hexwrath.Gameplay
         {
             if (Bootstrap != null && Bootstrap.Rooms != null && Bootstrap.Rooms.TryInteractPedestal()) return;
 
+            // Uçan silah varken aynı tuş silahı anında geri çağırır.
+            if (WeaponFlying && RecallWeapon()) return;
+
             // Fırlatma katmanı açıksa: elde taş yokken fırlat düğmesi silahı döndürerek fırlatır.
             if (WeaponEquipped && HeldStone == null && RunMods.HasLayer(WeaponData.LayerThrow) && TryThrowWeapon()) return;
 
@@ -504,12 +526,18 @@ namespace Hexwrath.Gameplay
                 // PARRY: hasar yok, saldırgan 2.4 sn sersemler + 24 hasar + geri savrulur
                 parryWindow = 0f;
                 ParryCount++;
-                if (perfect) PerfectParryCount++;
+                if (perfect)
+                {
+                    PerfectParryCount++;
+                    Heal(5f);
+                    if (WeaponEquipped && RunMods.HasLayer(WeaponData.LayerEssenceCharge)) AddEssenceCharge(1);
+                    cooldowns[0] *= 0.5f;
+                }
                 OnWeaponParry();
                 if (attacker != null && !attacker.Dead)
                 {
                     // Parse #3: parry geri savurması oyuncudan UZAĞA (dirToAttacker = oyuncu→saldırgan); önce −işaretle kameraya uçuyordu
-                    attacker.TakeHit(ParryDamage, dirToAttacker, ParryForce, attacker.AimPoint);
+                    attacker.TakeHit(ParryDamage, dirToAttacker, ParryForce * (perfect ? 1.3f : 1f), attacker.AimPoint);
                     // §18h-3: boss parry → 2,5 sn zayıflık (hasar ×1,4, zırh sayılmaz, %30 yavaş);
                     // Hükümdar'da geri sarma 1 sn kilitlenir; Kül Halkası (hamle 4) 1,5 sn, diğerleri 2,4 sn sersemletir.
                     if (attacker.IsBoss)
@@ -541,9 +569,9 @@ namespace Hexwrath.Gameplay
                 // §6c/B2: dünyada altın parry halkası (0,25 sn, 0,7→1,35, alfa 1→0) + savunma taşında altın halka
                 Hexwrath.Enemies.SpriteQuadFx.Spawn(Hexwrath.Rendering.GameArt.VfxTexture("parry_ring_gold"), parryPos, new Color(1f, 0.85f, 0.49f, 1f), 0.82f, 0.62f, 1.25f, 0.28f, 1f, 0f, "ParryRingGold", true, 0.36f);
                 Bootstrap?.Controls?.FlashParryRing();
-                GameFeel.HitStop(0.085f);
-                Bootstrap?.DoShake(0.36f);
-                Bootstrap?.Hud?.ShowBanner("YANKI!", 0.9f);
+                GameFeel.HitStop(perfect ? 0.1f : 0.085f);
+                Bootstrap?.DoShake(perfect ? 0.42f : 0.36f);
+                Bootstrap?.Hud?.ShowBanner(perfect ? "MÜKEMMEL YANKI!" : "YANKI!", 0.9f);
                 Sfx.Play(SfxId.Parry, 0.9f);
                 // §6c: başarılı parry → 0,45 sn gerçek zamanlı yavaş çekim (1 → 0,35 → 1)
                 GameFeel.ParrySlow();
@@ -591,7 +619,13 @@ namespace Hexwrath.Gameplay
             LastParryPerfect = perfect;
             parryWindow = 0f;
             ParryCount++;
-            if (perfect) PerfectParryCount++;
+            if (perfect)
+            {
+                PerfectParryCount++;
+                Heal(5f);
+                if (WeaponEquipped && RunMods.HasLayer(WeaponData.LayerEssenceCharge)) AddEssenceCharge(1);
+                cooldowns[0] *= 0.5f;
+            }
             OnWeaponParry();
             Vector3 parryPos = Player.EyePosition + Player.Forward * 1.2f;
             if (Palette != null)
@@ -601,9 +635,9 @@ namespace Hexwrath.Gameplay
             }
             Hexwrath.Enemies.SpriteQuadFx.Spawn(Hexwrath.Rendering.GameArt.VfxTexture("parry_ring_gold"), parryPos, new Color(1f, 0.85f, 0.49f, 1f), 0.82f, 0.62f, 1.25f, 0.28f, 1f, 0f, "ParryRingGold", true, 0.36f);
             Bootstrap?.Controls?.FlashParryRing();
-            GameFeel.HitStop(0.07f);
-            Bootstrap?.DoShake(0.32f);
-            Bootstrap?.Hud?.ShowBanner("YANSITMA!", 0.8f);
+            GameFeel.HitStop(perfect ? 0.09f : 0.07f);
+            Bootstrap?.DoShake(perfect ? 0.38f : 0.32f);
+            Bootstrap?.Hud?.ShowBanner(perfect ? "MÜKEMMEL YANSITMA!" : "YANSITMA!", 0.8f);
             Sfx.Play(SfxId.Parry, 0.9f);
             GameFeel.ParrySlow();
             if (perfect)
@@ -648,6 +682,15 @@ namespace Hexwrath.Gameplay
             for (int i = 0; i < 2; i++)
             {
                 if (cooldowns[i] > 0f) cooldowns[i] = Mathf.Max(0f, cooldowns[i] - dt);
+            }
+            if (leftCastBuffer > 0f)
+            {
+                leftCastBuffer = Mathf.Max(0f, leftCastBuffer - dt);
+                if (cooldowns[0] <= 0f)
+                {
+                    leftCastBuffer = 0f;
+                    CastHand(HandSide.Left);
+                }
             }
             if (bashCd > 0f) bashCd = Mathf.Max(0f, bashCd - dt);
             if (blocking && parryWindow > 0f) parryWindow = Mathf.Max(0f, parryWindow - dt);
