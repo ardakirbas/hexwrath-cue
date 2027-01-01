@@ -75,6 +75,9 @@ namespace Hexwrath.Enemies
         public string model;        // Resources/Models adı — grimdark model (yoksa null → prosedürel gövde)
         public string animModel;    // Animasyon kliplerinin kaynağı (eski KayKit/Quaternius modeli); null ise model kullanılır
         public string idleAnim, walkAnim, attackAnim, deathAnim;
+        // Dalga 4 / B-05: saldırı klibinin darbe karesi (klip süresine oran, 0–1). 0 → 0,5 varsayılanı.
+        // GLB/FBX kliplerinde el/baş/silah ucunun tepe hız karesinden ölçüldü (docs/art/enemies/animasyon-notlari.md).
+        public float contactFraction = 0.5f;
         public string tip;          // T1..T11 anahtarı (ipucu)
         public string sfx;          // imza sesi (telegraf başında)
         public Color rune;          // tek rün emission rengi (öz rengi)
@@ -241,16 +244,16 @@ namespace Hexwrath.Enemies
             // §21e "düşmanlar çok kaba, yavan": klasik 5 arketip artık model kullanır (prosedürel kutu/küre gövde yalnız yedek).
             // Bu türler yalnız eğitim odasında (Koşucu) ve eski çağrı yollarında doğar; normal savaş odaları %100 yeni tür havuzundan beslenir.
             Add(new KindDef { kind = EnemyKind.Runner, nameTr = "Koşucu", archetype = EnemyArchetype.Runner, hp = 68, damage = 9, speed = 5f, range = 2.2f, windup = 0.48f, cooldown = 1.3f, height = 1.3f,
-                model = "GhoulRunner", animModel = "Skeleton_Minion", idleAnim = "Idle_Combat", walkAnim = "Running_A", attackAnim = "Unarmed_Melee_Attack_Punch_A", deathAnim = "Death_A",
+                model = "GhoulRunner", animModel = "Skeleton_Minion", idleAnim = "Idle_Combat", walkAnim = "Running_A", attackAnim = "Unarmed_Melee_Attack_Punch_A", deathAnim = "Death_A", contactFraction = 0.30f,
                 rune = new Color(0.3f, 0.95f, 1f), body = Basalt, armor = Bronze, sfx = "enemy_runner_telegraph_1", spawnable = false });
             Add(new KindDef { kind = EnemyKind.Brute, nameTr = "Dev", archetype = EnemyArchetype.Brute, hp = 155, damage = 16, speed = 3.2f, range = 2.6f, windup = 0.68f, cooldown = 1.85f, height = 1.85f,
-                model = "HornBrute", animModel = "Knight", idleAnim = "Idle", walkAnim = "Walking_A", attackAnim = "2H_Melee_Attack_Slice", deathAnim = "Death_A",
+                model = "HornBrute", animModel = "Knight", idleAnim = "Idle", walkAnim = "Walking_A", attackAnim = "2H_Melee_Attack_Slice", deathAnim = "Death_A", contactFraction = 0.36f,
                 rune = new Color(1f, 0.45f, 0.2f), body = Basalt, armor = Bronze, armorDamageMult = 0.72f, knockbackResist = 0.78f, spawnable = false });
             Add(new KindDef { kind = EnemyKind.Caster, nameTr = "Büyücü", archetype = EnemyArchetype.Caster, hp = 78, damage = 12, speed = 3.2f, range = 11f, windup = 0.72f, cooldown = 2.6f, height = 1.4f,
-                model = "RobeWarlock", animModel = "Skeleton_Mage", idleAnim = "Idle_Combat", walkAnim = "Walking_A", attackAnim = "Spellcast_Shoot", deathAnim = "Death_A",
+                model = "RobeWarlock", animModel = "Skeleton_Mage", idleAnim = "Idle_Combat", walkAnim = "Walking_A", attackAnim = "Spellcast_Shoot", deathAnim = "Death_A", contactFraction = 0.12f,
                 rune = new Color(0.7f, 0.45f, 1f), body = Basalt, armor = Bronze, spawnable = false });
             Add(new KindDef { kind = EnemyKind.Shielder, nameTr = "Kalkanlı", archetype = EnemyArchetype.Shielder, hp = 115, damage = 13, speed = 3.3f, brokenSpeed = 4.9f, range = 2.5f, windup = 0.78f, cooldown = 1.7f, height = 1.7f,
-                model = "TowerShield", animModel = "Skeleton_Warrior", idleAnim = "Idle_Combat", walkAnim = "Walking_A", attackAnim = "1H_Melee_Attack_Chop", deathAnim = "Death_A",
+                model = "TowerShield", animModel = "Skeleton_Warrior", idleAnim = "Idle_Combat", walkAnim = "Walking_A", attackAnim = "1H_Melee_Attack_Chop", deathAnim = "Death_A", contactFraction = 0.50f,
                 rune = new Color(1f, 0.8f, 0.5f), body = Basalt, armor = Bronze, shieldHp = 70f, spawnable = false });
             Add(new KindDef { kind = EnemyKind.Bomber, nameTr = "Bombacı", archetype = EnemyArchetype.Bomber, flags = KindFlags.ObjectBody, hp = 46, damage = 16, speed = 4.7f, range = 3.1f, windup = 0.62f, cooldown = 2.4f, height = 1.1f,
                 model = "RuneBomber", animModel = null, rune = Fire, body = Basalt, armor = Bronze, spawnable = false });
@@ -258,13 +261,13 @@ namespace Hexwrath.Enemies
             // 1) Kül Yarasası
             Add(new KindDef { kind = EnemyKind.AshBat, nameTr = "Kül Yarasası", archetype = EnemyArchetype.Runner, flags = KindFlags.Flying | KindFlags.EmberTrail,
                 hp = 68, damage = 9, speed = 5f, range = 2.4f, windup = 0.48f, cooldown = 1.3f, height = 0.9f, flightAlt = 2.2f,
-                model = "WingedBat", animModel = "Glub", idleAnim = "Flying_Idle", walkAnim = "Fast_Flying", attackAnim = "Headbutt", deathAnim = "Death",
+                model = "WingedBat", animModel = "Glub", idleAnim = "Flying_Idle", walkAnim = "Fast_Flying", attackAnim = "Headbutt", deathAnim = "Death", contactFraction = 0.20f,
                 tip = "T1", sfx = "enemy_ash_bat_1", rune = Blood, body = BasaltDeep, armor = Bronze, minFloor = 1, maxFloor = 9, biomes = KK | YKK | ZC });
 
             // 2) Süzülen Kâhin
             Add(new KindDef { kind = EnemyKind.Seer, nameTr = "Süzülen Kâhin", archetype = EnemyArchetype.Caster, flags = KindFlags.Flying | KindFlags.FanVolley,
                 hp = 78, damage = 12, speed = 3.2f, range = 11f, windup = 0.72f, cooldown = 2.6f, height = 1.2f, flightAlt = 2.5f,
-                model = "CrownSeer", animModel = "Ghost_Skull", idleAnim = "Flying_Idle", walkAnim = "Fast_Flying", attackAnim = "Headbutt", deathAnim = "Death",
+                model = "CrownSeer", animModel = "Ghost_Skull", idleAnim = "Flying_Idle", walkAnim = "Fast_Flying", attackAnim = "Headbutt", deathAnim = "Death", contactFraction = 0.20f,
                 tip = "T2", sfx = "enemy_seer_1", rune = Frost, body = Panel2, armor = Bronze, minFloor = 4, maxFloor = 9, biomes = YKK | ZM | ZC });
 
             // 3) Rün Fıçısı
@@ -280,65 +283,65 @@ namespace Hexwrath.Enemies
             // 5) Mezar Muhafızı
             Add(new KindDef { kind = EnemyKind.GraveGuard, nameTr = "Mezar Muhafızı", archetype = EnemyArchetype.Shielder, flags = KindFlags.ShieldWall,
                 hp = 115, damage = 13, speed = 3.3f, brokenSpeed = 4.9f, range = 2.5f, windup = 0.78f, cooldown = 1.7f, height = 1.9f,
-                model = "TombGuard", animModel = "Skeleton_Warrior", idleAnim = "Idle_Combat", walkAnim = "Walking_A", attackAnim = "1H_Melee_Attack_Chop", deathAnim = "Death_A",
+                model = "TombGuard", animModel = "Skeleton_Warrior", idleAnim = "Idle_Combat", walkAnim = "Walking_A", attackAnim = "1H_Melee_Attack_Chop", deathAnim = "Death_A", contactFraction = 0.50f,
                 tip = "T5", sfx = "enemy_grave_guard_1", rune = Gold, body = Bone, armor = Bronze, shieldHp = 90f, minFloor = 4, maxFloor = 9, biomes = ZM | KK | YKK });
 
             // 6) Kemik Arbaletçisi
             Add(new KindDef { kind = EnemyKind.Arbalest, nameTr = "Kemik Arbaletçisi", archetype = EnemyArchetype.Caster, flags = KindFlags.ArrowReflect,
                 hp = 78, damage = 12, speed = 3.2f, range = 11f, windup = 1.1f, cooldown = 2.6f, height = 1.8f,
-                model = "BoltArcher", animModel = "Skeleton_Minion", idleAnim = "Idle_Combat", walkAnim = "Walking_A", attackAnim = "1H_Ranged_Shoot", deathAnim = "Death_A",
+                model = "BoltArcher", animModel = "Skeleton_Minion", idleAnim = "Idle_Combat", walkAnim = "Walking_A", attackAnim = "1H_Ranged_Shoot", deathAnim = "Death_A", contactFraction = 0.13f,
                 tip = "T6", sfx = "enemy_arbalest_load_1", rune = Wind, body = Bone, armor = Wood, minFloor = 1, maxFloor = 9, biomes = KK | ZM | DCK });
 
             // 7) Kemik Çağırıcı
             Add(new KindDef { kind = EnemyKind.BoneCaller, nameTr = "Kemik Çağırıcı", archetype = EnemyArchetype.Caster, flags = KindFlags.SummonChannel,
                 hp = 78, damage = 12, speed = 3.2f, range = 11f, windup = 0.72f, cooldown = 2.6f, height = 1.8f,
-                model = "RibCaller", animModel = "Skeleton_Mage", idleAnim = "Idle_Combat", walkAnim = "Walking_A", attackAnim = "Spellcast_Summon", deathAnim = "Death_A",
+                model = "RibCaller", animModel = "Skeleton_Mage", idleAnim = "Idle_Combat", walkAnim = "Walking_A", attackAnim = "Spellcast_Summon", deathAnim = "Death_A", contactFraction = 1.00f,
                 tip = "T7", sfx = "enemy_bone_caller_1", rune = Bone, body = Bone, armor = Bronze, minFloor = 3, maxFloor = 99, biomes = YKK | ZM | ZC });
 
             // 8) Kemik Sürüsü
             Add(new KindDef { kind = EnemyKind.BoneSwarm, nameTr = "Kemik Sürüsü", archetype = EnemyArchetype.Runner, flags = KindFlags.Swarm,
                 hp = 26, damage = 5, speed = 6.2f, range = 1.5f, windup = 0.32f, cooldown = 1.0f, height = 1.5f, scaleMul = 0.85f,
-                model = "BoneSkitter", animModel = "Skeleton_Minion", idleAnim = "Idle_Combat", walkAnim = "Running_A", attackAnim = "Unarmed_Melee_Attack_Punch_A", deathAnim = "Death_A",
+                model = "BoneSkitter", animModel = "Skeleton_Minion", idleAnim = "Idle_Combat", walkAnim = "Running_A", attackAnim = "Unarmed_Melee_Attack_Punch_A", deathAnim = "Death_A", contactFraction = 0.30f,
                 tip = "T8", sfx = "enemy_bone_ticks_1", rune = Bone, body = Bone, armor = Iron, minFloor = 1, maxFloor = 3, biomes = ZM | YKK | KK, shards = 1 });
 
             // 9) Küf Anası (her zaman elit)
             Add(new KindDef { kind = EnemyKind.MoldMother, nameTr = "Küf Anası", archetype = EnemyArchetype.Brute, flags = KindFlags.EliteRole | KindFlags.SummonChannel | KindFlags.SporeRing,
                 hp = 388, damage = 24, speed = 3.2f, range = 2.8f, windup = 0.68f, cooldown = 1.85f, height = 2.6f,
-                model = "SporeQueen", animModel = "MushroomKing", idleAnim = "Idle", walkAnim = "Walk", attackAnim = "Weapon", deathAnim = "Death",
+                model = "SporeQueen", animModel = "MushroomKing", idleAnim = "Idle", walkAnim = "Walk", attackAnim = "Weapon", deathAnim = "Death", contactFraction = 0.385f,
                 tip = "T9", sfx = "enemy_mold_mother_1", rune = Acid, body = Basalt, armor = BronzeLight, knockbackResist = 0.78f, minFloor = 4, maxFloor = 99, biomes = AK | ZC, shards = 3 });
 
             // 10) Zincir Yüzbaşısı (her zaman elit)
             Add(new KindDef { kind = EnemyKind.ChainCaptain, nameTr = "Zincir Yüzbaşısı", archetype = EnemyArchetype.Shielder, flags = KindFlags.EliteRole | KindFlags.ChainBind,
                 hp = 288, damage = 20, speed = 3.3f, brokenSpeed = 4.3f, range = 3.2f, windup = 0.78f, cooldown = 1.7f, height = 2.1f,
-                model = "ChainKnight", animModel = "Knight", idleAnim = "Idle", walkAnim = "Walking_A", attackAnim = "2H_Melee_Attack_Slice", deathAnim = "Death_A",
+                model = "ChainKnight", animModel = "Knight", idleAnim = "Idle", walkAnim = "Walking_A", attackAnim = "2H_Melee_Attack_Slice", deathAnim = "Death_A", contactFraction = 0.36f,
                 tip = "T10", sfx = "enemy_chain_captain_1", rune = Time, body = Basalt, armor = Bronze, shieldHp = 120f, armorDamageMult = 0.85f, knockbackResist = 0.86f, minFloor = 10, maxFloor = 999, biomes = ZM | KK | ZC, shards = 3 });
 
             // 11) Sessiz Suikastçı (her zaman elit)
             Add(new KindDef { kind = EnemyKind.SilentAssassin, nameTr = "Sessiz Suikastçı", archetype = EnemyArchetype.Runner, flags = KindFlags.EliteRole | KindFlags.Blink,
                 hp = 170, damage = 14, speed = 5f, range = 2.4f, windup = 0.6f, cooldown = 1.3f, height = 1.8f,
-                model = "NightHood", animModel = "Rogue_Hooded", idleAnim = "Idle", walkAnim = "Running_A", attackAnim = "Dualwield_Melee_Attack_Stab", deathAnim = "Death_A",
+                model = "NightHood", animModel = "Rogue_Hooded", idleAnim = "Idle", walkAnim = "Running_A", attackAnim = "Dualwield_Melee_Attack_Stab", deathAnim = "Death_A", contactFraction = 0.26f,
                 tip = "T11", sfx = "enemy_silent_assassin_1", rune = Void, body = BasaltDeep, armor = Bronze, minFloor = 4, maxFloor = 99, biomes = ZC | ZM | DCK, shards = 3 });
 
             // Mushnub (Küf Anası çağırır)
             Add(new KindDef { kind = EnemyKind.Mushnub, nameTr = "Mushnub", archetype = EnemyArchetype.Runner, flags = KindFlags.AcidCloud,
                 hp = 18, damage = 5, speed = 4.5f, range = 1.5f, windup = 0.4f, cooldown = 1.2f, height = 0.6f,
-                model = "SporeImp", animModel = "Mushnub", idleAnim = "Idle", walkAnim = "Walk", attackAnim = "Bite_Front", deathAnim = "Death",
+                model = "SporeImp", animModel = "Mushnub", idleAnim = "Idle", walkAnim = "Walk", attackAnim = "Bite_Front", deathAnim = "Death", contactFraction = 0.25f,
                 rune = Acid, body = Panel2, armor = BronzeLight, spawnable = false, shards = 0 });
 
             // ── §18 boss türleri (KindFlags.Boss; spawnable değil — RunManager.CreateBoss kullanır)
             Add(new KindDef { kind = EnemyKind.Warden, nameTr = "Kül Muhafızı", archetype = EnemyArchetype.Brute, flags = KindFlags.Boss,
                 hp = 360, damage = 20, speed = 1.9f, range = 5.2f, windup = 0.90f, cooldown = 1.55f, height = 3.2f,
-                model = "AshWarden", animModel = "Demon", idleAnim = "Flying_Idle", walkAnim = "Fast_Flying", attackAnim = "Punch", deathAnim = "Death",
+                model = "AshWarden", animModel = "Demon", idleAnim = "Flying_Idle", walkAnim = "Fast_Flying", attackAnim = "Punch", deathAnim = "Death", contactFraction = 0.40f,
                 rune = Fire, body = new Color32(0x2c, 0x20, 0x24, 255), armor = Bronze, boss = BossKind.Warden, useBodyColor = true, emissionK = 0.42f,
                 spawnable = false, shards = 0, knockbackResist = 0.3f });
             Add(new KindDef { kind = EnemyKind.Colossus, nameTr = "Asit Kolosu", archetype = EnemyArchetype.Brute, flags = KindFlags.Boss,
                 hp = 480, damage = 24, speed = 1.9f, range = 5.2f, windup = 0.96f, cooldown = 1.55f, height = 3.6f,
-                model = "AcidColossus", animModel = "Goleling_Evolved", idleAnim = "Flying_Idle", walkAnim = "Fast_Flying", attackAnim = "Headbutt", deathAnim = "Death",
+                model = "AcidColossus", animModel = "Goleling_Evolved", idleAnim = "Flying_Idle", walkAnim = "Fast_Flying", attackAnim = "Headbutt", deathAnim = "Death", contactFraction = 0.20f,
                 rune = Acid, body = Panel2, armor = BronzeLight, boss = BossKind.Colossus, useBodyColor = true, emissionK = 0.42f,
                 spawnable = false, shards = 0, knockbackResist = 0.3f });
             Add(new KindDef { kind = EnemyKind.Sovereign, nameTr = "Zaman Hükümdarı", archetype = EnemyArchetype.Caster, flags = KindFlags.Boss,
                 hp = 430, damage = 20, speed = 1.9f, range = 5.2f, windup = 0.88f, cooldown = 1.55f, height = 3.0f,
-                model = "ClockLord", animModel = "Monkroose", idleAnim = "Idle", walkAnim = "Walk", attackAnim = "Weapon", deathAnim = "Death",
+                model = "ClockLord", animModel = "Monkroose", idleAnim = "Idle", walkAnim = "Walk", attackAnim = "Weapon", deathAnim = "Death", contactFraction = 0.385f,
                 rune = Time, body = new Color32(0x14, 0x10, 0x18, 255), armor = BronzeLight, boss = BossKind.Sovereign, useBodyColor = true, emissionK = 0.42f,
                 spawnable = false, shards = 0, knockbackResist = 0.3f });
             return t;

@@ -977,13 +977,30 @@ namespace Hexwrath.Enemies
             telegraph = Mathf.Clamp01(amount);
         }
 
-        /// <summary>Saldırı anı: kollar öne savrulur ve gövde ileri atılır (hız m/s).</summary>
+        static readonly string[] AttackAnimAlts = { "Headbutt", "Weapon", "1H_Melee_Attack_Chop", "1H_Ranged_Shoot", "Spellcast_Summon", "2H_Melee_Attack_Slice", "Dualwield_Melee_Attack_Stab", "Unarmed_Melee_Attack_Punch_A", "Bite_Front" };
+
+        /// <summary>
+        /// Dalga 4 / B-05: telegraf (windup) BAŞLARKEN saldırı klibini başlatır. Klip hızı ve gecikmesi, darbe karesi
+        /// windup bitişine denk gelecek şekilde hesaplanır (Def.contactFraction). Hasar zamanlaması değişmez.
+        /// </summary>
+        public void BeginAttackAnim(float windup)
+        {
+            if (Dead || ModelRig == null || Def == null) return;
+            ModelRig.PlayAttack(Def.attackAnim, windup, Def.contactFraction, AttackAnimAlts);
+        }
+
+        /// <summary>B-05: telegraf kesildi (sersemleme, faz kilidi, duvara çarpma) — saldırı klibini bırak.</summary>
+        public void CancelAttackAnim()
+        {
+            if (ModelRig != null) ModelRig.CancelAttack();
+        }
+
+        /// <summary>Saldırı anı: kollar öne savrulur ve gövde ileri atılır (hız m/s). B-05: animasyon artık windup başında başlar; burada yalnız temas karesine kilitlenir.</summary>
         public void AttackSnap(float forwardSpeed = 5f)
         {
             if (Dead) return;
             attackSnap = 1f;
-            if (ModelRig != null && Def != null)
-                ModelRig.PlayAttack(Def.attackAnim, new[] { "Headbutt", "Weapon", "1H_Melee_Attack_Chop", "1H_Ranged_Shoot", "Spellcast_Summon", "2H_Melee_Attack_Slice", "Dualwield_Melee_Attack_Stab", "Unarmed_Melee_Attack_Punch_A", "Bite_Front" });
+            if (ModelRig != null) ModelRig.AttackContact();
             if (forwardSpeed > 0f)
             {
                 Vector3 fwd = Quaternion.Euler(0f, FacingYaw, 0f) * Vector3.forward;
@@ -1091,6 +1108,7 @@ namespace Hexwrath.Enemies
             // H1/H2/H5: kıvılcım (ağır → satır 2 altın halka) + 0,08 sn beyaz flaş
             HitSparkFx.Spark(hitPoint, dir, heavyHit ? HitFeedback.Gold : HitFeedback.Ink, heavyHit, false);
             TriggerFlash(0.08f);
+            if (ModelRig != null) ModelRig.PlayFlinch();   // B-05: Hit_A/Hit_B üst katmanda, saldırıyı kesmez
             if (Def != null && Def.Has(KindFlags.Swarm)) KindFx.CheckSwarmCrumble(this);
         }
 
@@ -1562,6 +1580,7 @@ namespace Hexwrath.Enemies
             bool heavy = dmg >= 20f || WeakTimer > 0f;
             HitSparkFx.Spark(hitPoint, dir, heavy ? Gold : Ink, heavy, false);
             TriggerFlash(0.08f);
+            if (ModelRig != null) ModelRig.PlayFlinch();   // B-05: boss flinch'i üst katman (saldırıyı kesmez)
             if (AI != null) AI.NotifyBossHit();
             UpdateHealthBar();
         }

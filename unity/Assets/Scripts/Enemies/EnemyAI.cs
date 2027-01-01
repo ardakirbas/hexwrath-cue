@@ -156,6 +156,7 @@ namespace Hexwrath.Enemies
                     windupTimer = 0f;
                     chargeTimer = 0f;
                     body.SetTelegraph(0f);
+                    body.CancelAttackAnim();   // B-05: faz geçişi kilidi telegrafı keser
                     return;
                 }
             }
@@ -170,6 +171,7 @@ namespace Hexwrath.Enemies
                 chargeTimer = 0f;
                 body.DesiredVelocity = Vector3.zero;
                 body.SetTelegraph(0f);
+                body.CancelAttackAnim();   // B-05: sersemleme telegrafı keser
                 return;
             }
             if (def.Has(KindFlags.Flying) && State != AiState.Windup)
@@ -365,6 +367,7 @@ namespace Hexwrath.Enemies
                 {
                     State = AiState.Windup;
                     windupTimer = windupTime;
+                    BeginAttackAnim();
                 }
                 return;
             }
@@ -377,6 +380,7 @@ namespace Hexwrath.Enemies
                     State = AiState.Windup;
                     windupTime = 2.2f;
                     windupTimer = windupTime;
+                    BeginAttackAnim();
                     body.Channeling = true;
                     body.DesiredVelocity = Vector3.zero;
                     WorldSfx("enemy_bone_caller_1", 0.85f);
@@ -449,7 +453,7 @@ namespace Hexwrath.Enemies
                     else
                     {
                         body.DesiredVelocity = dirToPlayer * (5.4f * body.SlowMult * RunMods.EnemySpeedMult);
-                        if (attackCooldown <= 0f) { State = AiState.Windup; windupTimer = windupTime; fuseTickTimer = 0f; }
+                        if (attackCooldown <= 0f) { State = AiState.Windup; windupTimer = windupTime; fuseTickTimer = 0f; BeginAttackAnim(); }
                     }
                     break;
                 default:
@@ -472,6 +476,7 @@ namespace Hexwrath.Enemies
                 State = AiState.Windup;
                 windupTimer = windupTime;
                 windupTime = def.windup;
+                BeginAttackAnim();   // windupTimer = gerçek geri sayım (B-05)
                 if (aimLine)
                 {
                     // T6 Nişan Çizgisi: yerde rün çizgisi 1,1 sn boyunca arbaletçiden oyuncuya uzanır
@@ -503,6 +508,7 @@ namespace Hexwrath.Enemies
                 State = AiState.Windup;
                 windupTime = 0.9f;
                 windupTimer = windupTime;
+                BeginAttackAnim();
                 Vector3 target = player.transform.position;
                 KindFx.SporeRing(target, 4f, 0.9f, 14f);
                 WorldSfx("enemy_mold_mother_1", 0.8f);
@@ -521,6 +527,7 @@ namespace Hexwrath.Enemies
                 windupTimer = 0.15f;
                 windupTime = 0.15f;
                 attackCooldown = 0f;
+                BeginAttackAnim();
             });
         }
 
@@ -561,6 +568,7 @@ namespace Hexwrath.Enemies
                 {
                     State = AiState.Windup;
                     windupTimer = windupTime;
+                    BeginAttackAnim();
                 }
             }
         }
@@ -581,6 +589,7 @@ namespace Hexwrath.Enemies
             {
                 State = AiState.Windup;
                 windupTimer = windupTime;
+                BeginAttackAnim();
             }
         }
 
@@ -671,6 +680,7 @@ namespace Hexwrath.Enemies
                 }
                 slamWarned = ashWarned = ringWarned = embeWarned = clockWarned = false;
                 State = AiState.Windup;
+                BeginAttackAnim();   // B-05: boss hamlesinin klibi windup'a senkron (sarsıntı/hücum/baraj/Kül Halkası/Saat Kadranı)
                 return;
             }
 
@@ -888,6 +898,7 @@ namespace Hexwrath.Enemies
             chargeCd = 1.3f;
             windupTimer = 0f;
             body.SetTelegraph(0f);
+            body.CancelAttackAnim();   // B-05: duvara çarpma telegrafı keser
         }
 
         /// <summary>§18d: parry, Zaman Hükümdarı'nın geri sarmasını 1 sn kilitler.</summary>
@@ -955,6 +966,16 @@ namespace Hexwrath.Enemies
                 }
             }
             return push;
+        }
+
+        /// <summary>
+        /// Dalga 4 / B-05: telegraf (windup) başlarken saldırı klibini başlatır. windupTimer gerçek geri sayımdır
+        /// (WindupScale > 1 ise hazırlık uzar) → animasyon süresi de aynı ölçekle hesaplanır. Hasar zamanlaması değişmez.
+        /// </summary>
+        void BeginAttackAnim()
+        {
+            if (body == null) return;
+            body.BeginAttackAnim(windupTimer * Mathf.Max(1f, body.WindupScale));
         }
 
         void ResolveAttack(Vector3 dirToPlayer, float distAtWindup)

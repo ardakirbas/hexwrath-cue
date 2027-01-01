@@ -45,9 +45,38 @@ namespace Hexwrath.Enemies
 
         // Playables (Animator'süz klip oynatma)
         PlayableGraph graph;
-        AnimationClipPlayable clipPlayable;
+        AnimationMixerPlayable mixer;
+        AnimationClipPlayable basePlayable, attackPlayable, flinchPlayable;
+        AnimationClip attackGraphClip, flinchGraphClip;   // mixer'e bağlı saldırı/flinch klipleri
         bool hasGraph;
         AnimationClip graphClip;
+        string animSource = "";   // klip havuzu kaynağı (def.animModel ?? def.model)
+        bool staticBody;          // animModel yok → animasyon kaynağı yok (RuneBomber/RuneCask/IceShard), uyarı spam'ı yok
+
+        // ── Dalga 4 / B-05: animasyon temas karesi ────────────────────────────────────────
+        // Saldırı klibi telegraf (windup) başlarken başlar: darbe karesi windup bitişine denk gelir,
+        // 0,05 sn tutuş (donmuş kare) + 0,09 sn çapraz geçişle idle/yürüyüşe dönülür. Hasar zamanlaması değişmez.
+        public const float AtkBlendIn = 0.06f, AtkHold = 0.05f, AtkBlendOut = 0.09f;
+        public const float AtkMinSpeed = 0.6f, AtkMaxSpeed = 2.2f;
+        public const float FlinchDur = 0.20f, FlinchIn = 0.04f, FlinchOut = 0.06f, FlinchGap = 0.15f;
+        enum AtkPhase { None, Delay, Strike, Hold, FadeOut }
+        AtkPhase atkPhase = AtkPhase.None;
+        AnimationClip atkClip;
+        string atkKey = "";
+        float atkT0, atkDelay, atkSpeed = 1f, atkContactClipT, atkStrikeStart, atkHoldStart, atkFadeStart, atkClipTime;
+        float atkOutCur = AtkBlendOut;
+        bool atkContactForced;
+        string baseKey = "";      // saldırı/flinch sonrası dönülecek taban klip (legacy tek kanal)
+        float flinchT0 = -1f, flinchDur = FlinchDur, flinchPeak = 0.5f, flinchNextAt;
+        AnimationClip flinchClip;
+        string flinchKey = "";
+        static readonly HashSet<string> animWarned = new HashSet<string>();
+        static readonly HashSet<string> animLogged = new HashSet<string>();
+        public bool Attacking => atkPhase != AtkPhase.None;
+        public float LastAttackSpeed => atkSpeed;
+        public float LastAttackDelay => atkDelay;
+        public float LastAttackClipT => atkContactClipT;
+        public string LastAttackKey => atkKey;
 
         public static EnemyModelRig Attach(EnemyBody enemy, KindDef def)
         {
@@ -74,6 +103,8 @@ namespace Hexwrath.Enemies
 
             // Klip havuzu: grimdark GLB'lerin kendisi klipsizdir; animasyonlar eski modelden gelir (def.animModel)
             string clipModel = string.IsNullOrEmpty(def.animModel) ? def.model : def.animModel;
+            animSource = clipModel;
+            staticBody = string.IsNullOrEmpty(def.animModel);
             var loaded = Resources.LoadAll<AnimationClip>("Models/" + clipModel);
             if (loaded != null)
             {
@@ -514,7 +545,21 @@ namespace Hexwrath.Enemies
             clip.wrapMode = loop ? WrapMode.Loop : WrapMode.ClampForever;
             legacy.Stop();
             legacy.clip = clip;
+            var st = legacy[clip.name];
+            if (st != null) { st.speed = 1f; st.time = 0f; st.wrapMode = clip.wrapMode; }
             legacy.Play();
+        }
+
+        /// <summary>B-05: Legacy Animation'da çapraz geçişli oynatma (saldırı girişi, flinch, saldırı sonrası dönüş).</summary>
+        void PlayLegacyFade(AnimationClip clip, bool loop, float speed, float fade)
+        {
+            if (legacy == null || clip == null) return;
+            if (legacy.GetClip(clip.name) == null) legacy.AddClip(clip, clip.name);
+            clip.wrapMode = loop ? WrapMode.Loop : WrapMode.ClampForever;
+            var st = legacy[clip.name];
+            if (st != null) { st.wrapMode = clip.wrapMode; st.speed = speed; st.time = 0f; st.enabled = true; }
+            if (fade > 0.0001f && legacy.isPlaying) legacy.CrossFade(clip.name, fade);
+            else legacy.Play(clip.name);
         }
 
         public void Play(string wanted, bool loop, string[] alts = null)
@@ -522,8 +567,15 @@ namespace Hexwrath.Enemies
             if (dead) return;
             string key = Resolve(wanted, alts);
             if (key == null) return;
+            if (loop) baseKey = key;   // B-05: saldırı/flinch sonrası dönülecek taban klip
+            // B-05: Legacy (FBX) tek kanallı — saldırı/flinch oynarken döngüsel istekler onları kesmesin
+            if (loop && legacy != null && legacy.enabled)
+            {
+                if (atkPhase != AtkPhase.None && atkPhase != AtkPhase.Delay) return;
+                if (flinchT0 > 0f && Time.time < flinchT0 + flinchDur) return;
+            }
             if (key == currentName && !oneShot) return;
-            // Süren tek seferlik animasyonu (saldırı/ölüm) döngüsel istek kesmesin
+            // Süren tek seferlik animasyonu döngüsel istek kesmesin
             if (loop && oneShot && Time.time < oneShotEnd) return;
             var clip = clips[key];
             current = clip;
@@ -537,12 +589,13 @@ namespace Hexwrath.Enemies
             else if (animator != null)
             {
                 EnsureGraph(clip);
-                clipPlayable.SetTime(0.0);
-                clipPlayable.SetSpeed(1.0);
+                basePlayable.SetTime(0.0);
+                basePlayable.SetSpeed(1.0);
                 graph.Play();
             }
         }
 
+        /// <summary>B-05: 3 girdili mixer (0 taban hareket · 1 saldırı · 2 flinch). Taban klip değişince yeniden kurulur.</summary>
         void EnsureGraph(AnimationClip clip)
         {
             if (animator == null || clip == null) return;
@@ -550,16 +603,71 @@ namespace Hexwrath.Enemies
             if (hasGraph && graph.IsValid()) graph.Destroy();
             graph = PlayableGraph.Create("EnemyRig");
             graph.SetTimeUpdateMode(DirectorUpdateMode.GameTime);
-            clipPlayable = AnimationClipPlayable.Create(graph, clip);
+            mixer = AnimationMixerPlayable.Create(graph, 3);
+            basePlayable = AnimationClipPlayable.Create(graph, clip);
+            graph.Connect(basePlayable, 0, mixer, 0);
+            mixer.SetInputWeight(0, 1f); mixer.SetInputWeight(1, 0f); mixer.SetInputWeight(2, 0f);
             var output = AnimationPlayableOutput.Create(graph, "out", animator);
-            output.SetSourcePlayable(clipPlayable);
+            output.SetSourcePlayable(mixer);
             graphClip = clip;
             hasGraph = true;
+            attackGraphClip = null; flinchGraphClip = null;
+            animator.applyRootMotion = false;   // root motion kapalı kalsın
+            // Saldırı/flinch klipleri ayrı girdilerde; zamanları elle sürülür (temas karesi/tutuş deterministik)
+            if (atkClip != null) ConnectAttackClip(atkClip);
+            if (flinchClip != null && flinchT0 > 0f) ConnectFlinchClip(flinchClip);
         }
+
+        /// <summary>B-05: mixer'in saldırı girdisine (1) yeni klip bağla (AnimationClipPlayable.SetClip yok → playable yeniden yaratılır).</summary>
+        void ConnectAttackClip(AnimationClip clip)
+        {
+            if (!hasGraph || clip == null || attackGraphClip == clip) return;
+            var p = AnimationClipPlayable.Create(graph, clip);
+            p.SetSpeed(0.0); p.SetTime(0.0);
+            graph.Disconnect(mixer, 1);
+            graph.Connect(p, 0, mixer, 1);
+            attackPlayable = p; attackGraphClip = clip;
+        }
+
+        /// <summary>B-05: mixer'in flinch girdisine (2) yeni klip bağla.</summary>
+        void ConnectFlinchClip(AnimationClip clip)
+        {
+            if (!hasGraph || clip == null || flinchGraphClip == clip) return;
+            var p = AnimationClipPlayable.Create(graph, clip);
+            p.SetSpeed(0.0); p.SetTime(0.0);
+            graph.Disconnect(mixer, 2);
+            graph.Connect(p, 0, mixer, 2);
+            flinchPlayable = p; flinchGraphClip = clip;
+        }
+
+        static readonly string[] DeathAlts = { "Death_A", "Death_B", "Death_C_Skeletons", "Death_C", "Death" };
+        static readonly string[] FlinchAlts = { "Hit_A", "Hit_B", "HitReact", "HitRecieve" };
+
+        /// <summary>Kümede bulunan adaylar arasından eşit olasılıkla rastgele klip (rezervuar örnekleme).</summary>
+        string PickRandomClip(string[] cand)
+        {
+            string pick = null; int n = 0;
+            for (int i = 0; i < cand.Length; i++)
+            {
+                string k = cand[i];
+                if (string.IsNullOrEmpty(k) || !clips.ContainsKey(k)) continue;
+                bool dup = false;
+                for (int j = 0; j < i; j++) if (cand[j] == k) dup = true;
+                if (dup) continue;
+                n++;
+                if (Random.Range(0, n) == 0) pick = k;
+            }
+            return pick;
+        }
+
         public void PlayDeath(string wanted)
         {
             dead = true;
-            string key = Resolve(wanted, new[] { "Death_A", "Death", "Death_B" });
+            atkPhase = AtkPhase.None;
+            flinchT0 = -1f;
+            // B-05: ölüm varyantları rastgele — Death_A / Death_B / Death_C_Skeletons (FBX'te yalnız "Death")
+            string key = PickRandomClip(new[] { wanted, "Death_A", "Death_B", "Death_C_Skeletons", "Death_C", "Death" });
+            if (key == null) key = Resolve(wanted, new[] { "Death_A", "Death", "Death_B" });
             if (key == null) return;
             var clip = clips[key];
             current = clip; currentName = key; oneShot = true; oneShotEnd = float.MaxValue;
@@ -570,8 +678,9 @@ namespace Hexwrath.Enemies
             else if (animator != null)
             {
                 EnsureGraph(clip);
-                clipPlayable.SetTime(0.0);
-                clipPlayable.SetSpeed(1.0);
+                mixer.SetInputWeight(0, 1f); mixer.SetInputWeight(1, 0f); mixer.SetInputWeight(2, 0f);
+                basePlayable.SetTime(0.0);
+                basePlayable.SetSpeed(1.0);
                 graph.Play();
             }
         }
@@ -597,9 +706,215 @@ namespace Hexwrath.Enemies
             }
         }
 
-        public void PlayAttack(string wanted, string[] alts = null)
+        // ── Dalga 4 / B-05: telegrafa senkron saldırı, flinch, temas karesi ────────────────
+
+        /// <summary>
+        /// Saldırı klibini telegraf (windup) süresine senkronlar — windup BAŞLARKEN çağrılır.
+        /// hız = klip süresi × contactFraction ÷ windup (0,6–2,2× arası kırpılır); temas karesi (contactFraction × T)
+        /// windup bitişine denk gelir. windup, klibin temas süresinden uzunsa klip geciktirilir (delay) → temas yine windup sonunda.
+        /// Hız 2,2× tavanına takılırsa (çok kısa windup) temas doğal olarak windup'tan sonraya kayar; AttackContact() yine
+        /// klibi hasar anında temas karesine çeker, böylece görünen darbe her durumda hasarla aynı karede olur.
+        /// </summary>
+        public void PlayAttack(string wanted, float windup, float contactFraction, string[] alts = null)
         {
-            Play(wanted, false, alts);
+            if (dead) return;
+            string key = Resolve(wanted, alts);
+            if (key == null)
+            {
+                WarnMissingAnim(wanted, alts);
+                return;
+            }
+            var clip = clips[key];
+            float T = Mathf.Max(0.05f, clip.length);
+            float cf = Mathf.Clamp(contactFraction <= 0.001f ? 0.5f : contactFraction, 0.05f, 1f);
+            float w = Mathf.Max(0.05f, windup);
+            float speed = Mathf.Clamp(cf * T / w, AtkMinSpeed, AtkMaxSpeed);
+            atkClip = clip; atkKey = key;
+            atkSpeed = speed;
+            atkContactClipT = Mathf.Min(cf * T, T - 0.001f);
+            atkDelay = Mathf.Max(0f, w - atkContactClipT / speed);
+            atkT0 = Time.time;
+            atkPhase = AtkPhase.Delay;
+            atkContactForced = false;
+            atkClipTime = 0f;
+            atkOutCur = AtkBlendOut;
+            if (animator != null && animator.enabled)
+            {
+                if (!hasGraph) EnsureGraph(current != null ? current : clip);
+                ConnectAttackClip(clip);
+            }
+            if (animLogged.Add(modelName + "|" + key))
+                Debug.Log("[Hexwrath] B-05 animasyon " + modelName + " klip=" + key + " T=" + T.ToString("F3") + " cf=" + cf.ToString("F2")
+                    + " windup=" + w.ToString("F2") + " hız=" + speed.ToString("F3") + " gecikme=" + atkDelay.ToString("F3")
+                    + " temasKaresi=" + atkContactClipT.ToString("F3") + " sn (klip içi)");
+        }
+
+        /// <summary>B-05: hasar anı (AttackSnap) — klibi temas karesinde dondurur, tutuşu başlatır; ardından 0,09 sn çapraz geçiş.</summary>
+        public void AttackContact()
+        {
+            if (dead || atkPhase == AtkPhase.None || atkPhase == AtkPhase.FadeOut) return;
+            atkContactForced = true;
+        }
+
+        /// <summary>B-05: telegraf kesildi (sersemleme / faz kilidi / duvara çarpma) — saldırı klibini bırak, hızlıca tabana dön.</summary>
+        public void CancelAttack()
+        {
+            if (atkPhase == AtkPhase.None) return;
+            if (atkPhase == AtkPhase.Delay) { EndAttack(); return; }   // henüz görünürde saldırı yok: ağırlık sıçratma
+            atkOutCur = 0.08f;
+            atkPhase = AtkPhase.FadeOut;
+            atkFadeStart = Time.time;
+            FadeLegacyToBase();
+        }
+
+        /// <summary>Klip bulunamadı: T-poz yok, idle'da kal; tür/klip başına bir kez uyarı (statik gövdelerde sessiz).</summary>
+        void WarnMissingAnim(string wanted, string[] alts)
+        {
+            if (clips.Count == 0 && staticBody) return;
+            if (!animWarned.Add(modelName + "|" + wanted)) return;
+            Debug.LogWarning("[Hexwrath] B-05 saldırı klibi bulunamadı: model=" + modelName + " animKaynağı=" + animSource + " istenen=" + wanted
+                + " (alternatifler: " + (alts != null ? string.Join(",", alts) : "-") + ") → idle'da kalınıyor.");
+        }
+
+        /// <summary>
+        /// B-05: hasar flinch'i — Hit_A/Hit_B (FBX: HitReact/HitRecieve) rastgele, 0,20 sn, üst katmanda.
+        /// Playables: 3. mixer girdisi (ağırlık saldırı sırasında 0,5, boştayken 1,0) → saldırıyı kesmez.
+        /// Legacy (FBX) tek kanallı: saldırı sırasında atlanır, boştayken 0,04 sn çapraz geçişle oynatılır.
+        /// </summary>
+        public void PlayFlinch()
+        {
+            if (dead || clips.Count == 0) return;
+            if (Time.time < flinchNextAt) return;
+            string key = PickRandomClip(FlinchAlts);
+            if (key == null) return;
+            var clip = clips[key];
+            bool inAttack = atkPhase != AtkPhase.None && atkPhase != AtkPhase.Delay;
+            if (legacy != null && legacy.enabled)
+            {
+                if (inAttack) return;
+                flinchNextAt = Time.time + FlinchGap;
+                flinchKey = key; flinchClip = clip; flinchT0 = Time.time; flinchDur = FlinchDur;
+                PlayLegacyFade(clip, false, Mathf.Max(1f, clip.length / FlinchDur), FlinchIn);
+                currentName = key; current = clip;
+                return;
+            }
+            if (animator == null || !animator.enabled || !hasGraph) return;
+            flinchNextAt = Time.time + FlinchGap;
+            flinchKey = key; flinchClip = clip; flinchT0 = Time.time; flinchDur = FlinchDur;
+            flinchPeak = inAttack ? 0.5f : 1f;   // DriveMixer her karede günceller (gecikmede başlarsa Strike'ta 0,5'e iner)
+            ConnectFlinchClip(clip);
+        }
+
+        /// <summary>Legacy: saldırı girdisi tutuş/geçiş aşamasında taban klibe çapraz geçişle döner.</summary>
+        void FadeLegacyToBase()
+        {
+            if (legacy == null || !legacy.enabled) return;
+            if (string.IsNullOrEmpty(baseKey) || baseKey == atkKey) return;
+            if (!clips.TryGetValue(baseKey, out var bc)) return;
+            PlayLegacyFade(bc, true, 1f, atkOutCur);
+            currentName = baseKey; current = bc;
+        }
+
+        void EndAttack()
+        {
+            atkPhase = AtkPhase.None;
+            atkContactForced = false;
+            atkClipTime = 0f;
+            if (legacy != null && legacy.enabled && currentName == atkKey) FadeLegacyToBase();
+        }
+
+        /// <summary>B-05 zaman çizelgesi: gecikme → hızla oynat → temas karesinde tut (0,05 sn) → çapraz geçiş (0,09 sn).</summary>
+        void UpdateAnimation(float now)
+        {
+            if (atkPhase != AtkPhase.None)
+            {
+                if (atkPhase == AtkPhase.Delay && (now - atkT0 >= atkDelay || atkContactForced))
+                {
+                    atkPhase = AtkPhase.Strike;
+                    atkStrikeStart = atkT0 + atkDelay;
+                    if (legacy != null && legacy.enabled && atkClip != null)
+                    {
+                        PlayLegacyFade(atkClip, false, atkSpeed, AtkBlendIn);
+                        currentName = atkKey; current = atkClip;
+                    }
+                }
+                if (atkPhase == AtkPhase.Strike)
+                {
+                    float t = (now - atkStrikeStart) * atkSpeed;
+                    if (atkContactForced || t >= atkContactClipT)
+                    {
+                        atkClipTime = atkContactClipT;
+                        atkPhase = AtkPhase.Hold;
+                        atkHoldStart = now;
+                        if (legacy != null && legacy.enabled && atkClip != null)
+                        {
+                            var st = legacy[atkClip.name];
+                            if (st != null) { st.speed = 0f; st.time = Mathf.Min(atkContactClipT, atkClip.length - 0.0005f); }
+                        }
+                    }
+                    else atkClipTime = t;
+                }
+                else if (atkPhase == AtkPhase.Hold)
+                {
+                    atkClipTime = atkContactClipT;
+                    if (now - atkHoldStart >= AtkHold)
+                    {
+                        atkPhase = AtkPhase.FadeOut;
+                        atkFadeStart = now;
+                        atkOutCur = AtkBlendOut;
+                        FadeLegacyToBase();
+                    }
+                }
+                else if (atkPhase == AtkPhase.FadeOut)
+                {
+                    atkClipTime = atkContactClipT;
+                    if (now - atkFadeStart >= atkOutCur) EndAttack();
+                }
+            }
+            // Flinch süresi bitti (legacy: taban klibe dön)
+            if (flinchT0 > 0f && now - flinchT0 >= flinchDur)
+            {
+                flinchT0 = -1f;
+                if (legacy != null && legacy.enabled && atkPhase == AtkPhase.None && currentName == flinchKey
+                    && !string.IsNullOrEmpty(baseKey) && clips.TryGetValue(baseKey, out var bc))
+                {
+                    PlayLegacyFade(bc, true, 1f, AtkBlendOut);
+                    currentName = baseKey; current = bc;
+                }
+            }
+            DriveMixer(now);
+        }
+
+        /// <summary>Playables ağırlıkları (taban/saldırı/flinch) ve elle sürülen klip zamanları.</summary>
+        void DriveMixer(float now)
+        {
+            if (animator == null || !animator.enabled || !hasGraph || !graph.IsValid()) return;
+            float wAtk = 0f;
+            if (atkPhase == AtkPhase.Strike) wAtk = Mathf.Clamp01((now - atkStrikeStart) / Mathf.Max(0.001f, AtkBlendIn));
+            else if (atkPhase == AtkPhase.Hold) wAtk = 1f;
+            else if (atkPhase == AtkPhase.FadeOut) wAtk = 1f - Mathf.Clamp01((now - atkFadeStart) / Mathf.Max(0.001f, atkOutCur));
+            float wFl = 0f;
+            if (flinchT0 > 0f && flinchClip != null)
+            {
+                float ft = now - flinchT0;
+                float env = Mathf.Min(Mathf.Clamp01(ft / FlinchIn), Mathf.Clamp01((flinchDur - ft) / FlinchOut));
+                flinchPeak = (atkPhase == AtkPhase.None || atkPhase == AtkPhase.Delay) ? 1f : 0.5f;
+                wFl = flinchPeak * Mathf.Clamp01(env);
+            }
+            float rest = 1f - wFl;
+            mixer.SetInputWeight(0, Mathf.Max(0.0001f, (1f - wAtk) * rest));
+            mixer.SetInputWeight(1, wAtk * rest);
+            mixer.SetInputWeight(2, wFl);
+            if (wAtk > 0f && atkClip != null)
+            {
+                attackPlayable.SetSpeed(0.0);
+                attackPlayable.SetTime(atkClipTime);
+            }
+            if (wFl > 0f)
+            {
+                flinchPlayable.SetSpeed(0.0);
+                flinchPlayable.SetTime(Mathf.Min(flinchClip.length - 0.001f, now - flinchT0));
+            }
         }
 
         public void PlayIdle(string wanted, string[] alts = null) { Play(wanted, true, alts); }
@@ -611,6 +926,7 @@ namespace Hexwrath.Enemies
         void LateUpdate()
         {
             UpdatePhase();
+            UpdateAnimation(Time.time);   // B-05: saldırı temas karesi/tutuş/geçiş + flinch katmanı
             if (owner == null) return;
             var torso = owner.Torso;
             if (torso == null) return;
