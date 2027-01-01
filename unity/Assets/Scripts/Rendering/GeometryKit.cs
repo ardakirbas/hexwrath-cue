@@ -49,6 +49,12 @@ namespace Hexwrath.Rendering
         // V-02: Kit_Vault 0,96 → 0,70. Tonoz kemeri tavanın en parlak kütlesi olmasın: eski bej "geyik boynuzu"
         // atlasın en açık hücresini (0,53) neredeyse tam parlaklıkta kullanıyordu; yeni voussoir seti soğuk taş (0,30-0,40).
         static readonly float[] Bright = { 1.48f, 1.53f, 1.30f, 1.85f, 1.22f, 0.95f, 1.05f, 1.22f, 1.14f, 1.18f, 1.85f, 0.70f };
+        // D41-D: kırmızı sancak (KitMat.Banner) meşale altında beyaza/portakala patlıyordu (wave37: kumaş R medyan 228,
+        // %78'i >220, tepe 254). Eski tint Color.white × Bright[6] = 1,05 idi. Yeni tint doğrudan lineer çarpandır
+        // (SetColor sRGB→lineer çevirmez): eskiye göre R ×0,75 · G ×0,84 · B ×0,86 → koyu kan kırmızısı; R en çok
+        // düşen kanal olduğu için kumaş griye dönmez, doygun kırmızı kalır (R−G farkı korunur). Ölçüm tahmini:
+        // kumaş R p50 228→~164, p99 253→~208, >220 %78→%0; sancak kutusu >220 5282 → ~1427 px (kalan: altın şerit).
+        static readonly Color BannerTint = new Color(0.79f, 0.88f, 0.90f, 1f);
 
         public static bool Ready { get { Load(); return asset != null && meshMap != null && meshMap.Count > 0; } }
         /// <summary>Duvar 2.0 bölmeleri + süsleri yüklü mü? (ArenaBuilder kit korniş bandını buna göre atlar.)</summary>
@@ -161,7 +167,7 @@ namespace Hexwrath.Rendering
             SetTint(KitMat.Trim, trimToneN * Bright[(int)KitMat.Trim]);
             SetTint(KitMat.Carved, carvedTone * Bright[(int)KitMat.Carved]);
             SetTint(KitMat.Prop, warm * Bright[(int)KitMat.Prop]);
-            SetTint(KitMat.Banner, Color.white * Bright[(int)KitMat.Banner]);
+            SetTint(KitMat.Banner, BannerTint);   // D41-D: eski Color.white × Bright[6] (1,05) → koyu kan kırmızısı tint
             SetTint(KitMat.WallBay, warm * Bright[(int)KitMat.WallBay]);
             SetTint(KitMat.WallProp, warm * Bright[(int)KitMat.WallProp]);
             // D38: katedralde kit zemin döşemeleri de sıcak-nötr ve daha koyu (soğuk mavi zemin açık zemine dönüşüyordu)

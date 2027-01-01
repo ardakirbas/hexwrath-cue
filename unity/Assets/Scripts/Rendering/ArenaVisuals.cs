@@ -1692,6 +1692,13 @@ namespace Hexwrath.Rendering
             public static readonly float AccentSpotMul = 0.14f;      // vitray spotu katsayısı (eski 0,23; zemin havuzu >220)
             public static readonly float AccentHaloMul = 0.12f;      // vitray halesi katsayısı (eski 0,17)
 
+            // D41-D: kalan parlak patlama kaynağı — vitray penceresi kuadı. Pencere URP/Unlit alfa karışımlıdır:
+            // doku RGB'si camın kendi rengini taşır (mavi/mor/kehribar), _BaseColor yalnız alfa + nötr taşıyıcıdır.
+            // Eski alfa tavanı 1,00 idi → cam tepe luma ~202, camın ~%5,3'ü max-kanal >220 (beyaza patlama).
+            // Alfa tavanı 0,78 + nötr RGB kazancı 0,90: tepe luma ~178 (hedef 160–180), >220 ~%1; kanal oranları
+            // neredeyse değişmez → cam renkleri (mavi/mor/kehribar) korunur, düz karartma değildir; tüm biyomlarda geçerli.
+            public static readonly float WindowAlphaMax = 0.78f;     // D41-D: vitray kuadı alfa tavanı (eski 1,00; boss tavanı 0,62 kalır)
+            public static readonly float WindowRgbGain = 0.90f;      // D41-D: vitray kuadı nötr RGB kazancı (eski 1,00)
             static ShaftTune()
             {
                 Parse("HEX_SHAFT_MAIN", ref MainAlpha);
@@ -1701,6 +1708,8 @@ namespace Hexwrath.Rendering
                 Parse("HEX_ACCENT_BEAM2", ref WindowBeam2Base);
                 Parse("HEX_ACCENT_SPOT", ref AccentSpotMul);
                 Parse("HEX_ACCENT_HALO", ref AccentHaloMul);
+                Parse("HEX_WINDOW_MAX", ref WindowAlphaMax);
+                Parse("HEX_WINDOW_RGB", ref WindowRgbGain);
             }
 
             static void Parse(string key, ref float value)
@@ -1882,7 +1891,11 @@ namespace Hexwrath.Rendering
                 // parlak p90 tasir; medyana etkisi kucuk). mul=1 → eski deger.
                 float wg = Mathf.Max(1f, mul * 0.42f) * Mathf.Min(AccentBoostNow, 1.45f) * 0.94f;   // Dalga 17: portal bloğu sınırlandı
                 if (bossLit) wg = 1f + (wg - 1f) * 0.35f;   // boss odaları: vitray kazancı %35 (medyan 45–55 kalsın)
-                wm.SetColor("_BaseColor", new Color(1f, 1f, 1f, Mathf.Min(bossLit ? 0.62f : 1.00f, Mathf.Clamp01(baseA * ls * bf * wg))));   // D19: boss vitray çekirdeği >220 bütçesi (≤%0,5)
+                // D41-D: alfa tavanı 1,00 → ShaftTune.WindowAlphaMax (0,78; boss 0,62) ve nötr RGB kazancı 0,90.
+                // Kuadın lineer katkısı 0,78 × 0,90 = 0,70'e iner: tepe luma ~202 → ~178, camın >220 payı %5,3 → ~%1.
+                // Renk oranları (mavi/mor/kehribar) korunur; kazanç nötr olduğu için camın kendi dokusu tonu belirler.
+                wm.SetColor("_BaseColor", new Color(ShaftTune.WindowRgbGain, ShaftTune.WindowRgbGain, ShaftTune.WindowRgbGain,
+                    Mathf.Min(bossLit ? 0.62f : ShaftTune.WindowAlphaMax, Mathf.Clamp01(baseA * ls * bf * wg))));   // D19: boss vitray çekirdeği >220 bütçesi (≤%0,5)
             }
             if (hm != null)
             {
