@@ -374,6 +374,9 @@ namespace Hexwrath.UI
         Image soundIcon;   // C-04: SES düğmesinin ikonu (açık/kapalı)
         // Yeniden tasarım: el yüzüklerinin altındaki ad + alt satır (SOL EL · BÜYÜ / SAĞ EL · SİLAH)
         Text leftHandName, rightHandName;
+        // Dalga 37 (Ordis): el adları açık eldiven/pala üstünde kayboluyordu (krem yazı açık kürk üstünde) — her adın
+        // altına koyu gölge kopyası konur (ShadowedText ile aynı dil: 1,5 px sağ-alt, %85 koyu mürekkep).
+        Text leftHandNameShadow, rightHandNameShadow;
         static string TrUp(string s) => string.IsNullOrEmpty(s) ? "" : s.ToUpper(System.Globalization.CultureInfo.GetCultureInfo("tr-TR"));
         public GameObject GrabRoot;
         public Text GrabText;
@@ -493,8 +496,13 @@ namespace Hexwrath.UI
             // U2: "SOL EL · BÜYÜ" / "SAĞ EL · SİLAH" alt satırları kaldırıldı — yüzüğün altında yalnız ad
             // (Metamorphous 20 canvas px ≈ 13 px @1280×720; krem).
             // C-04: adlar küçültüldü (20 → 19) ve yumuşatıldı (mürekkep %88) — taş kümesiyle birlikte 19 px aşağı/sağa.
+            Color handNameShadowCol = new Color(0.03f, 0.02f, 0.04f, 0.85f);
+            leftHandNameShadow = UiFactory.MakeText("LeftHandNameShadow", root, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 1f), new Vector2(-441.5f, 72.5f), new Vector2(340f * UiKit.NF, 30f * UiKit.NF), "", Mathf.RoundToInt(19 * UiKit.NF), handNameShadowCol, TextAlignmentOptions.Center, false);
+            leftHandNameShadow.font = UiFactory.DisplayFont;
             leftHandName = UiFactory.MakeText("LeftHandName", root, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 1f), new Vector2(-443f, 74f), new Vector2(340f * UiKit.NF, 30f * UiKit.NF), "", Mathf.RoundToInt(19 * UiKit.NF), UiTheme.A(UiTheme.Ink, 0.88f), TextAlignmentOptions.Center, false);
             leftHandName.font = UiFactory.DisplayFont;
+            rightHandNameShadow = UiFactory.MakeText("RightHandNameShadow", root, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 1f), new Vector2(-187.5f, 72.5f), new Vector2(340f * UiKit.NF, 30f * UiKit.NF), "", Mathf.RoundToInt(19 * UiKit.NF), handNameShadowCol, TextAlignmentOptions.Center, false);
+            rightHandNameShadow.font = UiFactory.DisplayFont;
             rightHandName = UiFactory.MakeText("RightHandName", root, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 1f), new Vector2(-189f, 74f), new Vector2(340f * UiKit.NF, 30f * UiKit.NF), "", Mathf.RoundToInt(19 * UiKit.NF), UiTheme.A(UiTheme.Ink, 0.88f), TextAlignmentOptions.Center, false);
             rightHandName.font = UiFactory.DisplayFont;
             // C-01: güvenli alan kökleri. Bakış alanı (tam ekran) ve iki el taşının üstünde, üst-sağ kümeden önce kurulur;
@@ -933,11 +941,13 @@ namespace Hexwrath.UI
             {
                 string nm = TrUp(Hexwrath.Magic.SpellData.GetEssence(spell.essence).nameTr);
                 if (leftHandName.text != nm) leftHandName.text = nm;
+                if (leftHandNameShadow != null && leftHandNameShadow.text != nm) leftHandNameShadow.text = nm;
             }
             if (hand == HandSide.Right && rightHandName != null)
             {
                 string nm = weapon ? TrUp(WeaponData.Get(combat.Weapon).nameTr) : TrUp(Hexwrath.Magic.SpellData.GetEssence(spell.essence).nameTr);
                 if (rightHandName.text != nm) rightHandName.text = nm;
+                if (rightHandNameShadow != null && rightHandNameShadow.text != nm) rightHandNameShadow.text = nm;
             }
             if (disc != null)
             {
