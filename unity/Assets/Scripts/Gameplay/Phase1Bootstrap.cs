@@ -83,6 +83,9 @@ namespace Hexwrath.Gameplay
             Hud = HudController.Build(Controls, Player, Combat);
             Menu = MenuScreens.Build(Controls);
             AutoShot.TryEnable(this);
+            // Dalga 4 / A-10: "-hexperf" geliştirme bayrağı — kare süresi günlüğü (60 sn oda turu, CSV + p50/p95 özeti).
+            // Bayrak yoksa hiçbir şey kurulmaz; normal oyun etkilenmez. Ayrıntı: PerfLogger.cs, docs/reviews/wave4-perf.md
+            PerfLogger.TryEnable(this);
 
             // Oda/kat döngüsü: kayıt varsa oradan devam, yoksa yeni run.
             bool hadSave = AutoWaves && RunSaveSystem.HasSave;

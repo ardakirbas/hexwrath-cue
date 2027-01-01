@@ -17,6 +17,7 @@ namespace Hexwrath.Gameplay
     /// "combat" (düşman yaklaşma/windup/savrulma/parçacık), "craft" (Büyü Dairesi: daire, imzalar,
     /// uyumsuzluk, Daireyi Kır, Kıyamet Güllesi/Sessiz Mızrak atışları), "end" (ölüm, diriliş, zafer ekranı),
     /// "spells" (Dalga 21: 12 öz × 4 form gövde modeli/dokusu vitrini + gerçek uçuş).
+    /// "perf" (Dalga 4 / A-10: 60 sn'lik oda turunda kare süresi ölçümü — kare değil CSV + p50/p95 özet satırı yazar, PerfLogger).
     /// "-hexpanel" verilirse sunak paneli görüntüsü alır.
     /// Telefonda/derlemede hiçbir etkisi yoktur.
     /// </summary>
@@ -74,6 +75,9 @@ namespace Hexwrath.Gameplay
         IEnumerator Start()
         {
             var menu = MenuScreens.Instance;
+            // Dalga 4 / A-10: perf modu kendi ölçümünü başlatır (klasör = -hexshot klasörü). "-hexperf" verilmiş olsa da
+            // günlükçünün kendiliğinden başlamasını bu çağrı durdurur.
+            if (mode == "perf") PerfLogger.Ensure(boot);
             if (mode == "start" && !panelMode)
             {
                 // Başlangıç ekranı: açılıştaki haliyle (menü kapatılmadan) görüntülenir
@@ -158,6 +162,9 @@ namespace Hexwrath.Gameplay
                     break;
                 case "key":
                     yield return KeyShots();
+                    break;
+                case "perf":
+                    yield return PerfRun();
                     break;
                 default:
                     yield return BasicShots();
@@ -1579,6 +1586,64 @@ namespace Hexwrath.Gameplay
             boot.Rooms.AutoAdvance = false;
             RunSaveSystem.Clear();
             Debug.Log("[Hexwrath] AutoShot key done.");
+        }
+
+        // ---------------------------------------------------------------- Dalga 4 / A-10: perf modu
+
+        /// <summary>
+        /// Dalga 4 / A-10 (gorsel-yukseltme-A-atmosfer §10): "-hexmode perf" — 60 sn'lik oda turu ölçümü.
+        /// Kare yazmaz; PerfLogger'ın CSV'sini ve p50/p95 özet satırını -hexshot klasörüne (bulut CI artifact'ına) yazar.
+        /// Kurulum: oda ilerlemesi kapalı (AutoWaves=false), ölümde run sonu ekranı yerine anında yeniden doğuş, oyuncu
+        /// doğuş noktasında sabit; önüne Brute + Runner + Caster paketi dizilir, paket tükenince yenilenir, iki el 1,1 sn'de
+        /// bir atış yapar. Süre "-hexperfsec N" ile değiştirilir (varsayılan 60 sn; CI dumanı için 20–30 sn yeter).
+        /// </summary>
+        IEnumerator PerfRun()
+        {
+            var perf = PerfLogger.Ensure(boot);
+            boot.SetAutoWaves(false);                                    // oda temizlenince kapı/ödül akışı başlamasın, aynı oda ölçülsün
+            if (boot.Rooms != null) boot.Rooms.RunEndEnabled = false;   // ölümde run sonu ekranı yok, anında yeniden doğuş
+            boot.ClearEnemies();
+            yield return new WaitForSecondsRealtime(0.6f);               // ışık/gölge/materyal ısınması ölçüme girmesin
+            SpawnPerfPack();
+            yield return new WaitForSecondsRealtime(0.7f);
+            yield return ShotNow("perf_room.png");                       // ölçülen odanın kanıt karesi; yakalamadan önce: kare süresine karışmaz
+            yield return new WaitForSecondsRealtime(0.2f);
+
+            perf.BeginCapture("autoshot", dir, perf.DurationSeconds);
+            float nextCast = 0f, nextSpawn = 0f;
+            int side = 0;
+            while (!perf.CaptureDone)
+            {
+                float now = Time.unscaledTime;
+                if (boot.AliveEnemies < 3 && now >= nextSpawn)
+                {
+                    SpawnPerfPack();
+                    nextSpawn = now + 2.5f;
+                }
+                if (now >= nextCast && boot.Combat != null)
+                {
+                    boot.Combat.CastHand(side++ % 2 == 0 ? HandSide.Right : HandSide.Left);
+                    nextCast = now + 1.1f;
+                }
+                yield return null;
+            }
+            Debug.Log("[Hexwrath] AutoShot perf done. csv=" + perf.LastCsvPath);
+        }
+
+        /// <summary>perf modu: oyuncunun baktığı yöne, 5,5 m öne sabit diziliş (Brute + Runner + Caster).</summary>
+        void SpawnPerfPack()
+        {
+            if (boot == null || boot.Player == null) return;
+            Vector3 origin = boot.Player.transform.position;
+            Vector3 fwd = boot.Player.Forward;
+            fwd.y = 0f;
+            if (fwd.sqrMagnitude < 0.01f) fwd = Vector3.forward;
+            fwd.Normalize();
+            Vector3 right = new Vector3(fwd.z, 0f, -fwd.x);
+            Vector3 c = origin + fwd * 5.5f;
+            boot.SpawnEnemyKind(EnemyKind.Brute, c + right * 1.6f + Vector3.up * 0.05f);
+            boot.SpawnEnemyKind(EnemyKind.Runner, c - right * 2.2f + fwd * 0.8f + Vector3.up * 0.05f);
+            boot.SpawnEnemyKind(EnemyKind.Caster, c + right * 3.0f - fwd * 1.2f + Vector3.up * 0.05f);
         }
 
         IEnumerator HudShots()
