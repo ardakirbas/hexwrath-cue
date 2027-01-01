@@ -272,6 +272,9 @@ namespace Hexwrath.Gameplay
             lr.positionCount = 48;
             lr.widthMultiplier = width;
             lr.material = fxMaterial;
+            // Dalga 4: düz neon çizgi yerine sönük kor tonu (TelegraphRing.ScorchTone ile aynı dil):
+            // doygunluk kısılır, parlaklık tavanı 0,42; çağıranın rün rengi/hue'su korunur.
+            color = Tone(color);
             lr.startColor = color;
             lr.endColor = color;
             lr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -285,6 +288,16 @@ namespace Hexwrath.Gameplay
             r.SetRadius(startRadius);
         }
 
+        /// <summary>Çağıranın rengini sönük kor tonuna çeker (eklemeli çizgide patlamaz, hue korunur).</summary>
+        public static Color Tone(Color rune)
+        {
+            float lum = rune.r * 0.3f + rune.g * 0.59f + rune.b * 0.11f;
+            Color c = Color.Lerp(rune, new Color(lum, lum, lum, rune.a), 0.34f);
+            float m = Mathf.Max(c.r, Mathf.Max(c.g, c.b));
+            if (m > 0.001f) { float k = Mathf.Min(1f, 0.42f / m); c.r *= k; c.g *= k; c.b *= k; }
+            c.a = rune.a;
+            return c;
+        }
         void SetRadius(float radius)
         {
             for (int i = 0; i < count; i++)
@@ -301,7 +314,7 @@ namespace Hexwrath.Gameplay
             float eased = 1f - (1f - k) * (1f - k);
             float radius = Mathf.Lerp(startRadius, endRadius, eased);
             SetRadius(radius);
-            float alpha = 1f - k;
+            float alpha = (1f - k) * 0.62f;
             Color c = color;
             c.a = alpha;
             line.startColor = c;

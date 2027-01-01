@@ -564,7 +564,7 @@ namespace Hexwrath.Gameplay
             bladeMaterial = steel;
             palaD32Root = model.transform;
             d32Steel = steel;
-            swordTris = mf.sharedMesh.triangles.Length / 3;
+            swordTris = mf.sharedMesh.isReadable ? mf.sharedMesh.triangles.Length / 3 : 0;   // FBX isReadable 0 → .triangles log hatası basar
             swordSubs = mf.sharedMesh.subMeshCount;
             if (mr != null)
             {
@@ -967,7 +967,7 @@ namespace Hexwrath.Gameplay
             extraWeaponRoot = holder;
             bladeMaterial = steel;
             swordVariant = st.key;
-            swordTris = mf.sharedMesh.triangles.Length / 3;
+            swordTris = mf.sharedMesh.isReadable ? mf.sharedMesh.triangles.Length / 3 : 0;   // FBX isReadable 0 → .triangles log hatası basar
             swordSubs = mf.sharedMesh.subMeshCount;
 
             // Zincirli Topuz: topuz ayrı FBX + kendi döner pivotu (zincir bağlantısı), sarkaç bu pivotu sallar.
