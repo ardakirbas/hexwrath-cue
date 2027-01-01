@@ -2191,6 +2191,7 @@ namespace Hexwrath.Rendering
                     arena.fillLight.intensity = theme.fillIntensity * ls * CalFill;
                 }
             }
+            WallGrime.ApplyTheme(themeIndex);   // Dalga 4 / A-07: duvar dibi kurum şeritlerinin biyom tonu
             ApplyLightRig(rigLs);
         }
         /// <summary>Dalga 7: boss odası vurgu ışığı çarpanı (okulus halkası, huzmeler, spot dolgu, zemin havuzu, ocaklar).</summary>

@@ -73,7 +73,8 @@ namespace Hexwrath.Gameplay
             p.trim = MakeLit("FallbackTrim", new Color(0.66f, 0.50f, 0.28f), 0.8f, 0.55f);
             p.ceiling = MakeLit("FallbackCeiling", new Color(0.12f, 0.11f, 0.16f), 0f, 0.1f);
             p.brazier = MakeEmissive("FallbackBrazier", new Color(0.25f, 0.15f, 0.08f), new Color(1f, 0.55f, 0.2f) * 3f);
-            p.stone = MakeLit("FallbackStone", new Color(0.36f, 0.33f, 0.30f), 0f, 0.24f);   // Byte D11 #1: zifiri siyah küre → açık taş
+            // Dalga 4 / A-07: zifiri siyah taş → sıcak-koyu gri kaya; pürüzlülük 0,85 (smoothness 0,15) + kaya albedo/normal dokusu
+            p.stone = MakeStone("FallbackStone", new Color(0.36f, 0.33f, 0.30f), 0f, 0.15f);
             p.debris = MakeLit("FallbackDebris", new Color(0.52f, 0.48f, 0.58f), 0f, 0.15f);
             p.player = MakeLit("FallbackPlayer", new Color(0.28f, 0.25f, 0.36f), 0.4f, 0.45f);
             p.runnerBody = MakeLit("FallbackRunnerBody", new Color(0.32f, 0.29f, 0.42f), 0.35f, 0.62f);
@@ -103,6 +104,22 @@ namespace Hexwrath.Gameplay
             if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", color);
             if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", metallic);
             if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", smoothness);
+            return m;
+        }
+
+        /// <summary>Taş/kaya materyali: URP/Lit + mevcut kaya dokuları (rock_albedo + rock_normal). Yalnız taş için.</summary>
+        static Material MakeStone(string name, Color color, float metallic, float smoothness)
+        {
+            var m = MakeLit(name, color, metallic, smoothness);
+            var albedo = Resources.Load<Texture2D>("Art/Env/Stones/rock_albedo");
+            var normal = Resources.Load<Texture2D>("Art/Env/Stones/rock_normal");
+            if (albedo != null && m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", albedo);
+            if (normal != null && m.HasProperty("_BumpMap"))
+            {
+                m.SetTexture("_BumpMap", normal);
+                if (m.HasProperty("_BumpScale")) m.SetFloat("_BumpScale", 0.9f);
+                m.EnableKeyword("_NORMALMAP");
+            }
             return m;
         }
 

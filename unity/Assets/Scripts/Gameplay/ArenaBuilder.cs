@@ -280,6 +280,8 @@ namespace Hexwrath.Gameplay
 
             // ── Duvarlar: ayak izi kenarlarından (kapılar kenar üzerinde) ──
             BuildWallsFromSegments(p);
+            // Dalga 4 / A-07: duvar dibi kurum/rutubet şeritleri + ocak isi (tek mesh, tek materyal; kit varsa kitRoot'a → StaticBatch'e girer)
+            WallGrime.Build(kitOk && kitRoot != null ? kitRoot : GeoRoot, def, kitSeed, kitOk && kitRoot != null ? 0.47f : 0.03f);
             Gate = Gates[(int)DoorSide.South];
             PortalGlow = DoorGlows[(int)DoorSide.South];
             // Dalga 25 / madde 4: HDRI gece göğü varsa Skybox (NightSky.mat) çizilir — prosedürel kubbe eklenmez (çift yıldız olmaz)
