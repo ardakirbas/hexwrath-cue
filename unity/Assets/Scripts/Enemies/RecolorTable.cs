@@ -8,17 +8,23 @@ namespace Hexwrath.Enemies
     /// <summary>§19b #1: Quaternius FBX materyallerini "Karanlık Stilize" paletine çeviren tablo (model başına ayrı).</summary>
     public static class RecolorTable
     {
-        public struct Entry { public Color baseColor; public Color emission; public float emissionK; }
+        public struct Entry { public Color baseColor; public Color emission; public float emissionK;
+            // Faz 2 (boss öfke geçişi): 0 ise faz 1 değerleri kullanılır
+            public Color emission2; public float emissionK2; public Color baseColor2; }
         static Dictionary<string, Dictionary<string, Entry>> map;
 
         static Color Hex(string h) { return new Color32(System.Convert.ToByte(h.Substring(0, 2), 16), System.Convert.ToByte(h.Substring(2, 2), 16), System.Convert.ToByte(h.Substring(4, 2), 16), 255); }
         static string Norm(string s) { return s.Replace(" ", "").Replace("_", "").Replace("-", "").ToLowerInvariant(); }
 
-        static void Add(Dictionary<string, Dictionary<string, Entry>> m, string model, string mat, string hex, string emisHex, float k)
+        static void Add(Dictionary<string, Dictionary<string, Entry>> m, string model, string mat, string hex, string emisHex, float k,
+            string emis2Hex = null, float k2 = 0f, string hex2 = null)
         {
             string mk = Norm(model);
             if (!m.TryGetValue(mk, out var d)) { d = new Dictionary<string, Entry>(); m[mk] = d; }
             Entry e; e.baseColor = Hex(hex); e.emission = string.IsNullOrEmpty(emisHex) ? Color.black : Hex(emisHex); e.emissionK = k;
+            e.emission2 = string.IsNullOrEmpty(emis2Hex) ? e.emission : Hex(emis2Hex);
+            e.emissionK2 = k2 > 0f ? k2 : k;
+            e.baseColor2 = string.IsNullOrEmpty(hex2) ? e.baseColor : Hex(hex2);
             d[mat] = e;
         }
 
@@ -125,6 +131,109 @@ namespace Hexwrath.Enemies
             Add(m, "Wasp", "Yellow", "5ef2ff", "5ef2ff", 0.30f);
             Add(m, "Wasp", "LightBlue", "5ef2ff", "5ef2ff", 0.20f);
             Add(m, "Wasp", "Orange", "a47c53", null, 0.00f);
+            // ---- Görsel sprint dalga 3 (B-04/B-06): grimdark düşman + boss modelleri (docs/art/enemies) ----
+            Add(m, "GhoulRunner", "GhoulRunner_Body", "2f2a38", null, 0.00f);
+            Add(m, "GhoulRunner", "GhoulRunner_Cloth", "2b2536", null, 0.00f);
+            Add(m, "GhoulRunner", "GhoulRunner_Bone", "91856b", null, 0.00f);
+            Add(m, "GhoulRunner", "GhoulRunner_Iron", "3b3645", null, 0.00f);
+            Add(m, "GhoulRunner", "GhoulRunner_Rune", "0c1a20", "4df2ff", 0.55f);
+            Add(m, "HornBrute", "HornBrute_Body", "3d3847", null, 0.00f);
+            Add(m, "HornBrute", "HornBrute_Dark", "655e78", null, 0.00f);
+            Add(m, "HornBrute", "HornBrute_Cloth", "1f1a2a", null, 0.00f);
+            Add(m, "HornBrute", "HornBrute_Bone", "91856b", null, 0.00f);
+            Add(m, "HornBrute", "HornBrute_Rune", "0c1a20", "ff7329", 0.55f);
+            Add(m, "HornBrute", "HornBrute_Ember", "3a1608", "ff7a2a", 0.40f);
+            Add(m, "RobeWarlock", "RobeWarlock_Body", "241f2d", null, 0.00f);
+            Add(m, "RobeWarlock", "RobeWarlock_Cloth", "2b2536", null, 0.00f);
+            Add(m, "RobeWarlock", "RobeWarlock_Bone", "91856b", null, 0.00f);
+            Add(m, "RobeWarlock", "RobeWarlock_Iron", "3b3645", null, 0.00f);
+            Add(m, "RobeWarlock", "RobeWarlock_Rune", "0c1a20", "b36eff", 0.60f);
+            Add(m, "TowerShield", "TowerShield_Body", "2f2a38", null, 0.00f);
+            Add(m, "TowerShield", "TowerShield_Cloth", "2b2536", null, 0.00f);
+            Add(m, "TowerShield", "TowerShield_Bone", "c9bea4", null, 0.00f);
+            Add(m, "TowerShield", "TowerShield_Iron", "3b3645", null, 0.00f);
+            Add(m, "TowerShield", "TowerShield_Rune", "0c1a20", "ffcc80", 0.55f);
+            Add(m, "RuneBomber", "RuneBomber_Body", "2e211b", null, 0.00f);
+            Add(m, "RuneBomber", "RuneBomber_Iron", "3a3544", null, 0.00f);
+            Add(m, "RuneBomber", "RuneBomber_Rune", "0c1a20", "ff6429", 0.60f);
+            Add(m, "RuneBomber", "RuneBomber_Ember", "3a1608", "ff7a2a", 0.40f);
+            Add(m, "WingedBat", "WingedBat_Body", "2a222e", null, 0.00f);
+            Add(m, "WingedBat", "WingedBat_Dark", "3a2e3a", null, 0.00f);
+            Add(m, "WingedBat", "WingedBat_Bone", "91856b", null, 0.00f);
+            Add(m, "WingedBat", "WingedBat_Rune", "0c1a20", "d92638", 0.60f);
+            Add(m, "WingedBat", "WingedBat_Ember", "3a1608", "ff7a2a", 0.40f);
+            Add(m, "CrownSeer", "CrownSeer_Body", "221d2e", null, 0.00f);
+            Add(m, "CrownSeer", "CrownSeer_Cloth", "1f1a2a", null, 0.00f);
+            Add(m, "CrownSeer", "CrownSeer_Bone", "c9bea4", null, 0.00f);
+            Add(m, "CrownSeer", "CrownSeer_Iron", "3b3645", null, 0.00f);
+            Add(m, "CrownSeer", "CrownSeer_Rune", "0c1a20", "5ef2ff", 0.60f);
+            Add(m, "RuneCask", "RuneCask_Body", "2a2028", null, 0.00f);
+            Add(m, "RuneCask", "RuneCask_Iron", "3a3544", null, 0.00f);
+            Add(m, "RuneCask", "RuneCask_Rune", "0c1a20", "a65eff", 0.60f);
+            Add(m, "IceShard", "IceShard_Body", "2a5d74", null, 0.00f);
+            Add(m, "IceShard", "IceShard_Dark", "1b3a4d", null, 0.00f);
+            Add(m, "IceShard", "IceShard_Rune", "0c1a20", "5ef2ff", 0.65f);
+            Add(m, "TombGuard", "TombGuard_Body", "3a332d", null, 0.00f);
+            Add(m, "TombGuard", "TombGuard_Cloth", "2a2229", null, 0.00f);
+            Add(m, "TombGuard", "TombGuard_Bone", "c9bea4", null, 0.00f);
+            Add(m, "TombGuard", "TombGuard_Iron", "5a4a33", null, 0.00f);
+            Add(m, "TombGuard", "TombGuard_Rune", "0c1a20", "ffd97d", 0.55f);
+            Add(m, "BoltArcher", "BoltArcher_Body", "241f2d", null, 0.00f);
+            Add(m, "BoltArcher", "BoltArcher_Cloth", "1f1a2a", null, 0.00f);
+            Add(m, "BoltArcher", "BoltArcher_Bone", "c9bea4", null, 0.00f);
+            Add(m, "BoltArcher", "BoltArcher_Iron", "3b3645", null, 0.00f);
+            Add(m, "BoltArcher", "BoltArcher_Rune", "0c1a20", "a8f0c6", 0.55f);
+            Add(m, "RibCaller", "RibCaller_Body", "2b2630", null, 0.00f);
+            Add(m, "RibCaller", "RibCaller_Cloth", "231e2b", null, 0.00f);
+            Add(m, "RibCaller", "RibCaller_Bone", "cfc5ab", null, 0.00f);
+            Add(m, "RibCaller", "RibCaller_Iron", "4a4152", null, 0.00f);
+            Add(m, "RibCaller", "RibCaller_Rune", "0c1a20", "d4ccb8", 0.55f);
+            Add(m, "BoneSkitter", "BoneSkitter_Body", "2a2530", null, 0.00f);
+            Add(m, "BoneSkitter", "BoneSkitter_Cloth", "2a2331", null, 0.00f);
+            Add(m, "BoneSkitter", "BoneSkitter_Bone", "c9bea4", null, 0.00f);
+            Add(m, "BoneSkitter", "BoneSkitter_Rune", "0c1a20", "d4ccb8", 0.50f);
+            Add(m, "SporeQueen", "SporeQueen_Body", "3a3229", null, 0.00f);
+            Add(m, "SporeQueen", "SporeQueen_Cap", "5a4436", null, 0.00f);
+            Add(m, "SporeQueen", "SporeQueen_Gills", "8a6a45", "8ef02c", 0.06f);
+            Add(m, "SporeQueen", "SporeQueen_Bone", "91856b", null, 0.00f);
+            Add(m, "SporeQueen", "SporeQueen_Cloth", "26231c", null, 0.00f);
+            Add(m, "SporeQueen", "SporeQueen_Rune", "0c1a20", "8ef02c", 0.60f);
+            Add(m, "SporeQueen", "SporeQueen_Ember", "26320e", "a8ff3c", 0.40f);
+            Add(m, "ChainKnight", "ChainKnight_Body", "3a3545", null, 0.00f);
+            Add(m, "ChainKnight", "ChainKnight_Dark", "655e78", null, 0.00f);
+            Add(m, "ChainKnight", "ChainKnight_Cloth", "2a1c2e", null, 0.00f);
+            Add(m, "ChainKnight", "ChainKnight_Bone", "91856b", null, 0.00f);
+            Add(m, "ChainKnight", "ChainKnight_Rune", "0c1a20", "e6b8ff", 0.55f);
+            Add(m, "ChainKnight", "ChainKnight_Ember", "3a1608", "ff7a2a", 0.40f);
+            Add(m, "NightHood", "NightHood_Body", "241f2c", null, 0.00f);
+            Add(m, "NightHood", "NightHood_Cloth", "1c1826", null, 0.00f);
+            Add(m, "NightHood", "NightHood_Bone", "91856b", null, 0.00f);
+            Add(m, "NightHood", "NightHood_Iron", "4a4458", null, 0.00f);
+            Add(m, "NightHood", "NightHood_Rune", "0c1a20", "a65eff", 0.60f);
+            Add(m, "SporeImp", "SporeImp_Body", "3a2e26", null, 0.00f);
+            Add(m, "SporeImp", "SporeImp_Cap", "5a4436", null, 0.00f);
+            Add(m, "SporeImp", "SporeImp_Gills", "8a6a45", "8ef02c", 0.06f);
+            Add(m, "SporeImp", "SporeImp_Bone", "91856b", null, 0.00f);
+            Add(m, "SporeImp", "SporeImp_Rune", "0c1a20", "8ef02c", 0.60f);
+            Add(m, "SporeImp", "SporeImp_Ember", "26320e", "a8ff3c", 0.40f);
+            Add(m, "AshWarden", "AshWarden_Body", "2c2024", null, 0.00f);
+            Add(m, "AshWarden", "AshWarden_Dark", "3a2a2a", null, 0.00f);
+            Add(m, "AshWarden", "AshWarden_Bone", "91856b", null, 0.00f);
+            Add(m, "AshWarden", "AshWarden_Iron", "3a2f33", null, 0.00f);
+            Add(m, "AshWarden", "AshWarden_Rune", "0c1a20", "ff6429", 0.55f, "ffd9a0", 2.00f, null);
+            Add(m, "AshWarden", "AshWarden_Ember", "3a1608", "ff7a2a", 0.45f, "ffe2b8", 2.40f, null);
+            Add(m, "AcidColossus", "AcidColossus_Body", "302a36", null, 0.00f);
+            Add(m, "AcidColossus", "AcidColossus_Dark", "3d3644", null, 0.00f);
+            Add(m, "AcidColossus", "AcidColossus_Bone", "91856b", null, 0.00f);
+            Add(m, "AcidColossus", "AcidColossus_Rune", "0c1a20", "8ef02c", 0.60f, "d8ff8a", 2.00f, null);
+            Add(m, "AcidColossus", "AcidColossus_Ember", "1e2c0c", "9dff2e", 0.45f, "e6ffb0", 2.40f, null);
+            Add(m, "ClockLord", "ClockLord_Body", "17131d", null, 0.00f);
+            Add(m, "ClockLord", "ClockLord_Dark", "262031", null, 0.00f);
+            Add(m, "ClockLord", "ClockLord_Bone", "91856b", null, 0.00f);
+            Add(m, "ClockLord", "ClockLord_Iron", "4a4358", null, 0.00f);
+            Add(m, "ClockLord", "ClockLord_Cloth", "1d1828", null, 0.00f);
+            Add(m, "ClockLord", "ClockLord_Rune", "0c1a20", "e6b8ff", 0.55f, "fbe6ff", 2.00f, null);
+            Add(m, "ClockLord", "ClockLord_Ember", "241436", "c08cff", 0.45f, "f0dcff", 2.40f, null);
             return m;
         }
 

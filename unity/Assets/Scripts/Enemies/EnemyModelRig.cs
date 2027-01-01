@@ -37,6 +37,12 @@ namespace Hexwrath.Enemies
         float targetHeight;  // §21d #4: animasyon sonrası ölçek doğrulaması için hedef dünya boyu
         float renormAt = -1f; bool renormDone;
 
+        // §18e faz 2 (boss öfkesi): taban renk + emisyon geçişi (Recolor'da doldurulur)
+        struct PhaseMat { public Material m; public Color base1, base2, emis1, emis2; public bool hasEmis; }
+        readonly List<PhaseMat> phaseMats = new List<PhaseMat>();
+        bool phase2;
+        float phaseT;
+
         // Playables (Animator'süz klip oynatma)
         PlayableGraph graph;
         AnimationClipPlayable clipPlayable;
@@ -66,8 +72,9 @@ namespace Hexwrath.Enemies
             transform.localRotation = Quaternion.Euler(0f, yawOffset, 0f);
             transform.position = new Vector3(owner.transform.position.x, -50f, owner.transform.position.z);
 
-            // Klip havuzu (FBX Legacy → AnimationClip varlıkları; glTFast → prefab alt varlıkları)
-            var loaded = Resources.LoadAll<AnimationClip>("Models/" + def.model);
+            // Klip havuzu: grimdark GLB'lerin kendisi klipsizdir; animasyonlar eski modelden gelir (def.animModel)
+            string clipModel = string.IsNullOrEmpty(def.animModel) ? def.model : def.animModel;
+            var loaded = Resources.LoadAll<AnimationClip>("Models/" + clipModel);
             if (loaded != null)
             {
                 for (int i = 0; i < loaded.Length; i++)
@@ -83,7 +90,25 @@ namespace Hexwrath.Enemies
             legacy = GetComponentInChildren<Animation>();
             animator = GetComponentInChildren<Animator>();
 
-            // Recount: klip yoksa animasyon bileşenlerini kapat (T-pose donmasın diye prosedürel salınım yeter)
+            // Kaynak klipleri Legacy mi (Quaternius FBX) yoksa generic mi (KayKit GLB)?
+            // Yeni grimdark GLB'lerde hiçbir animasyon bileşeni yok → burada eklenir.
+            bool anyLegacy = false;
+            foreach (var kv in clips) if (kv.Value != null && kv.Value.legacy) { anyLegacy = true; break; }
+            if (clips.Count > 0)
+            {
+                if (anyLegacy)
+                {
+                    if (legacy == null) legacy = gameObject.AddComponent<Animation>();
+                    legacy.playAutomatically = false;
+                    if (animator != null) animator.enabled = false;
+                }
+                else
+                {
+                    if (animator == null) animator = gameObject.AddComponent<Animator>();
+                    if (legacy != null) legacy.enabled = false;
+                }
+            }
+            // Klip yoksa animasyon bileşenlerini kapat (T-pose donmasın diye prosedürel salınım yeter)
             if (clips.Count == 0)
             {
                 if (legacy != null) legacy.enabled = false;
@@ -172,12 +197,13 @@ namespace Hexwrath.Enemies
             foreach (var r in rs)
             {
                 if (r == null) continue;
-                string role = RoleFor(def, r);
                 var mats = r.sharedMaterials;
                 for (int i = 0; i < mats.Length; i++)
                 {
                     var src = mats[i];
                     if (src == null) continue;
+                    // Grimdark modellerde rol = materyal soneki (GhoulRunner_Cloth → "Cloth"); Knight'ta parça adı
+                    string role = MatRole(def, r, src);
                     string key = src.name + "#" + role;
                     if (done.TryGetValue(key, out var cached)) { mats[i] = cached; continue; }
                     // Kaynak doku (varsa) korunur; tablo modellerinde doku yok
@@ -186,7 +212,10 @@ namespace Hexwrath.Enemies
                     for (int t = 0; t < texProps.Length && tex == null; t++)
                         if (src.HasProperty(texProps[t])) tex = src.GetTexture(texProps[t]);
                     Color c; Color emis = Color.black; float ek = 0f; string tag; float sm = 0.18f; float metal = 0f;
-                    if (RecolorTable.TryGet(def.model, src.name, out var te))
+                    RecolorTable.Entry te = default; bool tab = RecolorTable.TryGet(def.model, src.name, out te);
+                    // GlTF kopya adları ("GhoulRunner_Cloth (Instance)") için sonekten kanonik ad türet
+                    if (!tab && role != "base") tab = RecolorTable.TryGet(def.model, def.model + "_" + role, out te);
+                    if (tab)
                     {
                         // §19b #1: tablo rengi DÜZ renktir — FBX'in gömülü dokusu (mor hayalet, turkuaz mantar) karıştırmasın
                         c = te.baseColor.linear;
@@ -237,7 +266,7 @@ namespace Hexwrath.Enemies
                         tag = "S"; miss++;
                     }
                     // §21d #3: Şövalye (Zincir Yüzbaşısı) parça rolleri — soğuk bazalt gövde, bronz miğfer/kalkan, açık bronz kılıç + rün kızılı
-                    if (role != "base")
+                    if (role == "helmet" || role == "blade" || role == "shield" || role == "cape")
                     {
                         switch (role)
                         {
@@ -325,6 +354,21 @@ namespace Hexwrath.Enemies
                             m.EnableKeyword("_NORMALMAP");
                         }
                     }
+                    // Faz 2 hedefleri: tablo varsa emission2/k2/hex2; yoksa gövde öz-ışığı 1,8× (koyu silüet öfkeyle kor gibi parlar)
+                    {
+                        var pm = new PhaseMat();
+                        pm.m = m;
+                        pm.base1 = m.HasProperty("_BaseColor") ? m.GetColor("_BaseColor") : c;
+                        pm.emis1 = m.HasProperty("_EmissionColor") ? m.GetColor("_EmissionColor") : Color.black;
+                        pm.hasEmis = (ek > 0f || darkLift);
+                        pm.base2 = (tab && te.baseColor2.maxColorComponent > 0f) ? te.baseColor2.linear : pm.base1;
+                        if (pm.hasEmis)
+                        {
+                            if (tab && te.emissionK2 > 0f && te.emission2.maxColorComponent > 0f) pm.emis2 = te.emission2.linear * te.emissionK2;
+                            else pm.emis2 = pm.emis1 * 1.8f;
+                        }
+                        phaseMats.Add(pm);
+                    }
                     if (idx == 0) first = "#" + ColorUtility.ToHtmlStringRGB(c) + "(" + tag + ")";
                     if (detail.Length < 400) detail += (role == "base" ? "" : role + ":") + src.name + "=#" + ColorUtility.ToHtmlStringRGB(c) + "(" + tag + ") ";
                     done[key] = m;
@@ -354,6 +398,19 @@ namespace Hexwrath.Enemies
         {
             if (ek > 0f) return null;                       // göz/rün parlamaları düz kalır
             string mdl = (def.model ?? "").ToLowerInvariant();
+            // Dalga 3 grimdark modeller: sonek → doku (parça bazlı, modelden bağımsız)
+            switch (role)
+            {
+                case "Cloth": return Surf("enemy_rag");
+                case "Bone": return Surf("enemy_bone");
+                case "Iron": case "Dark": return Surf("enemy_iron");
+                case "Cap": case "Gills": return Surf("enemy_mushroom");
+                case "Rune": case "Ember": return null;
+                case "Body":
+                    if (mdl == "sporequeen" || mdl == "sporeimp") return Surf("enemy_mushroom");
+                    if (mdl == "colossus" || mdl == "acidcolossus" || mdl == "ashwarden" || mdl == "clocklord") return Surf("enemy_basalt");
+                    return Surf("enemy_rag");
+            }
             if (mdl.StartsWith("skeleton")) return Surf("enemy_bone");
             if (mdl == "mushroomking" || mdl == "mushnub") return Surf("enemy_mushroom");
             if (role == "helmet" || role == "shield" || role == "blade") return Surf("enemy_armor");
@@ -401,14 +458,21 @@ namespace Hexwrath.Enemies
             return true;
         }
 
-        static string RoleFor(KindDef def, Renderer r)
+        /// <summary>Materyalin rolü: yeni modellerde &lt;Model&gt;_&lt;Sonek&gt; adından (Body, Cloth, Bone, Iron, Dark, Rune, Ember, Cap, Gills); Knight'ta parça adından.</summary>
+        static string MatRole(KindDef def, Renderer r, Material src)
         {
-            if (def == null || def.model != "Knight") return "base";
-            string n = r.name.ToLowerInvariant();
-            if (n.Contains("sword")) return "blade";
-            if (n.Contains("shield")) return "shield";
-            if (n.Contains("head") || n.Contains("helmet")) return "helmet";
-            if (n.Contains("cape")) return "cape";
+            if (def == null || src == null) return "base";
+            string n = src.name;
+            int inst = n.IndexOf(" (Instance)", System.StringComparison.Ordinal);
+            if (inst > 0) n = n.Substring(0, inst);
+            string pref = def.model + "_";
+            if (n.Length > pref.Length && n.StartsWith(pref, System.StringComparison.OrdinalIgnoreCase)) return n.Substring(pref.Length);
+            if (def.model != "Knight") return "base";
+            string rn = r.name.ToLowerInvariant();
+            if (rn.Contains("sword")) return "blade";
+            if (rn.Contains("shield")) return "shield";
+            if (rn.Contains("head") || rn.Contains("helmet")) return "helmet";
+            if (rn.Contains("cape")) return "cape";
             return "body";
         }
         static Color Hex(string hex)
@@ -442,6 +506,17 @@ namespace Hexwrath.Enemies
             return null;
         }
 
+        /// <summary>Legacy Animation ile klip oynat: klip bileşende yoksa ekle (yeni GLB'de bileşen sonradan eklendi).</summary>
+        void PlayLegacy(AnimationClip clip, bool loop)
+        {
+            if (legacy == null || clip == null) return;
+            if (legacy.GetClip(clip.name) == null) legacy.AddClip(clip, clip.name);
+            clip.wrapMode = loop ? WrapMode.Loop : WrapMode.ClampForever;
+            legacy.Stop();
+            legacy.clip = clip;
+            legacy.Play();
+        }
+
         public void Play(string wanted, bool loop, string[] alts = null)
         {
             if (dead) return;
@@ -457,10 +532,7 @@ namespace Hexwrath.Enemies
             oneShotEnd = loop ? 0f : Time.time + Mathf.Max(0.2f, clip.length);
             if (legacy != null && legacy.enabled)
             {
-                clip.wrapMode = loop ? WrapMode.Loop : WrapMode.ClampForever;
-                legacy.Stop();
-                legacy.clip = clip;
-                legacy.Play();
+                PlayLegacy(clip, loop);
             }
             else if (animator != null)
             {
@@ -493,10 +565,7 @@ namespace Hexwrath.Enemies
             current = clip; currentName = key; oneShot = true; oneShotEnd = float.MaxValue;
             if (legacy != null && legacy.enabled)
             {
-                clip.wrapMode = WrapMode.ClampForever;
-                legacy.Stop();
-                legacy.clip = clip;
-                legacy.Play();
+                PlayLegacy(clip, false);
             }
             else if (animator != null)
             {
@@ -504,6 +573,27 @@ namespace Hexwrath.Enemies
                 clipPlayable.SetTime(0.0);
                 clipPlayable.SetSpeed(1.0);
                 graph.Play();
+            }
+        }
+
+        /// <summary>§18e: faz 2 görünümü — gövde/parçalar taban rengi 2'ye, rün ve kor emissive'ları 2'ye yumuşak geçer.</summary>
+        public void SetPhase2(bool on) { phase2 = on; }
+
+        void UpdatePhase()
+        {
+            float target = phase2 ? 1f : 0f;
+            if (Mathf.Abs(phaseT - target) < 0.0001f) return;
+            phaseT = Mathf.MoveTowards(phaseT, target, Time.deltaTime * 0.9f);
+            for (int i = 0; i < phaseMats.Count; i++)
+            {
+                var p = phaseMats[i];
+                if (p.m == null) continue;
+                if (p.m.HasProperty("_BaseColor")) p.m.SetColor("_BaseColor", Color.Lerp(p.base1, p.base2, phaseT));
+                if (p.hasEmis && p.m.HasProperty("_EmissionColor"))
+                {
+                    p.m.EnableKeyword("_EMISSION");
+                    p.m.SetColor("_EmissionColor", Color.Lerp(p.emis1, p.emis2, phaseT));
+                }
             }
         }
 
@@ -520,6 +610,7 @@ namespace Hexwrath.Enemies
 
         void LateUpdate()
         {
+            UpdatePhase();
             if (owner == null) return;
             var torso = owner.Torso;
             if (torso == null) return;

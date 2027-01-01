@@ -808,6 +808,8 @@ namespace Hexwrath.Enemies
                 telegraph = Mathf.MoveTowards(telegraph, 0f, Time.deltaTime * 4f);
             }
             attackSnap = Mathf.MoveTowards(attackSnap, 0f, Time.deltaTime * 4.2f);
+            // §18e / B-06: faz 2'de model görünümü de döner (rün/kor emissive'ları parlar, taban rengi kızarır)
+            if (ModelRig != null && Phase2) ModelRig.SetPhase2(true);
             if (ModelRig != null && Def != null && !Dead)
             {
                 float mv = new Vector2(DesiredVelocity.x, DesiredVelocity.z).magnitude;

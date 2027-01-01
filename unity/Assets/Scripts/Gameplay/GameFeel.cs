@@ -316,15 +316,32 @@ namespace Hexwrath.Gameplay
     /// </summary>
     public class TelegraphRing : MonoBehaviour
     {
-        // Byte #8 / Parse #8: ince turkuaz çizgi halka (SS52) yerine zemine yatan telegraph_ring.png quad'ı;
-        // renk artık telegrafın kendi windup rengi (toplamalı materyal, sarı-yeşil/mor/kor).
+        // B-04 (telegraf dili): gökkuşağı neon eklemeli halka yerine zemine yanmış köz/ash halkası.
+        // Renk çağıranın rün renginden türetilir: doygunluk kısılır, koyu kora çekilir (ScorchTone);
+        // alfa karışımlı çizilir (eklemeli değil), tepe alfa 0,32–0,53; dolum ilerledikçe kenar hafif ısınır,
+        // süre bitince 0,10 sn'lik kısa sıcak flaş. Okunurluk: halka zeminden açık, sönük kor tonunda kalır.
+        static readonly Color ScorchEmber = new Color(0.42f, 0.16f, 0.07f);
+        static readonly Color HotEmber = new Color(1.00f, 0.52f, 0.22f);
         MeshRenderer mr;
         Material mat;
-        Color color;
+        Color color;      // sönük köz tonu (halka gövdesi)
+        Color hotColor;   // dolum sonu / flaş için sıcak uç
         float radius;
         float duration;
         float timer;
-
+        /// <summary>Çağıranın rün rengini düşük doygunluklu koyu kora çevirir (parlak neon halka yerine).</summary>
+        public static Color ScorchTone(Color rune)
+        {
+            float lum = rune.r * 0.3f + rune.g * 0.59f + rune.b * 0.11f;
+            Color grey = new Color(lum, lum, lum, 1f);
+            Color desat = Color.Lerp(rune, grey, 0.6f);              // doygunluğun ~%60'ı gider
+            Color c = Color.Lerp(desat, ScorchEmber, 0.55f);          // koyu kora çek
+            float l2 = c.r * 0.3f + c.g * 0.59f + c.b * 0.11f;
+            float k = l2 > 0.001f ? Mathf.Clamp(0.34f / l2, 0f, 1.1f) : 1f;   // parlaklık tavanı: koyu kor
+            c.r = Mathf.Clamp01(c.r * k); c.g = Mathf.Clamp01(c.g * k); c.b = Mathf.Clamp01(c.b * k);
+            c.a = 1f;
+            return c;
+        }
         public static TelegraphRing Spawn(Material fxMaterial, Vector3 pos, Color color, float radius, float duration, float width = 0.2f)
         {
             var go = new GameObject("TelegraphRing");
@@ -334,43 +351,52 @@ namespace Hexwrath.Gameplay
             mf.sharedMesh = Resources.GetBuiltinResource<Mesh>("Quad.fbx");
             var r = go.AddComponent<TelegraphRing>();
             var tex = Hexwrath.Rendering.GameArt.VfxTexture("telegraph_ring");
-            r.mat = Hexwrath.Enemies.HitSparkFx.MakeAdditiveMat(tex, color);
+            r.color = ScorchTone(color);
+            r.hotColor = Color.Lerp(r.color, HotEmber, 0.8f);
+            // Alfa karışımlı unlit (eklemeli değil): halka zemini aydınlatmaz, üstüne yanık iz gibi biner
+            r.mat = Hexwrath.Enemies.HitSparkFx.MakeAlphaMat(tex, r.color);
             r.mr = go.AddComponent<MeshRenderer>();
             if (r.mat != null) r.mr.sharedMaterial = r.mat;
             r.mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             r.mr.receiveShadows = false;
             r.radius = radius;
             r.duration = Mathf.Max(0.05f, duration);
-            r.color = color;
-            r.Apply(0f, 0f);
+            r.Apply(0f, 0f, r.color);
             return r;
         }
-
-        void Apply(float k, float alpha)
+        void Apply(float k, float alpha, Color tint)
         {
             // Kenar = 2 × yarıçap × 0,98 (halka dokunun %86'sında; elmas uçlar %102 → kenara 2 px pay)
             float s = radius * 2f * 0.98f * Mathf.Lerp(0.9f, 1f, k);
             transform.localScale = new Vector3(s, s, 1f);
             if (mat != null)
             {
-                Color c = color;
+                Color c = tint;
                 c.a = alpha;
                 if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", c); else mat.color = c;
             }
         }
-
         void Update()
         {
             timer += Time.deltaTime;
             float k = Mathf.Clamp01(timer / duration);
-            if (timer >= duration + 0.08f) { if (mat != null) Destroy(mat); Destroy(gameObject); return; }
-            // Halka hedef yarıçapa kilitlenir; nabız hızlanır, süre bitince 0,08 sn'de söner
-            float pulse = 0.5f + 0.5f * Mathf.Abs(Mathf.Sin(timer * (5f + 22f * k)));
-            float alpha = timer >= duration ? Mathf.Clamp01(1f - (timer - duration) / 0.08f) : Mathf.Lerp(0.55f, 1f, pulse) * Mathf.Lerp(0.65f, 1f, k);
-            Apply(k, alpha);
+            if (timer >= duration + 0.10f) { if (mat != null) Destroy(mat); Destroy(gameObject); return; }
+            if (timer < duration)
+            {
+                // Halka hedef yarıçapa kilitlenir; nabız hızlanır ama tepe alfa 0,53'ü aşmaz
+                float pulse = 0.5f + 0.5f * Mathf.Sin(timer * (4f + 16f * k));
+                float alpha = Mathf.Lerp(0.32f, 0.47f, k) + 0.06f * pulse;
+                // Dolum ilerledikçe kenar hafif ısınır: koyu kor → sıcak uç (%35)
+                Apply(k, alpha, Color.Lerp(color, hotColor, 0.35f * k));
+            }
+            else
+            {
+                // Patlama anı: 0,10 sn'lik kısa sıcak flaş (tepe 0,80 → 0), sonra söner
+                float f = Mathf.Clamp01(1f - (timer - duration) / 0.10f);
+                Apply(1f, 0.80f * f * f, Color.Lerp(color, hotColor, 0.55f + 0.35f * (1f - f)));
+            }
         }
     }
-
     /// <summary>Küçük taş parçası (duvar/sütun çarpması ve patlamalarda saçılır).</summary>
     public class DebrisPiece : MonoBehaviour
     {
