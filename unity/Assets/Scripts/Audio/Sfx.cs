@@ -369,13 +369,37 @@ namespace Hexwrath.Audio
             PlayNamedAt(baseName + "_" + i, worldPos, volume, pitch);
         }
 
-        // ── Müzik kanalları (boss: music_boss_loop + 2. faz music_boss_phase2_loop) ──
+        // ── Müzik kanalları (B-10: taban + katman, örnek-hassas hizalı) ─────────────
+        // A = taban döngü, B = katman. Katman klipleri tabanla birebir aynı örnek sayısında üretilir
+        // (unity/Tools/audio/make_music.py) ve aynı dspTime'a PlayScheduled ile başlatılır → faz kaymaz.
+        // Düzenler (ResolveMusicBed):
+        //   music_combat_loop → taban + music_combat_intensity_loop  (yoğunluk katmanı: SetMusicIntensity / otomatik düşman sayısı)
+        //   music_boss_loop   → taban + music_boss_phase2_loop       (2. faz katmanı: PlayMusicLayer / SyncBossMusic, 0,8 sn fade)
+        //   amb_hub_loop      → taban music_hub_loop + amb_hub_loop  (HubScreen eski adla çağırır; ambiyans katman olarak kalır)
+        enum MusicLayerMode { None = 0, Intensity = 1, Manual = 2, Ambient = 3 }
+        const string CombatTrackName = "music_combat_loop";
+        const string CombatLayerName = "music_combat_intensity_loop";
+        const string BossTrackName = "music_boss_loop";
+        const string BossLayerName = "music_boss_phase2_loop";
+        const string HubTrackName = "music_hub_loop";
+        const string HubAmbienceName = "amb_hub_loop";
+        const float MusicStartLead = 0.06f;   // iki kanalın ortak PlayScheduled payı (sn)
+        const float LayerFade = 0.8f;         // boss 2. faz / katman açma-kapama yumuşaklığı (sn)
+        const float IntensityFade = 0.7f;     // yoğunluk değişimi (sn)
+        const float HubLayerMix = 0.55f;      // hub ambiyans katmanının müzik içindeki karışımı
+        const float AutoIntensityEnemies = 4f; // bu kadar canlı düşman → yoğunluk 1
         static AudioSource musicA, musicB;
         static string musicNameA, musicNameB;
         static float musicVolA, musicVolB;
         // Kanal A kazanç zarfı: yumuşak giriş (fade-in) ve çıkış (FadeOutMusic → susunca durur)
         static float musicGainA = 1f, musicGainTargetA = 1f, musicGainRateA;
         static bool musicStopWhenSilentA;
+        // Kanal B kazanç zarfı (B-10): katman da aynı zarfı izler → 2. faz / yoğunluk ani açılmaz
+        static float musicGainB, musicGainTargetB, musicGainRateB;
+        static bool musicStopWhenSilentB;
+        static MusicLayerMode musicModeB = MusicLayerMode.None;
+        static float musicIntensity;
+        static bool musicIntensityAuto = true;   // B-10: varsayılan açık → RunManager'da ek çağrı gerekmez
         static AudioSource MakeMusicSource(Sfx s)
         {
             var m = s.gameObject.AddComponent<AudioSource>();
@@ -386,12 +410,41 @@ namespace Hexwrath.Audio
             m.reverbZoneMix = 0f;   // B-09: müzik oda yankısına girmez (yankı oyun seslerinde kalsın)
             return m;
         }
-        /// <summary>Tek kanallı döngü müziği başlatır (ör. boss: "music_boss_loop", 0.55).</summary>
+        /// <summary>İstenen adı gerçek düzene çevirir: taban klip, katman klibi, katman karışımı ve katman türü.</summary>
+        static void ResolveMusicBed(string requested, out string baseName, out string layerName, out float layerMix, out MusicLayerMode mode)
+        {
+            baseName = requested; layerName = null; layerMix = 0f; mode = MusicLayerMode.None;
+            if (requested == CombatTrackName) { layerName = CombatLayerName; layerMix = 1f; mode = MusicLayerMode.Intensity; }
+            else if (requested == BossTrackName) { layerName = BossLayerName; layerMix = 1f; mode = MusicLayerMode.Manual; }
+            else if (requested == HubAmbienceName || requested == HubTrackName)
+            {
+                baseName = HubTrackName; layerName = HubAmbienceName; layerMix = HubLayerMix; mode = MusicLayerMode.Ambient;
+            }
+        }
+        /// <summary>B kanalını verilen örnek fazından, verilen dspTime'a başlatır ve kazanç zarfını kurar.</summary>
+        static void StartLayer(string layerName, float volB, MusicLayerMode mode, float targetGain, float fadeIn, double when, int phaseSamples)
+        {
+            var clip = Named(layerName);
+            if (clip == null) { StopChannelB(); return; }
+            musicB.Stop();
+            musicNameB = layerName; musicVolB = volB; musicModeB = mode;
+            musicB.clip = clip;
+            musicB.timeSamples = Mathf.Clamp(phaseSamples, 0, Mathf.Max(0, clip.samples - 1));
+            musicB.volume = 0f;
+            musicStopWhenSilentB = false;
+            musicGainTargetB = Mathf.Clamp01(targetGain);
+            if (fadeIn > 0.001f) { musicGainB = 0f; musicGainRateB = 1f / fadeIn; }
+            else { musicGainB = musicGainTargetB; musicGainRateB = 0f; }
+            musicB.PlayScheduled(when);
+        }
+        /// <summary>Müzik düzenini başlatır: taban (A) ve varsa katman (B) aynı dspTime'a örnek-hassas başlar.</summary>
         public static void PlayMusic(string name, float volume = 0.55f, float fadeIn = 0f)
         {
             var s = Ensure();
             if (musicA == null) musicA = MakeMusicSource(s);
-            if (musicNameA == name && musicA.isPlaying)
+            if (musicB == null) musicB = MakeMusicSource(s);
+            ResolveMusicBed(name, out string baseName, out string layerName, out float layerMix, out MusicLayerMode mode);
+            if (musicNameA == baseName && musicA.isPlaying)
             {
                 // Aynı parça zaten çalıyor: sesi güncelle; sönmekteyse fadeIn ile geri aç
                 musicVolA = volume;
@@ -399,59 +452,176 @@ namespace Hexwrath.Audio
                 musicGainTargetA = 1f;
                 musicGainRateA = fadeIn > 0f && musicGainA < 1f ? 1f / fadeIn : 0f;
                 if (musicGainRateA == 0f) musicGainA = 1f;
+                if (layerName == null) return;
+                if (!(musicNameB == layerName && musicB.isPlaying))
+                {
+                    // Katman düşmüşse A'nın o anki örnek fazından yeniden bağla
+                    double now = AudioSettings.dspTime, when = now + MusicStartLead;
+                    int phase = PhaseFor(musicA, when, now, Named(layerName));
+                    float target = mode == MusicLayerMode.Intensity ? Mathf.Clamp01(musicIntensity) : (mode == MusicLayerMode.Ambient ? 1f : 0f);
+                    StartLayer(layerName, volume * layerMix, mode, target, Mathf.Max(fadeIn, mode == MusicLayerMode.Intensity ? IntensityFade : LayerFade), when, phase);
+                    return;
+                }
+                musicVolB = volume * layerMix;
+                if (musicStopWhenSilentB)
+                {
+                    musicStopWhenSilentB = false;
+                    float target = mode == MusicLayerMode.Intensity ? Mathf.Clamp01(musicIntensity) : 1f;
+                    musicGainTargetB = target;
+                    musicGainRateB = fadeIn > 0f ? 1f / fadeIn : (mode == MusicLayerMode.Intensity ? 1f / IntensityFade : 0f);
+                    if (musicGainRateB == 0f) musicGainB = target;
+                }
+                else if (mode == MusicLayerMode.Intensity) ApplyIntensityGain(IntensityFade);
                 return;
             }
-            var clip = Named(name);
-            musicNameA = name; musicVolA = volume;
+            var clip = Named(baseName);
+            musicNameA = baseName; musicVolA = volume;
             musicStopWhenSilentA = false;
-            if (clip == null) { musicA.Stop(); return; }
+            StopChannelB();
+            if (clip == null)
+            {
+                musicA.Stop();
+                if (fadeIn > 0f) { musicGainA = 0f; musicGainTargetA = 1f; musicGainRateA = 1f / fadeIn; }
+                else { musicGainA = 1f; musicGainTargetA = 1f; musicGainRateA = 0f; }
+                return;
+            }
+            double when0 = AudioSettings.dspTime + MusicStartLead;
             musicA.clip = clip;
+            musicA.timeSamples = 0;
+            musicA.volume = 0f;
             if (fadeIn > 0f) { musicGainA = 0f; musicGainTargetA = 1f; musicGainRateA = 1f / fadeIn; }
             else { musicGainA = 1f; musicGainTargetA = 1f; musicGainRateA = 0f; }
-            musicA.volume = 0f;
-            musicA.Play();
+            musicA.PlayScheduled(when0);
+            if (layerName == null) return;
+            // Katman: aynı dspTime, örnek 0 → tabanla örnek-hassas aynı fazda
+            float layerTarget = mode == MusicLayerMode.Intensity ? Mathf.Clamp01(musicIntensity) : (mode == MusicLayerMode.Ambient ? 1f : 0f);
+            float layerFade = mode == MusicLayerMode.Intensity ? IntensityFade : Mathf.Max(fadeIn, LayerFade);
+            StartLayer(layerName, volume * layerMix, mode, layerTarget, layerTarget > 0f ? layerFade : 0f, when0, 0);
+            if (layerTarget <= 0f) { musicGainB = 0f; musicGainRateB = mode == MusicLayerMode.Intensity ? 1f / IntensityFade : 0f; }
         }
-        /// <summary>Ana müziği belirli sürede kısıp susturur (oda temizliğinde 1,2 sn çıkış). Süre ≤ 0 ise anında keser.</summary>
+        /// <summary>A çalarken açılacak katmanın örnek fazı (aynı uzunluktaki kliplerde birebir hizalı).</summary>
+        static int PhaseFor(AudioSource a, double when, double now, AudioClip layerClip)
+        {
+            if (a == null || !a.isPlaying || a.clip == null || layerClip == null) return 0;
+            if (a.clip.samples != layerClip.samples) return 0;
+            int lead = (int)System.Math.Round((when - now) * a.clip.frequency);
+            return ((a.timeSamples + lead) % layerClip.samples + layerClip.samples) % layerClip.samples;
+        }
+        /// <summary>Ana müziği (ve varsa katmanı) belirli sürede kısıp susturur (oda temizliğinde 1,2 sn çıkış). Süre ≤ 0 ise anında keser.</summary>
         public static void FadeOutMusic(float duration = 1.0f)
         {
-            if (musicA == null || !musicA.isPlaying) return;
+            bool aOn = musicA != null && musicA.isPlaying;
+            bool bOn = musicB != null && musicB.isPlaying;
+            if (!aOn && !bOn) return;
             if (duration <= 0.01f) { StopMusic(); return; }
-            musicGainTargetA = 0f;
-            musicGainRateA = 1f / duration;
-            musicStopWhenSilentA = true;
+            float rate = 1f / duration;
+            if (aOn) { musicGainTargetA = 0f; musicGainRateA = rate; musicStopWhenSilentA = true; }
+            if (bOn) { musicGainTargetB = 0f; musicGainRateB = rate; musicStopWhenSilentB = true; }
         }
         /// <summary>Test / ekran görüntüsü: kanal A kazanç zarfı (0..1) ve çalan parça adı.</summary>
         public static float MusicGainA => musicGainA;
         public static string MusicNameA => musicNameA;
-        /// <summary>İkinci katman: çalan müziğe örnek-hassas hizalı başlar (2. faz katmanı, aynı ses).</summary>
-        public static void PlayMusicLayer(string name, float volume = 0.55f)
+        /// <summary>Kanal B (katman) kazanç zarfı ve katman adı.</summary>
+        public static float MusicGainB => musicGainB;
+        public static string MusicNameB => musicNameB;
+        /// <summary>Son ayarlanan savaş yoğunluğu (0..1).</summary>
+        public static float MusicIntensity => musicIntensity;
+        /// <summary>
+        /// İkinci katman: çalan müziğe örnek-hassas hizalı başlar (boss 2. faz katmanı) ve ~fadeIn sn'de açar.
+        /// Aynı katman zaten çalıyorsa yalnız kazancı açar/söndürür → faz bozulmaz.
+        /// </summary>
+        public static void PlayMusicLayer(string name, float volume = 0.55f, float fadeIn = LayerFade)
         {
             var s = Ensure();
             if (musicB == null) musicB = MakeMusicSource(s);
-            if (musicNameB == name && musicB.isPlaying) { musicVolB = volume; return; }
+            if (musicNameB == name && musicB.isPlaying)
+            {
+                musicVolB = volume;
+                musicStopWhenSilentB = false;
+                musicGainTargetB = 1f;
+                musicGainRateB = fadeIn > 0f && musicGainB < 1f ? 1f / fadeIn : 0f;
+                if (musicGainRateB == 0f) musicGainB = 1f;
+                if (musicModeB == MusicLayerMode.None) musicModeB = MusicLayerMode.Manual;
+                return;
+            }
             var clip = Named(name);
-            musicNameB = name; musicVolB = volume;
-            if (clip == null) { musicB.Stop(); return; }
-            musicB.clip = clip;
-            double when = AudioSettings.dspTime + 0.05;
-            if (musicA != null && musicA.isPlaying) { musicB.PlayScheduled(when); }
-            else musicB.Play();
+            if (clip == null) { StopChannelB(); return; }
+            double now = AudioSettings.dspTime, when = now + MusicStartLead;
+            StartLayer(name, volume, MusicLayerMode.Manual, 1f, fadeIn, when, PhaseFor(musicA, when, now, clip));
         }
-        public static void StopMusic()
+        /// <summary>Katmanı (B) belirli sürede söndürür; taban çalmaya devam eder.</summary>
+        public static void StopMusicLayer(float fade = 0.25f)
+        {
+            if (musicB == null || !musicB.isPlaying) { StopChannelB(); return; }
+            if (musicModeB == MusicLayerMode.Intensity) { musicIntensity = 0f; musicIntensityAuto = false; }
+            if (fade <= 0.01f) { StopChannelB(); return; }
+            musicGainTargetB = 0f; musicGainRateB = 1f / fade; musicStopWhenSilentB = true;
+        }
+        /// <summary>Savaş yoğunluk katmanını 0..1 arasında açar (0 = yalnız taban, 1 = tam katman); ~0,7 sn'de geçer.</summary>
+        public static void SetMusicIntensity(float value)
+        {
+            musicIntensityAuto = false;
+            musicIntensity = Mathf.Clamp01(value);
+            ApplyIntensityGain(IntensityFade);
+        }
+        /// <summary>Yoğunluğu Sfx kendisi belirlesin (canlı boss olmayan düşman sayısı / 4): 0 düşman → 0, 4+ → 1. Varsayılan: açık.</summary>
+        public static void EnableAutoMusicIntensity(bool on = true) { musicIntensityAuto = on; }
+        static void ApplyIntensityGain(float fade)
+        {
+            if (musicB == null || musicModeB != MusicLayerMode.Intensity) return;
+            musicStopWhenSilentB = false;
+            musicGainTargetB = Mathf.Clamp01(musicIntensity);
+            if (fade > 0.001f) musicGainRateB = 1f / fade;
+            else { musicGainB = musicGainTargetB; musicGainRateB = 0f; }
+        }
+        /// <summary>Otomatik yoğunluk için canlı (boss olmayan) düşman sayısı.</summary>
+        static float AutoMusicIntensity()
+        {
+            var boot = Hexwrath.Gameplay.Phase1Bootstrap.Instance;
+            if (boot == null || boot.Enemies == null) return 0f;
+            int alive = 0;
+            for (int i = 0; i < boot.Enemies.Count; i++)
+            {
+                var e = boot.Enemies[i];
+                if (e != null && !e.Dead && !e.IsBoss) alive++;
+            }
+            return Mathf.Clamp01(alive / AutoIntensityEnemies);
+        }
+        static void StopChannelA()
         {
             if (musicA != null && musicA.isPlaying) musicA.Stop();
+            musicNameA = null; musicStopWhenSilentA = false;
+            musicGainA = 1f; musicGainTargetA = 1f; musicGainRateA = 0f;
+        }
+        static void StopChannelB()
+        {
             if (musicB != null && musicB.isPlaying) musicB.Stop();
-            musicNameA = null; musicNameB = null;
-            musicGainA = 1f; musicGainTargetA = 1f; musicGainRateA = 0f; musicStopWhenSilentA = false;
+            musicNameB = null; musicStopWhenSilentB = false;
+            musicGainB = 0f; musicGainTargetB = 0f; musicGainRateB = 0f; musicModeB = MusicLayerMode.None;
+        }
+        /// <summary>Tüm müziği (taban + katman) anında keser ve kanal durumunu sıfırlar.</summary>
+        public static void StopMusic()
+        {
+            StopChannelA();
+            StopChannelB();
+            musicIntensity = 0f;
         }
         public static bool BossMusicPlaying => musicA != null && musicA.isPlaying;
-        /// <summary>Boss durumuna göre müziği yönetir: canlıysa ana döngü, Enraged ise 2. faz katmanı; ölünce susar.</summary>
+        /// <summary>Boss durumuna göre müziği yönetir: canlıysa ana döngü, Enraged ise 2. faz katmanı ~0,8 sn fade ile; ölünce susar.</summary>
         public static void SyncBossMusic(bool bossAlive, bool enraged)
         {
             if (bossAlive)
             {
-                if (!BossMusicPlaying) PlayMusic("music_boss_loop", 0.55f);
-                if (enraged && (musicB == null || !musicB.isPlaying)) PlayMusicLayer("music_boss_phase2_loop", 0.55f);
+                if (!BossMusicPlaying) PlayMusic(BossTrackName, 0.55f);
+                if (enraged)
+                {
+                    if (!(musicB != null && musicB.isPlaying && musicNameB == BossLayerName) || musicGainTargetB < 1f || musicStopWhenSilentB)
+                        PlayMusicLayer(BossLayerName, 0.55f, LayerFade);
+                }
+                else if (musicB != null && musicB.isPlaying && musicNameB == BossLayerName && (musicGainTargetB > 0f || musicGainB > 0.0001f))
+                {
+                    StopMusicLayer(LayerFade);
+                }
             }
             else if (BossMusicPlaying || (musicB != null && musicB.isPlaying))
             {
@@ -503,21 +673,27 @@ namespace Hexwrath.Audio
                 }
             }
             float mute = Muted ? 0f : 1f;
+            // B-10: otomatik yoğunluk (canlı düşman sayısı) — sönüş sırasında hedefi ezmez
+            if (musicIntensityAuto && musicModeB == MusicLayerMode.Intensity && musicNameA == CombatTrackName
+                && musicA != null && musicA.isPlaying && !musicStopWhenSilentA)
+            {
+                float auto = AutoMusicIntensity();
+                if (Mathf.Abs(auto - musicIntensity) > 0.01f) { musicIntensity = auto; ApplyIntensityGain(IntensityFade); }
+            }
             if (musicA != null)
             {
                 if (musicGainA != musicGainTargetA)
-                {
                     musicGainA = Mathf.MoveTowards(musicGainA, musicGainTargetA, musicGainRateA * Time.unscaledDeltaTime);
-                    if (musicGainA <= 0.0001f && musicStopWhenSilentA)
-                    {
-                        musicA.Stop();
-                        musicNameA = null; musicStopWhenSilentA = false;
-                        musicGainA = 1f; musicGainTargetA = 1f; musicGainRateA = 0f;
-                    }
-                }
-                musicA.volume = Mathf.Clamp01(musicVolA * musicGainA * MasterVolume * mute);
+                if (musicStopWhenSilentA && musicGainA <= 0.0001f) StopChannelA();
+                musicA.volume = musicA.isPlaying ? Mathf.Clamp01(musicVolA * musicGainA * MasterVolume * mute) : 0f;
             }
-            if (musicB != null) musicB.volume = Mathf.Clamp01(musicVolB * MasterVolume * mute);
+            if (musicB != null)
+            {
+                if (musicGainB != musicGainTargetB)
+                    musicGainB = Mathf.MoveTowards(musicGainB, musicGainTargetB, musicGainRateB * Time.unscaledDeltaTime);
+                if (musicStopWhenSilentB && musicGainB <= 0.0001f) StopChannelB();
+                musicB.volume = musicB.isPlaying ? Mathf.Clamp01(musicVolB * musicGainB * MasterVolume * mute) : 0f;
+            }
         }
 
         float duckLevel;

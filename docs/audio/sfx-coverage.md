@@ -89,10 +89,12 @@
 | Dosya | Çağrı yeri | Olay |
 |---|---|---|
 | amb_cathedral_loop … amb_time_loop (6) | ArenaVisuals.cs:736 `AmbienceNames` → ArenaVisuals.cs:754 `GameArt.Clip` | Biyoma göre arena ambiyans yatağı |
-| amb_hub_loop | HubScreen.cs:552 `PlayMusic(..., 0.45f)` | Çember ambiyansı |
-| music_boss_loop | Sfx.cs:215 (`SyncBossMusic`); Sfx.cs:151 (`PlayMusic`) | Boss savaşı ritim yatağı |
-| music_boss_phase2_loop | Sfx.cs:216 (`PlayMusicLayer`) | Boss 2. faz öfke katmanı |
-| music_combat_loop | RunManager.cs:327 (`PlayMusic("music_combat_loop", 0.6f, 0.6f)`); çıkış `Sfx.FadeOutMusic(1.2f)` (Sfx.cs:177) | **YENİ BAĞLANDI (9041725)**: savaş odasına girince 0,6 sn fade-in; temizlenmiş/özel odada 1,2 sn fade-out; boss odası hariç (`SyncBossMusic`) |
+| amb_hub_loop | HubScreen.cs:552 `PlayMusic(..., 0.45f)` | Çember ambiyansı — B-10'dan sonra `music_hub_loop` tabanı + ambiyans katmanı olarak çalar |
+| music_boss_loop | Sfx.cs:611 (`SyncBossMusic`); Sfx.cs:441 (`PlayMusic`) | Boss savaşı taban döngüsü (B-10: 72 BPM, 53,333 sn, −18 LUFS) |
+| music_boss_phase2_loop | Sfx.cs:533 (`PlayMusicLayer`, 0,8 sn fade) | Boss 2. faz öfke katmanı (aynı uzunluk, −19 LUFS) |
+| music_combat_loop | RunManager.cs:444 (`PlayMusic("music_combat_loop", 0.6f, 0.6f)`); çıkış `Sfx.FadeOutMusic(1.2f)` | Savaş odası taban döngüsü (B-10: 80 BPM, 54 sn, −18 LUFS) |
+| music_combat_intensity_loop | Sfx.cs:677 (`Update` içi otomatik yoğunluk; `SetMusicIntensity`) | Savaş yoğunluk katmanı: canlı boss olmayan düşman / 4, ~0,7 sn geçiş |
+| music_hub_loop | Sfx.cs:419 (`ResolveMusicBed`: `amb_hub_loop` çağrısı) | Çember müziği (60 BPM, 48 sn, −18 LUFS) |
 | sting_death / sting_victory | HudController.cs:502 (0.70) | Run sonu ölüm / zafer tınısı |
 | ui_hub_open_1 | HubScreen.cs:551 | Çember'e giriş |
 | ui_click_1 | HubScreen.cs:561, 575, 737, 739 | Genel tık / yağmur kaydırma / silah seçimi |

@@ -183,8 +183,8 @@ Hepsi 44.1 kHz mono PCM16, sentez, boğuk tema. Döngüler kusursuz: sınır sü
 | `amb_acid_loop` | 12.0 sn | −9.00 / −32.0 dBFS | 0.40 | Asit Kuyusu; kabarcıklar + ince sızıntı tıslama |
 | `amb_time_loop` | 12.0 sn | −9.00 / −32.0 dBFS | 0.40 | Zaman Çöküğü; 3 sn periyotlu ters soluk nabzı + drone |
 | `amb_hub_loop` | 12.0 sn | −9.00 / −33.5 dBFS | 0.45 | Hub (Çember); taş odada yankılanan drone, hafif kor çıtırtısı, 4.2 sn'de tek uzak D4 çanı |
-| `music_boss_loop` | 8.000 sn (120 BPM, 16 vuruş) | −9.00 / −18.0 dBFS | 0.55 | Boss odası girişinden itibaren döngüde; boğuk kick (beat 1, 3) + ağır tom, 4. barda dolgu |
-| `music_boss_phase2_loop` | 8.000 sn (aynı ızgara) | −11.99 / −22.9 dBFS | 0.55 | Boss 2. faza geçince (`BossPhase2` / `boss_phase2_1` anı) temelle AYNI karede başlatılır, ikisi birlikte çalar |
+| `music_boss_loop` | 53.333 sn (72 BPM, 4/4, 16 ölçü, stereo, B-10) | −18.0 LUFS / tepe −1.4 dBFS | 0.55 | Boss odası girişinden itibaren döngüde; ağır yarı-zamanlı taiko + tritonlu pedal + alçak pirinç/koro. Ayrıntı: `docs/audio/music_NOTES.md` |
+| `music_boss_phase2_loop` | 53.333 sn (aynı ızgara, 2 352 000 örnek) | −19.0 LUFS / tepe −3.8 dBFS | 0.55 | Boss öfkelenince (`SyncBossMusic` → `PlayMusicLayer`) 0,8 sn fade ile açılır; temelle örnek-hassas hizalı (16'lık tom/trampet, yükselen keman melodisi, korno, çan) |
 | `sting_death` | 3.6 sn (tek seferlik) | −6.00 / −16.1 dBFS | 0.70 | Ölüm ekranı açılırken bir kez; D3 çan, minör iniş A3→F3→D3 (Kor Kırığı ninnisi) |
 | `sting_victory` | 3.0 sn (tek seferlik) | −6.00 / −19.3 dBFS | 0.70 | Zafer/koşu bitişi ekranı açılırken bir kez; D4→A4→D5 yükselen altın halka |
 
@@ -243,7 +243,7 @@ Notlar:
 ## Savaş odası nabzı
 | Dosya | Süre | Seviye | Nerede |
 |---|---|---|---|
-| `music_combat_loop` | 9.600 sn (100 BPM, 4 bar 4/4, kesintisiz döngü) | tepe −12.0 dBFS, RMS −27.0 dBFS (boss yatağından ~9 dB kısık) | Normal savaş odaları: savaş başlarken `Sfx.PlayMusic("music_combat_loop", 0.6f)` 0.6 sn fade-in, oda temizlenince 1.2 sn fade-out. Boss odasında çalmaz (boss müziği öncelikli); elit katmanı yok. İçerik: alçak taş davul nabzı (D1/D2 darbe + hayalet darbe) + çok hafif boğuk metalik tık, sürekli alçak taş uğultusu |
+| `music_combat_loop` | 54.000 sn (80 BPM, 4/4, 18 ölçü, kesintisiz döngü, B-10) | −18.1 LUFS / tepe −2.1 dBFS (boss ile aynı hedef; eski 9 dB fark kalktı) | Normal savaş odaları: savaş başlarken `Sfx.PlayMusic("music_combat_loop", 0.6f, 0.6f)` 0.6 sn fade-in, oda temizlenince 1.2 sn fade-out. Boss odasında çalmaz. İçerik: D Frigyen pedal + 8'lik spiccato yaylı ostinato + taiko/trampet/ömür + koro/pirinç; `music_combat_intensity_loop` yoğunluk katmanı canlı düşman sayısıyla açılır |
 
 ## Aşılama ve zayıflık sesleri
 | Dosya | Süre | Ses seviyesi | Nerede |
