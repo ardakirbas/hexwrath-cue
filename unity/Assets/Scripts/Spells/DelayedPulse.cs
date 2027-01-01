@@ -105,9 +105,9 @@ namespace Hexwrath.Spells
             p.visual = sphere.transform;
             if (palette != null)
             {
-                // VFX paketi Adım 4: gecikmeli darbe halesi — gecikme boyunca büyür, 1,6 Hz nabız atar
-                var halo = SpellFxLibrary.AttachHalo(sphere.transform, palette, spell.essence, 2.6f, 0.42f, 55f);
-                if (halo != null) { halo.life = p.maxTimer + 0.02f; halo.alpha1 = 0f; halo.pulseHz = 1.6f; halo.pulseAmp = 0.22f; halo.endMul = 1.35f; halo.fadeIn = 0.08f; }
+                // VFX paketi Adım 4: gecikmeli darbe halesi — 1,2 m, 1,5 Hz nabız; alfa 0,35 × (1 ± 0,29) = 0,25–0,45 arası salınır
+                var halo = SpellFxLibrary.AttachHalo(sphere.transform, palette, spell.essence, 1.2f, 0.35f, 0f);
+                if (halo != null) { halo.life = p.maxTimer + 0.02f; halo.alpha1 = 0f; halo.pulseHz = 1.5f; halo.pulseAmp = 0.29f; halo.endMul = 1.35f; halo.fadeIn = 0.08f; }
             }
             return p;
         }
@@ -165,8 +165,8 @@ namespace Hexwrath.Spells
             LastHitCount = hits;
             if (palette != null)
             {
-                RingVfx.Spawn(SpellFxLibrary.ArcMaterial(palette, spell.essence), pos + Vector3.up * 0.2f, col, 0.4f, radius, 0.38f, Vector3.up, 0.2f);
-                RingVfx.Spawn(SpellFxLibrary.ArcMaterial(palette, spell.essence), pos + Vector3.up * 1.0f, col, 0.3f, radius * 0.7f, 0.3f, Vector3.up, 0.12f);
+                RingVfx.Spawn(SpellFxLibrary.ArcMaterial(palette, spell.essence), pos + Vector3.up * 0.2f, SpellFxLibrary.RingTint(spell.essence), 0.4f, radius, 0.38f, Vector3.up, 0.20f);
+                RingVfx.Spawn(SpellFxLibrary.ArcMaterial(palette, spell.essence), pos + Vector3.up * 1.0f, SpellFxLibrary.RingTint(spell.essence), 0.3f, radius * 0.7f, 0.3f, Vector3.up, 0.14f);
                 FlashLightVfx.Spawn(pos + Vector3.up * 1.0f, SpellData.GetEssence(spell.essence).emissive, 18f, radius * 1.5f, 0.22f);   // VFX paketi: 30 → 18
                 if (palette != null) SpellFxLibrary.SpawnBurst(palette, pos + Vector3.up * 0.4f, spell.essence, radius * 1.8f, 0.22f);
             }

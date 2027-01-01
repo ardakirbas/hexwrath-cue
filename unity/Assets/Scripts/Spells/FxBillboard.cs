@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -9,6 +10,18 @@ namespace Hexwrath.Spells
     /// </summary>
     public class FxBillboard : MonoBehaviour
     {
+        // Eklemeli bütçe (paket §4.1): aynı anda en fazla 3 burst; dördüncüsü gelince en eski burst geri dönüştürülür.
+        public const int MaxLiveBursts = 3;
+        static readonly List<FxBillboard> liveBursts = new List<FxBillboard>(4);
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics() { liveBursts.Clear(); }
+        // Düzenleme modunda Destroy hata loglar (EditMode testleri); oyunda normal Destroy.
+        static void Kill(Object o)
+        {
+            if (o == null) return;
+            if (Application.isPlaying) Destroy(o); else DestroyImmediate(o);
+        }
+
         public Transform follow;
         public float spinDeg;
         public bool flat;
@@ -30,7 +43,7 @@ namespace Hexwrath.Spells
             if (mat == null) return null;
             var go = GameObject.CreatePrimitive(PrimitiveType.Quad);
             go.name = life > 0f ? "FxBurst" : "FxHalo";
-            var c = go.GetComponent<Collider>(); if (c != null) Destroy(c);
+            var c = go.GetComponent<Collider>(); if (c != null) Kill(c);
             go.transform.position = pos;
             var mr = go.GetComponent<MeshRenderer>();
             mr.sharedMaterial = mat;
@@ -47,7 +60,23 @@ namespace Hexwrath.Spells
             b.transform.localScale = Vector3.one * (size * startMul);
             if (flat) b.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
             b.Apply(0f);
+            if (life > 0f)
+            {
+                for (int i = liveBursts.Count - 1; i >= 0; i--) if (liveBursts[i] == null) liveBursts.RemoveAt(i);
+                while (liveBursts.Count >= MaxLiveBursts)
+                {
+                    var oldest = liveBursts[0];
+                    liveBursts.RemoveAt(0);
+                    if (oldest != null) Kill(oldest.gameObject);
+                }
+                liveBursts.Add(b);
+            }
             return b;
+        }
+
+        void OnDestroy()
+        {
+            if (life > 0f) liveBursts.Remove(this);
         }
 
         public void SetAlpha(float a) { alpha0 = a; alpha1 = a; Apply(0f); }
@@ -70,6 +99,12 @@ namespace Hexwrath.Spells
             float dt = Time.deltaTime;
             t += dt;
             if (follow != null) transform.position = follow.position;
+            else if (life <= 0f)
+            {
+                // İzlenen nesne (mermi, totem kristali) yok edildi: hale quad'ı da silinir, sahnede sızıntı kalmaz.
+                Destroy(gameObject);
+                return;
+            }
             if (flat)
             {
                 if (spinDeg != 0f) transform.rotation = Quaternion.Euler(90f, t * spinDeg, 0f);

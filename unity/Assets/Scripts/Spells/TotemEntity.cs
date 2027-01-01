@@ -65,11 +65,12 @@ namespace Hexwrath.Spells
             if (palette != null)
             {
                 // VFX paketi Adım 4: tepe halesi + ışık sütunu (totem ömrü kadar yaşar, 1,5 Hz nabız)
-                var halo = SpellFxLibrary.AttachHalo(crystal.transform, palette, spell.essence, 2.4f, 0.5f, 40f);
+                var halo = SpellFxLibrary.AttachHalo(crystal.transform, palette, spell.essence, 0.9f, 0.5f, 12f);
                 if (halo != null) { halo.life = Life; halo.alpha1 = 0f; halo.pulseHz = 1.5f; halo.pulseAmp = 0.22f; halo.fadeIn = 0.12f; }
                 Color tc = Color.Lerp(SpellData.GetEssence(spell.essence).color, SpellFxLibrary.CoreColor(spell.essence), 0.35f);
-                var col = FxBillboard.Create(crystal.transform, crystal.transform.position, SpellFxLibrary.TrailMaterial(palette, spell.essence), tc, 0.22f, 2.2f, 0f);
-                if (col != null) { col.tall = 2.8f; col.life = Life; col.alpha1 = 0f; col.pulseHz = 1.5f; col.pulseAmp = 0.16f; col.fadeIn = 0.15f; }
+                // Işık sütunu: kristalden aşağı uzanan, öz iz dokulu dar dikdörtgen (2,2 m genişlik feneri sisli gösteriyordu → 1,0 m)
+                var col = FxBillboard.Create(crystal.transform, crystal.transform.position, SpellFxLibrary.TrailMaterial(palette, spell.essence), tc, 0.26f, 1.0f, 0f);
+                if (col != null) { col.tall = 3.2f; col.life = Life; col.alpha1 = 0f; col.pulseHz = 1.5f; col.pulseAmp = 0.16f; col.fadeIn = 0.15f; }
             }
             if (cmr != null) cmr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             t.crystal = crystal.transform;
@@ -80,8 +81,8 @@ namespace Hexwrath.Spells
             var l = lgo.AddComponent<Light>();
             l.type = LightType.Point;
             l.color = em;
-            l.intensity = 14f;
-            l.range = 8f;
+            l.intensity = 10f;   // VFX paketi Adım 4: 14/8 → 10/7
+            l.range = 7f;
             l.shadows = LightShadows.None;
 
             Active = t;
@@ -115,7 +116,13 @@ namespace Hexwrath.Spells
             bool pull = spell.seal == SpellSealType.GravityPull;
             Vector3 top = transform.position + Vector3.up * 2.5f;
 
-            if (palette != null) RingVfx.Spawn(SpellFxLibrary.ArcMaterial(palette, spell.essence), transform.position + Vector3.up * 0.2f, color, 0.6f, PulseRange, 0.34f, Vector3.up, 0.18f);
+            if (palette != null)
+            {
+                RingVfx.Spawn(SpellFxLibrary.ArcMaterial(palette, spell.essence), transform.position + Vector3.up * 0.2f, SpellFxLibrary.RingTint(spell.essence), 0.6f, PulseRange, 0.34f, Vector3.up, 0.18f);
+                // VFX paketi Adım 4: nabızda tepe çakması (1,4 m, 0,2 sn)
+                SpellFxLibrary.SpawnBurst(palette, top, spell.essence, 1.4f, 0.20f);
+            }
+            Color beamColor = SpellFxLibrary.CoreColor(spell.essence); beamColor.a = 0.9f;
 
             if (boot != null)
             {
@@ -129,7 +136,7 @@ namespace Hexwrath.Spells
                     if (to.magnitude - e.BodyRadius > PulseRange) continue;
                     Vector3 dir = to.sqrMagnitude > 0.0001f ? to.normalized : Vector3.forward;
                     if (pull) dir = -dir;
-                    if (palette != null) BeamVfx.Spawn(palette.FxGlow, top, e.AimPoint, color, 0.11f, 0.2f);
+                    if (palette != null) BeamVfx.Spawn(SpellFxLibrary.ArcMaterial(palette, spell.essence), top, e.AimPoint, beamColor, 0.11f, 0.2f);
                     SpellCombat.ApplyHit(owner, e, spell, PulseDamage, dir, PulseForce, false);
                 }
             }

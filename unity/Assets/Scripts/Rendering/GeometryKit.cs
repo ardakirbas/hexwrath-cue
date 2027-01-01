@@ -35,6 +35,7 @@ namespace Hexwrath.Rendering
         static Dictionary<string, Mesh> meshMap;
         static WallBayKitAsset bayAsset;
         static Material bayMat;
+        static Material mossMat;   // Dalga 34: yosunlu zemin karosu için ayrı, koyu yeşile çarpılmış zemin atlası kopyası
         // Dalga 13: PropsV3 biyom atlasları (Parse c73e6a5): buz / kül / asit. root_* → asit, ice_* → buz, zeminler → biyom atlası.
         static readonly Material[] p3Biome = new Material[3];   // 0 ice, 1 ash, 2 acid
         static readonly string[] P3BiomeNames = { "Ice", "Ash", "Acid" };
@@ -115,6 +116,15 @@ namespace Hexwrath.Rendering
                 if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", Color.white);
                 mats[i] = m;
             }
+            // Dalga 34: yosun karoları zemin atlasının parlak hâliyle bütün zeminden parlıyordu (açık yeşil lekeler).
+            // Ayrı kopya: zemin atlası + koyu yeşil çarpan; ApplyTheme _BaseColor'ını tema zemin tonundan türetir.
+            var fbSrc = mats[(int)KitMat.FloorBay];
+            if (fbSrc != null)
+            {
+                mossMat = new Material(fbSrc);
+                mossMat.name = "Kit_Moss";
+                mossMat.enableInstancing = true;
+            }
         }
 
         /// <summary>Biyom tonu: kit materyallerine tema taş/bronz tonu uygular (ışık reçetesiyle aynı tek hâkim ton).</summary>
@@ -151,7 +161,10 @@ namespace Hexwrath.Rendering
             SetTint(KitMat.Banner, Color.white * Bright[(int)KitMat.Banner]);
             SetTint(KitMat.WallBay, warm * Bright[(int)KitMat.WallBay]);
             SetTint(KitMat.WallProp, warm * Bright[(int)KitMat.WallProp]);
-            SetTint(KitMat.FloorBay, (WarmFloor ? Color.Lerp(Color.white, warm, 0.55f) * 0.86f : Color.Lerp(Color.white, cool, 0.35f)) * Bright[(int)KitMat.FloorBay]);
+            Color fbTint = (WarmFloor ? Color.Lerp(Color.white, warm, 0.55f) * 0.86f : Color.Lerp(Color.white, cool, 0.35f)) * Bright[(int)KitMat.FloorBay];
+            SetTint(KitMat.FloorBay, fbTint);
+            if (mossMat != null && mossMat.HasProperty("_BaseColor"))
+                mossMat.SetColor("_BaseColor", new Color(fbTint.r * 0.34f, fbTint.g * 0.42f, fbTint.b * 0.34f, 1f));
             SetTint(KitMat.CeilBay, ceilC * 1.04f);
             // Dalga 17 + V-02: tonoz kemeri nötr-soğuk taş, duvar taşı ailesiyle aynı tonda ve tavanın en parlak
             // kütlesi değil (tema tonu sadece %12 karışır; |R−B| ≈ 0,004). Tema 0: (0,70, 0,692, 0,696).
@@ -180,6 +193,7 @@ namespace Hexwrath.Rendering
 
         static Material P3MaterialFor(int cls, int themeIndex)
         {
+            if (cls == 3 && mossMat != null) return mossMat;        // yosunlu karo: biyom atlasından bağımsız koyu yosun
             if (cls == 1 && p3Biome[0] != null) return p3Biome[0];   // ice_* her zaman buz atlası
             if (cls == 2 && p3Biome[2] != null) return p3Biome[2];   // root_* her zaman asit atlası
             int tb = ThemeBiome(themeIndex);
@@ -212,7 +226,7 @@ namespace Hexwrath.Rendering
             mr.sharedMaterial = mats[(int)mat];
             if (meshName.StartsWith("wb:p3_"))
             {
-                int cls = meshName.StartsWith("wb:p3_tile_floor") ? 0 : (meshName.StartsWith("wb:p3_ice_") ? 1 : (meshName.StartsWith("wb:p3_root_") ? 2 : -1));
+                int cls = meshName.StartsWith("wb:p3_tile_floor_moss") ? 3 : (meshName.StartsWith("wb:p3_tile_floor") ? 0 : (meshName.StartsWith("wb:p3_ice_") ? 1 : (meshName.StartsWith("wb:p3_root_") ? 2 : -1)));
                 if (cls >= 0)
                 {
                     p3Renderers.Add(new KeyValuePair<MeshRenderer, int>(mr, cls));
@@ -369,7 +383,8 @@ namespace Hexwrath.Rendering
                             float rb = ((h >> 8) & 0xFFFF) / 65535f;
                             if (!edge && rb < 0.035f) mesh = "wb:p3_tile_floor_tomb";            // rün halkalı mezar plakası (nadir, iç karo)
                             else if (r < (edge ? 0.34f : 0.07f)) mesh = "wb:p3_tile_floor_broken";
-                            else if (r < (edge ? 0.56f : 0.15f)) mesh = "wb:p3_tile_floor_moss";
+                            // Dalga 34: yosun payı kenar %56→%44, iç %15→%11 (yosun koyulaştı; zemin taş ağırlıklı kalsın)
+                            else if (r < (edge ? 0.44f : 0.11f)) mesh = "wb:p3_tile_floor_moss";
                             else mesh = "wb:p3_tile_floor_slab_" + "abc"[Mathf.Abs((h >> 4) % 3)];
                         }
                         var go = Add(parent, mesh, p, Quaternion.Euler(0f, yaw, 0f), sc, ceiling ? KitMat.CeilBay : KitMat.FloorBay, !ceiling, !ceiling);

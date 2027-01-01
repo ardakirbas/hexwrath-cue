@@ -6,6 +6,32 @@ using UnityEngine;
 
 namespace Hexwrath.Spells
 {
+    /// <summary>Gecikmeli halka (VFX paketi §2 dalga): 0,08 sn bekleyip ikinci ince halkayı (core) açar.</summary>
+    public class DelayedRingVfx : MonoBehaviour
+    {
+        Material mat;
+        Vector3 pos, normal;
+        Color color;
+        float startRadius, endRadius, duration, width, delay;
+
+        public static void Spawn(Material mat, Vector3 pos, Color color, float startRadius, float endRadius, float duration, Vector3 normal, float width, float delay)
+        {
+            if (mat == null) return;
+            var go = new GameObject("DelayedRingVfx");
+            var d = go.AddComponent<DelayedRingVfx>();
+            d.mat = mat; d.pos = pos; d.color = color; d.startRadius = startRadius; d.endRadius = endRadius;
+            d.duration = duration; d.normal = normal; d.width = width; d.delay = Mathf.Max(0f, delay);
+        }
+
+        void Update()
+        {
+            delay -= Time.deltaTime;
+            if (delay > 0f) return;
+            RingVfx.Spawn(mat, pos, color, startRadius, endRadius, duration, normal, width);
+            Destroy(gameObject);
+        }
+    }
+
     /// <summary>Yay şeklinde yakın dövüş VFX'i (tırpan / yumruk / gürz savuruşu).</summary>
     public class ArcVfx : MonoBehaviour
     {
@@ -19,7 +45,9 @@ namespace Hexwrath.Spells
         int count = 28;
 
         TrailRenderer trail; Transform tip; float trailWidth = 0.16f; Material trailMat; float sweepTime;
-        public static void Spawn(Material fxMaterial, Vector3 origin, Vector3 forward, float radius, float halfAngleDeg, Color color, float duration, float width = 0.12f, float alpha = 1f, Material trailMaterial = null)
+        /// <summary>trailStart/trailEnd: tırpan kurdelesinin baş (core) ve son (mid) tonu; null ise yay rengi kullanılır.</summary>
+        public static void Spawn(Material fxMaterial, Vector3 origin, Vector3 forward, float radius, float halfAngleDeg, Color color, float duration, float width = 0.12f, float alpha = 1f, Material trailMaterial = null,
+            Color? trailStart = null, Color? trailEnd = null, float trailWidth = 0.28f, float trailTime = 0.22f)
         {
             var go = new GameObject("ArcVfx");
             go.transform.position = origin;
@@ -51,11 +79,12 @@ namespace Hexwrath.Spells
                 tgo.transform.SetParent(go.transform, false);
                 tgo.transform.localPosition = new Vector3(0f, 0f, radius);
                 var tr = tgo.AddComponent<TrailRenderer>();
-                tr.time = Mathf.Max(0.12f, duration * 1.35f);
-                tr.startWidth = 0.34f; tr.endWidth = 0f;
+                // VFX paketi §2 tırpan: hilal kurdele 0,28 m genişlik, 0,22 sn ömür, baş core α0,95 → son mid α0,5
+                tr.time = trailTime > 0f ? trailTime : Mathf.Max(0.12f, duration * 1.35f);
+                tr.startWidth = trailWidth; tr.endWidth = 0f;
                 tr.material = trailMaterial;
-                tr.startColor = new Color(color.r, color.g, color.b, 0.9f);
-                tr.endColor = new Color(color.r, color.g, color.b, 0f);
+                tr.startColor = trailStart ?? new Color(color.r, color.g, color.b, 0.9f);
+                tr.endColor = trailEnd ?? new Color(color.r, color.g, color.b, 0f);
                 tr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 tr.receiveShadows = false;
                 tr.textureMode = LineTextureMode.Stretch;
@@ -156,7 +185,7 @@ namespace Hexwrath.Spells
 
             var proj = SpellProjectile.Create(owner, spell, spawn, dir.normalized * speed, isOrb ? ProjectileKind.Orb : ProjectileKind.Spear, radius, gravity, life,
                 form.baseDamage * dmgMult * damageScale, form.baseForce * forceMult, blastRadius, pierce, allowSplit);
-            FlashLightVfx.Spawn(spawn, EssenceEmissive(spell), SpellFxLibrary.LightIntensity(spell.essence), SpellFxLibrary.LightReach(spell.essence), 0.10f);
+            FlashLightVfx.Spawn(spawn, EssenceEmissive(spell), SpellFxLibrary.LightIntensity(spell.essence), SpellFxLibrary.LightReach(spell.essence), SpellFxLibrary.CastFlashTime(spell.essence));
             return proj;
         }
 
@@ -169,7 +198,8 @@ namespace Hexwrath.Spells
             float side = (owner.ActiveHand == HandSide.Left ? -1f : 1f) * 0.28f;
             Vector3 spawn = owner.Player.EyePosition + dir * 1.0f + right * side - Vector3.up * 0.08f;
             var proj = SpellProjectile.Create(owner, spell, spawn, dir.normalized * 11f, ProjectileKind.Vortex, radius, 0f, 2.6f, form.baseDamage, form.baseForce, 0f, 0, false);
-            FlashLightVfx.Spawn(spawn, EssenceEmissive(spell), SpellFxLibrary.LightIntensity(spell.essence) * 1.15f, SpellFxLibrary.LightReach(spell.essence) + 0.5f, 0.14f);
+            // Checklist Adım 3: girdap atışı 9 / 5 / 0,14 (öz tablosunun ×1,15'i tavanı 9'u aşmasın)
+            FlashLightVfx.Spawn(spawn, EssenceEmissive(spell), Mathf.Min(SpellFxLibrary.LightIntensity(spell.essence) * 1.15f, 9f), Mathf.Min(SpellFxLibrary.LightReach(spell.essence) + 0.5f, 5.5f), 0.14f);
             return proj;
         }
 
@@ -256,14 +286,15 @@ namespace Hexwrath.Spells
             {
                 if (isOrb)
                 {
-                    RingVfx.Spawn(SpellFxLibrary.ArcMaterial(palette, spell.essence), center, col, 0.35f, radius, 0.28f, Vector3.up, 0.20f);
+                    Color ring = SpellFxLibrary.RingTint(spell.essence);   // Boşluk'ta halka core, diğerlerinde mid
+                    RingVfx.Spawn(SpellFxLibrary.ArcMaterial(palette, spell.essence), center, ring, 0.35f, radius, 0.28f, Vector3.up, 0.20f);
                     SpellFxLibrary.SpawnBurst(palette, center, spell.essence, radius * 2.0f, 0.18f);
                     FlashLightVfx.Spawn(center, em, 14f, radius * 2.0f, 0.16f);
                     SpawnDebris(palette, center, heavy ? 7 : 4, 4.5f, 0.07f, 0.18f);
                 }
                 else
                 {
-                    RingVfx.Spawn(SpellFxLibrary.ArcMaterial(palette, spell.essence), center, col, 0.15f, 0.9f, 0.16f, Vector3.up, 0.12f);
+                    RingVfx.Spawn(SpellFxLibrary.ArcMaterial(palette, spell.essence), center, SpellFxLibrary.RingTint(spell.essence), 0.15f, 0.9f, 0.16f, Vector3.up, 0.12f);
                     SpellFxLibrary.SpawnBurst(palette, center, spell.essence, 0.6f, 0.16f);
                     FlashLightVfx.Spawn(center, em, 7f, 4f, 0.10f);
                 }
@@ -329,8 +360,11 @@ namespace Hexwrath.Spells
 
             if (palette != null)
             {
-                RingVfx.Spawn(SpellFxLibrary.ArcMaterial(palette, spell.essence), playerPos + Vector3.up * 0.15f, col, 0.5f, radius, 0.3f, Vector3.up, 0.18f);
-                RingVfx.Spawn(SpellFxLibrary.ArcMaterial(palette, spell.essence), playerPos + Vector3.up * 0.9f, col, 0.3f, radius * 0.75f, 0.22f, Vector3.up, 0.1f);
+                // VFX paketi §2 dalga: kalın ana halka (mid, 0,22) + 0,08 sn gecikmeli ince halka (core α0,7, 0,10) + yerde yatay burst
+                Material arc = SpellFxLibrary.ArcMaterial(palette, spell.essence);
+                Color core = SpellFxLibrary.CoreColor(spell.essence); core.a = 0.7f;
+                RingVfx.Spawn(arc, playerPos + Vector3.up * 0.15f, SpellFxLibrary.RingTint(spell.essence), 0.5f, radius, 0.3f, Vector3.up, 0.22f);
+                DelayedRingVfx.Spawn(arc, playerPos + Vector3.up * 0.9f, core, 0.3f, radius * 0.75f, 0.22f, Vector3.up, 0.10f, 0.08f);
                 SpellFxLibrary.SpawnBurst(palette, playerPos + Vector3.up * 0.12f, spell.essence, radius * 1.6f, 0.25f, true, 0.35f);
                 FlashLightVfx.Spawn(center + Vector3.up * 0.8f, em, 12f, radius * 1.8f, 0.16f);
                 SpawnDebris(palette, playerPos + fwd * 1.2f + Vector3.up * 0.1f, 4, 3.5f, 0.06f, 0.15f);
@@ -391,8 +425,13 @@ namespace Hexwrath.Spells
 
             if (palette != null)
             {
-                ArcVfx.Spawn(SpellFxLibrary.ArcMaterial(palette, spell.essence), origin, fwd, range * 0.85f, halfAngle, col, scythe ? 0.26f : 0.2f, scythe ? 0.085f : 0.12f, 1f, scythe ? SpellFxLibrary.TrailMaterial(palette, spell.essence) : null);
-                SpellFxLibrary.SpawnBurst(palette, origin + fwd * 1.1f, spell.essence, 1.2f, 0.18f);
+                // Tırpan kurdelesi: baş core α0,95 → son mid α0,5, genişlik 0,28, ömür 0,22 sn
+                Color scytheHead = SpellFxLibrary.CoreColor(spell.essence); scytheHead.a = 0.95f;
+                Color scytheTail = col; scytheTail.a = 0.5f;
+                ArcVfx.Spawn(SpellFxLibrary.ArcMaterial(palette, spell.essence), origin, fwd, range * 0.85f, halfAngle, col, scythe ? 0.26f : 0.2f, scythe ? 0.085f : 0.12f, 1f,
+                    scythe ? SpellFxLibrary.TrailMaterial(palette, spell.essence) : null, scythe ? (Color?)scytheHead : null, scythe ? (Color?)scytheTail : null, 0.28f, 0.22f);
+                if (scythe) SpellFxLibrary.SpawnBurst(palette, origin + fwd * (range * 0.85f), spell.essence, 0.8f, 0.16f);
+                else SpellFxLibrary.SpawnBurst(palette, origin + fwd * 1.1f, spell.essence, 1.2f, 0.18f);
                 FlashLightVfx.Spawn(origin + fwd * 1.1f, em, 8f, 5f, 0.12f);
             }
 
@@ -530,7 +569,7 @@ namespace Hexwrath.Spells
             if (palette != null)
             {
                 ArcVfx.Spawn(SpellFxLibrary.ArcMaterial(palette, spell.essence), origin, fwd, radius * 0.9f, 150f, col, 0.24f);
-                RingVfx.Spawn(SpellFxLibrary.ArcMaterial(palette, spell.essence), new Vector3(playerPos.x, 0.15f, playerPos.z), col, 0.4f, radius, 0.26f, Vector3.up, 0.14f);
+                RingVfx.Spawn(SpellFxLibrary.ArcMaterial(palette, spell.essence), new Vector3(playerPos.x, 0.15f, playerPos.z), SpellFxLibrary.RingTint(spell.essence), 0.4f, radius, 0.26f, Vector3.up, 0.18f);
                 SpellFxLibrary.SpawnBurst(palette, origin + fwd * 1.4f, spell.essence, 0.9f, 0.18f);
                 FlashLightVfx.Spawn(origin + fwd * 1.4f, em, 9f, 5f, 0.12f);
             }

@@ -140,6 +140,25 @@ namespace Hexwrath.UI
         public static Image Diamond(Transform parent, string name, float cx, float cy, float size, Color c)
             => UiTheme.C(parent, name, cx, cy, size, size, c, DiamondFill);
 
+        /// <summary>
+        /// C-03: dumanlı cam panel — kesik köşe koyu zemin, içe ikinci oyma kesim, üstten inen ince ışık ve
+        /// düşük frekanslı arduvaz taneciği. Çocuklar sol-üst koordinatlarla eklenir (dış yüzeyi döner).
+        /// </summary>
+        public static RectTransform GlassPanel(Transform parent, string name, float x, float y, float w, float h, int cut,
+            bool tl, bool tr, bool br, bool bl, float borderAlpha = 0.62f, float glassAlpha = 0.5f)
+        {
+            var rt = Panel(parent, name, x, y, w, h, cut, UiTheme.A(UiTheme.BgDeep, 0.68f), UiTheme.A(UiTheme.Bronze, borderAlpha), false, 1, tl, tr, br, bl);
+            UiTheme.TL(rt, "Glass", 0f, 0f, w, h, UiTheme.A(UiTheme.Panel2, glassAlpha), Cut(cut, tl, tr, br, bl));
+            UiTheme.TL(rt, "Slate", 0f, 0f, w, h, UiTheme.A(UiTheme.Ink, 0.05f), UiTheme.SlateSprite);
+            UiTheme.TL(rt, "Sheen", 0f, 0f, w, h * 0.52f, UiTheme.A(UiTheme.BronzeLight, 0.07f), UiTheme.VerticalFadeSprite);
+            var carve = UiFactory.MakeImage("Carve", rt, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero,
+                UiTheme.A(UiTheme.BronzeLight, 0.15f), CutRing(Mathf.Max(3, cut - 4), tl, tr, br, bl, 1), false);
+            carve.type = Image.Type.Sliced;
+            carve.rectTransform.offsetMin = new Vector2(5f, 5f);
+            carve.rectTransform.offsetMax = new Vector2(-5f, -5f);
+            return rt;
+        }
+
         /// <summary>İnce yatay çizgi (sol-üst orijin).</summary>
         public static Image HLine(Transform parent, string name, float x, float y, float w, float h, Color c)
             => UiTheme.TL(parent, name, x, y, w, h, c);
@@ -237,6 +256,14 @@ namespace Hexwrath.UI
             var sp = string.IsNullOrEmpty(iconId) ? null : Hexwrath.Rendering.GameArt.Icon(iconId);
             if (sp != null) return UiTheme.C(parent, "Icon_" + iconId, cx, cy, size, size, tint, sp);
             return Diamond(parent, "IconFallback", cx, cy, size * 0.55f, tint);
+        }
+
+        /// <summary>C-03/C-04: tema ikonu (Resources/Art/UI, kalın dolgu tek renk maske); yoksa eski GameArt ikonu, o da yoksa elmas.</summary>
+        public static Image ArtIcon(Transform parent, string name, float cx, float cy, float size, Color tint)
+        {
+            var sp = UiTheme.ArtIcon(name);
+            if (sp != null) return UiTheme.C(parent, "Art_" + name, cx, cy, size, size, tint, sp);
+            return Icon(parent, name, cx, cy, size, tint);
         }
 
         // ── Nişangâh: ince elmas + 4 çentik ─────────────────────────────────────

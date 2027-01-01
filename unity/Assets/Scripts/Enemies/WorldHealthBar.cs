@@ -89,8 +89,11 @@ namespace Hexwrath.Enemies
                     if (dx < 2 || dy < 2)
                     {
                         // bronz kenar: üst satır ışık alır, alt satır gölgede kalır
-                        c = y == H - 1 ? Color.Lerp(bronze, bronzeHi, 0.85f) : y == 0 ? bronzeLo : bronze;
+                        c = y == H - 1 ? Color.Lerp(bronze, bronzeHi, 0.95f) : y == 0 ? bronzeLo : bronze;
                         if (dx == 0 && y > 1 && y < H - 2) c = Color.Lerp(c, bronzeHi, 0.25f);   // yan kenar ince ışık
+                        // C-04: üst bronz kenarda %25/%50/%75 çentikleri — barın doluluk oranı uzaktan da okunur
+                        if (y == H - 1 && (x == Mathf.RoundToInt(W * 0.25f) || x == W / 2 || x == Mathf.RoundToInt(W * 0.75f)))
+                            c = Color.Lerp(c, bronzeLo, 0.6f);
                     }
                     else if (dx == 2 || dy == 2)
                     {
@@ -107,6 +110,9 @@ namespace Hexwrath.Enemies
                         // taş taneciği: düşük frekanslı gürültü (deterministik)
                         float n = Mathf.PerlinNoise(x * 0.17f, y * 0.55f + 3.1f) - 0.5f;
                         c *= 1f + n * 0.35f;
+                        // C-04: dolgu oyuğunun çevresine 1 px koyu oyma çizgisi (oyuk taşa gömük görünsün)
+                        if (x == sx0 - 1 || x == sx1 || y == sy0 - 1 || y == sy1 + 1)
+                            c = Color.Lerp(c, slotHi, 0.72f);
                     }
                     c.a = 1f;
                     px[y * W + x] = c;

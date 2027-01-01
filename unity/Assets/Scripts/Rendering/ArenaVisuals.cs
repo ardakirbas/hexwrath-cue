@@ -256,7 +256,15 @@ namespace Hexwrath.Rendering
         {
             string id = GameArt.ThemeIds[Mathf.Clamp(idx, 0, GameArt.ThemeIds.Length - 1)];
             var t = LightTex("vitrail_" + id);
-            return t != null ? t : ProceduralTextures.GothicWindow();
+            return t != null ? t : null;
+        }
+        // Dalga 34: biyom → oyma zemin rün çemberi varyantı (katedral/çan kulesi çark, mahzen/kemik bağ, asit/zaman kırılma)
+        static readonly int[] RuneCircleVariant = { 0, 1, 0, 1, 2, 2 };
+        static readonly string[] RuneCircleNames = { "wheel", "binding", "fracture" };
+        static Texture2D RuneCircleAsset(int idx)
+        {
+            int ti = ((idx % RuneCircleVariant.Length) + RuneCircleVariant.Length) % RuneCircleVariant.Length;
+            return Resources.Load<Texture2D>("Art/Env/RuneCircles/rune_circle_" + RuneCircleNames[RuneCircleVariant[ti]]);
         }
         // ── Dalga 33 (A-02): portal/vitray — eklemeli turuncu dikdörtgen yerine sivri kemerli kurşun çizgili cam ──
         // Eski yol: additive quad + WindowGradTex (amber lerp, koyu kurşun çizgileri siliyordu, quad'ın kemeri yoktu,
@@ -273,8 +281,9 @@ namespace Hexwrath.Rendering
             var v = VitrailTex(idx);                 // geri düşüş: eski yuvarlak kemer vitray
             return v != null ? v : ProceduralTextures.GothicWindow();
         }
-        /// <summary>Cam penceresi için alfa karışımlı (SrcAlpha / OneMinusSrcAlpha) URP/Unlit materyali.</summary>
-        static Material MakeWindowMat(Texture2D tex, string name)
+        /// <summary>Cam penceresi için alfa karışımlı (SrcAlpha / OneMinusSrcAlpha) URP/Unlit materyali.
+        /// Dalga 34: portal perdesi (ArenaBuilder) da aynı yolu kullanır; shader derlemede yoksa null döner.</summary>
+        public static Material MakeWindowMat(Texture2D tex, string name)
         {
             var sh = Shader.Find("Universal Render Pipeline/Unlit");
             if (sh == null) return null;
@@ -402,6 +411,9 @@ namespace Hexwrath.Rendering
             shaftDustMat = null;
             if (runeCircleMat != null) Destroy(runeCircleMat);
             runeCircleMat = null;
+            if (runeGrooveMat != null) Destroy(runeGrooveMat);
+            runeGrooveMat = null;
+            floorGroove = null;
             if (bossSealMat != null) Destroy(bossSealMat);
             bossSealMat = null;
             if (bossArchMat != null) Destroy(bossArchMat);
@@ -446,7 +458,9 @@ namespace Hexwrath.Rendering
                 Vector3 sc = r.transform.lossyScale;
                 Vector2 tiling;
                 if (n == "Floor") { kind = Kind.Floor; baseMat = palette.floor; tiling = new Vector2(sc.x / 5f, sc.z / 5f); }
-                else if (n.StartsWith("RitualRing")) { kind = Kind.Floor; baseMat = palette.floor; tiling = new Vector2(2.4f, 2.4f); }
+                // Dalga 34: ritüel kaidesi artık lathe mesh — UV'leri dünya ölçeğinde (1 UV = 5 m) → tiling 1.
+                else if (n.StartsWith("RitualRing")) { kind = Kind.Floor; baseMat = palette.floor; tiling = Vector2.one; }
+                else if (n.StartsWith("RitualTrim")) { kind = Kind.Trim; baseMat = palette.trim; tiling = Vector2.one; }
                 else if (n == "Ceiling") { kind = Kind.Ceiling; baseMat = palette.ceiling; tiling = new Vector2(sc.x / 6f, sc.z / 6f); }
                 else if (n.StartsWith("WallBand")) { kind = Kind.Trim; baseMat = palette.trim; tiling = new Vector2(Mathf.Max(sc.x, sc.z) / 2.4f, 0.6f); }
                 else if (n.StartsWith("Wall_")) { kind = Kind.Wall; baseMat = palette.wall; tiling = new Vector2(Mathf.Max(sc.x, sc.z) / 4.6f, sc.y / 4.6f); }
@@ -541,12 +555,20 @@ namespace Hexwrath.Rendering
             // Duvar rün şeritleri — oda ölçüsünden türetilir (kuzey, doğu, batı duvarları)
             var def = arena.Shape;
             float hx = def != null ? def.halfX : 15f, hz = def != null ? def.halfZ : 15f;
+            // Dalga 34: ritüel kaidesinin tepesine gömülü rün halkası — çevresindeki büyük çemberin devamı
+            // (kaide yüzeyi zeminden DaisTopY kadar yukarıda; halka o kotun 4 mm üstünde).
+            if (def != null && def.ringSize > 1.5f)
+            {
+                float ds = def.ringSize * 0.76f;
+                AddRuneQuad("RuneCircle_Dais", new Vector3(def.center.x, ArenaBuilder.DaisTopY + 0.004f, def.center.y), new Vector2(ds, ds), Quaternion.Euler(90f, 0f, 0f), 1f, true);
+            }
             // Faz B: poligon/L/çukur ayak izlerinde dikdörtgen duvar şeritleri boşluğa taşar → yalnız zemin çemberleri
             if (def != null && def.HasCustomFootprint)
             {
                 float circle0 = def.runeCircle;
                 if (circle0 > 0.1f)
                 {
+                    AddRuneGroove("RuneGroove_Floor", new Vector3(def.center.x, 0.018f, def.center.y), new Vector2(circle0, circle0));
                     var c0 = AddRuneQuad("RuneCircle_Floor", new Vector3(def.center.x, 0.02f, def.center.y), new Vector2(circle0, circle0), Quaternion.Euler(90f, 0f, 0f), 1f, true);
                     if (c0 != null) c0.name = "RuneCircle_Floor";
                 }
@@ -596,6 +618,7 @@ namespace Hexwrath.Rendering
             float circle = def != null ? def.runeCircle : 15f;
             if (circle > 0.1f)
             {
+                AddRuneGroove("RuneGroove_Floor", new Vector3(0f, 0.018f, 0f), new Vector2(circle, circle));
                 var c = AddRuneQuad("RuneCircle_Floor", new Vector3(0f, 0.02f, 0f), new Vector2(circle, circle), Quaternion.Euler(90f, 0f, 0f), 1f, true);
                 if (c != null) c.name = "RuneCircle_Floor";
             }
@@ -623,6 +646,34 @@ namespace Hexwrath.Rendering
         }
 
         readonly List<MeshRenderer> runeStrips = new List<MeshRenderer>();
+        Material runeGrooveMat;
+        Renderer floorGroove;
+
+        /// <summary>Zemin rün çemberinin altına koyu "oyulmuş oluk" katmanı (aynı dokunun alfası): çizgiler taşa
+        /// kazınmış okunur. URP/Unlit shader derlemede yoksa (MakeWindowMat null) katman eklenmez.</summary>
+        Renderer AddRuneGroove(string name, Vector3 pos, Vector2 size)
+        {
+            if (runeGrooveMat == null)
+            {
+                runeGrooveMat = MakeWindowMat(null, "RuneGrooveMat");
+                if (runeGrooveMat == null) return null;
+                runeGrooveMat.SetColor("_BaseColor", new Color(0.045f, 0.042f, 0.050f, 1f));
+            }
+            var go = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            go.name = name;
+            var col = go.GetComponent<Collider>();
+            if (col != null) Destroy(col);
+            go.transform.SetParent(arena.GeoRoot, false);
+            go.transform.position = pos;
+            go.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+            go.transform.localScale = new Vector3(size.x, size.y, 1f);
+            var mr = go.GetComponent<MeshRenderer>();
+            mr.sharedMaterial = runeGrooveMat;
+            mr.shadowCastingMode = ShadowCastingMode.Off;
+            mr.receiveShadows = false;
+            if (name.StartsWith("RuneGroove_Floor")) floorGroove = mr;
+            return mr;
+        }
 
         // ── §18g: boss odası giydirmesi ──────────────────────────────────────────
         static readonly string[] ArchNames = { "arch_cathedral_rose", "arch_crypt_niche", "arch_belltower_clock", "arch_bonebridges_ribs", "arch_acidpit_pipe", "arch_timefracture_gear" };
@@ -636,6 +687,8 @@ namespace Hexwrath.Rendering
         public void SetBossArena(bool on, int themeIdx, string bossArch = null)
         {
             bossArenaOn = on;
+            // Boss mührü 20 m, zemin oluğu 15 m: mührün altında kalan oluk görünmesin.
+            if (floorGroove != null) floorGroove.enabled = !on;
             Renderer floorCircle = null;
             for (int i = 0; i < runeStrips.Count; i++)
                 if (runeStrips[i] != null && runeStrips[i].gameObject.name == "RuneCircle_Floor") { floorCircle = runeStrips[i]; break; }
@@ -1837,8 +1890,9 @@ namespace Hexwrath.Rendering
                         // Zemin loş tutulur (GDD: "loş, sisli, güçlü siluet"): kaide zeminden bir tık daha koyu.
                         bool isDais = s.r != null && s.r.gameObject.name.StartsWith("RitualRing");
                         // T1/T2: yeni albedo (medyan 100) → zemin 1,55'ten FloorTint'e; normal + smoothness 0,34 (kaide 0,30)
-                        float bright = isDais ? FloorTint * 0.55f : FloorTint;
-                        float smooth = isDais ? 0.34f : 0.40f;   // Dalga 18: ocak/portal ışığı taş zeminde ıslak-parlak leke bıraksın
+                        // Dalga 34: kaide koyu soğuk-nötr oyma taş (0,52) — zeminden ayrışır ama turuncu/paslı okunmaz
+                        float bright = isDais ? FloorTint * 0.52f : FloorTint;
+                        float smooth = isDais ? 0.32f : 0.40f;   // Dalga 18: ocak/portal ışığı taş zeminde ıslak-parlak leke bıraksın
                         Texture2D themed = GameArt.ThemeFloor(themeIndex);
                         if (themed != null)
                         {
@@ -1908,14 +1962,14 @@ namespace Hexwrath.Rendering
                         {
                             SetTex(s.m, GameArt.RuneH, Vector2.one);
                             SetEmissionMap(s.m, GameArt.RuneH);
-                            SetTint(s.m, new Color(0.16f, 0.14f, 0.16f, 1f), 0f, 0.3f);
-                            // F3: rün kuşağı emissive tavanı 2,4× → 1,7× (bloom'da erimesin)
-                            SetEmission(s.m, theme.rune * 1.7f);   // reçete §3.5: rün ikinci parlak öğe (F3 tavanı 1,7×)
+                            SetTint(s.m, new Color(0.10f, 0.09f, 0.11f, 1f), 0f, 0.3f);
+                            // F3: rün kuşağı emissive tavanı 2,4× → 1,7×; dalga 34: 1,7× → 0,9× (sütun kuşağı zemin rününden parlak olmasın)
+                            SetEmission(s.m, theme.rune * 0.9f);
                         }
                         else
                         {
-                            SetTint(s.m, theme.rune * 0.55f, 0f, 0.4f);
-                            SetEmission(s.m, theme.rune * 1.05f);
+                            SetTint(s.m, theme.rune * 0.36f, 0f, 0.4f);
+                            SetEmission(s.m, theme.rune * 0.7f);
                         }
                         break;
                     case Kind.BrazierCube:
@@ -1932,7 +1986,11 @@ namespace Hexwrath.Rendering
             if (runeAdditiveMat != null)
             {
                 Texture2D stripTex = GameArt.RuneH != null ? GameArt.RuneH : ProceduralTextures.RuneStrip(themeIndex, theme.rune);
-                Texture2D circleTex = ProceduralTextures.RuneCircle(themeIndex, theme.rune);
+                // Dalga 34: zemin çemberi hazır 512² oyma varlıklardan (biyoma göre wheel/binding/fracture);
+                // varlık yoksa eski prosedürel çember (kalın neon çizgiler) geri düşüş olarak kalır.
+                Texture2D circleTex = RuneCircleAsset(themeIndex);
+                if (circleTex == null) circleTex = ProceduralTextures.RuneCircle(themeIndex, theme.rune);
+                if (runeGrooveMat != null) runeGrooveMat.SetTexture("_BaseMap", circleTex);
                 for (int i = 0; i < runeStrips.Count; i++)
                 {
                     var r = runeStrips[i];
@@ -2206,13 +2264,16 @@ namespace Hexwrath.Rendering
             float rBoost = runeBoostCur * (bossLit ? BossRuneMul : 1f);
             if (runeAdditiveMat != null)
             {
-                float pulse = 0.78f + 0.22f * Mathf.Sin(t * 2.0f) + 0.06f * Mathf.Sin(t * 6.7f);
+                // Dalga 34: duvar rün şeritleri sakin (eski 0,78±0,22 + 6,7 Hz titreşim göz yoruyordu)
+                float pulse = 0.42f + 0.10f * Mathf.Sin(t * 1.4f) + 0.03f * Mathf.Sin(t * 5.3f);
                 runeAdditiveMat.SetColor("_BaseColor", new Color(theme.rune.r, theme.rune.g, theme.rune.b, 1f) * (pulse * rBoost));
             }
             if (runeCircleMat != null)
             {
-                float pulse = 0.80f + 0.18f * Mathf.Sin(t * 1.3f + 1.2f) + 0.05f * Mathf.Sin(t * 5.1f);
-                runeCircleMat.SetColor("_BaseColor", new Color(theme.rune.r, theme.rune.g, theme.rune.b, 1f) * (pulse * rBoost));
+                // Dalga 34: oyma zemin çemberi — ışıma sakin ve taş-nötr (kalın neon çizgi görünümü kalkar), parlaklık 0,34×
+                float pulse = 0.46f + 0.09f * Mathf.Sin(t * 1.3f + 1.2f) + 0.02f * Mathf.Sin(t * 4.6f);
+                Color c = Color.Lerp(theme.rune, new Color(0.52f, 0.47f, 0.44f), 0.38f);
+                runeCircleMat.SetColor("_BaseColor", new Color(c.r, c.g, c.b, 1f) * (pulse * rBoost * 0.34f));
             }
             // §18g: boss mührü rün rengiyle nabız atar (0,55 + 0,25×pulse); öfke/faz 2'de 1,3 kat
             if (bossArenaOn && bossSealMat != null)
@@ -2223,7 +2284,7 @@ namespace Hexwrath.Rendering
             for (int i = 0; i < runeBands.Count; i++)
             {
                 if (runeBands[i] == null) continue;
-                float pulse = 2.6f + 0.8f * Mathf.Sin(t * 2.0f + i * 0.7f);   // reçete §3.5: rün kuşağı odak değil (1,7× taban)
+                float pulse = 0.95f + 0.25f * Mathf.Sin(t * 2.0f + i * 0.7f);   // dalga 34: sütun kuşağı zemin rünüyle aynı sakinlikte
                 runeBandMaterials[i].SetColor("_EmissionColor", theme.rune * (pulse * rBoost));
             }
             for (int i = 0; i < brazierLights.Count; i++)

@@ -34,6 +34,7 @@ namespace Hexwrath.UI
         public Text HpText;
         public Text FloorLabel;
         public Text BiomeText;
+        Text biomeShadow;   // C-03: başlığın 2 px koyu gölgesi (açık tavanda okunurluk)
         public Text BannerText;
         public Text PromptText;
         // Yeniden tasarım: KOR / ESER ayrı sayılar + DAİRE KIRIK uyarısı; CAN sayısı büyük, üst sınır ayrı
@@ -270,12 +271,19 @@ namespace Hexwrath.UI
             // Üst orta: biyom adı (Metamorphous, mürekkep) + harf aralıklı kat/oda satırı + çizgi/elmas/3 çentik
             float nt = UiKit.Narrow ? 1.22f : 1f; // başlık: tuş sırasıyla çakışmayacak punto
             float subY = 20f + 46f * nt + 6f, decY = subY + 40f * nt;
-            BiomeText = UiFactory.MakeText("BiomeName", topBand, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -20f), new Vector2(1400f, 56f * nt), "", Mathf.RoundToInt(42 * nt), UiTheme.Ink, TextAlignmentOptions.Top, false);
+            // C-03: başlığın arkasına koyu radyal perde — parlak tavan kirişleri/duvar Metamorphous yazıyı yutmasın.
+            UiFactory.MakeImage("TitleScrim", topBand, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, 0f), new Vector2(1280f, 250f * nt),
+                UiTheme.A(UiTheme.BgDeep, 0.46f), UiTheme.GlowSprite, false);
+            // Başlık gölgesi: harflerin altına taş oyma derinliği (2 px sağa/aşağı, koyu zemin rengi)
+            biomeShadow = UiFactory.MakeText("BiomeShadow", topBand, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(2f, -22f), new Vector2(1400f, 56f * nt), "", Mathf.RoundToInt(42 * nt), UiTheme.A(UiTheme.BgDeep, 0.80f), TextAlignmentOptions.Top, false);
+            biomeShadow.font = UiFactory.DisplayFont;
+            BiomeText = UiFactory.MakeText("BiomeName", topBand, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -20f), new Vector2(1400f, 56f * nt), "", Mathf.RoundToInt(42 * nt), new Color(0.94f, 0.90f, 0.83f, 1f), TextAlignmentOptions.Top, false);
             BiomeText.font = UiFactory.DisplayFont;
-            FloorLabel = UiFactory.MakeText("FloorLabel", topBand, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -subY), new Vector2(1400f, 30f * nt), "KAT 1 · ODA 1/4 · SAVAŞ", Mathf.RoundToInt(20 * nt), UiTheme.BronzeLight, TextAlignmentOptions.Top, false);
+            // C-03 hiyerarşi: başlık (42) → küçük harf aralıklı alt satır (18, bronz %86) → ince ayırıcı. Metin biçimi testte sabit.
+            FloorLabel = UiFactory.MakeText("FloorLabel", topBand, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -subY), new Vector2(1400f, 30f * nt), "KAT 1 · ODA 1/4 · SAVAŞ", Mathf.RoundToInt(18 * nt), UiTheme.A(UiTheme.BronzeLight, 0.86f), TextAlignmentOptions.Top, false);
             var tdecor = UiFactory.Rect("TitleDecor", topBand, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -decY), new Vector2(520f, 26f));
-            UiKit.Divider(tdecor, 260f, 8f, 420f, UiTheme.A(UiTheme.Bronze, 0.8f), 9f);
-            for (int i = -1; i <= 1; i++) UiTheme.TL(tdecor, "Tick" + i, 260f + i * 10f - 1f, 20f, 2f, 7f, UiTheme.A(UiTheme.Bronze, 0.6f));
+            UiKit.Divider(tdecor, 260f, 8f, 380f, UiTheme.A(UiTheme.Bronze, 0.62f), 8f);
+            for (int i = -1; i <= 1; i++) UiTheme.TL(tdecor, "Tick" + i, 260f + i * 10f - 1f, 20f, 2f, 7f, UiTheme.A(UiTheme.Bronze, 0.45f));
 
             // Nişangâh (ince elmas + 4 çentik) + isabet işareti
             crosshair = UiFactory.MakeImage("Crosshair", root, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(44f, 44f),
@@ -457,20 +465,30 @@ namespace Hexwrath.UI
 
         // ── Mini harita ─────────────────────────────────────────────────────────────
 
-        const float MapPanelW = 360f, MapPanelH = 232f, MapInnerW = 336f, MapInnerH = 204f, MapMargin = 22f;
-        // C-01: dar (20:9) düzende panel 300×196; içerik (düğüm, yazı, boşluk) aynı oranda küçülür → taşma/sıkışma yok.
-        const float MapPanelWNarrow = 300f, MapPanelHNarrow = 196f;
+        // C-03: mini harita kompaktlaştırıldı — panel 300×~208 (dar 252×~172) ve üstte "HARİTA" başlık şeridi var.
+        // İçerik mantıksal 336×204 uzayında kalır (aşağıdaki yerleşim matematiği değişmez); k = (pw − 24) / 336 ölçekler.
+        const float MapPanelW = 300f, MapPanelWNarrow = 252f, MapInnerW = 336f, MapInnerH = 204f, MapMargin = 22f;
 
+        // ── C-03 mini harita paneli: dumanlı cam + başlık şeridi + iç oyma ────────────────────────────
         void BuildMinimap(Transform root, float topY)
         {
             bool nar = UiKit.Narrow;
-            float pw = nar ? MapPanelWNarrow : MapPanelW, ph = nar ? MapPanelHNarrow : MapPanelH;
-            float k = pw / MapPanelW;   // 0,833 dar; 1 normal
-            // Yeniden tasarım: kesik köşe koyu taş + ince bronz çizgi + sağ üst köşe süsü (kutu değil)
-            var panel = UiKit.Panel(root, "Minimap", 46f, topY, pw, ph, 12, UiTheme.A(UiTheme.Panel, 0.96f), UiTheme.A(UiTheme.Bronze, 0.75f));
+            float pw = nar ? MapPanelWNarrow : MapPanelW;
+            float k = (pw - 24f) / MapInnerW;            // 0,821 normal · 0,679 dar
+            float hdr = nar ? 20f : 26f;                 // başlık şeridi
+            float ph = hdr + 6f + MapInnerH * k + 8f;    // ~208 normal · ~172 dar
+            // Dumanlı cam panel: kesik köşe (sol-üst + sağ-alt), ince bronz çizgi, içe ikinci oyma kesim, arduvaz taneciği
+            var panel = UiKit.GlassPanel(root, "Minimap", 46f, topY, pw, ph, 12, true, false, true, false, 0.62f, 0.52f);
             MinimapRoot = panel.gameObject;
-            UiKit.Ornament(panel, pw - 4f, 4f, 30f * k, UiTheme.A(UiTheme.BronzeLight, 0.6f), true, false);
-            minimapContent = UiFactory.Rect("MapContent", panel, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2((pw - MapInnerW * k) * 0.5f, -(ph - MapInnerH * k) * 0.5f), new Vector2(MapInnerW, MapInnerH));
+            UiKit.Ornament(panel, pw - 4f, 4f, 24f * k, UiTheme.A(UiTheme.BronzeLight, 0.42f), true, false);
+            // Başlık: kor elması + HARİTA (Alegreya kalın, harf aralıklı) + sağa sönen ince bronz çizgi
+            float hcy = hdr * 0.5f, th = nar ? 18f : 22f;
+            UiKit.Diamond(panel, "MapDia", 17f, hcy + 1f, nar ? 7f : 9f, UiTheme.A(UiTheme.Ember, 0.92f));
+            UiKit.Label(panel, "MapTitle", 27f, hcy - th * 0.5f, 150f, th, "HARİTA", nar ? 12 : 15, UiTheme.A(UiTheme.BronzeLight, 0.90f), true, TextAlignmentOptions.MidlineLeft, 5f);
+            UiTheme.TL(panel, "MapRule", 14f, hdr + 1f, pw - 28f, 1.5f, UiTheme.A(UiTheme.Bronze, 0.42f), UiKit.GradientSprite);
+            // Harita oluğu: camın içinde bir ton daha koyu alan (düğümler ve hatlar net okunsun)
+            UiTheme.TL(panel, "MapWell", 12f, hdr + 6f, pw - 24f, MapInnerH * k, UiTheme.A(UiTheme.BgDeep, 0.34f), UiKit.Cut(8, true, true, true, true));
+            minimapContent = UiFactory.Rect("MapContent", panel, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2((pw - MapInnerW * k) * 0.5f, -(hdr + 6f)), new Vector2(MapInnerW, MapInnerH));
             minimapContent.localScale = new Vector3(k, k, 1f);
         }
 
@@ -563,8 +581,9 @@ namespace Hexwrath.UI
             for (int i = 0; i < n; i++)
                 px[i] = new Vector2(offX + (pos[i].x - minX) * scale, offY + (pos[i].y - minY) * scale);
 
-            // Bağlantı çizgileri (bronz %28)
-            var linkColor = UiTheme.A(UiTheme.Bronze, 0.30f);
+            // C-03: bağlantı çizgileri daha ince (2 px) ve duruma göre — mevcut odanın hattı bronz-açık, ziyaret edilmiş
+            // hat bronz, kilitli hat soluk. Böylece "şimdi buradayım → şu kapılar açık" okunur.
+            int cur = map.currentId;
             for (int i = 0; i < n; i++)
             {
                 var r = map.rooms[i];
@@ -577,17 +596,21 @@ namespace Hexwrath.UI
                     Vector2 d = b - a;
                     float len = d.magnitude;
                     if (len < 0.5f) continue;
-                    var img = UiTheme.Img("Link_" + i + "_" + j, minimapContent, new Vector2(0.5f, 0.5f), new Vector2((a.x + b.x) * 0.5f, -((a.y + b.y) * 0.5f)), new Vector2(len, 2.5f), linkColor, null, false);
+                    bool touchCur = i == cur || j == cur;
+                    bool bothVis = r.visited && map.rooms[j].visited;
+                    Color lc = touchCur ? UiTheme.A(UiTheme.BronzeLight, 0.55f) : bothVis ? UiTheme.A(UiTheme.Bronze, 0.42f) : UiTheme.A(UiTheme.Bronze, 0.20f);
+                    var img = UiTheme.Img("Link_" + i + "_" + j, minimapContent, new Vector2(0.5f, 0.5f), new Vector2((a.x + b.x) * 0.5f, -((a.y + b.y) * 0.5f)), new Vector2(len, 2f), lc, null, false);
                     img.rectTransform.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(-d.y, d.x) * Mathf.Rad2Deg);
                 }
             }
 
-            // Düğümler
-            int cur = map.currentId;
-            // Byte UI incelemesi: yalnız mevcut oda altın dolgu; ziyaret edilen soluk %60; açık komşu bronz çerçeve;
-            // kilitli düğüm #a79a9d %55. İkonlar 32 px.
+            // C-03 düğüm dili: kesik köşe taş plaka (Cut 7) + Resources/Art/UI/map_*.png kalın glifler.
+            // Kilitli = soluk taş + soluk glif; ziyaret = koyu taş + krem glif; açık komşu = koyu taş + bronz hairline;
+            // mevcut = altın elmas + hale + halka; boss = ember halka + ember glif; özel oda = ◆ plaka (tür rengi).
             var lockedColor = UiTheme.Hex("#a79a9d");
             var ink = UiTheme.Hex("#1b1520");
+            var stoneOpen = UiTheme.Hex("#241c26");
+            var stoneDark = UiTheme.Hex("#18121c");
             for (int i = 0; i < n; i++)
             {
                 var r = map.rooms[i];
@@ -595,52 +618,52 @@ namespace Hexwrath.UI
                 bool openNeighbor = false;
                 for (int s = 0; s < 4; s++) if (map.Slot(cur, (DoorSide)s) == i) openNeighbor = true;
                 bool isOpen = openNeighbor && !r.visited;
-                Color c = isCur ? UiTheme.Gold : (r.visited ? UiTheme.A(UiTheme.Muted, 0.60f) : (isOpen ? UiTheme.BronzeLight : UiTheme.A(lockedColor, 0.55f)));
                 Vector2 p = px[i];
-                Color plate = isCur ? UiTheme.Gold : (isOpen ? UiTheme.A(UiTheme.Hex("#241c26"), 0.92f) : UiTheme.A(c, 0.30f));
-                Sprite icon = Hexwrath.Rendering.GameArt.Icon(RoomIconId(r.kind));
-                Color glyph = isCur ? ink : c;
+                Sprite icon = UiTheme.ArtIcon(RoomIconId(r.kind));
+                if (icon == null) icon = Hexwrath.Rendering.GameArt.Icon(RoomIconId(r.kind));
+                Color glyph = isCur ? ink : r.visited ? UiTheme.A(UiTheme.Ink, 0.66f) : isOpen ? UiTheme.BronzeLight : UiTheme.A(lockedColor, 0.40f);
+                // Mevcut odanın halesi plakanın altında kalır
+                if (isCur) UiTheme.C(minimapContent, "CurGlow", p.x, p.y, 62f, 62f, UiTheme.A(UiTheme.Gold, 0.26f), UiTheme.GlowSprite);
                 if (r.IsSpecial)
                 {
-                    // Özel oda: ◆ plaka + tür renginde ikon + küçük ◆ nokta
+                    // Özel oda: koyu ◆ plaka + tür rengi elmas çerçeve + küçük ◆ nokta
                     Color kc = PedestalField.KindColor(r.kind);
-                    if (!r.visited && !openNeighbor) { glyph = c; kc = c; }
-                    else if (!r.visited) kc = UiTheme.A(kc, 0.8f);
+                    if (!r.visited && !openNeighbor) kc = UiTheme.A(lockedColor, 0.45f);
+                    else if (!r.visited) kc = UiTheme.A(kc, 0.85f);
                     if (isCur) kc = ink;
-                    UiTheme.C(minimapContent, "Node" + i, p.x, p.y, 38f, 38f, isCur ? plate : UiTheme.A(plate, Mathf.Max(0.55f, plate.a)), UiTheme.DiamondSprite);
-                    UiTheme.C(minimapContent, "SpecDot" + i, p.x + 15f, p.y - 14f, 10f, 10f, kc, UiTheme.DiamondSprite);
+                    UiTheme.C(minimapContent, "Node" + i, p.x, p.y, isCur ? 34f : 30f, isCur ? 34f : 30f, isCur ? UiTheme.Gold : UiTheme.A(stoneDark, 0.92f), UiKit.DiamondFill);
+                    UiTheme.C(minimapContent, "SpecFrame" + i, p.x, p.y, isCur ? 40f : 36f, isCur ? 40f : 36f, isCur ? UiTheme.Gold : kc, UiTheme.DiamondSprite);
+                    UiTheme.C(minimapContent, "SpecDot" + i, p.x + 14f, p.y - 13f, 9f, 9f, isCur ? ink : kc, UiKit.DiamondFill);
                     glyph = kc;
                 }
                 else if (r.kind == RoomKind.Boss)
                 {
-                    // Boss halkası: bossHigh #ff7a33 (2 px görünüm için 58 px ince halka)
-                    UiTheme.C(minimapContent, "BossRing", p.x, p.y, 58f, 58f, UiTheme.A(UiTheme.Hex("#ff7a33"), r.visited ? 0.95f : 0.82f), UiTheme.RingSprite);
-                    UiTheme.C(minimapContent, "Node" + i, p.x, p.y, 42f, 42f, plate, UiTheme.DiamondSprite);
-                }
-                else if (r.kind == RoomKind.Start)
-                {
-                    UiTheme.C(minimapContent, "Node" + i, p.x, p.y, 42f, 42f, plate, isCur ? UiTheme.DiamondSprite : UiTheme.Round(14));
+                    // Boss: ember ince halka + koyu taş plaka
+                    UiTheme.C(minimapContent, "BossRing", p.x, p.y, 54f, 54f, UiTheme.A(UiTheme.Hex("#ff7a33"), r.visited ? 0.90f : 0.68f), UiTheme.RingSprite);
+                    UiKit.Panel(minimapContent, "Node" + i, p.x - 19f, p.y - 19f, 38f, 38f, 8, UiTheme.A(stoneDark, 0.94f), UiTheme.A(UiTheme.Hex("#ff7a33"), r.visited ? 0.55f : 0.40f), false, 1, true, true, true, true);
+                    glyph = isCur ? ink : UiTheme.A(UiTheme.Hex("#ff9a5c"), r.visited ? 0.95f : 0.85f);
                 }
                 else
                 {
-                    // Yeniden tasarım: mevcut oda altın elmas, diğerleri yuvarlatılmış taş
-                    UiTheme.C(minimapContent, "Node" + i, p.x, p.y, isCur ? 46f : 40f, isCur ? 46f : 40f, plate, isCur ? UiTheme.DiamondSprite : UiTheme.Round(9));
+                    float ps = isCur ? 38f : 34f;
+                    Color plateBg = isCur ? UiTheme.Gold : isOpen ? UiTheme.A(stoneOpen, 0.96f) : r.visited ? UiTheme.A(stoneDark, 0.86f) : UiTheme.A(stoneDark, 0.50f);
+                    Color plateBorder = isCur ? UiTheme.Gold : isOpen ? UiTheme.A(UiTheme.BronzeLight, 0.85f) : r.visited ? UiTheme.A(UiTheme.Bronze, 0.42f) : UiTheme.A(lockedColor, 0.20f);
+                    UiKit.Panel(minimapContent, "Node" + i, p.x - ps * 0.5f, p.y - ps * 0.5f, ps, ps, 7, plateBg, plateBorder, false, 1, true, true, true, true);
                 }
                 if (icon != null)
-                    UiTheme.C(minimapContent, "Icon" + i, p.x, p.y, r.kind == RoomKind.Boss ? 36f : 32f, r.kind == RoomKind.Boss ? 36f : 32f, glyph, icon);
-                // Mevcut oda: altın hale + halka
-                if (isCur)
                 {
-                    UiTheme.C(minimapContent, "CurGlow", p.x, p.y, 68f, 68f, UiTheme.A(UiTheme.Gold, 0.34f), UiTheme.GlowSprite);
-                    UiTheme.C(minimapContent, "CurRing", p.x, p.y, 48f, 48f, UiTheme.Gold, UiTheme.RingSprite);
+                    float gs = r.kind == RoomKind.Boss ? 28f : isCur ? 26f : 25f;
+                    UiTheme.C(minimapContent, "Icon" + i, p.x, p.y, gs, gs, glyph, icon);
                 }
+                // Mevcut oda: altın ince halka (plakanın üstünde)
+                if (isCur) UiTheme.C(minimapContent, "CurRing", p.x, p.y, 46f, 46f, UiTheme.A(UiTheme.Gold, 0.92f), UiTheme.RingSprite);
                 // Dalga 22: bu odada henüz toplanmamış anahtar parçası var → düğümün sağ-alt köşesinde altın ◆ (ziyaret edilmemişte de görünür)
                 if (r.kind == RoomKind.Combat && r.hasFragment && !r.fragmentTaken)
                 {
                     minimapFragmentMarkers++;
-                    UiTheme.C(minimapContent, "FragGlow" + i, p.x + 17f, p.y + 16f, 34f, 34f, UiTheme.A(UiTheme.Gold, 0.32f), UiTheme.GlowSprite);
-                    UiTheme.C(minimapContent, "FragMarkBg" + i, p.x + 17f, p.y + 16f, 22f, 22f, UiTheme.A(ink, 0.96f), UiTheme.DiamondSprite);
-                    UiTheme.C(minimapContent, "FragMark" + i, p.x + 17f, p.y + 16f, 13f, 13f, UiTheme.Gold, UiTheme.DiamondSprite);
+                    UiTheme.C(minimapContent, "FragGlow" + i, p.x + 16f, p.y + 15f, 32f, 32f, UiTheme.A(UiTheme.Gold, 0.30f), UiTheme.GlowSprite);
+                    UiTheme.C(minimapContent, "FragMarkBg" + i, p.x + 16f, p.y + 15f, 20f, 20f, UiTheme.A(ink, 0.96f), UiKit.DiamondFill);
+                    UiTheme.C(minimapContent, "FragMark" + i, p.x + 16f, p.y + 15f, 12f, 12f, UiTheme.Gold, UiKit.DiamondFill);
                 }
             }
         }
@@ -1182,6 +1205,7 @@ namespace Hexwrath.UI
                     string[] names = ArenaBuilder.ThemeNames;
                     string bn = names != null && names.Length > 0 ? names[((ti % names.Length) + names.Length) % names.Length] : "";
                     if (BiomeText.text != bn) BiomeText.text = bn;
+                    if (biomeShadow != null && biomeShadow.text != bn) biomeShadow.text = bn;
                 }
                 if (minimapContent != null && shownMapVersion != rooms.MapVersion)
                 {

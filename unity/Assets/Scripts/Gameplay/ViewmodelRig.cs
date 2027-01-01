@@ -87,8 +87,11 @@ namespace Hexwrath.Gameplay
             if (!string.IsNullOrEmpty(ek) && float.TryParse(ek, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float kv)) vmBaseKey = kv;
             string er = System.Environment.GetEnvironmentVariable("HEX_VMRIM");
             if (!string.IsNullOrEmpty(er) && float.TryParse(er, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float rv)) vmBaseRim = rv;
-            vmKey = MakeViewLight("VmKey", new Vector3(0.30f, 0.22f, 0.06f), new Color(1f, 0.90f, 0.78f), vmBaseKey, 1.15f);
-            vmRim = MakeViewLight("VmRim", new Vector3(-0.42f, 0.30f, -0.10f), new Color(0.60f, 0.71f, 0.94f), vmBaseRim, 1.0f);
+            // Dalga 2 (eller): anahtar (1 · 0,90 · 0,78) + kenar (0,60 · 0,71 · 0,94) sıcak kahve albedosuyla
+            // birleşince elleri turuncu-kahve kütle, soğuk kenar ışığında mor leke yapıyordu. Renkler nötrleştirildi
+            // (sıcak ocak yansıması + soğuk taş kenar hissi korunur, doygunluk düşer); şiddetler değişmedi.
+            vmKey = MakeViewLight("VmKey", new Vector3(0.30f, 0.22f, 0.06f), new Color(1f, 0.94f, 0.86f), vmBaseKey, 1.15f);
+            vmRim = MakeViewLight("VmRim", new Vector3(-0.42f, 0.30f, -0.10f), new Color(0.70f, 0.77f, 0.90f), vmBaseRim, 1.0f);
         }
         Light MakeViewLight(string nm, Vector3 localPos, Color c, float intensity, float range)
         {

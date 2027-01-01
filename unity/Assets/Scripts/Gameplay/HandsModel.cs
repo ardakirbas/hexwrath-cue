@@ -37,6 +37,7 @@ namespace Hexwrath.Gameplay
         Transform cameraAnchor;
         Transform swordRoot;
         Transform orbRoot;
+        Transform orbHaloRoot, orbHaloOuter, orbHaloInner;
         Quaternion swordIdleRotation = Quaternion.identity;
         Quaternion swordBlockRotation = Quaternion.identity;
         Quaternion swordIdleTarget = Quaternion.identity;
@@ -45,6 +46,8 @@ namespace Hexwrath.Gameplay
         Material handMaterial;
         Material bladeMaterial;
         Material orbMaterial;
+        Material orbHaloOuterMat, orbHaloInnerMat;
+        Camera orbViewCamera;
         TrailRenderer trail;
         Vector3 anchorPosition;
         Quaternion anchorRotation = Quaternion.identity;
@@ -331,10 +334,7 @@ namespace Hexwrath.Gameplay
             if (useD32)
             {
                 ApplyD32Maps(handMaterial, "d32_hand", 0.85f);
-                if (handMaterial.HasProperty("_BaseColor")) handMaterial.SetColor("_BaseColor", new Color(0.80f, 0.68f, 0.58f, 1f));
-                if (handMaterial.HasProperty("_BumpScale")) handMaterial.SetFloat("_BumpScale", 0.45f);
-                if (handMaterial.HasProperty("_Metallic")) handMaterial.SetFloat("_Metallic", 1f);
-                if (handMaterial.HasProperty("_Smoothness")) handMaterial.SetFloat("_Smoothness", 1f);
+                ApplyD32HandLook(handMaterial);
             }
             else ApplySurfaceMaps(handMaterial, "glove_leather", 0.16f);
             if (atlas == null) Debug.LogError("[Hands] arms_gloves_01 texture Resources kaynağında bulunamadı.");
@@ -347,6 +347,33 @@ namespace Hexwrath.Gameplay
                 r.shadowCastingMode = ShadowCastingMode.Off;
                 r.receiveShadows = false;
             }
+        }
+
+        /// <summary>
+        /// Dalga 2 (eller): yıpranmış koyu deri eldiven + bilek sargısı — soğuğa yakın, düşük doygunlukta kömür-kahve.
+        /// D32 albedosu iki ton taşır: üst yarı soğuk-gri eldiven (65,68,75), alt yarı kahve sargı (58,53,48).
+        /// Eski sıcak tint (0,80 · 0,68 · 0,58) ikisini de turuncu-kahve çamuruna çeviriyor, mavi kenar ışığıyla
+        /// mor-kahve lekeye dönüyordu. Nötr-soğuk tint dokunun kendi ayrımını korur; iki ton da düşük doygunlukta
+        /// kalır ve oda taşının sıcak ışığı altında nötr kömür okunur. Normal haritası (eski) saf yüksek frekans
+        /// gürültüydü (ortalama eğim ~27°) → BumpScale 0,45'te kürk gibi titriyordu; varsa deri tanecikli
+        /// d32_hand_normal_leather kullanılır (eğim ~8°), yoksa eski harita 0,20 BumpScale ile kalır.
+        /// </summary>
+        static void ApplyD32HandLook(Material m)
+        {
+            if (m == null) return;
+            // Not: URP/Lit'te smoothness = ORM.a × _Smoothness ve shader değeri kırpmaz; 1'in üstü
+            // (1 - s)² ile geri katlanır. Bu yüzden _Smoothness daima 0..1 kalır, istenen değer dokuda ayarlanır.
+            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", new Color(0.95f, 0.98f, 1.03f, 1f));
+            if (m.HasProperty("_Color")) m.SetColor("_Color", Color.white);
+            if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0f);          // ORM.r ~0,02; deri metal değil
+            if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 1f);      // ORM.a ~0,41 (gama 0,78 ile kaldırıldı)
+            Texture2D leatherNormal = Resources.Load<Texture2D>(ResourceRoot + "d32_hand_normal_leather");
+            if (leatherNormal != null && m.HasProperty("_BumpMap"))
+            {
+                m.SetTexture("_BumpMap", leatherNormal);
+                if (m.HasProperty("_BumpScale")) m.SetFloat("_BumpScale", 0.95f);
+            }
+            else if (m.HasProperty("_BumpScale")) m.SetFloat("_BumpScale", 0.20f);
         }
 
         /// <summary>D32 PBR seti: albedo sRGB, normal (TangentSpace), ORM (R metalik, G AO, A smoothness).</summary>
@@ -518,25 +545,62 @@ namespace Hexwrath.Gameplay
             ApplyD32Maps(m, texPrefix, 0.9f);
             if (m.HasProperty("_MetallicGlossMap")) m.SetFloat("_Metallic", 1f);
             if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 1f);
-            if (name == "PalaSteel_D32")
-            {
-                // Sıcak ocak ışığında metalik yansıma tüm gövdeyi pirince çeviriyordu; mat kararmış çelik.
-                if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", new Color(0.46f, 0.48f, 0.53f, 1f));
-                if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0.38f);
-                if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.55f);
-            }
-            // Karanlık grimdark sahnede ince ağız ve pirinç kabza siluette kaybolmasın diye çok hafif emissive.
-            if (name == "PalaEdge_D32" && m.HasProperty("_EmissionColor"))
-            {
-                m.EnableKeyword("_EMISSION");
-                m.SetColor("_EmissionColor", new Color(0.11f, 0.10f, 0.08f));
-            }
-            else if (name == "PalaBrass_D32" && m.HasProperty("_EmissionColor"))
-            {
-                m.EnableKeyword("_EMISSION");
-                m.SetColor("_EmissionColor", new Color(0.055f, 0.040f, 0.018f));
-            }
+            TunePalaMaterial(m, name);
             return m;
+        }
+
+        /// <summary>
+        /// Dalga 2 (Kör Pala): karede gövde neredeyse zifiri silüetti, sadece balçak neon turuncu-altın parlıyordu.
+        /// Ölçülen sebep: çelik dokusu koyu (sRGB 49,50,56 → doğrusal 0,030), eski _BaseColor 0,46 çarpanı onu
+        /// 0,014'e indiriyordu; ORM metalik 0,86 × 0,38 = 0,33 ve smoothness 0,40 × 0,55 = 0,22 ile ışık tutmuyordu
+        /// (viewmodel'de ortam yansıması zayıf → metalik yüzey sadece dar spekülar gösterir).
+        /// Çözüm: _BaseColor > 1 ile dokuyu soğuk çeliğe kaldır (sRGB ~66,69,78), metaliki düşür (difüz okunur),
+        /// smoothness'i tam aç (ORM.a × 1,0 = 0,40, eski 0,22) ve çok hafif soğuk dolgu emissive ekle.
+        /// URP/Lit smoothness'i kırpmaz: 1 üstü değer (1-s)² ile geri katlanır, bu yüzden _Smoothness ≤ 1 kalır.
+        /// Balçak: doygunluğu kırılmış eski bronz (doku 115,87,43 → tint R↓ B↑), parlak emissive kaldırıldı.
+        /// Ağız: soğuk, parlak çelik şerit olarak kalır (siluette ince çizgi). Kabza derisi koyu ve nötr.
+        /// </summary>
+        static void TunePalaMaterial(Material m, string name)
+        {
+            if (m == null) return;
+            switch (name)
+            {
+                case "PalaSteel_D32":
+                    if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", new Color(1.85f, 1.92f, 2.00f, 1f));
+                    if (m.HasProperty("_Color")) m.SetColor("_Color", Color.white);
+                    if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0.20f);
+                    if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 1.00f);
+                    SetPalaEmission(m, new Color(0.010f, 0.012f, 0.016f));
+                    break;
+                case "PalaEdge_D32":
+                    if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", new Color(0.95f, 0.99f, 1.08f, 1f));
+                    if (m.HasProperty("_Color")) m.SetColor("_Color", Color.white);
+                    if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0.55f);
+                    if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 1.00f);
+                    SetPalaEmission(m, new Color(0.075f, 0.081f, 0.094f));
+                    break;
+                case "PalaBrass_D32":
+                    if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", new Color(0.58f, 0.78f, 1.30f, 1f));
+                    if (m.HasProperty("_Color")) m.SetColor("_Color", Color.white);
+                    if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0.40f);
+                    if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.92f);
+                    SetPalaEmission(m, new Color(0.022f, 0.018f, 0.010f));
+                    break;
+                case "PalaLeather_D32":
+                    if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", new Color(0.78f, 0.83f, 0.92f, 1f));
+                    if (m.HasProperty("_Color")) m.SetColor("_Color", Color.white);
+                    if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0f);
+                    if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 1.00f);
+                    SetPalaEmission(m, Color.black);
+                    break;
+            }
+        }
+
+        static void SetPalaEmission(Material m, Color c)
+        {
+            if (!m.HasProperty("_EmissionColor")) return;
+            if (c.maxColorComponent > 0.0001f) m.EnableKeyword("_EMISSION");
+            m.SetColor("_EmissionColor", c);
         }
 
         void CreatePalaTrail(Transform parent, Vector3 localPosition, GreyboxPalette palette)
@@ -670,18 +734,73 @@ namespace Hexwrath.Gameplay
             if (shader == null) shader = Shader.Find("Standard");
             orbMaterial = source != null ? new Material(source) : new Material(shader);
             orbMaterial.name = "D27LeftCastOrb";
-            if (orbMaterial.HasProperty("_BaseColor")) orbMaterial.SetColor("_BaseColor", leftCastColor);
-            if (orbMaterial.HasProperty("_Color")) orbMaterial.SetColor("_Color", leftCastColor);
+            // Dalga 2: eski küre düz, yarı saydam beyaz-leylak bir daire gibi okunuyordu (palette.fx = URP/Lit,
+            // emissive ×1,0–2,6 → merkez beyaza kırpılıyor, kenarı sert). Çekirdek artık öz renginin koyu tonu
+            // + yarı parlak bir cam/töz yumağı (emissive 0,45×), yumuşak sönümlü hale ise ayrı eklemeli
+            // billboard kuadlarından gelir (BuildOrbHalo).
+            if (orbMaterial.HasProperty("_BaseColor")) orbMaterial.SetColor("_BaseColor", leftCastColor * 0.30f);
+            if (orbMaterial.HasProperty("_Color")) orbMaterial.SetColor("_Color", leftCastColor * 0.30f);
+            if (orbMaterial.HasProperty("_Metallic")) orbMaterial.SetFloat("_Metallic", 0f);
+            if (orbMaterial.HasProperty("_Smoothness")) orbMaterial.SetFloat("_Smoothness", 0.55f);
             if (orbMaterial.HasProperty("_EmissionColor"))
             {
                 orbMaterial.EnableKeyword("_EMISSION");
-                orbMaterial.SetColor("_EmissionColor", leftCastColor * 0.45f);
+                orbMaterial.SetColor("_EmissionColor", leftCastColor * 0.35f);
             }
             var renderer = orb.GetComponent<Renderer>();
             renderer.sharedMaterial = orbMaterial;
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.receiveShadows = false;
             orb.layer = ViewLayer;
+            BuildOrbHalo(parent, palette);
+        }
+
+        /// <summary>
+        /// Dalga 2: sol el büyü küresinin yumuşak halesi. İki eklemeli (palette.vfxAdditive + halo_soft.png)
+        /// billboard kuadı: geniş dış hale öz rengini taşır (kenarları dokunun alfasıyla söner), küçük iç hale
+        /// beyaza çalan sıcak çekirdeği verir. Küre opak olduğu için hale her karede çekirdeğin önüne itilir;
+        /// aksi halde küre hale merkezini keser ve keskin bir halka kalırdı. Öz rengi (leftCastColor) korunur.
+        /// </summary>
+        void BuildOrbHalo(Transform parent, GreyboxPalette palette)
+        {
+            Material additive = palette != null ? palette.vfxAdditive : null;
+            Texture2D haloTexture = Resources.Load<Texture2D>("Art/Light/halo_soft");
+            if (additive == null || haloTexture == null || orbRoot == null) return;
+            var haloRoot = new GameObject("CastOrbHalo");
+            haloRoot.transform.SetParent(parent, false);
+            haloRoot.transform.localPosition = orbRoot.localPosition;
+            orbHaloRoot = haloRoot.transform;
+            orbHaloOuterMat = MakeOrbHaloMaterial(additive, haloTexture, "CastOrbHaloOuterMat");
+            orbHaloInnerMat = MakeOrbHaloMaterial(additive, haloTexture, "CastOrbHaloInnerMat");
+            orbHaloOuter = MakeOrbHaloQuad(haloRoot.transform, "Outer", orbHaloOuterMat);
+            orbHaloInner = MakeOrbHaloQuad(haloRoot.transform, "Inner", orbHaloInnerMat);
+            haloRoot.SetActive(false);
+        }
+
+        static Material MakeOrbHaloMaterial(Material additive, Texture2D haloTexture, string name)
+        {
+            var m = new Material(additive) { name = name };
+            if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", haloTexture);
+            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", Color.white);
+            if (m.HasProperty("_Color")) m.SetColor("_Color", Color.white);
+            return m;
+        }
+
+        static Transform MakeOrbHaloQuad(Transform parent, string name, Material material)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            go.name = name;
+            var col = go.GetComponent<Collider>();
+            if (col != null) Destroy(col);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = Vector3.zero;
+            go.transform.localRotation = Quaternion.identity;
+            var mr = go.GetComponent<MeshRenderer>();
+            mr.sharedMaterial = material;
+            mr.shadowCastingMode = ShadowCastingMode.Off;
+            mr.receiveShadows = false;
+            go.layer = ViewLayer;
+            return go.transform;
         }
 
         void PlayOneShot(string name, float duration)
@@ -1332,14 +1451,64 @@ namespace Hexwrath.Gameplay
             float live = Mathf.Max(k, 0.55f * settle);
             bool on = live > 0.03f;
             if (orbRoot.gameObject.activeSelf != on) orbRoot.gameObject.SetActive(on);
+            if (orbHaloRoot != null && orbHaloRoot.gameObject.activeSelf != on) orbHaloRoot.gameObject.SetActive(on);
             if (!on) return;
             float size = 0.048f * (0.42f + 0.58f * live) * (1f + 0.35f * flare);
             orbRoot.localScale = Vector3.one * size;
-            Color hot = Color.Lerp(leftCastColor, Color.white, 0.5f * flare);
-            float intensity = 0.35f + 0.80f * k + 1.25f * flare + 0.25f * settle + 0.04f * Mathf.Sin(Time.unscaledTime * 23f);
-            if (orbMaterial.HasProperty("_EmissionColor")) orbMaterial.SetColor("_EmissionColor", hot * intensity);
-            if (orbMaterial.HasProperty("_BaseColor")) orbMaterial.SetColor("_BaseColor", Color.Lerp(leftCastColor, hot, 0.5f));
-            if (orbMaterial.HasProperty("_Color")) orbMaterial.SetColor("_Color", Color.Lerp(leftCastColor, hot, 0.5f));
+            float pulse = 1f + 0.04f * Mathf.Sin(Time.unscaledTime * 23f);
+            // hot: öz rengi sakin atışta neredeyse saf kalır (0,08 beyaz katkısı), parlama anında beyaza çalar.
+            // Beyaz-sıcak merkez çekirdekten değil, iç haleden gelir (radyal alfa → küçük parlak leke).
+            Color hot = Color.Lerp(leftCastColor, Color.white, 0.08f + 0.55f * flare);
+            float intensity = (0.35f + 0.80f * k + 1.25f * flare + 0.25f * settle) * pulse;
+            // Çekirdek emissive 0,55×: sakin atışta ~0,5 (beyaza kırpılmaz, öz rengi doygun okunur),
+            // parlama anında ~1,3 ile bloom eşiğini (~1,15) geçer. Taban rengi öz rengin koyu tonu.
+            if (orbMaterial.HasProperty("_EmissionColor")) orbMaterial.SetColor("_EmissionColor", hot * (intensity * 0.55f));
+            if (orbMaterial.HasProperty("_BaseColor")) orbMaterial.SetColor("_BaseColor", Color.Lerp(leftCastColor * 0.30f, hot, 0.35f));
+            if (orbMaterial.HasProperty("_Color")) orbMaterial.SetColor("_Color", Color.Lerp(leftCastColor * 0.30f, hot, 0.35f));
+            UpdateOrbHalo(size, k, flare, settle, pulse);
+        }
+
+        /// <summary>Hale kuadları: kamera yönüne çevrilir (billboard), küre çapına göre ölçeklenir, öz rengiyle parlar.</summary>
+        void UpdateOrbHalo(float size, float k, float flare, float settle, float pulse)
+        {
+            if (orbHaloRoot == null) return;
+            if (orbViewCamera == null)
+            {
+                orbViewCamera = GetComponentInParent<Camera>();
+                if (orbViewCamera == null) orbViewCamera = Camera.main;   // yedek: HandsModel normalde kameranın altında
+            }
+            if (orbViewCamera != null)
+            {
+                Transform cam = orbViewCamera.transform;
+                orbHaloRoot.rotation = cam.rotation;   // kuad düzlemi kameraya paralel
+                // Kürenin tamamı opak: kuad, küre yüzeyinin 0,05 çap önüne itilir (aksi halde küre halenin
+                // merkezini keser, keskin bir halka kalır). Öndeki parmaklar ZTest ile haleyi yine keser.
+                orbHaloRoot.position = orbRoot.position + cam.forward * (orbRoot.lossyScale.x * 0.55f);
+            }
+            // Ölçekler küre çapına göre: dış hale ~2,3–3,6 çap (sakin → parlama), iç hale ~1,15–1,8 çap.
+            // hale_soft alfası yarıçapın 0,4'ünde ~0,4'e, 0,8'inde ~0,09'a düşer; bu yüzden geniş kuad
+            // keskin bir halka değil yumuşak sönümlü bir kütle verir. Kazançlar eklemeli katmanın çekirdeği
+            // normal atışta ~0,5–0,9, parlama anında ~1,0–1,2 katsayısına oturur (bloom eşiği ~1,15).
+            float outerSize = size * (2.30f + 1.00f * flare + 0.35f * k) * pulse;
+            float innerSize = size * (1.15f + 0.65f * flare) * pulse;
+            if (orbHaloOuter != null) orbHaloOuter.localScale = new Vector3(outerSize, outerSize, 1f);
+            if (orbHaloInner != null) orbHaloInner.localScale = new Vector3(innerSize, innerSize, 1f);
+            if (orbHaloOuterMat != null)
+            {
+                Color tint = Color.Lerp(leftCastColor, Color.white, 0.20f * flare);
+                float gain = 0.42f + 0.38f * k + 0.30f * flare + 0.12f * settle;
+                var c = new Color(tint.r * gain, tint.g * gain, tint.b * gain, 0.80f + 0.20f * flare);
+                if (orbHaloOuterMat.HasProperty("_BaseColor")) orbHaloOuterMat.SetColor("_BaseColor", c);
+                if (orbHaloOuterMat.HasProperty("_Color")) orbHaloOuterMat.SetColor("_Color", c);
+            }
+            if (orbHaloInnerMat != null)
+            {
+                Color core = Color.Lerp(leftCastColor, Color.white, 0.55f + 0.35f * flare);
+                float gain = 0.28f + 0.30f * k + 0.34f * flare + 0.08f * settle;
+                var c = new Color(core.r * gain, core.g * gain, core.b * gain, 0.85f);
+                if (orbHaloInnerMat.HasProperty("_BaseColor")) orbHaloInnerMat.SetColor("_BaseColor", c);
+                if (orbHaloInnerMat.HasProperty("_Color")) orbHaloInnerMat.SetColor("_Color", c);
+            }
         }
     }
 }

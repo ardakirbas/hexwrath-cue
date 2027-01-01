@@ -79,6 +79,7 @@ namespace Hexwrath.UI
 
         // ── Prosedürel doku sprite'ları (run sonu ekranı: ışık, halka, kuşak, elmas) ──
         static Sprite glowSprite, ringSprite, hBandSprite, diamondSprite;
+        static Sprite verticalFadeSprite, discFadeSprite, slateSprite;
 
         static Sprite MakeWhite(int w, int h, System.Func<float, float, float> alpha, string name)
         {
@@ -121,6 +122,47 @@ namespace Hexwrath.UI
             float d = Mathf.Abs(u - 0.5f) + Mathf.Abs(v - 0.5f);
             return Mathf.Clamp01(1f - Mathf.Abs(d - 0.36f) * 90f);
         }, "UiDiamond"));
+
+        /// <summary>C-03: dikey sönüm (üstte 1, altta 0) — cam panel gradyanı, başlık perdesi, gölge kuşakları.</summary>
+        public static Sprite VerticalFadeSprite => verticalFadeSprite != null ? verticalFadeSprite : (verticalFadeSprite = MakeWhite(4, 64, (u, v) =>
+            Mathf.Pow(Mathf.Clamp01(v), 1.25f), "UiVFade"));
+
+        /// <summary>C-04: yumuşak kenarlı cam disk (merkez %62 tam, kenara doğru söner) — joystick tabanı, taş gölgeleri.
+        /// UiFactory.Circle'ın sert kenarı yerine ışığın yüzeyden çekildiği izlenimi verir.</summary>
+        public static Sprite DiscFadeSprite => discFadeSprite != null ? discFadeSprite : (discFadeSprite = MakeWhite(128, 128, (u, v) =>
+        {
+            float dx = u - 0.5f, dy = v - 0.5f;
+            float d = Mathf.Clamp01(Mathf.Sqrt(dx * dx + dy * dy) * 2f);
+            float t = Mathf.InverseLerp(1f, 0.62f, d);
+            return t * t * (3f - 2f * t);
+        }, "UiDiscFade"));
+
+        /// <summary>C-03: koyu arduvaz dokusu (düşük frekanslı Perlin, kenarlara doğru sönümlü) — mini harita camı, üst şeritler.</summary>
+        public static Sprite SlateSprite => slateSprite != null ? slateSprite : (slateSprite = MakeWhite(128, 128, (u, v) =>
+        {
+            float n = Mathf.PerlinNoise(u * 4.3f + 11.7f, v * 4.3f + 5.2f) * 0.62f
+                    + Mathf.PerlinNoise(u * 9.1f + 3.3f, v * 9.1f + 17.9f) * 0.38f;
+            float a = Mathf.Clamp01((n - 0.34f) * 1.9f);
+            float ex = Mathf.Min(u, 1f - u), ey = Mathf.Min(v, 1f - v);
+            float edge = Mathf.Clamp01(Mathf.Min(ex, ey) * 7f);
+            return a * edge;
+        }, "UiSlate"));
+
+        // ── Tema ikonları (Resources/Art/UI, PIL ile üretilmiş tek renk alfa maskeleri) ──
+        static readonly Dictionary<string, Sprite> artIcons = new Dictionary<string, Sprite>();
+
+        /// <summary>C-03/C-04: Resources/Art/UI altındaki tema ikonu (beyaz + alfa; renk kodda verilir). Yoksa null.</summary>
+        public static Sprite ArtIcon(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return null;
+            if (artIcons.TryGetValue(name, out var sp) && sp != null) return sp;
+            var tex = Resources.Load<Texture2D>("Art/UI/" + name);
+            if (tex == null) { artIcons[name] = null; return null; }
+            sp = Sprite.Create(tex, new Rect(0f, 0f, tex.width, tex.height), new Vector2(0.5f, 0.5f), 100f);
+            sp.name = "ArtUI_" + name;
+            artIcons[name] = sp;
+            return sp;
+        }
 
         // ── Temel yerleştirme yardımcıları ────────────────────────────────────────
         public static Image Img(string name, Transform parent, Vector2 pivot, Vector2 pos, Vector2 size, Color color, Sprite sprite, bool raycast)

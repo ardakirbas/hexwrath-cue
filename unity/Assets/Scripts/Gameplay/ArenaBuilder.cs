@@ -40,6 +40,11 @@ namespace Hexwrath.Gameplay
         public readonly GateController[] Gates = new GateController[4];
         public readonly GameObject[] DoorGlows = new GameObject[4];
         Material portalGlowMat;
+        // Dalga 34: portal perdesi (alfa karışımlı doku) + eklemeli hale. GeoRoot yenilense de materyaller yaşar,
+        // ApplyTheme her tema değişiminde dokuyu/rengi bunlara yazar.
+        Material portalVeilMat, portalHaloMat;
+        /// <summary>Ritüel kaidesinin üst yüzey kotu (ArenaVisuals gömülü rün halkasını bu yüksekliğe koyar).</summary>
+        public const float DaisTopY = 0.052f;
         public readonly GameObject[] DoorSigns = new GameObject[4];
         readonly MeshRenderer[] doorSignRenderers = new MeshRenderer[4];
         readonly bool[] doorLinked = new bool[4];
@@ -321,23 +326,9 @@ namespace Hexwrath.Gameplay
                 }
             }
 
-            // Merkez ritüel kaidesi (çarpışmasız dekor; rün çemberi üzerinde parlar)
-            if (def.ringSize > 0.01f)
-            {
-                var ring = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                ring.name = "RitualRing";
-                ring.transform.SetParent(GeoRoot, false);
-                ring.transform.position = new Vector3(def.center.x, 0.012f, def.center.y);
-                ring.transform.localScale = new Vector3(def.ringSize, 0.012f, def.ringSize);
-                var rc = ring.GetComponent<Collider>();
-                if (rc != null) Destroy(rc);
-                var rmr = ring.GetComponent<MeshRenderer>();
-                if (rmr != null)
-                {
-                    rmr.sharedMaterial = p.floor;
-                    rmr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                }
-            }
+            // Merkez ritüel kaidesi (çarpışmasız dekor): düz paslı disk yerine kademeli oyma taş podyum —
+            // dış basamak (pahlı) → dar kenar → yükseltilmiş platform (pahlı) + basamak üstünde bronz bilezik.
+            BuildRitualDais(p, def);
 
             // Duvarlarda yatay trim kuşak (derinlik hissi). Yüksek kapılı odada kuşak kapının üstüne çıkar.
             float bandY = def.gateHeight > 4.25f ? def.gateHeight + 0.8f : 4.2f;
@@ -623,23 +614,59 @@ namespace Hexwrath.Gameplay
             MakeBoxR("GateFrame_" + name + "_L", frameC - tanDir * (gateHalf + 0.16f) + Vector3.up * (gateH * 0.5f), rot, new Vector3(0.32f, gateH + 0.34f, 0.34f), p.trim, ArenaSurfaceKind.Wall, 1f, false);
             MakeBoxR("GateFrame_" + name + "_R", frameC + tanDir * (gateHalf + 0.16f) + Vector3.up * (gateH * 0.5f), rot, new Vector3(0.32f, gateH + 0.34f, 0.34f), p.trim, ArenaSurfaceKind.Wall, 1f, false);
             MakeBoxR("GateFrame_" + name + "_Top", frameC + Vector3.up * (gateH + 0.17f), rot, new Vector3(gateHalf * 2f + 0.64f, 0.34f, 0.34f), p.trim, ArenaSurfaceKind.Wall, 1f, false);
-            // Portal parıltısı (kapı açılınca yanar) — sıcak altın/kor tonu
-            var glow = MakeBoxR("PortalGlow" + tag, center - outDir * 0.48f + Vector3.up * (gateH * 0.5f), rot, new Vector3(gateHalf * 2f - 0.3f, gateH - 0.3f, 0.06f), p.fx, ArenaSurfaceKind.Wall, 1f, false);
-            var glowRenderer = glow.GetComponent<Renderer>();
-            if (glowRenderer != null && p.fx != null)
+            // ── Portal (Dalga 34): düz turuncu kutu yerine sivri gotik kemer + içten ışıklı geçit ──────────
+            // Kemer, oyma kitin 4×4×1 m'lik sivri kemer modülü (açıklık 2,4 m, söve 1 m derin) — kapı boşluğunu
+            // (2·gateHalf × gateH) tam doldurur; süslü ön yüzü (+z) odaya bakar. Sövenin 1 m derinliği kapıda
+            // gerçek bir geçit hissi verir. Arka tarafa, kemerin içine perde (doku) + önüne eklemeli hale konur.
+            // Boş kök adı "PortalGlow"+tag kalır: kapı açılınca SetActive(true) → perde + hale görünür.
+            Vector3 inDir = -outDir;
+            float archW = gateHalf * 2f;
+            if (kitOk && kitRoot != null)
             {
-                if (portalGlowMat == null)
+                Quaternion inRot = Quaternion.LookRotation(inDir, Vector3.up);   // kit kemerinin ön yüzü (+z) odaya
+                GeometryKit.Add(kitRoot, "cv:arch_pointed_gothic", center, inRot, new Vector3(archW / 4f, gateH / 4f, 1f), KitMat.Carved, true, true);
+            }
+            var glow = new GameObject("PortalGlow" + tag);
+            glow.transform.SetParent(GeoRoot, false);
+            glow.transform.position = center;
+            glow.transform.rotation = rot;                    // yerel +z = outDir (dışarı), -z = odaya bakar
+            if (kitOk && kitRoot != null)
+            {
+                float openW = archW * 0.6f;                   // kit kemerinin açıklığı (2,4 / 4,0)
+                var veilMat = PortalVeilMaterial(p);
+                if (veilMat != null)
                 {
-                    portalGlowMat = new Material(p.fx);
-                    portalGlowMat.name = "PortalGlowMat";
-                    if (portalGlowMat.HasProperty("_BaseColor")) portalGlowMat.SetColor("_BaseColor", new Color(0.106f, 0.082f, 0.125f, 1f));
-                    if (portalGlowMat.HasProperty("_EmissionColor"))
-                    {
-                        portalGlowMat.EnableKeyword("_EMISSION");
-                        portalGlowMat.SetColor("_EmissionColor", new Color(1f, 0.56f, 0.24f) * 0.42f);
-                    }
+                    // Perde: sövenin arkasında (yerel z = +0.34; kemer arka yüzü +0.50) → 0,66 m'lik söve derinliği görünür
+                    MakePortalQuad("PortalVeil", glow.transform, new Vector3(0f, gateH * 0.5f, 0.34f), new Vector2(openW + 0.5f, gateH + 0.04f), veilMat);
                 }
-                glowRenderer.sharedMaterial = portalGlowMat;
+                var haloMat = PortalHaloMaterial(p);
+                if (haloMat != null)
+                {
+                    // Hale: duvar yüzünün 2 cm önünde, açıklıktan geniş → taşan ışık duvara vuruyormuş gibi okunur
+                    MakePortalQuad("PortalHalo", glow.transform, new Vector3(0f, gateH * 0.54f, -0.52f), new Vector2(openW * 1.75f, gateH * 1.22f), haloMat);
+                }
+            }
+            else
+            {
+                // Kit yoksa eski düz parıltı kutusu (geri düşüş)
+                var old = MakeBoxR("PortalGlowBox", center - outDir * 0.48f + Vector3.up * (gateH * 0.5f), rot, new Vector3(gateHalf * 2f - 0.3f, gateH - 0.3f, 0.06f), p.fx, ArenaSurfaceKind.Wall, 1f, false);
+                old.transform.SetParent(glow.transform, true);
+                var glowRenderer = old.GetComponent<Renderer>();
+                if (glowRenderer != null && p.fx != null)
+                {
+                    if (portalGlowMat == null)
+                    {
+                        portalGlowMat = new Material(p.fx);
+                        portalGlowMat.name = "PortalGlowMat";
+                        if (portalGlowMat.HasProperty("_BaseColor")) portalGlowMat.SetColor("_BaseColor", new Color(0.106f, 0.082f, 0.125f, 1f));
+                        if (portalGlowMat.HasProperty("_EmissionColor"))
+                        {
+                            portalGlowMat.EnableKeyword("_EMISSION");
+                            portalGlowMat.SetColor("_EmissionColor", new Color(1f, 0.56f, 0.24f) * 0.42f);
+                        }
+                    }
+                    glowRenderer.sharedMaterial = portalGlowMat;
+                }
             }
             glow.SetActive(false);
             DoorGlows[s] = glow;
@@ -661,6 +688,188 @@ namespace Hexwrath.Gameplay
             doorSignRenderers[s] = smr;
             DoorSigns[s] = sign;
             sign.SetActive(false);
+        }
+
+        // ── Dalga 34: portal perdesi / halesi ─────────────────────────────────────────────────────────
+        /// <summary>Perde materyali: alfa karışımlı URP/Unlit (vitray pencerelerle aynı yol); shader derlemede yoksa eklemeli yedek.</summary>
+        Material PortalVeilMaterial(GreyboxPalette p)
+        {
+            if (portalVeilMat != null) return portalVeilMat;
+            var m = ArenaVisuals.MakeWindowMat(null, "PortalVeilMat");
+            if (m == null && p != null && p.vfxAdditive != null)
+            {
+                m = new Material(p.vfxAdditive);          // eklemeli yedek: koyu doku yalnız ışımasını ekler
+                m.name = "PortalVeilMatAdd";
+            }
+            if (m == null) return null;
+            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", new Color(0.04f, 0.04f, 0.05f, 1f));   // doku gelene kadar koyu
+            portalVeilMat = m;
+            return portalVeilMat;
+        }
+
+        /// <summary>Hale materyali: eklemeli (palette.vfxAdditive klonu) + yumuşak halka dokusu.</summary>
+        Material PortalHaloMaterial(GreyboxPalette p)
+        {
+            if (portalHaloMat != null) return portalHaloMat;
+            if (p == null || p.vfxAdditive == null) return null;
+            var m = new Material(p.vfxAdditive);
+            m.name = "PortalHaloMat";
+            var ht = Resources.Load<Texture2D>("Art/Light/halo_soft");
+            if (ht != null) m.SetTexture("_BaseMap", ht);
+            m.SetColor("_BaseColor", new Color(0.16f, 0.13f, 0.10f, 1f));
+            portalHaloMat = m;
+            return portalHaloMat;
+        }
+
+        GameObject MakePortalQuad(string name, Transform parent, Vector3 localPos, Vector2 size, Material mat)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            go.name = name;
+            var col = go.GetComponent<Collider>();
+            if (col != null) Destroy(col);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPos;
+            go.transform.localRotation = Quaternion.identity;      // quad'ın ön yüzü (-z) odaya bakar
+            go.transform.localScale = new Vector3(size.x, size.y, 1f);
+            var mr = go.GetComponent<MeshRenderer>();
+            mr.sharedMaterial = mat;
+            mr.shadowCastingMode = ShadowCastingMode.Off;
+            mr.receiveShadows = false;
+            return go;
+        }
+
+        /// <summary>Portal perdesi/halesine tema dokusunu ve rün tonunu yazar (ApplyTheme'ten çağrılır).</summary>
+        void ApplyPortalTheme(int t)
+        {
+            int n = GameArt.ThemeIds.Length;
+            string id = GameArt.ThemeIds[((t % n) + n) % n];
+            var tex = Resources.Load<Texture2D>("Art/Env/Portals/portal_" + id);
+            if (portalVeilMat != null && portalVeilMat.HasProperty("_BaseColor"))
+            {
+                if (tex != null && portalVeilMat.HasProperty("_BaseMap")) portalVeilMat.SetTexture("_BaseMap", tex);
+                portalVeilMat.SetColor("_BaseColor", tex != null ? Color.white : new Color(0.04f, 0.04f, 0.05f, 1f));
+            }
+            if (portalHaloMat != null && portalHaloMat.HasProperty("_BaseColor"))
+            {
+                var th = ArenaVisuals.Themes;
+                Color rune = th[((t % th.Length) + th.Length) % th.Length].rune;
+                portalHaloMat.SetColor("_BaseColor", Color.Lerp(rune, new Color(0.56f, 0.50f, 0.46f), 0.35f) * 0.20f);
+            }
+        }
+
+        // ── Dalga 34: ritüel kaidesi (döner yüzey podyum) ────────────────────────────────────────────
+        /// <summary>Kademeli oyma taş podyum + basamak üstünde bronz bilezik. Çarpışma eklemez (eski disk gibi dekor).</summary>
+        void BuildRitualDais(GreyboxPalette p, RoomShapeDef def)
+        {
+            if (def == null || def.ringSize <= 0.01f) return;
+            float R = def.ringSize * 0.5f;
+            Vector3 c = new Vector3(def.center.x, 0f, def.center.y);
+            // Profil: dış-alttan iç-üste. Dış basamak 0,028 m (pahlı) → dar kenar → platform 0,052 m (pahlı) → düz tepe.
+            var stone = new List<Vector2>
+            {
+                new Vector2(1.000f * R, 0.004f),
+                new Vector2(1.000f * R, 0.022f),
+                new Vector2(0.982f * R, 0.028f),
+                new Vector2(0.930f * R, 0.028f),
+                new Vector2(0.922f * R, 0.044f),
+                new Vector2(0.900f * R, DaisTopY),
+                new Vector2(0.000f * R, DaisTopY),
+            };
+            var sm = LatheMesh("RitualRing", stone, 56, 5f);
+            if (sm != null) AddDaisPart("RitualRing", sm, c, p != null ? p.floor : null, true);
+            // Bronz bilezik: dış basamağın (y=0,028; r 0,930R–0,982R) üstüne oturan, iki yanı pahlı alçak halka.
+            // (Taşın içine gömülmesin: tabanı 2 mm taşa girer, üstü 9 mm taşar; r 0,940R–0,958R basamak ortasında.)
+            var bronze = new List<Vector2>
+            {
+                new Vector2(0.958f * R, 0.026f),
+                new Vector2(0.958f * R, 0.033f),
+                new Vector2(0.952f * R, 0.037f),
+                new Vector2(0.944f * R, 0.037f),
+                new Vector2(0.940f * R, 0.033f),
+                new Vector2(0.940f * R, 0.026f),
+            };
+            var bm = LatheMesh("RitualTrim_Bronze", bronze, 56, 5f);
+            if (bm != null) AddDaisPart("RitualTrim_Bronze", bm, c, p != null ? p.trim : null, false);
+        }
+
+        void AddDaisPart(string name, Mesh mesh, Vector3 pos, Material mat, bool shadows)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(GeoRoot, false);
+            go.transform.position = pos;
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var mr = go.AddComponent<MeshRenderer>();
+            if (mat != null) mr.sharedMaterial = mat;
+            mr.shadowCastingMode = shadows ? ShadowCastingMode.On : ShadowCastingMode.Off;
+            mr.receiveShadows = true;
+        }
+
+        /// <summary>
+        /// Döner yüzey (lathe) ağı: profil noktaları (r, y) dış-alttan iç-üste sıralı; sarım yönü her dörtgende
+        /// dış normal ipucuna göre seçilir (ters yüz kalma riski yok). UV dünya ölçeğinde: 1 UV birimi = uvScale metre.
+        /// </summary>
+        static Mesh LatheMesh(string name, List<Vector2> prof, int seg, float uvScale)
+        {
+            if (prof == null || prof.Count < 2 || seg < 3) return null;
+            var verts = new List<Vector3>();
+            var uvs = new List<Vector2>();
+            var tris = new List<int>();
+            float arc = 0f;
+            for (int i = 0; i < prof.Count - 1; i++)
+            {
+                Vector2 a = prof[i], b = prof[i + 1];
+                float dr = b.x - a.x, dy = b.y - a.y;
+                float len = Mathf.Sqrt(dr * dr + dy * dy);
+                if (len < 1e-5f) continue;
+                // Yatay ya da yataya yakın (pahlı) yüz → düzlemsel (dünya xz) UV; dik yüzler silindirik UV.
+                // Eşik 0,5: 6 mm'lik basamak pahları da zemindeki taş dokusunu kesintisiz sürdürür (streç olmaz).
+                bool flat = Mathf.Abs(dy) < Mathf.Abs(dr) * 0.5f;
+                int baseIdx = verts.Count;
+                for (int s = 0; s <= seg; s++)
+                {
+                    float ang = (float)s / seg * Mathf.PI * 2f;
+                    float ca = Mathf.Cos(ang), sa = Mathf.Sin(ang);
+                    verts.Add(new Vector3(a.x * ca, a.y, a.x * sa));
+                    verts.Add(new Vector3(b.x * ca, b.y, b.x * sa));
+                    if (flat)
+                    {
+                        uvs.Add(new Vector2(a.x * ca / uvScale, a.x * sa / uvScale));
+                        uvs.Add(new Vector2(b.x * ca / uvScale, b.x * sa / uvScale));
+                    }
+                    else
+                    {
+                        uvs.Add(new Vector2(ang * a.x / uvScale, arc / uvScale));
+                        uvs.Add(new Vector2(ang * b.x / uvScale, (arc + len) / uvScale));
+                    }
+                }
+                arc += len;
+                for (int s = 0; s < seg; s++)
+                {
+                    int i0 = baseIdx + s * 2, i1 = i0 + 1, i2 = i0 + 2, i3 = i0 + 3;
+                    float am = ((float)s + 0.5f) / seg * Mathf.PI * 2f;
+                    Vector3 radial = new Vector3(Mathf.Cos(am), 0f, Mathf.Sin(am));
+                    Vector3 hint = radial * dy + Vector3.up * (-dr);       // dış normal ipucu (2B normal: (dy, -dr))
+                    AddTriWound(tris, verts, i0, i1, i3, hint);
+                    AddTriWound(tris, verts, i0, i3, i2, hint);
+                }
+            }
+            if (tris.Count == 0) return null;
+            var m = new Mesh();
+            m.name = name;
+            m.SetVertices(verts);
+            m.SetUVs(0, uvs);
+            m.SetTriangles(tris, 0);
+            m.RecalculateNormals();
+            m.RecalculateBounds();
+            return m;
+        }
+
+        /// <summary>Üçgenin sarımını, geometrik normali ipucu yönüne bakacak şekilde ekler.</summary>
+        static void AddTriWound(List<int> tris, List<Vector3> v, int a, int b, int c, Vector3 hint)
+        {
+            Vector3 n = Vector3.Cross(v[b] - v[a], v[c] - v[a]);
+            if (Vector3.Dot(n, hint) < 0f) { tris.Add(a); tris.Add(c); tris.Add(b); }
+            else { tris.Add(a); tris.Add(b); tris.Add(c); }
         }
 
         /// <summary>Dikeylik: çukur tabanı, platformlar (ada/galeri/kule/köprü/podyum), rampa/merdiven, zıplama pedi, kemeraltı.</summary>
@@ -987,6 +1196,7 @@ namespace Hexwrath.Gameplay
             if (Visuals != null) Visuals.ApplyTheme(t);
             GeometryKit.WarmFloor = OpenSky;
             GeometryKit.ApplyTheme(t);
+            ApplyPortalTheme(t);                    // Dalga 34: portal perdesi biyom dokusu + hale rün tonu
             Hexwrath.Audio.Sfx.SetReverb(Hexwrath.Audio.Sfx.ReverbForRoom(t, OpenSky));   // B-09: oda yankısı — açık avlu kuru, mahzen yankılı
         }
 

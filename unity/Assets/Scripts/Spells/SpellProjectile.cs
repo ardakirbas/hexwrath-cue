@@ -132,13 +132,26 @@ namespace Hexwrath.Spells
 
             if (owner.Palette != null)
             {
-                // §21e: öz izi — eklemeli parlama, öz rengi→koyu öz ucu
-                SpellFxLibrary.AttachTrail(go, owner.Palette, spell.essence, radius * 2.1f * dimWidth, isOrb || kind == ProjectileKind.Vortex ? 0.22f : 0.30f);
+                // VFX paketi §2: iz formu anlatır — gülle kalın (2,1r ≈ 0,34 m, 0,22 sn), mızrak ince-uzun (0,8r ≈ 0,10 m, 0,30 sn),
+                // girdap geniş (1,0r ≈ 0,52 m, 0,32 sn), zincir başı orta (1,2r ≈ 0,24 m, 0,18 sn)
+                float trailWidth, trailTime;
+                switch (kind)
+                {
+                    case ProjectileKind.Spear: trailWidth = radius * 0.8f; trailTime = 0.30f; break;
+                    case ProjectileKind.Vortex: trailWidth = radius * 1.0f; trailTime = 0.32f; break;
+                    case ProjectileKind.Chain: trailWidth = radius * 1.2f; trailTime = 0.18f; break;
+                    default: trailWidth = radius * 2.1f; trailTime = 0.22f; break;
+                }
+                // §21e: öz izi — eklemeli parlama, baş core → son edge
+                SpellFxLibrary.AttachTrail(go, owner.Palette, spell.essence, trailWidth * dimWidth, trailTime);
                 // §21e: öz imza parçacıkları (Ateş kıvılcım, Buz kar tozu, Asit baloncuk, Kaya kırıntısı...)
                 SpellFxLibrary.AttachParticles(go, owner.Palette, spell.essence, radius, (kind == ProjectileKind.Vortex ? 1.4f : 1f) * dimRate);
                 // VFX paketi Adım 2: gülle / girdap / zincir başına hale quad'ı (kameraya döner, 30°/sn)
                 if (isOrb || kind == ProjectileKind.Vortex || kind == ProjectileKind.Chain)
                     SpellFxLibrary.AttachHalo(go.transform, owner.Palette, spell.essence, radius * 4.5f, 0.55f, 30f);
+                // VFX paketi §2 mızrak: gövde 9r + ucunda core burst quad'ı (0,22 m, burst alternatifi — bkz. AttachTip)
+                if (kind == ProjectileKind.Spear)
+                    SpellFxLibrary.AttachTip(go, owner.Palette, spell.essence, radius * 1.7f);
             }
             if (kind == ProjectileKind.Chain)
             {
@@ -347,8 +360,8 @@ namespace Hexwrath.Spells
             var palette = owner != null ? owner.Palette : null;
             if (palette != null)
             {
-                RingVfx.Spawn(SpellFxLibrary.ArcMaterial(palette, spell.essence), point, SpellData.GetEssence(spell.essence).color, 0.3f, 2.2f, 0.24f, Vector3.up, 0.12f);
-                FlashLightVfx.Spawn(point, SpellData.GetEssence(spell.essence).emissive, 10f, 6f, 0.16f);
+                RingVfx.Spawn(SpellFxLibrary.ArcMaterial(palette, spell.essence), point, SpellFxLibrary.RingTint(spell.essence), 0.3f, 2.2f, 0.24f, Vector3.up, 0.14f);
+                FlashLightVfx.Spawn(point, SpellData.GetEssence(spell.essence).emissive, SpellFxLibrary.LightIntensity(spell.essence), SpellFxLibrary.LightReach(spell.essence), 0.12f);
             }
             Sfx.Play(SfxId.Impact, 0.5f, 1.2f);
         }
@@ -466,9 +479,11 @@ namespace Hexwrath.Spells
 
             if (palette != null)
             {
-                RingVfx.Spawn(SpellFxLibrary.ArcMaterial(palette, spell.essence), point, col, 0.4f, r, 0.32f, Vector3.up, 0.2f);
-                RingVfx.Spawn(SpellFxLibrary.ArcMaterial(palette, spell.essence), point + Vector3.up * 0.6f, col, 0.3f, r * 0.65f, 0.26f, Vector3.up, 0.12f);
-                FlashLightVfx.Spawn(point + Vector3.up * 0.5f, em, 18f, r * 2f, 0.2f);
+                // Gülle patlaması sınıfı (checklist Adım 3): burst + mid halka 0,20 + ışık 14 / r×2,0 / 0,16
+                RingVfx.Spawn(SpellFxLibrary.ArcMaterial(palette, spell.essence), point, SpellFxLibrary.RingTint(spell.essence), 0.4f, r, 0.32f, Vector3.up, 0.20f);
+                RingVfx.Spawn(SpellFxLibrary.ArcMaterial(palette, spell.essence), point + Vector3.up * 0.6f, SpellFxLibrary.RingTint(spell.essence), 0.3f, r * 0.65f, 0.26f, Vector3.up, 0.12f);
+                SpellFxLibrary.SpawnBurst(palette, point, spell.essence, r * 1.8f, 0.20f);
+                FlashLightVfx.Spawn(point + Vector3.up * 0.5f, em, 14f, r * 2.0f, 0.16f);
             }
             GameFeel.HitStop(0.06f);
             Phase1Bootstrap.Shake(0.34f);
@@ -555,6 +570,9 @@ namespace Hexwrath.Spells
             GameFeel.HitStop(0.03f);
             Phase1Bootstrap.Shake(0.14f);
             Sfx.Play(SfxId.ChainHit, 0.8f);
+            // VFX paketi §2 zincir: her sıçramada küçük burst (0,9 m, 0,14 sn) — öz dokusu sıçramayı işaretler
+            var palette = owner != null ? owner.Palette : null;
+            if (palette != null) SpellFxLibrary.SpawnBurst(palette, point, spell.essence, 0.9f, 0.14f);
 
             if (chainHitsLeft <= 0 || e.Dead)
             {
@@ -596,7 +614,7 @@ namespace Hexwrath.Spells
             var palette = owner != null ? owner.Palette : null;
             if (palette != null)
             {
-                RingVfx.Spawn(SpellFxLibrary.ArcMaterial(palette, spell.essence), point, SpellData.GetEssence(spell.essence).color, 0.15f, 1.1f, 0.16f, Vector3.up, 0.08f);
+                RingVfx.Spawn(SpellFxLibrary.ArcMaterial(palette, spell.essence), point, SpellFxLibrary.RingTint(spell.essence), 0.15f, 1.1f, 0.16f, Vector3.up, 0.12f);
                 FlashLightVfx.Spawn(point, SpellData.GetEssence(spell.essence).emissive, 6f, 4f, 0.1f);
             }
             Sfx.Play(SfxId.ChainLink, 0.6f);
