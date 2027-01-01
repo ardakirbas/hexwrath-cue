@@ -386,7 +386,17 @@ namespace Hexwrath.Gameplay
             if (!built || right == null) return;
             if (useModel && model != null) model.RestartOneShot();   // Dalga 21: ardışık savurmalar animasyonu yeniden başlatsın
             right.swingT = 0f;
-            right.swingDur = heavy ? 0.42f : 0.24f;
+            // Dalga 3 (B-01): süre kuşanılan silahın WeaponData'sından gelir (balta/çekiç ağır ve yavaş, paslı pala çevik)
+            float dur = heavy ? 0.42f : 0.24f;
+            var bootW = Phase1Bootstrap.Instance;
+            var combatW = bootW != null ? bootW.Combat : null;
+            if (combatW != null)
+            {
+                WeaponDef def = WeaponData.Get(combatW.Weapon);
+                float d = (heavy ? def.heavySwing : def.swingTime) * def.cooldownMult;   // PlayerCombat.StartWeaponSwing ile aynı süre
+                if (d > 0.01f) dur = Mathf.Clamp(d, 0.16f, 0.90f);
+            }
+            right.swingDur = dur;
             right.swingHeavy = heavy;
             right.swingSign = (step >= 0 && step % 2 == 1) ? -1f : 1f;
             right.recoil = 0f;
@@ -453,6 +463,8 @@ namespace Hexwrath.Gameplay
                 TickTimers(right, dt, udt, blocking, 1.9f);
                 bool weapon = combat != null && combat.WeaponEquipped && !combat.WeaponFlying;
                 float swing01 = right.swingT >= 0f ? Mathf.Clamp01(right.swingT / Mathf.Max(0.05f, right.swingDur)) : -1f;
+                // Dalga 3 (B-01): elde tutulan mesh kuşanılan silahla aynı olsun (silah değişmediyse anında döner)
+                if (combat != null) model.SetWeapon(combat.Weapon);
                 // Dalga 25: sol avuç büyü küresi öz rengini alır
                 if (combat != null) model.leftCastColor = SpellData.GetEssence(combat.GetSpell(HandSide.Left).essence).color;
                 // Dalga 33: swingSign son parametre — prosedürel savurma vurguları kesik yönüne göre aynalanır

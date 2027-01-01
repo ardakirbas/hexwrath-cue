@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
+using Hexwrath.Magic;
 
 namespace Hexwrath.Gameplay
 {
@@ -54,6 +55,27 @@ namespace Hexwrath.Gameplay
         bool weaponVisible;
         string handVariant = "D27";
         string swordVariant = "D27";
+
+        // ── Dalga 3 (B-01): kuşanılan silah = elde tutulan silah ──────────────────
+        // WeaponData'daki 7 silahın her biri kendi viewmodel mesh'i + 4 PBR materyaliyle gelir.
+        // KorPala = Dalga 2'nin onaylı D32 palası (dokunulmaz); diğer 6'sı Resources/Hands/Weapons altında.
+        WeaponId weaponId = WeaponId.KorPala;
+        public WeaponId CurrentWeapon => weaponId;
+        Transform palaD32Root;
+        Material d32Steel;
+        GameObject extraWeaponRoot;
+        Material[] extraWeaponMats;
+        readonly List<Texture2D> extraWeaponTextures = new List<Texture2D>();
+        Transform flailPivot;
+        Transform trailTransform;
+        readonly Quaternion[] idleRot = new Quaternion[7];
+        readonly Quaternion[] blockRot = new Quaternion[7];
+        bool orientSolved;
+        int swordTris, swordSubs;
+        float flailTheta, flailVel, flailPhi, flailPhiVel;
+        const float FlailAttach = 0.318f;   // zincir bağlantı noktası (mesh uzunluk ekseni, build_weapons.py FLAIL_ATTACH)
+        const float FlailRest = 132f;       // topuzun dinlenme açısı (0° = sapın uzantısı, 180° = sap boyunca aşağı)
+        const float FlailPhiRest = 16f;     // dinlenmede sapın yanına düşsün (sapın üstünde durmasın)
 
         // ── Dalga 33: prosedürel viewmodel katmanı ────────────────────────────────
         // Legacy klipler taban pozu verir; bu katman onların üstüne sönümlü vurgular ekler
@@ -141,6 +163,7 @@ namespace Hexwrath.Gameplay
                 BuildOrb(MakeMeterAnchor(leftHand, "LeftHandMeters"), palette);
                 AlignCameraAnchor();
                 OrientSwordForIdle();
+                SolveAllWeaponOrientations();
                 ProbeHandRig(instance.transform);
                 foreach (Transform t in instance.GetComponentsInChildren<Transform>(true))
                     t.gameObject.layer = ViewLayer;
@@ -234,13 +257,33 @@ namespace Hexwrath.Gameplay
             // Kaynak klipler parmakları kabza etrafında kıvırıyor; palanın kameraya dönük
             // geniş yüzünü her iki temel pozdan (idle, blok) ayrı ayrı çözüyoruz. Böylece
             // idle'da sağ üste eğik duran pala blokta da öne dönüp kaybolmuyor.
-            swordIdleTarget = Quaternion.LookRotation(new Vector3(-0.12f, 0.92f, -0.34f).normalized, new Vector3(0.04f, 0.12f, -1f).normalized);
-            swordBlockTarget = Quaternion.LookRotation(new Vector3(0.40f, 0.70f, -0.32f).normalized, new Vector3(0.02f, 0.10f, -1f).normalized);
+            WeaponStyle st = Style(WeaponId.KorPala);
+            swordIdleTarget = Quaternion.LookRotation(st.idleDir.normalized, st.idleUp.normalized);
+            swordBlockTarget = Quaternion.LookRotation(st.blockDir.normalized, st.blockUp.normalized);
             swordIdleRotation = SolveSwordLocalRotation("Sword_Idle", 0f, swordIdleTarget);
             swordBlockRotation = SolveSwordLocalRotation("Sword_Block", 0.7f, swordBlockTarget);
             swordRoot.localRotation = swordIdleRotation;
             PlayState("Sword_Idle");
             legacyAnimation.Sample();
+        }
+
+        /// <summary>Dalga 3: 7 silahın idle/blok yönelimleri bir kez çözülür; SetWeapon animasyon durumuna dokunmaz.</summary>
+        void SolveAllWeaponOrientations()
+        {
+            if (legacyAnimation == null || swordRoot == null) return;
+            for (int i = 0; i < 7; i++)
+            {
+                WeaponStyle st = Style((WeaponId)i);
+                Quaternion idleT = Quaternion.LookRotation(st.idleDir.normalized, st.idleUp.normalized);
+                Quaternion blockT = Quaternion.LookRotation(st.blockDir.normalized, st.blockUp.normalized);
+                idleRot[i] = SolveSwordLocalRotation("Sword_Idle", 0f, idleT);
+                blockRot[i] = SolveSwordLocalRotation("Sword_Block", 0.7f, blockT);
+            }
+            orientSolved = true;
+            PlayState("Sword_Idle");
+            legacyAnimation.Sample();
+            swordIdleTarget = Quaternion.LookRotation(Style(WeaponId.KorPala).idleDir.normalized, Style(WeaponId.KorPala).idleUp.normalized);
+            swordBlockTarget = Quaternion.LookRotation(Style(WeaponId.KorPala).blockDir.normalized, Style(WeaponId.KorPala).blockUp.normalized);
         }
 
         Quaternion SolveSwordLocalRotation(string stateName, float progress, Quaternion targetInRoot)
@@ -519,6 +562,10 @@ namespace Hexwrath.Gameplay
             Material brass = CreatePalaMaterial("PalaBrass_D32", "d32_pala_brass", 0.82f, 0.44f);
             Material leather = CreatePalaMaterial("PalaLeather_D32", "d32_pala_leather", 0.0f, 0.26f);
             bladeMaterial = steel;
+            palaD32Root = model.transform;
+            d32Steel = steel;
+            swordTris = mf.sharedMesh.triangles.Length / 3;
+            swordSubs = mf.sharedMesh.subMeshCount;
             if (mr != null)
             {
                 // FBX alt mesh sırası Blender malzeme sırasıyla aynı değil (Unity: 0 kabza derisi,
@@ -608,6 +655,7 @@ namespace Hexwrath.Gameplay
             var trailObject = new GameObject("PalaTrail");
             trailObject.transform.SetParent(parent, false);
             trailObject.transform.localPosition = localPosition;
+            trailTransform = trailObject.transform;
             trail = trailObject.AddComponent<TrailRenderer>();
             trail.time = 0.10f;
             trail.minVertexDistance = 0.012f;
@@ -621,6 +669,342 @@ namespace Hexwrath.Gameplay
             Material trailSource = palette != null ? (palette.vfxAdditive != null ? palette.vfxAdditive : palette.fx) : null;
             if (trailSource != null) trail.sharedMaterial = trailSource;
             trailObject.layer = ViewLayer;
+        }
+
+        // ── Dalga 3 (B-01): silah başına görsel stil ───────────────────────────────
+        // Ağırlık (weight) 0 = Dalga 2 palasının onaylı hissi (hiçbir çarpan değişmez),
+        // 1 = en ağır (Taş Çekiç). Her silahın kendi FBX'i, 4 PBR materyali, kabza kayması,
+        // iz noktası ve idle/blok yönelimi vardır.
+        class SlotTint
+        {
+            public Color baseColor;   // _BaseColor (1 üstü = dokuyu aydınlatır, Dalga 2 pala yöntemi)
+            public float metallic;    // ORM metalik kanalının üstüne binen son değer
+            public Color emission;    // _EmissionColor (çok düşük soğuk dolgu; siyah = kapalı)
+            public SlotTint(float r, float g, float b, float metallic, float er, float eg, float eb)
+            {
+                baseColor = new Color(r, g, b, 1f);
+                this.metallic = metallic;
+                emission = new Color(er, eg, eb, 1f);
+            }
+        }
+        class WeaponStyle
+        {
+            public string key;
+            public float idleScale, actionScale;
+            public float trailZ;
+            public float weight;
+            public float gripCurl;      // derece: kabza kalınlığına göre ek parmak kıvrımı (+ kalın, − ince)
+            public float gripZ;         // mesh orijininin kabza merkezine göre kayması (D32 pala referansı)
+            public bool flail;
+            public Vector3 idleDir, idleUp, blockDir, blockUp;
+            public SlotTint leather, brass, steel, edge;
+        }
+
+        static WeaponStyle[] styles;
+        static WeaponStyle Style(WeaponId id)
+        {
+            if (styles == null) styles = BuildStyles();
+            int i = (int)id;
+            if (i < 0 || i >= styles.Length) i = 0;
+            return styles[i];
+        }
+
+        static WeaponStyle[] BuildStyles()
+        {
+            Vector3 iD = new Vector3(-0.12f, 0.92f, -0.34f), iU = new Vector3(0.04f, 0.12f, -1f);
+            Vector3 bD = new Vector3(0.40f, 0.70f, -0.32f), bU = new Vector3(0.02f, 0.10f, -1f);
+            var a = new WeaponStyle[7];
+
+            // 0 · Kör Pala (D32, değişmedi): ağırlık 0 → prosedürel katman Dalga 2 ile birebir aynı.
+            a[0] = new WeaponStyle
+            {
+                key = "korPala", idleScale = 0.70f, actionScale = 0.60f, trailZ = 0.452f, weight = 0f, gripCurl = 0f, gripZ = 0f,
+                idleDir = iD, idleUp = iU, blockDir = bD, blockUp = bU,
+                leather = new SlotTint(0.78f, 0.83f, 0.92f, 0.00f, 0f, 0f, 0f),
+                brass = new SlotTint(0.58f, 0.78f, 1.30f, 0.40f, 0.022f, 0.018f, 0.010f),
+                steel = new SlotTint(1.85f, 1.92f, 2.00f, 0.20f, 0.010f, 0.012f, 0.016f),
+                edge = new SlotTint(0.95f, 0.99f, 1.08f, 0.55f, 0.075f, 0.081f, 0.094f)
+            };
+
+            // 1 · Paslı Pala: çukur paslı, mat gövde; ağız yarı parlak, yeşil paslı pirinç.
+            a[1] = new WeaponStyle
+            {
+                key = "pala", idleScale = 0.70f, actionScale = 0.60f, trailZ = 0.470f, weight = 0.18f, gripCurl = 0f, gripZ = -0.011f,
+                idleDir = iD, idleUp = iU, blockDir = bD, blockUp = bU,
+                leather = new SlotTint(0.80f, 0.82f, 0.86f, 0.00f, 0f, 0f, 0f),
+                brass = new SlotTint(0.58f, 0.76f, 1.16f, 0.38f, 0.016f, 0.016f, 0.010f),
+                steel = new SlotTint(1.62f, 1.56f, 1.50f, 0.16f, 0.009f, 0.008f, 0.007f),
+                edge = new SlotTint(0.84f, 0.87f, 0.92f, 0.50f, 0.052f, 0.055f, 0.060f)
+            };
+
+            // 2 · Savaş Baltası: dövme koyu demir baş, geniş parlak ağız, kalın kabza → parmaklar daha kapalı.
+            a[2] = new WeaponStyle
+            {
+                key = "battleaxe", idleScale = 0.62f, actionScale = 0.53f, trailZ = 0.560f, weight = 0.72f, gripCurl = 4.5f, gripZ = -0.013f,
+                idleDir = new Vector3(-0.16f, 0.90f, -0.36f), idleUp = new Vector3(0.06f, 0.10f, -1f),
+                blockDir = new Vector3(0.38f, 0.68f, -0.36f), blockUp = new Vector3(0.02f, 0.08f, -1f),
+                leather = new SlotTint(0.72f, 0.74f, 0.80f, 0.00f, 0f, 0f, 0f),
+                brass = new SlotTint(0.60f, 0.74f, 1.08f, 0.40f, 0.016f, 0.014f, 0.008f),
+                steel = new SlotTint(1.42f, 1.46f, 1.54f, 0.22f, 0.009f, 0.010f, 0.013f),
+                edge = new SlotTint(0.88f, 0.92f, 0.99f, 0.55f, 0.070f, 0.074f, 0.084f)
+            };
+
+            // 3 · Kırık Mızrak: uzun, ince, ileri eğik; koyu demir baş, ahşap-deri sargı, ince kabza (−kıvrım).
+            a[3] = new WeaponStyle
+            {
+                key = "spear", idleScale = 0.44f, actionScale = 0.38f, trailZ = 0.840f, weight = 0.45f, gripCurl = -4.0f, gripZ = -0.022f,
+                idleDir = new Vector3(-0.20f, 0.82f, -0.46f), idleUp = new Vector3(0.05f, 0.10f, -1f),
+                blockDir = new Vector3(0.30f, 0.56f, -0.62f), blockUp = new Vector3(0.02f, 0.08f, -1f),
+                leather = new SlotTint(0.98f, 0.95f, 0.90f, 0.00f, 0f, 0f, 0f),
+                brass = new SlotTint(0.60f, 0.72f, 1.06f, 0.40f, 0.014f, 0.012f, 0.008f),
+                steel = new SlotTint(1.30f, 1.36f, 1.46f, 0.24f, 0.008f, 0.009f, 0.012f),
+                edge = new SlotTint(0.98f, 1.02f, 1.10f, 0.55f, 0.068f, 0.073f, 0.084f)
+            };
+
+            // 4 · Zincirli Topuz: yağlı koyu demir topuz + dikenler; en kalın kabza → parmaklar sıkı kapanır.
+            a[4] = new WeaponStyle
+            {
+                key = "flail", idleScale = 0.72f, actionScale = 0.62f, trailZ = 0.400f, weight = 0.65f, gripCurl = 5.5f, gripZ = -0.052f, flail = true,
+                idleDir = new Vector3(-0.16f, 0.86f, -0.40f), idleUp = new Vector3(0.05f, 0.12f, -1f),
+                blockDir = new Vector3(0.36f, 0.64f, -0.42f), blockUp = new Vector3(0.02f, 0.10f, -1f),
+                leather = new SlotTint(0.76f, 0.76f, 0.79f, 0.00f, 0f, 0f, 0f),
+                brass = new SlotTint(0.62f, 0.74f, 1.08f, 0.42f, 0.016f, 0.014f, 0.008f),
+                steel = new SlotTint(1.36f, 1.39f, 1.45f, 0.24f, 0.008f, 0.008f, 0.010f),
+                edge = new SlotTint(0.74f, 0.76f, 0.80f, 0.55f, 0.046f, 0.048f, 0.054f)
+            };
+
+            // 5 · Kemik Orak: yarı mat yaşlı kemik gövde (metalik 0), fildişi parlak ağız, yeşil paslı pirinç.
+            a[5] = new WeaponStyle
+            {
+                key = "sickle", idleScale = 0.86f, actionScale = 0.74f, trailZ = 0.230f, weight = 0.22f, gripCurl = -1.0f, gripZ = -0.020f,
+                idleDir = new Vector3(-0.10f, 0.93f, -0.32f), idleUp = new Vector3(0.04f, 0.12f, -1f),
+                blockDir = new Vector3(0.42f, 0.72f, -0.30f), blockUp = new Vector3(0.02f, 0.10f, -1f),
+                leather = new SlotTint(0.78f, 0.80f, 0.86f, 0.00f, 0f, 0f, 0f),
+                brass = new SlotTint(0.58f, 0.78f, 1.12f, 0.36f, 0.012f, 0.014f, 0.010f),
+                steel = new SlotTint(0.98f, 0.95f, 0.88f, 0.00f, 0.009f, 0.008f, 0.006f),
+                edge = new SlotTint(0.98f, 0.96f, 0.90f, 0.04f, 0.036f, 0.034f, 0.028f)
+            };
+
+            // 6 · Taş Çekiç: granit baş (metalik 0), açık taş vurucu yüz, ahşap haft; en ağır his.
+            a[6] = new WeaponStyle
+            {
+                key = "hammer", idleScale = 0.68f, actionScale = 0.58f, trailZ = 0.480f, weight = 0.88f, gripCurl = 6.0f, gripZ = -0.019f,
+                idleDir = new Vector3(-0.18f, 0.88f, -0.38f), idleUp = new Vector3(0.06f, 0.10f, -1f),
+                blockDir = new Vector3(0.36f, 0.66f, -0.38f), blockUp = new Vector3(0.02f, 0.08f, -1f),
+                leather = new SlotTint(0.92f, 0.88f, 0.82f, 0.00f, 0f, 0f, 0f),
+                brass = new SlotTint(0.60f, 0.74f, 1.08f, 0.40f, 0.014f, 0.013f, 0.009f),
+                steel = new SlotTint(1.38f, 1.38f, 1.41f, 0.00f, 0.009f, 0.009f, 0.010f),
+                edge = new SlotTint(1.10f, 1.09f, 1.07f, 0.00f, 0.024f, 0.023f, 0.022f)
+            };
+            return a;
+        }
+
+        /// <summary>ViewmodelRig her karede çağırır; silah değişmediyse anında döner.</summary>
+        public void SetWeapon(WeaponId id)
+        {
+            if (!ready || id == weaponId) return;
+            ClearExtraWeapon();
+            if (id == WeaponId.KorPala || palaD32Root == null)
+            {
+                weaponId = WeaponId.KorPala;
+                ApplyWeaponFrame(WeaponId.KorPala);
+                if (palaD32Root != null) palaD32Root.gameObject.SetActive(true);
+                bladeMaterial = d32Steel;
+                swordVariant = "D32";
+                return;
+            }
+            WeaponStyle st = Style(id);
+            if (palaD32Root != null) palaD32Root.gameObject.SetActive(false);
+            if (BuildExtraWeapon(id, st))
+            {
+                weaponId = id;
+                ApplyWeaponFrame(id);
+                return;
+            }
+            // FBX eksikse görsel olarak D32 palada kal (oyun silahı değişmeye devam eder).
+            Debug.LogWarning("[Hands] " + id + " viewmodel FBX'i (Hands/Weapons/wpn_" + st.key + ") bulunamadı; Kör Pala mesh'ine dönüldü.");
+            weaponId = WeaponId.KorPala;
+            ApplyWeaponFrame(WeaponId.KorPala);
+            if (palaD32Root != null) palaD32Root.gameObject.SetActive(true);
+            bladeMaterial = d32Steel;
+            swordVariant = "D32";
+        }
+
+        void ApplyWeaponFrame(WeaponId id)
+        {
+            WeaponStyle st = Style(id);
+            swordIdleTarget = Quaternion.LookRotation(st.idleDir.normalized, st.idleUp.normalized);
+            swordBlockTarget = Quaternion.LookRotation(st.blockDir.normalized, st.blockUp.normalized);
+            if (orientSolved)
+            {
+                swordIdleRotation = idleRot[(int)id];
+                swordBlockRotation = blockRot[(int)id];
+            }
+            if (swordRoot != null) swordRoot.localRotation = swordIdleRotation;
+            if (trailTransform != null) trailTransform.localPosition = new Vector3(0f, 0f, st.trailZ);
+            flailTheta = flailPhi = flailVel = flailPhiVel = 0f;
+        }
+
+        void ClearExtraWeapon()
+        {
+            if (extraWeaponRoot != null)
+            {
+                // Destroy kare sonunda işlenir; aynı karede eski ve yeni silah birlikte görünmesin diye önce kapatılır.
+                extraWeaponRoot.SetActive(false);
+                Destroy(extraWeaponRoot);
+            }
+            extraWeaponRoot = null;
+            flailPivot = null;
+            if (extraWeaponMats != null)
+            {
+                for (int i = 0; i < extraWeaponMats.Length; i++) if (extraWeaponMats[i] != null) Destroy(extraWeaponMats[i]);
+                extraWeaponMats = null;
+            }
+            for (int i = 0; i < extraWeaponTextures.Count; i++)
+                if (extraWeaponTextures[i] != null) Resources.UnloadAsset(extraWeaponTextures[i]);
+            extraWeaponTextures.Clear();
+        }
+
+        /// <summary>Ekstra silah dokuları: albedo sRGB, normal (TangentSpace), ORM (R metalik, G AO, A smoothness).</summary>
+        void ApplyWeaponMaps(Material material, string prefix, float occlusion)
+        {
+            if (material == null) return;
+            string root = "Hands/Weapons/" + prefix;
+            var albedo = Resources.Load<Texture2D>(root + "_albedo");
+            if (albedo != null)
+            {
+                extraWeaponTextures.Add(albedo);
+                if (material.HasProperty("_BaseMap")) material.SetTexture("_BaseMap", albedo);
+                if (material.HasProperty("_MainTex")) material.SetTexture("_MainTex", albedo);
+            }
+            var normal = Resources.Load<Texture2D>(root + "_normal");
+            if (normal != null && material.HasProperty("_BumpMap"))
+            {
+                extraWeaponTextures.Add(normal);
+                material.SetTexture("_BumpMap", normal);
+                if (material.HasProperty("_BumpScale")) material.SetFloat("_BumpScale", 1f);
+                material.EnableKeyword("_NORMALMAP");
+            }
+            var orm = Resources.Load<Texture2D>(root + "_orm");
+            if (orm != null)
+            {
+                extraWeaponTextures.Add(orm);
+                if (material.HasProperty("_MetallicGlossMap"))
+                {
+                    material.SetTexture("_MetallicGlossMap", orm);
+                    material.EnableKeyword("_METALLICSPECGLOSSMAP");
+                    if (material.HasProperty("_SmoothnessTextureChannel")) material.SetFloat("_SmoothnessTextureChannel", 0f);
+                    if (material.HasProperty("_Metallic")) material.SetFloat("_Metallic", 1f);
+                    if (material.HasProperty("_Smoothness")) material.SetFloat("_Smoothness", 1f);
+                }
+                if (material.HasProperty("_OcclusionMap"))
+                {
+                    material.SetTexture("_OcclusionMap", orm);
+                    material.EnableKeyword("_OCCLUSIONMAP");
+                    if (material.HasProperty("_OcclusionStrength")) material.SetFloat("_OcclusionStrength", occlusion);
+                }
+            }
+        }
+
+        Material CreateWeaponMaterial(string name, string prefix, SlotTint tint)
+        {
+            Shader shader = handMaterial != null ? handMaterial.shader : Shader.Find("Universal Render Pipeline/Lit");
+            if (shader == null) shader = Shader.Find("Standard");
+            var m = new Material(shader) { name = name };
+            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", tint.baseColor);
+            if (m.HasProperty("_Color")) m.SetColor("_Color", Color.white);
+            if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", tint.metallic);
+            if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 1f);
+            ApplyWeaponMaps(m, prefix, 0.9f);
+            // ORM metalik kanalı 1'e çekiyor; silahın okunurluğu için hedef metalik geri yazılır
+            // (kemik ve taş 0 → difüz gövde; çelik 0,16–0,24 → soğuk yarı mat).
+            if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", tint.metallic);
+            if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 1f);
+            SetPalaEmission(m, tint.emission);
+            return m;
+        }
+
+        /// <summary>
+        /// FBX alt mesh sırası (D32 pala ile aynı): 0 deri, 1 pirinç, 2 çelik gövde, 3 ağız.
+        /// Modelin orijini kabza ortasıdır; D32 palanın el içindeki kabza merkezine oturtmak için z kaydırılır.
+        /// </summary>
+        bool BuildExtraWeapon(WeaponId id, WeaponStyle st)
+        {
+            GameObject prefab = Resources.Load<GameObject>("Hands/Weapons/wpn_" + st.key);
+            if (prefab == null) return false;
+            var holder = new GameObject("Weapon_" + st.key);
+            holder.transform.SetParent(swordRoot, false);
+            holder.transform.localPosition = Vector3.zero;
+            holder.transform.localRotation = Quaternion.identity;
+            holder.transform.localScale = Vector3.one;
+            var model = Instantiate(prefab, holder.transform, false);
+            model.name = "wpn_" + st.key + "_mesh";
+            var mf = model.GetComponentInChildren<MeshFilter>(true);
+            if (mf == null || mf.sharedMesh == null)
+            {
+                Destroy(holder);
+                return false;
+            }
+            mf.transform.localPosition = new Vector3(0f, 0f, st.gripZ);
+            // Blender'da +Z (ağız) → Unity'de Euler(90,0,0) ile +Z; D32 pala ile aynı dönüşüm.
+            mf.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            mf.transform.localScale = Vector3.one;
+
+            string p = "wpn_" + st.key + "_";
+            Material leather = CreateWeaponMaterial("Wpn_" + st.key + "_leather", p + "leather", st.leather);
+            Material brass = CreateWeaponMaterial("Wpn_" + st.key + "_brass", p + "brass", st.brass);
+            Material steel = CreateWeaponMaterial("Wpn_" + st.key + "_steel", p + "steel", st.steel);
+            Material edge = CreateWeaponMaterial("Wpn_" + st.key + "_edge", p + "edge", st.edge);
+            extraWeaponMats = new[] { leather, brass, steel, edge };
+            var mats = new[] { leather, brass, steel, edge };
+            var mr = mf.GetComponent<MeshRenderer>();
+            if (mr != null)
+            {
+                mr.sharedMaterials = mats;
+                mr.shadowCastingMode = ShadowCastingMode.Off;
+                mr.receiveShadows = false;
+            }
+            extraWeaponRoot = holder;
+            bladeMaterial = steel;
+            swordVariant = st.key;
+            swordTris = mf.sharedMesh.triangles.Length / 3;
+            swordSubs = mf.sharedMesh.subMeshCount;
+
+            // Zincirli Topuz: topuz ayrı FBX + kendi döner pivotu (zincir bağlantısı), sarkaç bu pivotu sallar.
+            if (st.flail)
+            {
+                GameObject headPrefab = Resources.Load<GameObject>("Hands/Weapons/wpn_flail_head");
+                if (headPrefab != null)
+                {
+                    var pivot = new GameObject("FlailPivot");
+                    pivot.transform.SetParent(holder.transform, false);
+                    pivot.transform.localPosition = new Vector3(0f, 0f, st.gripZ + FlailAttach);
+                    pivot.transform.localRotation = Quaternion.Euler(0f, 0f, FlailPhiRest) * Quaternion.Euler(FlailRest, 0f, 0f);
+                    var head = Instantiate(headPrefab, pivot.transform, false);
+                    head.name = "wpn_flail_head_mesh";
+                    var hmf = head.GetComponentInChildren<MeshFilter>(true);
+                    if (hmf != null && hmf.sharedMesh != null)
+                    {
+                        hmf.transform.localPosition = Vector3.zero;
+                        hmf.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                        hmf.transform.localScale = Vector3.one;
+                        var hmr = hmf.GetComponent<MeshRenderer>();
+                        if (hmr != null)
+                        {
+                            hmr.sharedMaterials = mats;   // topuz gövdeyle aynı 4 materyali paylaşır
+                            hmr.shadowCastingMode = ShadowCastingMode.Off;
+                            hmr.receiveShadows = false;
+                        }
+                        flailPivot = pivot.transform;
+                    }
+                }
+                else Debug.LogWarning("[Hands] wpn_flail_head FBX'i bulunamadı; topuz zincirsiz kuruldu.");
+            }
+
+            foreach (Transform t in holder.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = ViewLayer;
+            Debug.Log("[Hands] " + id + " viewmodel bağlandı: key=" + st.key + " verts=" + mf.sharedMesh.vertexCount + " tris=" + swordTris
+                + " sub=" + swordSubs + " mats=" + mats.Length + " weight=" + st.weight.ToString("0.00"));
+            return true;
         }
 
         static void ApplySurfaceMaps(Material material, string name, float strength)
@@ -900,7 +1284,8 @@ namespace Hexwrath.Gameplay
         public string PoseInfo()
         {
             return "clip=" + currentClip + " norm=" + debugProgress.ToString("0.00") + " hold=" + debugHold + " oneShot=" + oneShotName
-                + " playing=" + (debugHold ? "" : currentClip) + " rig=DrillimpactLegacy hands=" + handVariant + " sword=" + swordVariant;
+                + " playing=" + (debugHold ? "" : currentClip) + " rig=DrillimpactLegacy hands=" + handVariant + " sword=" + swordVariant
+                + " weapon=" + weaponId + " tris=" + swordTris + " sub=" + swordSubs;
         }
 
         public void Tick(bool weapon, bool blocking, float speed01, float castLeft01, float castDur, float swing01, float swingDur, bool swingHeavy, float swayX, float swayY, float breath, float swingSign = 1f)
@@ -1007,7 +1392,8 @@ namespace Hexwrath.Gameplay
                     swordRoot.localRotation = Quaternion.Inverse(handInRoot) * (blockPose ? swordBlockTarget : swordIdleTarget);
                 }
                 bool relaxed = !followHand && !blockPose && (currentClip == "Sword_Idle" || currentClip == "Sword_Walk");
-                swordRoot.localScale = Vector3.one * (relaxed ? 0.70f : 0.60f);
+                WeaponStyle scaleStyle = Style(weaponId);
+                swordRoot.localScale = Vector3.one * (relaxed ? scaleStyle.idleScale : scaleStyle.actionScale);
             }
             // Dalga 33: prosedürel katman Sample'dan SONRA uygulanır (kemik eklentileri taban pozu ezer değil, üstüne biner).
             float castP = debugHold ? (currentClip == "Lefthand_Spell1" ? debugProgress : -1f) : castLeft01;
@@ -1221,7 +1607,7 @@ namespace Hexwrath.Gameplay
                 {
                     prevSwing = -1f;
                     swingSettleT = 0f;
-                    swingSettleDur = swingHeavy ? 0.30f : 0.20f;
+                    swingSettleDur = (swingHeavy ? 0.30f : 0.20f) * (1f + 0.9f * Style(weaponId).weight);   // ağır silah daha uzun sallanır
                     swingSettleSign = swingSign;
                     swingSettleHeavy = swingHeavy;
                 }
@@ -1245,6 +1631,8 @@ namespace Hexwrath.Gameplay
             float lArmPush = 0f, rArmPush = 0f;       // omuz itişi (içe + hafif ileri)
             float lHandPush = 0f, rHandPush = 0f;     // bilek itişi (avuç öne kırılır)
             float fan = 2.2f;                         // taban yayılma: yumrukta parmaklar birbirine yapışmaz
+            WeaponStyle ws = Style(weaponId);
+            float wgt = ws.weight;                    // 0 = Kör Pala (Dalga 2 hissi değişmez), 1 = en ağır
 
             // Bakış gecikmesi: Tick'teki taban sway'e ek, dönüşte eller hafif geride kalır
             p.x += swayX * 0.003f;
@@ -1261,17 +1649,25 @@ namespace Hexwrath.Gameplay
                 float sw = Mathf.Sin(walkPhase);
                 float sw2 = Mathf.Sin(walkPhase * 2f);
                 float c2 = Mathf.Cos(walkPhase * 2f);
-                p += new Vector3(sw * 0.013f, (c2 * 0.5f - 0.5f) * 0.008f, -sw2 * 0.004f) * walkAmt;
-                e += new Vector3(sw2 * 0.7f, -sw * 1.2f, sw * 1.7f) * walkAmt;
+                float walkMul = 1f + 0.22f * wgt;     // ağır silah adımda daha çok sallanır
+                p += new Vector3(sw * 0.013f, (c2 * 0.5f - 0.5f) * 0.008f, -sw2 * 0.004f) * (walkAmt * walkMul);
+                e += new Vector3(sw2 * 0.7f, -sw * 1.2f, sw * 1.7f) * (walkAmt * walkMul);
             }
             // Nefes: yalnız dururken (yürürken/koşarken kaybolur, blokta yarıya iner)
             float still = Mathf.Clamp01(1f - speed * 1.4f) * (1f - 0.55f * b01);
             if (still > 0.01f)
             {
                 float br = Mathf.Sin(t * 1.15f);
-                p.y += br * 0.0045f * still + breath * 0.6f;
-                e.x += br * 0.5f * still;
+                float breathMul = 1f + 0.35f * wgt;
+                p.y += (br * 0.0045f * still + breath * 0.6f) * breathMul;
+                e.x += br * 0.5f * still * breathMul;
                 e.z += Mathf.Sin(t * 0.63f + 0.5f) * 0.6f * still;
+            }
+            // Ağırlık: ağır silahlar elde hafifçe aşağı sarkar (blokta kol onu kaldırdığı için yarıya iner)
+            if (wgt > 0.001f)
+            {
+                p.y -= 0.005f * wgt * (1f - 0.5f * b01);
+                e.x += 1.1f * wgt * (1f - 0.5f * b01);
             }
             // Blok: kalkan kolu kalkar, gövde hafif kapanır
             if (b01 > 0.001f)
@@ -1319,6 +1715,8 @@ namespace Hexwrath.Gameplay
 
             // Sağ el savurma: klip zamanı ct (hafif dilim 0..0,42 · ağır 0..1) üzerinden kurulma/kesiş zarfları
             float ct = -1f;
+            float swingWu = 0f, swingSt = 0f;
+            float ampMul = 1f + 0.30f * wgt;
             if (swingP >= 0f)
             {
                 ct = Mathf.Clamp01(swingP) * (swingHeavy ? 1f : 0.42f);
@@ -1327,24 +1725,47 @@ namespace Hexwrath.Gameplay
                 {
                     wu = Bump(ct, 0f, 0.10f, 0.27f);
                     st = Bump(ct, 0.16f, 0.36f, 0.64f);
-                    p += new Vector3(-0.004f * swingSign, 0.009f, -0.016f) * wu + new Vector3(0.005f * swingSign, -0.010f, 0.030f) * st;
-                    e += new Vector3(3.2f * wu - 4.6f * st, 5.0f * swingSign * wu - 8.0f * swingSign * st, -2.8f * swingSign * wu + 4.2f * swingSign * st);
+                    p += (new Vector3(-0.004f * swingSign, 0.009f, -0.016f) * wu + new Vector3(0.005f * swingSign, -0.010f, 0.030f) * st) * ampMul;
+                    e += new Vector3(3.2f * wu - 4.6f * st, 5.0f * swingSign * wu - 8.0f * swingSign * st, -2.8f * swingSign * wu + 4.2f * swingSign * st) * ampMul;
                 }
                 else
                 {
                     wu = Bump(ct, 0f, 0.045f, 0.115f);
                     st = Bump(ct, 0.06f, 0.20f, 0.37f);
-                    p += new Vector3(-0.008f * swingSign, 0.004f, -0.010f) * wu + new Vector3(0.010f * swingSign, -0.005f, 0.018f) * st;
-                    e += new Vector3(1.5f * wu - 2.0f * st, 5.0f * swingSign * wu - 7.0f * swingSign * st, -2.2f * swingSign * wu + 3.6f * swingSign * st);
+                    p += (new Vector3(-0.008f * swingSign, 0.004f, -0.010f) * wu + new Vector3(0.010f * swingSign, -0.005f, 0.018f) * st) * ampMul;
+                    e += new Vector3(1.5f * wu - 2.0f * st, 5.0f * swingSign * wu - 7.0f * swingSign * st, -2.2f * swingSign * wu + 3.6f * swingSign * st) * ampMul;
                 }
-                rExtra = 3.0f * st;   // kabza kesiş anında daha sıkı kavranır
+                swingWu = wu;
+                swingSt = st;
+                rExtra = 3.0f * st + (visibleWeapon ? ws.gripCurl : 0f);   // kabza kesiş anında daha sıkı kavranır
             }
+            else if (visibleWeapon) rExtra = ws.gripCurl;   // kabza kalınlığına göre taban kavrama (kalın +, ince −)
             if (live && swingSettleT >= 0f)
             {
                 float stt = swingSettleT;
-                float w = Mathf.Exp(-stt * 9.5f) * Mathf.Sin(stt * 36f) * 1.55f * (swingSettleHeavy ? 1.3f : 1f);   // tepe ≈ 1
+                float w = Mathf.Exp(-stt * 9.5f) * Mathf.Sin(stt * 36f) * 1.55f * (swingSettleHeavy ? 1.3f : 1f) * (1f + 0.55f * wgt);   // tepe ≈ 1
                 p += new Vector3(0.004f * swingSettleSign, -0.002f, -0.008f) * w;
                 e += new Vector3(-1.5f * w, -2.6f * swingSettleSign * w, 1.6f * swingSettleSign * w);
+            }
+
+            // ── Zincirli Topuz sarkacı: topuz ayrı pivot, yay gecikmesiyle savrulur (0° = sapın uzantısı) ──
+            if (ws.flail && flailPivot != null)
+            {
+                float swingNow = Mathf.Clamp01(swingWu + swingSt);
+                float idleSway = (1f - swingNow) * (1f - 0.6f * b01);
+                float driveX = 26f * swingWu - 96f * swingSt + (Mathf.Sin(t * 1.9f) * 3.2f + swayX * 5f) * idleSway;
+                float drivePhi = (10f * swingSign * swingSt - 7f * swingSign * swingWu) + (Mathf.Sin(t * 1.37f + 1.1f) * 4.0f + swayY * 4.5f) * idleSway;
+                if (live)
+                {
+                    flailVel += (260f * (driveX - flailTheta) - 17f * flailVel) * dt;
+                    flailTheta += flailVel * dt;
+                    flailPhiVel += (200f * (drivePhi - flailPhi) - 14f * flailPhiVel) * dt;
+                    flailPhi += flailPhiVel * dt;
+                    flailTheta = Mathf.Clamp(flailTheta, -118f, 52f);
+                    flailPhi = Mathf.Clamp(flailPhi, -46f, 46f);
+                }
+                else { flailTheta = driveX; flailPhi = drivePhi; flailVel = flailPhiVel = 0f; }
+                flailPivot.localRotation = Quaternion.Euler(0f, 0f, FlailPhiRest + flailPhi) * Quaternion.Euler(FlailRest + flailTheta, 0f, 0f);
             }
 
             // İki elli itiş (Bash): kısa kurulma → iki kol birden öne → sönüm
@@ -1432,9 +1853,9 @@ namespace Hexwrath.Gameplay
                 bool emit = visibleWeapon && ct >= 0f
                     && (swingHeavy ? (ct >= 0.14f && ct <= 0.62f) : (ct >= 0.055f && ct <= 0.36f));
                 trail.emitting = emit;
-                float trailTime = swingHeavy ? 0.125f : 0.075f;
+                float trailTime = (swingHeavy ? 0.125f : 0.075f) * (1f + 0.40f * wgt);
                 if (!Mathf.Approximately(trail.time, trailTime)) trail.time = trailTime;
-                float trailWidth = swingHeavy ? 0.048f : 0.032f;
+                float trailWidth = (swingHeavy ? 0.048f : 0.032f) * (1f + 0.55f * wgt);
                 if (!Mathf.Approximately(trail.startWidth, trailWidth)) trail.startWidth = trailWidth;
             }
 

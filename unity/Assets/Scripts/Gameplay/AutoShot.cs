@@ -120,6 +120,8 @@ namespace Hexwrath.Gameplay
                 case "hands":
                     yield return HandsShots();
                     break;
+                case "weapons":
+                    yield return WeaponsGallery();
                     break;
                 case "vfx":
                     yield return VfxShots();
@@ -1088,6 +1090,64 @@ namespace Hexwrath.Gameplay
                 if (s >= target || s < 0f) yield break;
                 yield return null;
             }
+        }
+
+        /// <summary>
+        /// Dalga 3 (B-01): 7 silahın viewmodel vitrini — her silah için bekleme, hafif savurma ve ağır savurma karesi.
+        /// Kareler: weapon_&lt;key&gt;_idle.png / _swing.png / _heavy.png; log satırı: "[Hexwrath] AutoShot weapons ..." + HandsModel.PoseInfo.
+        /// </summary>
+        IEnumerator WeaponsGallery()
+        {
+            boot.Rooms.StartNewRun();
+            boot.SetAutoWaves(false);
+            boot.ClearEnemies();
+            if (boot.Arena != null) boot.Arena.ApplyTheme(1);
+            yield return new WaitForSecondsRealtime(0.5f);
+            if (boot.Player != null)
+            {
+                boot.Player.Teleport(new Vector3(0f, 0.1f, -0.7f), 0f);
+                boot.Player.Pitch = -4f;
+            }
+            var brute = boot.SpawnEnemyKind(EnemyKind.Brute, new Vector3(-3.4f, 0.05f, 2.4f));
+            if (brute != null && brute.AI != null) brute.AI.enabled = false;
+            yield return new WaitForSecondsRealtime(0.55f);
+            var hm = boot.Player != null && boot.Player.Rig != null ? boot.Player.Rig.GetComponentInChildren<HandsModel>(true) : null;
+            Debug.Log("[Hexwrath] AutoShot weapons start: " + (hm != null ? hm.PoseInfo() : "model yok"));
+            for (int i = 0; i < 7; i++)
+            {
+                WeaponId id = (WeaponId)i;
+                string key = WeaponData.Get(id).key;
+                if (boot.Combat != null) boot.Combat.EquipWeapon(id, true);
+                yield return new WaitForSecondsRealtime(0.6f);
+                Debug.Log("[Hexwrath] AutoShot weapons idle " + id + ": " + (hm != null ? hm.PoseInfo() : "model yok"));
+                Shot("weapon_" + key + "_idle.png");
+                yield return new WaitForSecondsRealtime(0.2f);
+                // Hafif savurma: zamanı 0,2× yavaşlatıp fazı 0,40'ta yakala (HandsShots ile aynı yöntem)
+                GameFeel.DebugTimeScale = 0.2f;
+                yield return null;
+                yield return null;
+                bool ok = boot.Combat != null && boot.Combat.WeaponTap();
+                yield return WaitSwing01(0.40f, 80);
+                Debug.Log("[Hexwrath] AutoShot weapons swing " + id + ": ok=" + ok + " swing01=" + (boot.Combat != null ? boot.Combat.WeaponSwing01 : -9f).ToString("0.00"));
+                Shot("weapon_" + key + "_swing.png");
+                GameFeel.DebugTimeScale = 1f;
+                for (int f = 0; f < 240 && boot.Combat != null && boot.Combat.WeaponSwing01 >= 0f; f++) yield return null;
+                yield return new WaitForSecondsRealtime(0.9f);   // vuruş arası bekleme (çekiçte ~0,6 sn) kapansın
+                // Ağır savurma: ağırlık hissinin en okunur olduğu kare
+                GameFeel.DebugTimeScale = 0.2f;
+                yield return null;
+                yield return null;
+                bool okH = boot.Combat != null && boot.Combat.WeaponHeavy();
+                yield return WaitSwing01(0.40f, 80);
+                Debug.Log("[Hexwrath] AutoShot weapons heavy " + id + ": ok=" + okH + " swing01=" + (boot.Combat != null ? boot.Combat.WeaponSwing01 : -9f).ToString("0.00"));
+                Shot("weapon_" + key + "_heavy.png");
+                GameFeel.DebugTimeScale = 1f;
+                for (int f = 0; f < 240 && boot.Combat != null && boot.Combat.WeaponSwing01 >= 0f; f++) yield return null;
+                yield return new WaitForSecondsRealtime(0.45f);
+            }
+            if (boot.Combat != null) boot.Combat.EquipWeapon(WeaponId.KorPala, true);
+            yield return new WaitForSecondsRealtime(0.3f);
+            Debug.Log("[Hexwrath] AutoShot weapons done. " + (hm != null ? hm.PoseInfo() : "model yok"));
         }
 
         /// <summary>Çember (hub) + Kor Kırığı akışı: ölüm → kırık satırı → ÇEMBER → O1 yağmur → O6/O5 → oyamalı örnek → satın alma damgası.</summary>
