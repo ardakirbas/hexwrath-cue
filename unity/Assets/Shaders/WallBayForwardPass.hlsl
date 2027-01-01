@@ -261,6 +261,64 @@ half3 viewDirWS = GetWorldSpaceNormalizeViewDir(vertexInput.positionWS);
     return output;
 }
 
+///////////////////////////////////////////////////////////////////////////////
+//  Dalga 4 / A-08 — Materyal çeşitliliği: taş ailesi + 3B gürültü
+//  Doku örneği yok; dünya konumundan analitik sinüs gürültüsü. Komşu duvar
+//  bölmeleri aynı tonu paylaşmasın diye vertex color (blok tonu + AO) ve atlas
+//  tuğla deseninin ÜSTÜNE çarpan olarak biner; vertex color'a dokunmaz.
+//  Ayarlar derleme zamanı sabiti: yeni materyal özelliği yok → UnityPerMaterial
+//  CBUFFER düzeni (URP LitInput.hlsl) ve SRP Batcher uyumu değişmez.
+//  Maliyet: 9 sin (SFU) + ~60 ALU / duvar pikseli; örnekleme 0.
+///////////////////////////////////////////////////////////////////////////////
+#define HW_BAY_GRAIN_FREQ    0.42    // çevrim/m — taş tanesi katmanı (periyot ~2,4 m)
+#define HW_BAY_ZONE_FREQ     0.15    // çevrim/m — nem/is bölgesi (periyot ~6,7 m)
+#define HW_BAY_TONE_AMOUNT   0.12    // albedo ±%12 (tepe; tipik ±%5)
+#define HW_BAY_SMOOTH_AMOUNT 0.06    // smoothness ±0,06 kayması
+#define HW_BAY_ZONE_AMOUNT   0.55    // nem/is tonunun gücü (0 = bölge tonu kapalı)
+#define HW_BAY_TWO_PI        6.2831853
+
+// Üç eksende çarpım sinüsü: [-1, 1] aralığında hücreli, damarsız gürültü (3 SFU + 2 mul).
+float HwBaySineNoise(float3 q)
+{
+    return sin(q.x) * sin(q.y) * sin(q.z);
+}
+
+// Dünya konumundan taş varyasyonu:
+//   - 2 oktav "tanecik" -> albedo ±%12 ve smoothness kayması
+//   - 1 düşük frekans "bölge" katmanı -> soğuk nem (hafif açık, parlak, maviye çalan) / sıcak is (koyu, mat, kahverengi)
+void HwBayApplyWorldVariation(inout SurfaceData surfaceData, float3 positionWS)
+{
+    // 1) Ölçek + sabit döndürme: satırlar birim uzunluğa yakın ve birbirine dik değil
+    //    (kafes yönleri uyumsuz) -> duvarın her yöneliminde organik leke, çizgi değil.
+    float3 p = positionWS * (HW_BAY_GRAIN_FREQ * HW_BAY_TWO_PI);
+    float3 q = float3(dot(p, float3( 0.80,  0.52,  0.30)),
+                      dot(p, float3(-0.50,  0.84,  0.20)),
+                      dot(p, float3(-0.33, -0.16,  0.93)));
+
+    // 2) İki oktav tanecik: ana oktav + eksenleri farklı ölçeklenmiş ikinci oktav.
+    //    Anizotrop ikinci oktav, tek kafesin "dama tahtası" düzenini kırar.
+    float g1 = HwBaySineNoise(q);
+    float g2 = sin(q.x * 2.31 + 1.7) * sin(q.y * 1.73 + 4.1) * sin(q.z * 2.79 + 2.3);
+    float grain = clamp((g1 + 0.5 * g2) * 1.0667, -1.0, 1.0);
+
+    // 3) Bölge katmanı (düşük frekans, dünya uzayında 3B): z < 0 soğuk nem, z > 0 sıcak is.
+    //    Hafif yükseklik eğilimi: is yukarıda, nem duvar dibinde birikir.
+    float z = HwBaySineNoise(q * (HW_BAY_ZONE_FREQ / HW_BAY_GRAIN_FREQ) + float3(5.2, 1.3, 3.7));
+    z += clamp((positionWS.y - 1.2) * 0.02, -0.08, 0.16);
+    float damp = saturate((-z - 0.10) * 2.2);   // nem: eşik 0,10, 0,55'te doyar
+    float soot = saturate(( z - 0.26) * 2.2);   // is: daha seyrek, daha derin leke
+
+    // 4) Albedo: tanecik çarpanı (ortalaması ~1, medyanı kaydırmaz) + bölge tonu.
+    //    Nem: (+0,00, +0,05, +0,12) -> hafif açılır, soğur.
+    //    İs : (-0,26, -0,34, -0,42) -> koyulaşır, sıcaklaşır.
+    //    İkisi de HW_BAY_ZONE_AMOUNT (0,55) ile ölçeklenir; sabitler derlemede katlanır.
+    surfaceData.albedo *= 1.0 + grain * HW_BAY_TONE_AMOUNT;
+    surfaceData.albedo *= 1.0 + (float3(0.00, 0.05, 0.12) * damp + float3(-0.26, -0.34, -0.42) * soot) * HW_BAY_ZONE_AMOUNT;
+
+    // 5) Smoothness: tanecik kayması + ıslak nem parlaklığı - mat is.
+    surfaceData.smoothness = saturate(surfaceData.smoothness + grain * HW_BAY_SMOOTH_AMOUNT + damp * 0.10 - soot * 0.06);
+}
+
 // Used in Standard (Physically Based) shader
 void LitPassFragment(
     Varyings input
@@ -281,6 +339,9 @@ void LitPassFragment(
     SurfaceData surfaceData;
     InitializeStandardLitSurfaceData(input.uv, surfaceData);
     surfaceData.albedo *= input.color.rgb;   // blok tonu + AO carpani
+#if REQUIRES_WORLD_SPACE_POS_INTERPOLATOR
+    HwBayApplyWorldVariation(surfaceData, input.positionWS);
+#endif
 
     LODFadeCrossFade(input.positionCS);
 
