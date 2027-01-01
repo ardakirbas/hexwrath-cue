@@ -470,6 +470,7 @@ namespace Hexwrath.Rendering
             runeInlayTried = false;
             if (bossSealMat != null) Destroy(bossSealMat);
             bossSealMat = null;
+            bossSealInlay = false;
             if (bossArchMat != null) Destroy(bossArchMat);
             bossArchMat = null;
             bossArchQuad = null;
@@ -708,11 +709,32 @@ namespace Hexwrath.Rendering
         static readonly string[] ArchNames = { "arch_cathedral_rose", "arch_crypt_niche", "arch_belltower_clock", "arch_bonebridges_ribs", "arch_acidpit_pipe", "arch_timefracture_gear" };
         Material brazierIronMat;
         Material bossSealMat;
+        bool bossSealInlay;      // D41-B: bossSealMat kazınmış (Hexwrath/RuneInlay) mühür materyali mi (yoksa eski eklemeli yedek)
         Material bossArchMat;
         Transform bossArchQuad;
         bool bossArenaOn;
 
-        /// <summary>Boss odası: zemin çemberi boss_seal_broken.png olur (17,5 m), kuzey duvarına biyom kemeri eklenir.</summary>
+        // D41-B: boss mührü artık iki kanallı seal_inlay.png ile Hexwrath/RuneInlay yolundan çizilir
+        // (RGB = A'nın ince çekirdeği/sızma ışığı, A = genişletilmiş oluk; üretici docs/art/make_boss_seal_inlay_d41b.py).
+        // Kaynak doku boss_seal_broken.png (beyaz + alfa) yalnız shader/doku yoksa eski eklemeli yedeğe düşer.
+        Material EnsureBossSealInlay()
+        {
+            if (bossSealInlay && bossSealMat != null) return bossSealMat;
+            Texture2D sealInlay = Resources.Load<Texture2D>("Art/Env/BossFloor/seal_inlay");
+            if (sealInlay == null) return null;
+            Material baseInlay = EnsureRuneInlay();
+            if (baseInlay == null) return null;
+            if (bossSealMat != null) Destroy(bossSealMat);
+            bossSealMat = new Material(baseInlay) { name = "BossSealMat" };
+            bossSealMat.SetTexture("_BaseMap", sealInlay);
+            bossSealMat.SetFloat("_Hole", 0f);          // mühür 20 m: kaide deliği yok (rün çemberi _Hole taşır)
+            bossSealMat.renderQueue = 3000;             // ContactShade (2900) sonrası, duvar grisi (3050) öncesi
+            bossSealInlay = true;
+            return bossSealMat;
+        }
+
+        /// <summary>Boss odası: zemin çemberi boss mührü olur (20 m) — D41-B: seal_inlay.png + Hexwrath/RuneInlay
+        /// (shader/doku yoksa eski eklemeli boss_seal_broken.png yedeği); kuzey duvarına biyom kemeri eklenir.</summary>
         public void SetBossArena(bool on, int themeIdx, string bossArch = null)
         {
             bossArenaOn = on;
@@ -735,15 +757,25 @@ namespace Hexwrath.Rendering
                 return;
             }
             Texture2D seal = Resources.Load<Texture2D>("Art/Env/BossFloor/boss_seal_broken");
-            // A-06: boss mührü hâlâ eklemeli (boss_seal_broken.png beyaz+alfa); kaynak materyal runeAdditiveMat
-            // (runeCircleMat artık kazınmış shader olabilir, eklemeli blend ondan miras alınamaz).
-            if (seal != null && runeAdditiveMat != null && floorCircle != null)
+            // D41-B: boss mührü kazınmış yoldan (Hexwrath/RuneInlay + seal_inlay.png); A-06'daki eklemeli
+            // boss_seal_broken yolu yalnız shader/doku bulunamazsa yedek olarak kalır.
+            if (floorCircle != null)
             {
-                if (bossSealMat == null) { bossSealMat = new Material(runeAdditiveMat); bossSealMat.name = "BossSealMat"; }
-                bossSealMat.SetTexture("_BaseMap", seal);
-                floorCircle.sharedMaterial = bossSealMat;
-                // Oda 20 m: mühür halkası da 20 m (spec §4: boss mührü 20 m çap)
-                floorCircle.transform.localScale = new Vector3(20f, 20f, 1f);
+                Material sealInlay = EnsureBossSealInlay();
+                if (sealInlay != null)
+                {
+                    floorCircle.sharedMaterial = sealInlay;
+                    // Oda 20 m: mühür halkası da 20 m (spec §4: boss mührü 20 m çap)
+                    floorCircle.transform.localScale = new Vector3(20f, 20f, 1f);
+                }
+                else if (seal != null && runeAdditiveMat != null)
+                {
+                    if (bossSealMat == null) { bossSealMat = new Material(runeAdditiveMat); bossSealMat.name = "BossSealMat"; }
+                    bossSealInlay = false;
+                    bossSealMat.SetTexture("_BaseMap", seal);
+                    floorCircle.sharedMaterial = bossSealMat;
+                    floorCircle.transform.localScale = new Vector3(20f, 20f, 1f);
+                }
             }
             // §18g/8. adım: boss odasında biyom kemeri yerine boss'a özel kemer (arch_boss_warden|colossus|sovereign)
             if (runeAdditiveMat != null)
@@ -1016,7 +1048,7 @@ namespace Hexwrath.Rendering
             float shaftH = H - 0.45f;
             float shaftW = dia * 0.50f;   // D38: koni belirgin daraltıldı (0,62→0,50), A-05 hale orta bandı dolduruyordu
             float poolDia = Mathf.Clamp(Mathf.Min(hx, hz) * 0.72f, 6f, 12f);   // D19 reçete §6.1: okulus zemin havuzu 6–12 m (8–20 idi)
-            MakeShaft("LightShaft_Main", co + new Vector3(0f, shaftH * 0.5f + 0.05f, 0f), shaftW, shaftH, LightTex("shaft_cone"), 0.34f, dia * 0.90f, Mathf.Max(poolDia * 0.85f, dia * 0.92f));   // D38: alfa 0,66→0,34, üst/alt çap ~%8–15 dar   // D19 reçete §6.1: 0,42→0,50
+            MakeShaft("LightShaft_Main", co + new Vector3(0f, shaftH * 0.5f + 0.05f, 0f), shaftW, shaftH, LightTex("shaft_cone"), ShaftTune.MainAlpha, dia * 0.90f, Mathf.Max(poolDia * 0.85f, dia * 0.92f));   // D38: alfa 0,66→0,34, üst/alt çap ~%8–15 dar   // D19 reçete §6.1: 0,42→0,50
             // 2b) Huzme tozu (reçete §4): huzme konisi içinde asılı kalan yavaş toz zerreleri (yalnız huzme hacminde)
             if (LightTex("dust_speck") != null)
             {
@@ -1055,7 +1087,7 @@ namespace Hexwrath.Rendering
             // 3) Eğik tanrı ışını — köşeden 28° eğimle ikinci huzme (reçete §2: 7–10 m, alfa 0,15–0,25); aynı koni yolu,
             //    dar tepeden (0,55×) zemine doğru (1,15×) açılır
             float godW = shaftW * 0.85f;
-            MakeShaft("LightShaft_Godray", co + new Vector3(-hx * 0.42f, shaftH * 0.5f + 0.05f, -hz * 0.38f), godW, shaftH * 0.95f, LightTex("shaft_godray"), 0.26f, godW * 0.50f, godW * 1.0f);   // D38: 0,50→0,26   // D19: 0,30→0,34
+            MakeShaft("LightShaft_Godray", co + new Vector3(-hx * 0.42f, shaftH * 0.5f + 0.05f, -hz * 0.38f), godW, shaftH * 0.95f, LightTex("shaft_godray"), ShaftTune.GodrayAlpha, godW * 0.50f, godW * 1.0f);   // D38: 0,50→0,26   // D19: 0,30→0,34
 
             // 4) Cookie'li spot ışıkları — biyoma göre desen (katedral fan, mahzen/asit ızgara, çan kulesi/zaman pencere)
             for (int k = 0; k < 2; k++)
@@ -1267,7 +1299,7 @@ namespace Hexwrath.Rendering
             al.color = Color.white;
             accentLight = al;
             accentBaseAlpha = 1.00f;       // D19 reçete §6.1: vitray quad alfa 0,62→0,75 (kaynak tepe luma 160–180)
-            accentBeamBase = 0.86f;
+            accentBeamBase = ShaftTune.WindowBeamBase;   // D41-B: 0,86 → 0,40 (huzme kuadı >220 piksellerinin ~%26'sıydı)
             accentPoolBase = 0.70f;
             accentMul = Mathf.Min(accent, 3.0f) * 1.05f;   // D19: mul ≤ 3,0 (Haç accent 18 → 3,0)
 
@@ -1326,7 +1358,7 @@ namespace Hexwrath.Rendering
                     MakeAccentBeam2(wp2, land2, w2 * 0.82f, 1.0f);
                     accentLight2 = null;   // ikinci pencerede spot yok: girişteki zemini aydınlatıp oda medyanını yükseltiyor
                     accentBaseAlpha2 = 0.75f;
-                    accentBeamBase2 = 1.0f;
+                    accentBeamBase2 = ShaftTune.WindowBeam2Base;   // D41-B: 1,00 → 0,42
                     accentMul2 = Mathf.Min(accent, 3.0f) * 1.3f;
                     hasAccent2 = true;
                 }
@@ -1640,6 +1672,45 @@ namespace Hexwrath.Rendering
         const int ShaftConeBands = 6;   // 12 × 6 × 2 = 144 üçgen (≈150)
         static bool shaftConeFallbackLogged;
 
+        // ── D41-B: huzme ışık dengesi (tek yer) ────────────────────────────────────
+        // Katedral karelerinde HUD dışı >220 oranı %5,9–9,9'du (hedef <%0,5). Kare ölçümü (weapon_hammer_heavy):
+        // >220 piksellerinin %26'sı pencere aksan huzmesi kuadı, %48'i o huzmenin spotunun aydınlattığı zemin,
+        // %7'si vitray, kalanı yerel kaynaklar. Düz karartma yok: oda ışığı (key/fill/ambiyans), vitray, okulus
+        // ve zemin rünü aynı kaldı; yalnız huzme gövdesi (koni + godray + aksan kuadı) ve onun zemine düşen
+        // spotu kısıldı. Kaynak tepesi (halka/okulus, vitray penceresi) korunur: koni _HeightPower 1,15→1,45 ile
+        // tepeye yakın güçlü kalır, aşağıda daha hızlı sönümlenir; godray konisi ile aksan kuadının alfaları düşer.
+        // Env override (kalıcı kalıp): HEX_SHAFT_MAIN · HEX_SHAFT_GOD · HEX_SHAFT_POWER · HEX_ACCENT_BEAM ·
+        // HEX_ACCENT_BEAM2 · HEX_ACCENT_SPOT · HEX_ACCENT_HALO.
+        static class ShaftTune
+        {
+            public static readonly float MainAlpha = 0.21f;          // D38: 0,34 → D41-B: 0,21 (ana koni)
+            public static readonly float GodrayAlpha = 0.16f;        // D38: 0,26 → D41-B: 0,16 (eğik tanrı ışını)
+            public static readonly float HeightPower = 1.45f;        // shader varsayılanı 1,15 → 1,45 (tepe korunur, alt söner)
+            public static readonly float WindowBeamBase = 0.40f;     // vitray aksan huzmesi kuadı (eski 0,86)
+            public static readonly float WindowBeam2Base = 0.42f;    // güney (ikinci) pencere aksan huzmesi (eski 1,00)
+            public static readonly float BeamMax = 0.72f;            // aksan huzmesi alfa tavanı (eski 1,10; yüksek viewBoost'lu odalar)
+            public static readonly float AccentSpotMul = 0.14f;      // vitray spotu katsayısı (eski 0,23; zemin havuzu >220)
+            public static readonly float AccentHaloMul = 0.12f;      // vitray halesi katsayısı (eski 0,17)
+
+            static ShaftTune()
+            {
+                Parse("HEX_SHAFT_MAIN", ref MainAlpha);
+                Parse("HEX_SHAFT_GOD", ref GodrayAlpha);
+                Parse("HEX_SHAFT_POWER", ref HeightPower);
+                Parse("HEX_ACCENT_BEAM", ref WindowBeamBase);
+                Parse("HEX_ACCENT_BEAM2", ref WindowBeam2Base);
+                Parse("HEX_ACCENT_SPOT", ref AccentSpotMul);
+                Parse("HEX_ACCENT_HALO", ref AccentHaloMul);
+            }
+
+            static void Parse(string key, ref float value)
+            {
+                string s = System.Environment.GetEnvironmentVariable(key);
+                if (string.IsNullOrEmpty(s)) return;
+                if (float.TryParse(s, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float v)) value = v;
+            }
+        }
+
         /// <summary>İki ucu açık kesik koni mesh'i: v=0 zemin (bottomDia), v=1 halka (topDia); normaller dışa bakar.</summary>
         static Mesh BuildShaftConeMesh(string meshName, float topDia, float bottomDia, float height)
         {
@@ -1715,6 +1786,7 @@ namespace Hexwrath.Rendering
                 m.name = name + "Mat";
                 m.SetTexture("_BaseMap", tex != null ? tex : ProceduralTextures.RadialGlow());
                 m.SetColor("_BaseColor", new Color(1f, 1f, 1f, alpha));
+                m.SetFloat("_HeightPower", ShaftTune.HeightPower);   // D41-B: tepe korunur, alt üçte daha hızlı sönümlenir
                 var mr = cgo.AddComponent<MeshRenderer>();
                 mr.sharedMaterial = m;
                 mr.shadowCastingMode = ShadowCastingMode.Off;
@@ -1815,18 +1887,18 @@ namespace Hexwrath.Rendering
             if (hm != null)
             {
                 var c = Color.Lerp(theme.key, theme.rune, 0.12f);
-                hm.SetColor("_BaseColor", new Color(c.r, c.g, c.b, Mathf.Min(1.2f, 0.17f * ls * mul * bf * AccentBoostNow)));
+                hm.SetColor("_BaseColor", new Color(c.r, c.g, c.b, Mathf.Min(1.2f, ShaftTune.AccentHaloMul * ls * mul * bf * AccentBoostNow)));   // D41-B: 0,17 → ShaftTune.AccentHaloMul
             }
             if (bm != null)
             {
                 var c = accentIsSky ? new Color(0.72f, 0.82f, 1f) : Color.Lerp(theme.key, theme.rune, 0.15f);
-                bm.SetColor("_BaseColor", new Color(c.r, c.g, c.b, Mathf.Min(1.1f, beamBase * ls * bf * AccentBoostNow)));
+                bm.SetColor("_BaseColor", new Color(c.r, c.g, c.b, Mathf.Min(ShaftTune.BeamMax, beamBase * ls * bf * AccentBoostNow)));   // D41-B: tavan 1,10 → ShaftTune.BeamMax (0,72)
             }
             if (sp != null)
             {
                 sp.color = theme.key;
                 // D19 reçete §7: vitray spotu 148×ls×mul×0,15 (CalSpot sabit), mul 0,6–3,0 aralığına sıkıştırılır
-                sp.intensity = 1150f * ls * Mathf.Clamp(mul, 0.6f, 3.0f) * 0.23f * (bossLit ? 1.35f : 1f);
+                sp.intensity = 1150f * ls * Mathf.Clamp(mul, 0.6f, 3.0f) * ShaftTune.AccentSpotMul * (bossLit ? 1.35f : 1f);   // D41-B: 0,23 → ShaftTune.AccentSpotMul (zemin havuzu)
             }
         }
 
@@ -2171,6 +2243,14 @@ namespace Hexwrath.Rendering
                     // Aynı materyali paylaşan quad'lar farklı doku ister: iki materyal kullan
                     if (isCircle)
                     {
+                        // D41-B: boss odası açıkken zemin çemberi boss mührüdür — ApplyTheme (boss doğunca/ölünce
+                        // yeniden çağrılır) rün çemberi materyalini mühürün üzerine yazmasın.
+                        if (bossArenaOn && r.gameObject.name == "RuneCircle_Floor")
+                        {
+                            Material bsm = EnsureBossSealInlay();
+                            if (bsm == null) bsm = bossSealMat;   // shader/doku yoksa eski eklemeli yedek mühür
+                            if (bsm != null) { r.sharedMaterial = bsm; continue; }
+                        }
                         if (inlay != null)
                         {
                             // Zemin çemberi kaide deliğini taşır; kaide tepesi ve kapı halkası deliksiz kopyayı kullanır.
@@ -2472,11 +2552,26 @@ namespace Hexwrath.Rendering
                 runeInlayMat.SetColor("_ColorCool", cc);
                 if (runeInlayAuxMat != null) { runeInlayAuxMat.SetColor("_ColorWarm", cw); runeInlayAuxMat.SetColor("_ColorCool", cc); }
             }
-            // §18g: boss mührü rün rengiyle nabız atar (0,55 + 0,25×pulse); öfke/faz 2'de 1,3 kat
+            // §18g / D41-B: boss mührü rün rengiyle nabız atar. Kazınmış yolda (RuneInlay) rün çemberiyle aynı
+            // sıcak/soğuk formül kullanılır: e = 0,93 ± 0,05 ± 0,015 → 0,865–0,995 (öfke ×1,10 → tepe ≈1,10,
+            // bloom eşiği 1,15'in altında); rBoost ile çarpılmaz (cast sırasında 0,56'ya düşüp sönerdi).
+            // Eski eklemeli yedek yolda (bossSealInlay=false) 0,02±0,01 _BaseColor nabzı aynen kalır.
             if (bossArenaOn && bossSealMat != null)
             {
-                float bpulse = 0.02f + 0.01f * Mathf.Sin(t * 2.0f);   // ışık turu: 20 m mühür zemini 0,55–0,80'de patlatıyordu (boss karesi med 85)
-                bossSealMat.SetColor("_BaseColor", new Color(theme.rune.r, theme.rune.g, theme.rune.b, 1f) * (bpulse * (bossEnraged ? 1.3f : 1.0f)));
+                if (bossSealInlay)
+                {
+                    float bpulse = 0.93f + 0.05f * Mathf.Sin(t * 1.6f + 0.8f) + 0.015f * Mathf.Sin(t * 4.6f);
+                    float e = bpulse * (bossEnraged ? 1.10f : 1.0f);
+                    Color warm = Color.Lerp(theme.rune, new Color(1.00f, 0.86f, 0.62f), 0.60f);
+                    Color cool = Color.Lerp(theme.rune, new Color(0.60f, 0.72f, 0.95f), 0.72f);
+                    bossSealMat.SetColor("_ColorWarm", new Color(warm.r, warm.g, warm.b, 1f) * e);
+                    bossSealMat.SetColor("_ColorCool", new Color(cool.r, cool.g, cool.b, 1f) * (e * RuneInlayCoolMul));
+                }
+                else
+                {
+                    float bpulse = 0.02f + 0.01f * Mathf.Sin(t * 2.0f);   // ışık turu: 20 m mühür zemini 0,55–0,80'de patlatıyordu (boss karesi med 85)
+                    bossSealMat.SetColor("_BaseColor", new Color(theme.rune.r, theme.rune.g, theme.rune.b, 1f) * (bpulse * (bossEnraged ? 1.3f : 1.0f)));
+                }
             }
             for (int i = 0; i < runeBands.Count; i++)
             {

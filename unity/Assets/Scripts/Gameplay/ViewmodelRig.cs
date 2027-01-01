@@ -77,7 +77,9 @@ namespace Hexwrath.Gameplay
         /// <summary>Dalga 12: kısa menzilli (≈1,1 m) kamera çocuğu iki nokta ışık — yalnız elleri/palayı okunur kılar
         /// (sıcak ana + soğuk kenar). Menzil kısa olduğu için oda yüzeylerine etkisi yok denecek kadar azdır.</summary>
         Light vmKey, vmRim;
-        float vmBaseKey = 0.72f, vmBaseRim = 0.98f, vmBoost = 1f;
+        // D41-B: rim 0,98→0,70 ve daha nötr (0,80·0,84·0,90); anahtar 0,72→0,86 (toplam şiddet −%8,
+        // mavi kanal −%9, R/B ≈ 1,04 → eller mavi-gri kütle yerine nötr sıcak-okunur; pala çeliği 49–52 bandında kalır).
+        float vmBaseKey = 0.86f, vmBaseRim = 0.70f, vmBoost = 1f;
 
         void BuildViewLights()
         {
@@ -90,8 +92,10 @@ namespace Hexwrath.Gameplay
             // Dalga 2 (eller): anahtar (1 · 0,90 · 0,78) + kenar (0,60 · 0,71 · 0,94) sıcak kahve albedosuyla
             // birleşince elleri turuncu-kahve kütle, soğuk kenar ışığında mor leke yapıyordu. Renkler nötrleştirildi
             // (sıcak ocak yansıması + soğuk taş kenar hissi korunur, doygunluk düşer); şiddetler değişmedi.
+            // D41-B: kenar rengi (0,70·0,77·0,90) → (0,80·0,84·0,90): ellerin mavi-gri okunması giderildi, şiddet
+            // vmBaseRim ile düşürüldü; anahtar yükseltilerek toplam ışık korundu (eller karanlık kütleye dönmedi).
             vmKey = MakeViewLight("VmKey", new Vector3(0.30f, 0.22f, 0.06f), new Color(1f, 0.94f, 0.86f), vmBaseKey, 1.15f);
-            vmRim = MakeViewLight("VmRim", new Vector3(-0.42f, 0.30f, -0.10f), new Color(0.70f, 0.77f, 0.90f), vmBaseRim, 1.0f);
+            vmRim = MakeViewLight("VmRim", new Vector3(-0.42f, 0.30f, -0.10f), new Color(0.80f, 0.84f, 0.90f), vmBaseRim, 1.0f);
         }
         Light MakeViewLight(string nm, Vector3 localPos, Color c, float intensity, float range)
         {
