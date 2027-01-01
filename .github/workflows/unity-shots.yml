@@ -81,8 +81,10 @@ jobs:
           SIZE="${{ inputs.size }}"
           W="${SIZE%x*}"; H="${SIZE#*x}"
           DIR="${{ steps.find.outputs.dir }}"
-          mkdir -p "$GITHUB_WORKSPACE/shots" "$GITHUB_WORKSPACE/hexcfg"
-          cd "$DIR"
+          mkdir -p "$GITHUB_WORKSPACE/shots" "$GITHUB_WORKSPACE/hexcfg" "$GITHUB_WORKSPACE/player"
+          # unity-builder ciktisi root ("packer") sahipli olabilir; calistirilabilir kopyaya al
+          cp -r "$DIR"/. "$GITHUB_WORKSPACE/player/"
+          cd "$GITHUB_WORKSPACE/player"
           chmod +x ./Hexwrath.x86_64
           export XDG_CONFIG_HOME="$GITHUB_WORKSPACE/hexcfg"
           timeout 1500 xvfb-run -a -s "-screen 0 ${W}x${H}x24" ./Hexwrath.x86_64 \
