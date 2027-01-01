@@ -399,6 +399,9 @@ namespace Hexwrath.Gameplay
         /// (58,53,48, R/B 1,22); ocak ışığı (doğrusal R/B ≈ 2,3) kolu turuncu-kahve benekli bir kütleye çevirip
         /// gri eldivenle bilekte renk kopukluğu yaratıyordu. Nötr-soğuk tint (0,95 · 0,98 · 1,03) dokunun kendi
         /// ayrımını korur, iki bölge de sıcak ışıkta aynı nötr-koyu gri-kahve tona okunur.
+        /// D41-C: tint (0,95 · 0,98 · 1,03) → (1,00 · 1,03 · 0,93). Katedral LUT'u (soğuk dolgu, mor kayması)
+        /// soğuk albedo (R/B 0,89) ile birleşince sol el/ön kol mavi-mor okunuyordu (ölçüm: idle eldiven R/B 0,93).
+        /// Sıcak-nötr tint dokunun kendi desenini korur, LUT çıkışında R≥B (R/B ≈ 1,05–1,35) verir; düz karartma yok.
         /// Normal haritası (eski) saf yüksek frekans gürültüydü (ortalama eğim ~27°) → BumpScale 0,45'te kürk gibi
         /// titriyordu; varsa deri tanecikli d32_hand_normal_leather kullanılır (eğim ~8°), yoksa eski harita
         /// 0,20 BumpScale ile kalır. Dalga 37: BumpScale 0,95 → 0,60; tanecik sıcak ışıkta benek/kepek gibi
@@ -409,7 +412,7 @@ namespace Hexwrath.Gameplay
             if (m == null) return;
             // Not: URP/Lit'te smoothness = ORM.a × _Smoothness ve shader değeri kırpmaz; 1'in üstü
             // (1 - s)² ile geri katlanır. Bu yüzden _Smoothness daima 0..1 kalır, istenen değer dokuda ayarlanır.
-            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", new Color(0.95f, 0.98f, 1.03f, 1f));
+            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", new Color(1.00f, 1.03f, 0.93f, 1f));
             if (m.HasProperty("_Color")) m.SetColor("_Color", Color.white);
             if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0f);          // ORM.r ~0,02; deri metal değil
             if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 1f);      // ORM.a ~0,41 (gama 0,78 ile kaldırıldı)
@@ -636,7 +639,8 @@ namespace Hexwrath.Gameplay
                     SetPalaEmission(m, Color.black);
                     break;
                 case "PalaLeather_D32":
-                    if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", new Color(0.95f, 0.98f, 1.03f, 1f));
+                    // D41-C: kabza derisi ellere eşlik etsin diye aynı sıcak-nötr tint (0,95·0,98·1,03 → 1,00·1,03·0,93).
+                    if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", new Color(1.00f, 1.03f, 0.93f, 1f));
                     if (m.HasProperty("_Color")) m.SetColor("_Color", Color.white);
                     if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0f);
                     if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 1.00f);

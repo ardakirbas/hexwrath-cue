@@ -79,7 +79,12 @@ namespace Hexwrath.Gameplay
         Light vmKey, vmRim;
         // D41-B: rim 0,98→0,70 ve daha nötr (0,80·0,84·0,90); anahtar 0,72→0,86 (toplam şiddet −%8,
         // mavi kanal −%9, R/B ≈ 1,04 → eller mavi-gri kütle yerine nötr sıcak-okunur; pala çeliği 49–52 bandında kalır).
-        float vmBaseKey = 0.86f, vmBaseRim = 0.70f, vmBoost = 1f;
+        // D41-C: anahtar 0,86→1,08, rim 0,70→0,66; rim rengi (0,80·0,84·0,90) → (0,88·0,91·0,90) (R≥B, anahtara
+        // göre göreli serin kalır ama mutlak nötr). Neden: katedral LUT'u gölge/orta tonda B'yi yükseltiyor (soğuk
+        // dolgu) ve el albedosu soğuk (R/B 0,89); sol ön kol yalnız rime yaslandığı için mavi-mor kütle okunuyordu.
+        // Anahtar/rim oranı 1,23 → 1,64 (sağ taraf daha parlak kalır, asimetri korunur), toplam ışık artar
+        // (eller karanlık kütleye dönmez). HEX_VMKEY / HEX_VMRIM aşağıda bu tabanların üstüne yazar.
+        float vmBaseKey = 1.08f, vmBaseRim = 0.66f, vmBoost = 1f;
 
         void BuildViewLights()
         {
@@ -94,8 +99,11 @@ namespace Hexwrath.Gameplay
             // (sıcak ocak yansıması + soğuk taş kenar hissi korunur, doygunluk düşer); şiddetler değişmedi.
             // D41-B: kenar rengi (0,70·0,77·0,90) → (0,80·0,84·0,90): ellerin mavi-gri okunması giderildi, şiddet
             // vmBaseRim ile düşürüldü; anahtar yükseltilerek toplam ışık korundu (eller karanlık kütleye dönmedi).
-            vmKey = MakeViewLight("VmKey", new Vector3(0.30f, 0.22f, 0.06f), new Color(1f, 0.94f, 0.86f), vmBaseKey, 1.15f);
-            vmRim = MakeViewLight("VmRim", new Vector3(-0.42f, 0.30f, -0.10f), new Color(0.80f, 0.84f, 0.90f), vmBaseRim, 1.0f);
+            // D41-C: anahtar (1·0,94·0,86) → (1·0,97·0,87) (sıcak ocak yansıması kalır, turuncuya kaçmaz);
+            // kenar (0,80·0,84·0,90) → (0,88·0,91·0,90) — B kanalı düşer, R/B 1,13 → 1,02; kenar hâlâ anahtardan
+            // göreli soğuk (soğuk taş kenar hissi), ama sol kol artık mavi-mor değil nötr koyu çelik/deri okunur.
+            vmKey = MakeViewLight("VmKey", new Vector3(0.30f, 0.22f, 0.06f), new Color(1.00f, 0.97f, 0.87f), vmBaseKey, 1.15f);
+            vmRim = MakeViewLight("VmRim", new Vector3(-0.42f, 0.30f, -0.10f), new Color(0.88f, 0.91f, 0.90f), vmBaseRim, 1.0f);
         }
         Light MakeViewLight(string nm, Vector3 localPos, Color c, float intensity, float range)
         {
