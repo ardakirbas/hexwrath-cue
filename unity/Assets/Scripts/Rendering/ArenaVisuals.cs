@@ -408,9 +408,11 @@ namespace Hexwrath.Rendering
         {
             switch (bossKind)
             {
-                case (int)Hexwrath.Enemies.BossKind.Colossus: return 0.46f;
-                case (int)Hexwrath.Enemies.BossKind.Sovereign: return 0.61f;
-                case (int)Hexwrath.Enemies.BossKind.Warden: return 0.56f;
+                // D40 (wave37 boss kareleri, e2906a2): D38 (CalAmb 0,90 · CalExp 0,54) boss odalarını fazla kararttı —
+                // medyan 38–43 (hedef 45–55), koyu %44–52 (hedef <%40). ×1,25–1,35 ışık: 0,46→0,60 · 0,61→0,72 · 0,56→0,74.
+                case (int)Hexwrath.Enemies.BossKind.Colossus: return 0.60f;
+                case (int)Hexwrath.Enemies.BossKind.Sovereign: return 0.72f;
+                case (int)Hexwrath.Enemies.BossKind.Warden: return 0.74f;
                 default: return 1f;
             }
         }
@@ -2365,7 +2367,7 @@ namespace Hexwrath.Rendering
         /// <summary>Dalga 7: boss odası vurgu ışığı çarpanı (okulus halkası, huzmeler, spot dolgu, zemin havuzu, ocaklar).</summary>
         public static float BossAccentMul = 1.12f;
         /// <summary>Dalga 7: boss odasında pozlama kısma (EV) ve kontrast çarpanı — medyanı 45–55'e geri çekerken p90'ı açar.</summary>
-        public static float BossExpCut = -0.35f;
+        public static float BossExpCut = -0.30f;
         public static float BossContrastMul = 1.3f;
         /// <summary>Dalga 7: boss odasında zemin (tavan alt yüzü) ortam tonu çarpanı — CalGround üstüne biner, koyu%'yi düşürür.</summary>
         public static float BossGroundMul = 3.2f;
