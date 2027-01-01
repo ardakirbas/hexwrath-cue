@@ -95,41 +95,46 @@ def main():
 
     plate, strap, buckle, stitch = draw_mask()
 
-    # --- Renk: eldiven soğuk kararmış deri, ön kol sıcak koyu deri + kayışlar ---
-    # Eldiven: kaynak atlastaki kırışık/parlaklık detayını koruyarak soğuk antrasit tona çek.
-    glum = (lum - lum[glove[..., 0] > 0.5].mean()) * 1.55 + 0.265
-    glum = np.clip(glum, 0.045, 0.68)
-    glove_col = np.stack([glum * 0.93, glum * 0.97, glum * 1.07], -1)
-    # aşınmış kenarlarda hafif sıcak metalik toz
+    # --- Renk: eldiven ve ön kol aynı soğuk-kömür ailesinde (R/B ≈ 0,88) ---
+    # Dalga 37 bulgusu: ön kol sıcak kahve (1,02/0,91/0,80) idi; karedeki sıcak ocak ışığı (doğrusal R/B ≈ 2,3)
+    # onu turuncu-kahve, benekli yanık tene çeviriyor, soğuk gri eldivenle bilekte renk kopukluğu oluşuyordu.
+    # Çözüm: kolu da eldivenin soğuk-kömür/kararmış deri ailesine çek (aynı ton ekseni, biraz daha koyu),
+    # mottling kontrastını düşür (benek kaybolur, kırışık/plaka detayı kalır), ortalamayı koyu ama zifiri olmayan
+    # aralıkta tut. Sıcak ışıkta ikisi de aynı nötr-koyu gri-kahve tona okunur.
+    glum = (lum - lum[glove[..., 0] > 0.5].mean()) * 1.00 + 0.245
+    glum = np.clip(glum, 0.05, 0.50)
+    glove_col = np.stack([glum * 0.94, glum * 0.98, glum * 1.06], -1)
+    # aşınmış kenarlarda soğuk-gri toz (eski sıcak [0,40 0,34 0,26] lekesi kaldırıldı)
     worn = np.clip((lum - 0.30) * 3.2, 0, 1)[..., None]
-    glove_col = glove_col * (1 - 0.18 * worn) + np.array([0.40, 0.34, 0.26], np.float32) * 0.18 * worn
-    # Ön kol: kaynak kahverengiyi koyu, az doygun deriye çek.
-    alum = (lum - lum[arm[..., 0] > 0.5].mean()) * 1.05 + 0.235
-    arm_col = np.stack([alum * 1.02, alum * 0.91, alum * 0.80], -1)
+    glove_col = glove_col * (1 - 0.12 * worn) + np.array([0.34, 0.35, 0.38], np.float32) * 0.12 * worn
+    # Ön kol: aynı soğuk-kömür ailesi, eldivenden ~%15 daha koyu (yağlı deri / kararmış zırh kolu)
+    alum = (lum - lum[arm[..., 0] > 0.5].mean()) * 0.55 + 0.205
+    alum = np.clip(alum, 0.035, 0.44)
+    arm_col = np.stack([alum * 0.93, alum * 0.97, alum * 1.06], -1)
     albedo = glove_col * glove + arm_col * arm
 
-    # gözenek / deri tanesi ve ince çizikler
-    grain = (g * 0.022 + pores * 0.010)[..., None]
-    albedo = albedo + grain * np.array([1.0, 0.96, 0.90], np.float32)
-    albedo = albedo + scratch[..., None] * 0.075 * np.array([0.85, 0.80, 0.72], np.float32)
+    # gözenek / deri tanesi ve ince çizikler (nötr-soğuk, benek yapmayacak düşük genlik)
+    grain = (g * 0.015 + pores * 0.007)[..., None]
+    albedo = albedo + grain * np.array([0.97, 0.98, 1.00], np.float32)
+    albedo = albedo + scratch[..., None] * 0.055 * np.array([0.88, 0.90, 0.94], np.float32)
 
     # plakalar: kararmış çelik, yönde çekilmiş fırça izi
     brushed = smooth_noise(S, 2.0, 33)
-    steel = np.stack([0.33 + 0.035 * brushed, 0.35 + 0.035 * brushed, 0.40 + 0.040 * brushed], -1)
+    steel = np.stack([0.275 + 0.024 * brushed, 0.288 + 0.024 * brushed, 0.315 + 0.028 * brushed], -1)
     albedo = albedo * (1 - plate[..., None]) + steel * plate[..., None]
     # plaka kenarı: dış koyu oluk, iç açık pah (geometrik okunurluk)
     edge_dark = np.clip((plate - np.asarray(Image.fromarray(np.uint8(plate * 255)).filter(ImageFilter.GaussianBlur(7)), np.float32) / 255.0) * 6.0, 0, 1)[..., None]
     albedo = albedo * (1 - 0.45 * edge_dark)
     bevel = np.clip((np.asarray(Image.fromarray(np.uint8(plate * 255)).filter(ImageFilter.GaussianBlur(1.5)), np.float32) / 255.0 - 0.55) * 2.2, 0, 1)[..., None]
-    albedo = albedo + bevel * 0.12 * np.array([0.9, 0.95, 1.0], np.float32)
+    albedo = albedo + bevel * 0.075 * np.array([0.92, 0.96, 1.0], np.float32)
     # kayışlar: koyu tabaklanmış deri
-    strap_col = np.array([0.085, 0.070, 0.058], np.float32) + (g * 0.028)[..., None]
+    strap_col = np.array([0.070, 0.068, 0.068], np.float32) + (g * 0.020)[..., None]
     albedo = albedo * (1 - strap[..., None]) + strap_col * strap[..., None]
-    # tokalar: eskitilmiş pirinç
-    brass = np.array([0.46, 0.36, 0.20], np.float32) + (g * 0.05)[..., None]
+    # tokalar: eskitilmiş koyu bronz (parlak pirinç değil)
+    brass = np.array([0.33, 0.27, 0.19], np.float32) + (g * 0.035)[..., None]
     albedo = albedo * (1 - buckle[..., None]) + brass * buckle[..., None]
     # dikişler: koyu iplik oluğu + açık mumlu iplik
-    albedo = albedo * (1 - 0.62 * stitch[..., None]) + stitch[..., None] * np.array([0.36, 0.31, 0.25], np.float32) * 0.62
+    albedo = albedo * (1 - 0.62 * stitch[..., None]) + stitch[..., None] * np.array([0.30, 0.285, 0.27], np.float32) * 0.62
 
     # --- Yükseklik / normal ---
     height = 0.5 + g * 0.040 + pores * 0.012
@@ -146,7 +151,7 @@ def main():
             rd.ellipse([cx - 5, cy - 5, cx + 5, cy + 5], fill=255)
     riv = np.asarray(rivet.filter(ImageFilter.GaussianBlur(1.0)), np.float32) / 255.0
     height += riv * 0.10
-    albedo = albedo * (1 - riv[..., None] * 0.75) + np.array([0.52, 0.46, 0.34], np.float32) * riv[..., None] * 0.75
+    albedo = albedo * (1 - riv[..., None] * 0.75) + np.array([0.40, 0.36, 0.30], np.float32) * riv[..., None] * 0.75
 
     gy, gx = np.gradient(height)
     strength = 22.0
@@ -157,16 +162,18 @@ def main():
     normal = np.stack([nx / ln, ny / ln, nz / ln], -1) * 0.5 + 0.5
 
     # --- ORM: R metalik, G AO, B 0, A smoothness ---
-    metallic = plate * 0.78 + buckle * 0.85 + riv * 0.85
+    # Dalga 37: eldiven 0,38 / kol 0,23 smoothness + BumpScale 0,95 karede yağlı-parlak, benekli bir cila
+    # veriyordu. Deri artık mat: kol 0,185, eldiven 0,28; plaka/toka/deri de bir tık daha pürüzlü.
+    metallic = plate * 0.72 + buckle * 0.75 + riv * 0.75
     metallic = np.clip(metallic, 0, 1)
     ao = 1.0 - np.clip(stitch * 0.45 + np.clip((plate - hb) * 2.5, 0, 1) * 0.35, 0, 0.75)
-    smooth = 0.26 + 0.12 * glove[..., 0] - 0.03 * arm[..., 0]
-    smooth = smooth * (1 - plate) + 0.44 * plate
-    smooth = smooth * (1 - strap) + 0.30 * strap
-    smooth = smooth * (1 - buckle) + 0.48 * buckle
-    smooth = smooth * (1 - riv) + 0.50 * riv
-    smooth = smooth + g * 0.035 + pores * 0.02
-    smooth = np.clip(smooth, 0.05, 0.85)
+    smooth = 0.185 + 0.095 * glove[..., 0]
+    smooth = smooth * (1 - plate) + 0.38 * plate
+    smooth = smooth * (1 - strap) + 0.24 * strap
+    smooth = smooth * (1 - buckle) + 0.40 * buckle
+    smooth = smooth * (1 - riv) + 0.40 * riv
+    smooth = smooth + g * 0.028 + pores * 0.014
+    smooth = np.clip(smooth, 0.05, 0.70)
     orm = np.stack([metallic, ao, np.zeros_like(ao), smooth], -1)
 
     Image.fromarray(np.uint8(np.clip(albedo, 0, 1) * 255), 'RGB').save(os.path.join(OUT, 'd32_hand_albedo.png'))

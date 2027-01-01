@@ -53,18 +53,21 @@ def scratches(seed, count, length=(12, 70), width=1, blur=0.4):
 
 
 # --- 1. Kararmış dövme çelik gövde ---
+# Dalga 37: eski gövde 0,205 taban + 0,94/0,97/1,08 mavi ton + _BaseColor 1,85-2,0 ile karede açık gri-mavi
+# bir patlama veriyordu. Yeni gövde daha koyu, daha az mavi (R/B 0,91), benek/leke kontrastı yarıya indirildi;
+# grimdark koyu çelik, detay yine okunur.
 g = noise(1.0, 1) * 0.5 + noise(4.0, 2) * 0.3 + noise(16.0, 3) * 0.2
 dents = noise(22.0, 4)
 sc = scratches(5, 85)
-base = 0.205 + 0.032 * g + 0.040 * dents
-albedo = np.stack([base * 0.94, base * 0.97, base * 1.08], -1)
-albedo += sc[..., None] * 0.10 * np.array([0.8, 0.85, 0.95], np.float32)
-# dövme tavı mavisi/sıcak pas lekeleri
+base = 0.175 + 0.018 * g + 0.020 * dents
+albedo = np.stack([base * 0.955, base * 0.98, base * 1.045], -1)
+albedo += sc[..., None] * 0.07 * np.array([0.85, 0.90, 0.97], np.float32)
+# dövme tavı/sıcak pas lekeleri (azaltıldı)
 stain = np.clip(noise(30.0, 6), 0, 2)[..., None] * 0.5
-albedo = albedo * (1 - 0.10 * stain) + np.array([0.20, 0.15, 0.11], np.float32) * 0.10 * stain
+albedo = albedo * (1 - 0.06 * stain) + np.array([0.17, 0.14, 0.11], np.float32) * 0.06 * stain
 height = g * 0.035 + dents * 0.055 + sc * 0.025
-save('steel', albedo, height_to_normal(height, 26), 0.86, 1 - np.clip(sc * 0.15 + np.clip(-g, 0, 2) * 0.05, 0, 0.4),
-     0.40 + g * 0.04 + dents * 0.02)
+save('steel', albedo, height_to_normal(height, 26), 0.78, 1 - np.clip(sc * 0.15 + np.clip(-g, 0, 2) * 0.05, 0, 0.4),
+     0.36 + g * 0.035 + dents * 0.02)
 
 # --- 2. Açık çelik ağız (bileme izleri v) ---
 lines = noise(0.8, 11, S)
@@ -75,28 +78,32 @@ row = np.repeat(row, S, axis=1)
 row = np.asarray(Image.fromarray(np.uint8(np.clip(row * 0.18 + 0.5, 0, 1) * 255)).filter(ImageFilter.GaussianBlur(0.6)), np.float32) / 255.0
 row = (row - row.mean()) / (row.std() + 1e-6)
 sc = scratches(13, 55, (20, 90), 1)
-base = 0.69 + 0.030 * row + 0.025 * g + 0.02 * sc
-albedo = np.stack([base * 1.00, base * 0.965, base * 0.88], -1)
+# Ağız: ince parlak soğuk çelik şerit — sıcak sarı tonu (0,965/0,88) nötr-soğuğa çekildi, taban 0,69 -> 0,60.
+base = 0.60 + 0.026 * row + 0.020 * g + 0.02 * sc
+albedo = np.stack([base * 0.97, base * 0.985, base * 1.00], -1)
 height = row * 0.03 + g * 0.018 + sc * 0.015
-save('edge', albedo, height_to_normal(height, 18), 0.93, 1 - np.clip(sc * 0.2, 0, 0.3), 0.62 + row * 0.03 + g * 0.02)
+save('edge', albedo, height_to_normal(height, 18), 0.85, 1 - np.clip(sc * 0.2, 0, 0.3), 0.56 + row * 0.03 + g * 0.02)
 
-# --- 3. Eski pirinç (balçak, topuz, perçin) ---
+# --- 3. Eski bronz (balçak, topuz, perçin) ---
+# Dalga 37: eski parlak pirinç (0,47/0,355/0,175 = sRGB 120,91,45) + _BaseColor (0,58/0,78/1,30) karede
+# yeşilimsi altın halka gibi okuyordu. Yeni: koyu, eskitilmiş bronz (sRGB ~88,70,48), R>G>B, mat.
 g = noise(1.2, 21) * 0.5 + noise(5.0, 22) * 0.3 + noise(18.0, 23) * 0.2
 tarnish = np.clip(noise(26.0, 24), 0, 2)
 sc = scratches(25, 40)
-base = np.array([0.47, 0.355, 0.175], np.float32) + (g * 0.035)[..., None]
-albedo = base * (1 - 0.22 * tarnish[..., None]) + np.array([0.20, 0.17, 0.11], np.float32) * 0.22 * tarnish[..., None]
-albedo += sc[..., None] * 0.08 * np.array([0.9, 0.8, 0.55], np.float32)
+base = np.array([0.345, 0.275, 0.190], np.float32) + (g * 0.028)[..., None]
+albedo = base * (1 - 0.28 * tarnish[..., None]) + np.array([0.17, 0.15, 0.125], np.float32) * 0.28 * tarnish[..., None]
+albedo += sc[..., None] * 0.05 * np.array([0.82, 0.78, 0.70], np.float32)
 height = g * 0.035 + tarnish * 0.01 + sc * 0.02
-save('brass', albedo, height_to_normal(height, 20), 0.82 * (1 - 0.15 * tarnish), 1 - np.clip(tarnish * 0.12 + sc * 0.1, 0, 0.4),
-     0.45 - 0.06 * tarnish + g * 0.035)
+save('brass', albedo, height_to_normal(height, 20), 0.72 * (1 - 0.15 * tarnish), 1 - np.clip(tarnish * 0.12 + sc * 0.1, 0, 0.4),
+     0.40 - 0.06 * tarnish + g * 0.035)
 
 # --- 4. Deri kabza sargısı ---
 g = noise(1.0, 31) * 0.45 + noise(3.5, 32) * 0.35 + noise(12.0, 33) * 0.2
 sc = scratches(35, 30, (8, 30), 1, 0.3)
-base = 0.145 + 0.030 * g
-albedo = np.stack([base * 1.12, base * 0.90, base * 0.72], -1)
-albedo += sc[..., None] * 0.06 * np.array([0.9, 0.8, 0.65], np.float32)
+# Dalga 37: sıcak kahve (1,12/0,90/0,72) sargı karede turuncuya kaçıyordu; eldiven ailesiyle aynı nötr-koyu deri.
+base = 0.135 + 0.026 * g
+albedo = np.stack([base * 1.02, base * 0.94, base * 0.86], -1)
+albedo += sc[..., None] * 0.045 * np.array([0.86, 0.84, 0.80], np.float32)
 # sargı halkası olukları (yatay)
 yy = np.mgrid[0:S, 0:S][0].astype(np.float32)
 ribs = 0.5 + 0.5 * np.sin(yy / S * 2 * np.pi * 12)

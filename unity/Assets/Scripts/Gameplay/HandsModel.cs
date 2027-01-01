@@ -393,13 +393,16 @@ namespace Hexwrath.Gameplay
         }
 
         /// <summary>
-        /// Dalga 2 (eller): yıpranmış koyu deri eldiven + bilek sargısı — soğuğa yakın, düşük doygunlukta kömür-kahve.
-        /// D32 albedosu iki ton taşır: üst yarı soğuk-gri eldiven (65,68,75), alt yarı kahve sargı (58,53,48).
-        /// Eski sıcak tint (0,80 · 0,68 · 0,58) ikisini de turuncu-kahve çamuruna çeviriyor, mavi kenar ışığıyla
-        /// mor-kahve lekeye dönüyordu. Nötr-soğuk tint dokunun kendi ayrımını korur; iki ton da düşük doygunlukta
-        /// kalır ve oda taşının sıcak ışığı altında nötr kömür okunur. Normal haritası (eski) saf yüksek frekans
-        /// gürültüydü (ortalama eğim ~27°) → BumpScale 0,45'te kürk gibi titriyordu; varsa deri tanecikli
-        /// d32_hand_normal_leather kullanılır (eğim ~8°), yoksa eski harita 0,20 BumpScale ile kalır.
+        /// Dalga 2 + 37 (eller): yıpranmış koyu deri eldiven + ön kol aynı soğuk-kömür ailesinde.
+        /// D32 albedosu (yeniden üretildi) iki bölgeyi de soğuk-kömür ton eksenine çeker: üst yarı eldiven
+        /// (60,62,67), alt yarı ön kol (47,49,53) — ikisi de R/B ≈ 0,89. Eski doku alt yarıda sıcak kahveydi
+        /// (58,53,48, R/B 1,22); ocak ışığı (doğrusal R/B ≈ 2,3) kolu turuncu-kahve benekli bir kütleye çevirip
+        /// gri eldivenle bilekte renk kopukluğu yaratıyordu. Nötr-soğuk tint (0,95 · 0,98 · 1,03) dokunun kendi
+        /// ayrımını korur, iki bölge de sıcak ışıkta aynı nötr-koyu gri-kahve tona okunur.
+        /// Normal haritası (eski) saf yüksek frekans gürültüydü (ortalama eğim ~27°) → BumpScale 0,45'te kürk gibi
+        /// titriyordu; varsa deri tanecikli d32_hand_normal_leather kullanılır (eğim ~8°), yoksa eski harita
+        /// 0,20 BumpScale ile kalır. Dalga 37: BumpScale 0,95 → 0,60; tanecik sıcak ışıkta benek/kepek gibi
+        /// parlıyordu, mat ORM (kol 0,185 / eldiven 0,28) ile birlikte "yağlı cila" görünümü kalkar.
         /// </summary>
         static void ApplyD32HandLook(Material m)
         {
@@ -414,7 +417,7 @@ namespace Hexwrath.Gameplay
             if (leatherNormal != null && m.HasProperty("_BumpMap"))
             {
                 m.SetTexture("_BumpMap", leatherNormal);
-                if (m.HasProperty("_BumpScale")) m.SetFloat("_BumpScale", 0.95f);
+                if (m.HasProperty("_BumpScale")) m.SetFloat("_BumpScale", 0.60f);
             }
             else if (m.HasProperty("_BumpScale")) m.SetFloat("_BumpScale", 0.20f);
         }
@@ -597,15 +600,14 @@ namespace Hexwrath.Gameplay
         }
 
         /// <summary>
-        /// Dalga 2 (Kör Pala): karede gövde neredeyse zifiri silüetti, sadece balçak neon turuncu-altın parlıyordu.
-        /// Ölçülen sebep: çelik dokusu koyu (sRGB 49,50,56 → doğrusal 0,030), eski _BaseColor 0,46 çarpanı onu
-        /// 0,014'e indiriyordu; ORM metalik 0,86 × 0,38 = 0,33 ve smoothness 0,40 × 0,55 = 0,22 ile ışık tutmuyordu
-        /// (viewmodel'de ortam yansıması zayıf → metalik yüzey sadece dar spekülar gösterir).
-        /// Çözüm: _BaseColor > 1 ile dokuyu soğuk çeliğe kaldır (sRGB ~66,69,78), metaliki düşür (difüz okunur),
-        /// smoothness'i tam aç (ORM.a × 1,0 = 0,40, eski 0,22) ve çok hafif soğuk dolgu emissive ekle.
+        /// Dalga 2 + 37 (Kör Pala): karede gövde açık gri-mavi bir patlama gibi, balçak yeşilimsi altın halka gibi
+        /// okunuyordu (gövde etkin albedo sRGB ~67,71,77 + emissive; balçak tint'i R↓ B↑). Grimdark hedef: koyu
+        /// soğuk çelik gövde, ince parlak ağız, eski koyu bronz balçak, nötr koyu deri kabza.
+        /// Doku üreticisi (make_d32_pala_textures.py) yeniden üretildi: çelik 42,43,46 (R/B 0,92), ağız 148,150,153,
+        /// bronz 84,67,47 (R>G>B), deri 32,29,26. Materyal: _BaseColor 1,85-2,0 → 1,28-1,35 (gövde etkin ~50,52,57),
+        /// ağız emissive 0,075 → 0,026 (patlamıyor), bronz _BaseColor 0,58/0,78/1,30 → 0,94/0,97/1,02 ve emissive
+        /// kapatıldı (yeşilimsi altın gitti), metalik/smoothness düşürüldü (mat eski metal).
         /// URP/Lit smoothness'i kırpmaz: 1 üstü değer (1-s)² ile geri katlanır, bu yüzden _Smoothness ≤ 1 kalır.
-        /// Balçak: doygunluğu kırılmış eski bronz (doku 115,87,43 → tint R↓ B↑), parlak emissive kaldırıldı.
-        /// Ağız: soğuk, parlak çelik şerit olarak kalır (siluette ince çizgi). Kabza derisi koyu ve nötr.
         /// </summary>
         static void TunePalaMaterial(Material m, string name)
         {
@@ -613,28 +615,28 @@ namespace Hexwrath.Gameplay
             switch (name)
             {
                 case "PalaSteel_D32":
-                    if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", new Color(1.85f, 1.92f, 2.00f, 1f));
+                    if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", new Color(1.28f, 1.31f, 1.35f, 1f));
                     if (m.HasProperty("_Color")) m.SetColor("_Color", Color.white);
-                    if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0.20f);
+                    if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0.18f);
                     if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 1.00f);
-                    SetPalaEmission(m, new Color(0.010f, 0.012f, 0.016f));
+                    SetPalaEmission(m, new Color(0.004f, 0.0045f, 0.006f));
                     break;
                 case "PalaEdge_D32":
-                    if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", new Color(0.95f, 0.99f, 1.08f, 1f));
+                    if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", new Color(0.90f, 0.94f, 1.00f, 1f));
                     if (m.HasProperty("_Color")) m.SetColor("_Color", Color.white);
-                    if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0.55f);
+                    if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0.50f);
                     if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 1.00f);
-                    SetPalaEmission(m, new Color(0.075f, 0.081f, 0.094f));
+                    SetPalaEmission(m, new Color(0.026f, 0.028f, 0.032f));
                     break;
                 case "PalaBrass_D32":
-                    if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", new Color(0.58f, 0.78f, 1.30f, 1f));
+                    if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", new Color(0.94f, 0.97f, 1.02f, 1f));
                     if (m.HasProperty("_Color")) m.SetColor("_Color", Color.white);
-                    if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0.40f);
-                    if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.92f);
-                    SetPalaEmission(m, new Color(0.022f, 0.018f, 0.010f));
+                    if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0.34f);
+                    if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.72f);
+                    SetPalaEmission(m, Color.black);
                     break;
                 case "PalaLeather_D32":
-                    if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", new Color(0.78f, 0.83f, 0.92f, 1f));
+                    if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", new Color(0.95f, 0.98f, 1.03f, 1f));
                     if (m.HasProperty("_Color")) m.SetColor("_Color", Color.white);
                     if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0f);
                     if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 1.00f);
