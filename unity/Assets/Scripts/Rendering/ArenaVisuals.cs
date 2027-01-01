@@ -68,7 +68,7 @@ namespace Hexwrath.Rendering
         // (CalExp −0,35→+0,52) yarı gölge bandını ve p90'ı geri verir, kontrast 1,14→1,03 koyu ucu ACES'ten sonra
         // açmaz yalnız sıkıştırmayı yumuşatır. Kaynaktan uzaklaşma korunur: çarpanlar tüm sahneye düz değil,
         // ambient/fill payına uygulanır (CalKey 0,96 sabit, yerel kaynaklar 190/36 cd sabit).
-        public static float CalKey = 0.96f, CalFill = 0.20f, CalAmb = 1.0f, CalSpot = 0.46f, CalContrast = 1.03f, CalExp = 0.64f, CalGround = 8.4f;
+        public static float CalKey = 0.96f, CalFill = 0.20f, CalAmb = 0.90f, CalSpot = 0.46f, CalContrast = 1.03f, CalExp = 0.54f, CalGround = 8.4f;
         // Dalga 11 (Duvar 3.0): oda ışık ölçeği kısılırken (medyan 45–55) vurgu ışıkları (okulus, huzme, pencere, ocak) geri alınır → p90 ≥110 korunur.
         public static float CalAccent = 7.0f;
         /// <summary>Dalga 24: yukarı bakan yüzey (zemin) gök ambiyansı çarpanı — zemin koyulaşır, duvarlar (ekvator) kalır.</summary>
@@ -991,9 +991,9 @@ namespace Hexwrath.Rendering
             // 2) Huzme konisi (A-05) — okulus halkasından zemindeki havuza açılan 12 kenarlı kesik koni.
             //    Üst çap halka (dia), alt çap zemin havuzu (poolDia; havuz halkadan darsa en az %8 aşağı genişler).
             float shaftH = H - 0.45f;
-            float shaftW = dia * 0.62f;
+            float shaftW = dia * 0.50f;   // D38: koni belirgin daraltıldı (0,62→0,50), A-05 hale orta bandı dolduruyordu
             float poolDia = Mathf.Clamp(Mathf.Min(hx, hz) * 0.72f, 6f, 12f);   // D19 reçete §6.1: okulus zemin havuzu 6–12 m (8–20 idi)
-            MakeShaft("LightShaft_Main", co + new Vector3(0f, shaftH * 0.5f + 0.05f, 0f), shaftW, shaftH, LightTex("shaft_cone"), 0.66f, dia * 0.98f, Mathf.Max(poolDia, dia * 1.08f));   // D19 reçete §6.1: 0,42→0,50
+            MakeShaft("LightShaft_Main", co + new Vector3(0f, shaftH * 0.5f + 0.05f, 0f), shaftW, shaftH, LightTex("shaft_cone"), 0.34f, dia * 0.90f, Mathf.Max(poolDia * 0.85f, dia * 0.92f));   // D38: alfa 0,66→0,34, üst/alt çap ~%8–15 dar   // D19 reçete §6.1: 0,42→0,50
             // 2b) Huzme tozu (reçete §4): huzme konisi içinde asılı kalan yavaş toz zerreleri (yalnız huzme hacminde)
             if (LightTex("dust_speck") != null)
             {
@@ -1032,7 +1032,7 @@ namespace Hexwrath.Rendering
             // 3) Eğik tanrı ışını — köşeden 28° eğimle ikinci huzme (reçete §2: 7–10 m, alfa 0,15–0,25); aynı koni yolu,
             //    dar tepeden (0,55×) zemine doğru (1,15×) açılır
             float godW = shaftW * 0.85f;
-            MakeShaft("LightShaft_Godray", co + new Vector3(-hx * 0.42f, shaftH * 0.5f + 0.05f, -hz * 0.38f), godW, shaftH * 0.95f, LightTex("shaft_godray"), 0.50f, godW * 0.55f, godW * 1.15f);   // D19: 0,30→0,34
+            MakeShaft("LightShaft_Godray", co + new Vector3(-hx * 0.42f, shaftH * 0.5f + 0.05f, -hz * 0.38f), godW, shaftH * 0.95f, LightTex("shaft_godray"), 0.26f, godW * 0.50f, godW * 1.0f);   // D38: 0,50→0,26   // D19: 0,30→0,34
 
             // 4) Cookie'li spot ışıkları — biyoma göre desen (katedral fan, mahzen/asit ızgara, çan kulesi/zaman pencere)
             for (int k = 0; k < 2; k++)
@@ -1732,7 +1732,7 @@ namespace Hexwrath.Rendering
             if (oculusMat != null)
             {
                 var c = Color.Lerp(theme.rune, theme.key, 0.35f);
-                oculusAlpha = 0.90f * ls;   // D19 reçete §6.1: 0,38→0,55 (kaynağın kendisi tepe parlaklığı taşır)
+                oculusAlpha = 0.72f * ls;   // D38: 0,90→0,72 (koni + hale üst bandı doyuruyordu; kaynak yine en parlak nokta) // D19: 0,38→0,55
                 oculusMat.SetColor("_BaseColor", new Color(c.r, c.g, c.b, oculusAlpha));
             }
             for (int i = 0; i < shaftMats.Count; i++)
@@ -1752,7 +1752,7 @@ namespace Hexwrath.Rendering
             if (poolMat != null)
             {
                 var c = Color.Lerp(theme.key, theme.rune, 0.12f);
-                poolAlpha = 0.16f * ls;   // D19 reçete §6.1: okulus zemin havuzu alfa 0,042→0,07 (çap 6–12 m)
+                poolAlpha = 0.10f * ls;   // D38: 0,16→0,10 (okulus havuzu huzmeyle birlikte sönük) // D19 reçete §6.1: okulus zemin havuzu alfa 0,042→0,07 (çap 6–12 m)
                 poolMat.SetColor("_BaseColor", new Color(c.r, c.g, c.b, poolAlpha));
             }
             // Dalga 8: görüş vurgusu — pencere/ay, huzme, havuz ve spot aynı ölçekle parlar (boss'ta vurgu açılır)

@@ -72,3 +72,13 @@ Wave36 oda kareleri (35 PNG, wave34-cloud ile aynı adlar; HUD bölgesi kaba mas
 Yorum: 41c8863 fazla kaçtı — koyu kütle hâlâ yüksek, orta ton eksik; öneri tablosundaki iki adım birden uygulanır:
 CalAmb 0,84 → 1,0 (siyahları kırpma eşiğinin üstüne taşır), CalExp 0,52 → 0,64 (medyan +~2, orta bant +).
 CalSpot 0,46, FloorTint 1,28, WallTint 1,50, skyMoonLight 3600 sabit. Avlu (court_1/2) tek başına parlak: skyMoonLight düşürülmedi, çünkü gece avlusu zaten soğuk-sıcak dengesi iyi; court_3 seed'i karanlık (avlu varyantı) — sonraki turda avlu karelerine ayrıca bak.
+## D38 (wave37 rooms) — ölçüm ve geri kısma
+Wave37 oda kareleri (ca57901; D35 CalAmb 1,0 + CalExp 0,64 + D36 zemin/tavan tint + A-05 koni + A-08 leke), 160×90 BOX, HUD bölgesi c=a[10:70,25:135]:
+- medyan: court_1 78,5 · pillarforest 65,7 · lshape 61,5 · bridge 61,0 · start 61,0 · pit 61,1 · warden 58,0 · service 56,6 · cross 56,3 · terraces 56,1 · octagon 55,4 · square 55,4 · longhall 51,5 · gallery 50,8 · nave 47,1 (wave36 medyanına göre +10–15)
+- koyu<40: 13,6–37,5 · p90 121–149 (çoğu oda 130 üstü, hedef >130 "çok") · service doygunluk 0,73
+Yorum: D35/D36 birlikte fazla açtı; A-05 konisi de orta bandı turuncu dolduruyor (cross_1'de üstte kocaman sıcak hale). D38 ayarı:
+- CalAmb 1,0 → 0,90, CalExp 0,64 → 0,54 (medyan −~5–8, p90 −~8–12 beklenir)
+- A-05 ana koni: shaftW dia×0,62 → ×0,50; alfa 0,66 → 0,34; üst çap dia×0,98 → ×0,90, alt çap dia×1,08 → ×0,92 (havuz tabanı ×0,85)
+- Godray koni: alfa 0,50 → 0,26, çap 0,55/1,15 → 0,50/1,00
+- Okulus halesi oculusAlpha 0,90 → 0,72 · okulus zemin havuzu poolAlpha 0,16 → 0,10
+Korunan: FloorTint 1,12, WallTint 1,50, CeilingTint 1,95, CalSpot 0,46, CalAccent 7,0, D37 Asit Kolosu bloğu. Sonraki turda bakılacak: zemin hâlâ soğuk-açık okunuyor (D36 tint değişikliği kareye yansımadıysa FloorTint/tint tekrar), court_1 hâlâ en parlak (skyMoonLight ayrı), kaset tavan mavi-mor.
