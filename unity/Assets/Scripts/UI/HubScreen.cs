@@ -39,6 +39,7 @@ namespace Hexwrath.UI
         {
             public int index;
             public Image outer, stone, lockIcon, marker;
+            public Image halo;   // C-09: seçili dilimin arkasındaki altın hale
             public Text label;
             public Image[] dots = new Image[3];
             public Image flame;
@@ -60,7 +61,8 @@ namespace Hexwrath.UI
         class RowView
         {
             public RectTransform rect;
-            public Image outer, stone, numBg, btnOuter, btnStone, pulseGlow, recMarker, selGrad;
+            public RectTransform recMarker;   // C-09: önerilen satırın SelectedMark'ı (kenar + elmas çentik)
+            public Image outer, stone, numBg, btnOuter, btnStone, pulseGlow, selGrad;
             public Text numText, title, desc, price, btnText, stateText;
             public int kind;   // 0..2 dilim oyma, 3..6 ocak katmanı
             public int index;
@@ -81,6 +83,7 @@ namespace Hexwrath.UI
         {
             public WeaponId id;
             public RectTransform rect;
+            public RectTransform selMark;   // C-09: kuşanılan silahın SelectedMark'ı
             public Image outer, stone, innerLine, icon, glow;
             public Text name, status;
             public Vector2 home;
@@ -186,6 +189,7 @@ namespace Hexwrath.UI
             BuildForgePanel(r);
             BuildRackPanel(r);
             BuildNotif(r);
+            RevealHub();
             // Sahne: 1920×1080 sabit tasarım alanı; FitStage() tuvalin tamamına gerer (kara şerit yok)
             var rt = (RectTransform)root.transform;
             rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f);
@@ -194,6 +198,26 @@ namespace Hexwrath.UI
             rt.sizeDelta = new Vector2(1920f, 1080f);
             root.SetActive(false);
         }
+        /// <summary>
+        /// C-09: hub açılışı — sol panel soldan, sağ sütun (hedef şeridi → dilim → ocak → raf) sağdan
+        /// kısa kademeli süzülmeyle gelir. UiReveal unscaled çalışır (hub açıkken oyun donmuş olur).
+        /// </summary>
+        void RevealHub()
+        {
+            var rt = root.transform;
+            var left = rt.Find("LeftPanel");
+            if (left != null) UiKit.Reveal(left.gameObject, -26f, 0f, 0f, 0.26f);
+            var goal = rt.Find("GoalStrip");
+            if (goal != null) UiKit.Reveal(goal.gameObject, 26f, 0f, 0.03f, 0.22f);
+            if (slicePanel != null) UiKit.Reveal(slicePanel.gameObject, 26f, 0f, 0.07f, 0.22f);
+            if (forgePanel != null) UiKit.Reveal(forgePanel.gameObject, 26f, 0f, 0.11f, 0.22f);
+            if (rackPanel != null) UiKit.Reveal(rackPanel.gameObject, 26f, 0f, 0.15f, 0.22f);
+            var top = rt.Find("TopTitle");
+            if (top != null) UiKit.Reveal(top.gameObject, 0f, 12f, 0f, 0.20f);
+            var back = rt.Find("BackButton");
+            if (back != null) UiKit.Reveal(back.gameObject, 0f, 12f, 0.05f, 0.20f);
+        }
+
         void FitStage()
         {
             if (root == null || canvas == null) return;
@@ -232,13 +256,14 @@ namespace Hexwrath.UI
             UiKit.Label(r, "TopSub", subX, subY, 900f, 28f, "DAİREYİ SEN ÇİZ · 12 DİLİM · KOR KIRIĞI", 15f, UiTheme.Muted, false, TextAlignmentOptions.TopLeft, 4f);
 
             var back = UiFactory.Rect("BackButton", r, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(1920f - 24f - 230f, -18f), new Vector2(230f, 54f));
-            var hit = UiFactory.MakeImage("Hit", back, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero, new Color(0f, 0f, 0f, 0f), null, true);
-            hit.rectTransform.offsetMin = Vector2.zero; hit.rectTransform.offsetMax = Vector2.zero;
+            // C-09: 54 px'lik yazı düğmesi yerine 230×124 px dokunma alanı (üstten aşağı; hedef şeridiyle çakışmaz, orada da dokunma yok)
+            var hit = UiFactory.MakeImage("Hit", back, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), Vector2.zero, new Vector2(230f, 124f), new Color(0f, 0f, 0f, 0f), null, true);
             UiKit.Label(back, "Label", 0f, 2f, 230f, 36f, "‹  GERİ", 23f, UiTheme.BronzeLight, true, TextAlignmentOptions.Right);
             UiKit.HLine(back, "Underline", 120f, 42f, 110f, 2f, UiTheme.A(UiTheme.Gold, 0.85f));
             UiKit.Diamond(back, "Dia", 114f, 43f, 9f, UiTheme.Gold);
             var bt = hit.gameObject.AddComponent<TapButtonWidget>();
             bt.onClick = CloseHub;
+            UiKit.Press(back.gameObject, 0.94f);
             UiKit.Divider(r, 960f, 92f, 1872f, UiTheme.A(UiTheme.Bronze, 0.55f), 7f);
         }
 
@@ -264,6 +289,9 @@ namespace Hexwrath.UI
                 float px = cx + (float)System.Math.Cos(ang) * radius;
                 float py = cy - (float)System.Math.Sin(ang) * radius;
                 var sv = new SliceView { index = i, home = new Vector2(px, py) };
+                // C-09: seçili dilimin arkasında yanan altın hale (taştan önce çizilir → taşın altında kalır)
+                sv.halo = UiTheme.C(panel, "SliceHalo" + i, px, py, 156f, 156f, UiTheme.A(UiTheme.Gold, 0.22f), UiTheme.GlowSprite);
+                sv.halo.gameObject.SetActive(false);
                 var outer = UiTheme.C(panel, "Slice" + i, px, py, 80f, 96f, UiTheme.A(UiTheme.Bronze, 0.2f), UiKit.Cut(13, true, false, true, false), true);
                 sv.outer = outer;
                 var stone = UiTheme.Fill(outer.transform, "Stone", BgDeep, UiKit.Cut(12, true, false, true, false), 2f);
@@ -284,6 +312,7 @@ namespace Hexwrath.UI
                 var tap = outer.gameObject.AddComponent<TapButtonWidget>();
                 int idx = i;
                 tap.onClick = () => SelectSlice(idx);
+                UiKit.Press(outer.gameObject, 0.92f);
                 slices[i] = sv;
             }
 
@@ -329,7 +358,7 @@ namespace Hexwrath.UI
             o7Lock = UiFactory.MakeImage("Loop2Lock", panel, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0.5f, 0.5f), new Vector2(ox, -oy), new Vector2(30f, 30f), Locked, GameArt.Icon("mark_lock"), false);
             o7Lock.preserveAspect = true;
             o7Label = UiFactory.MakeText("Loop2Label", panel, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0.5f, 0.5f), new Vector2(ox, -(oy + 56f)), new Vector2(180f, 20f), "0/36 oyma · ◆" + MetaProgress.TotalCarveCost(), 11, UiTheme.Muted, TextAlignmentOptions.Center, false);
-            var o7Hit = UiFactory.MakeImage("Loop2Hit", panel, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0.5f, 0.5f), new Vector2(ox, -oy), new Vector2(120f, 120f), new Color(0f, 0f, 0f, 0f), null, true);
+            var o7Hit = UiFactory.MakeImage("Loop2Hit", panel, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0.5f, 0.5f), new Vector2(ox, -oy), new Vector2(124f, 124f), new Color(0f, 0f, 0f, 0f), null, true);
             var o7Tap = o7Hit.gameObject.AddComponent<TapButtonWidget>();
             o7Tap.onClick = () => Notify("12 dilimi tamamla, döngü başlar", 2.2f);
         }
@@ -406,7 +435,9 @@ namespace Hexwrath.UI
             rv.selGrad = UiFactory.MakeImage("SelGrad", stone.transform, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero, UiTheme.A(UiTheme.Orange, 0.30f), UiKit.GradientSprite, false);
             rv.selGrad.rectTransform.offsetMin = Vector2.zero; rv.selGrad.rectTransform.offsetMax = Vector2.zero;
             rv.selGrad.gameObject.SetActive(false);
-            rv.recMarker = UiFactory.MakeImage("RecGlow", outer.transform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0f), new Vector2(4f, h - 14f), UiTheme.Gold, null, false);
+            // C-09: önerilen satırın solunda altın kenar + satırın dışına bakan elmas çentik (SelectedMark)
+            rv.recMarker = UiKit.SelectedMark(outer.transform, 0f, 0f, h);
+            rv.recMarker.gameObject.SetActive(false);
 
             float numD = kind < 3 ? 34f : 30f;
             rv.numBg = UiTheme.TL(outer.transform, "NumBg", 16f, (h - numD) * 0.5f, numD, numD, Locked, UiKit.DiamondFill);
@@ -428,6 +459,9 @@ namespace Hexwrath.UI
             rv.stateText.gameObject.SetActive(false);
             rv.pulseGlow = UiTheme.C(rv.btnOuter.transform, "PulseGlow", btnW * 0.5f, btnH * 0.5f, btnW + 34f, btnH + 30f, UiTheme.A(UiTheme.Gold, 0.28f), UiTheme.GlowSprite);
             rv.pulseGlow.gameObject.SetActive(false);
+            // C-09: görsel düğme 96×38 kalır ama dokunma alanı 124 px genişlik × satırın tüm yüksekliği (komşu satıra taşmaz)
+            UiFactory.MakeImage("Hit", rv.btnOuter.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(124f, h), new Color(0f, 0f, 0f, 0f), null, true);
+            UiKit.Press(rv.btnOuter.gameObject, 0.92f);
 
             var tap = rv.btnOuter.gameObject.AddComponent<TapButtonWidget>();
             int kk = kind, idx = rv.index;
@@ -484,6 +518,9 @@ namespace Hexwrath.UI
                 var rv = new RackView { id = def.id, home = new Vector2(x0 + col * (tw + gap), y0 + row * (th + 8f)) };
                 var outer = UiTheme.TL(panel, "Tile" + i, rv.home.x, rv.home.y, tw, th, UiTheme.A(UiTheme.Bronze, 0.35f), UiKit.Cut(10, true, false, true, false), true);
                 var stone = UiTheme.Fill(outer.transform, "Stone", UiTheme.A(UiTheme.BgDeep, 0.6f), UiKit.Cut(9, true, false, true, false), 1.5f);
+                // C-09: kuşanılan silahta sol kenar + elmas çentik (SelectedMark), altın çerçevenin yerini alır
+                rv.selMark = UiKit.SelectedMark(outer.transform, 0f, 0f, th);
+                rv.selMark.gameObject.SetActive(false);
                 var innerLine = UiTheme.Fill(outer.transform, "InnerLine", new Color(0f, 0f, 0f, 0f), UiKit.Cut(8, true, false, true, false), 5f);
                 var glow = narrow
                     ? UiTheme.C(outer.transform, "Glow", tw * 0.5f, th * 0.5f, 110f, 110f, UiTheme.A(UiTheme.Gold, 0.07f), UiTheme.GlowSprite)
@@ -504,6 +541,7 @@ namespace Hexwrath.UI
                 var tap = outer.gameObject.AddComponent<TapButtonWidget>();
                 WeaponId id = def.id;
                 tap.onClick = () => OnRackTap(id);
+                UiKit.Press(outer.gameObject, 0.95f);
                 rack[i] = rv;
             }
 
@@ -951,6 +989,8 @@ namespace Hexwrath.UI
                     sv.marker.gameObject.SetActive(true);
                 }
                 else if (sv.marker != null) sv.marker.gameObject.SetActive(false);
+                // C-09: seçili dilim altın haleyle çevrilir (oyulmuşsa daha güçlü — öz rengi taşın kendisinde)
+                if (sv.halo != null) { sv.halo.gameObject.SetActive(sel); sv.halo.color = UiTheme.A(UiTheme.Gold, carved ? 0.26f : 0.15f); }
             }
 
             // Merkez taş
@@ -1124,11 +1164,12 @@ namespace Hexwrath.UI
 
         void ApplyPulse(float scale)
         {
-            for (int i = 0; i < 3; i++) if (sliceRows[i] != null) sliceRows[i].btnOuter.transform.localScale = new Vector3(1f, 1f, 1f);
-            for (int i = 0; i < 4; i++) if (forgeRows[i] != null) forgeRows[i].btnOuter.transform.localScale = new Vector3(1f, 1f, 1f);
+            // C-09: nabız iç taşı ölçekler; dış çerçeveyi UiPress (basış squash) yönettiği için çakışmaz
+            for (int i = 0; i < 3; i++) if (sliceRows[i] != null) sliceRows[i].btnStone.transform.localScale = new Vector3(1f, 1f, 1f);
+            for (int i = 0; i < 4; i++) if (forgeRows[i] != null) forgeRows[i].btnStone.transform.localScale = new Vector3(1f, 1f, 1f);
             if (MetaProgress.TotalCarved() != 0 || recommendRow < 0) return;
             RowView rv = recommendRow < 3 ? sliceRows[recommendRow] : forgeRows[recommendRow - 3];
-            if (rv != null && rv.btnOuter.gameObject.activeSelf) rv.btnOuter.transform.localScale = new Vector3(scale, scale, 1f);
+            if (rv != null && rv.btnOuter.gameObject.activeSelf) rv.btnStone.transform.localScale = new Vector3(scale, scale, 1f);
         }
 
         void RefreshAwakenLine()
@@ -1200,6 +1241,7 @@ namespace Hexwrath.UI
                 bool afford = !has && d.shards >= def.priceKor;
                 bool rec = recommendKind == "rack" && recommendWeapon.HasValue && recommendWeapon.Value == rv.id;
                 if (has) owned++;
+                if (rv.selMark != null) rv.selMark.gameObject.SetActive(equipped);
                 rv.icon.sprite = GameArt.Icon(WeaponData.IconId(rv.id));
                 rv.name.text = def.nameTr;
                 rv.name.color = has ? UiTheme.Ink : UiTheme.Muted;

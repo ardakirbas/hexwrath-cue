@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Globalization;
 using Hexwrath.Core;
 using Hexwrath.Enemies;
 using Hexwrath.Gameplay;
@@ -144,6 +145,33 @@ namespace Hexwrath.UI
         Text runEndShards;
         Text runEndHint;
         int shownRunEndVersion = -1;
+        // ── C-07 / C-08: ölüm anı · kat geçişi · boss girişi (hepsi unscaled; FxLayer RunEndRoot'un altında çizilir) ──
+        RectTransform fxStage;                    // 1920×1080 tasarım sahnesi (tuval oranına gerilir)
+        CanvasGroup runEndCg;
+        Image deathVig, deathBlack;               // ölüm anı: kırmızıdan kara kapanan vinyet + kara örtü
+        Image floorDisc, floorBlack, floorLine;   // kat perdesi: ortadan dışa büyüyen kara iris + tam kara + bronz çizgi
+        RectTransform floorCardRoot, floorCardLine, floorCardDia;
+        CanvasGroup floorCardCg;
+        RectTransform bossCardRoot;
+        CanvasGroup bossCardCg, bossBarCg;
+        Text bossCardName;
+        Vector2 bossCardHome;
+        float runEndT = -1f;                      // run-end açılış zamanı (<0 kapalı)
+        bool runEndVictory;
+        float[] tileCountTarget;
+        string[] tileCountPre, tileCountSuf;
+        char[] tileCountSep;
+        float floorT = -1f;                       // kat geçişi zamanı (<0 kapalı)
+        string floorBannerText = "";
+        float floorBannerDur;
+        bool floorBannerQueued;
+        int shownFloor = -1;
+        float bossIntroT = -1f;                   // boss giriş damgası zamanı (<0 kapalı)
+        const float DeathSlowDur = 0.55f;         // §7: ölümcül hasarda yavaş çekim + kırmızı-kara vinyet
+        const float RunEndFadeDur = 0.34f;
+        const float TileCountStep = 0.055f, TileCountDur = 0.12f;
+        const float FloorIrisDur = 0.24f, FloorCardIn = 0.30f, FloorLineStart = 0.40f, FloorLift = 1.20f, FloorTotal = 1.46f;
+        const float BossIntroDur = 0.9f;
         // Bağlamsal ipucu kutusu (§16): taş panel %92, altın kenar, mürekkep yazı
         GameObject tipRoot;
         Text tipText;
@@ -339,6 +367,7 @@ namespace Hexwrath.UI
         {
             float y = decY + 30f;   // başlık ayırıcısının hemen altı (başlık süsü decY+26'da biter)
             bossRoot = UiFactory.Rect("BossBarRoot", parent, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -y), new Vector2(800f, BossBlockH));
+            bossBarCg = bossRoot.gameObject.AddComponent<CanvasGroup>();   // C-08: boss girişinde blok 0,25 sn'de belirir
             const float cx = 400f;
             // Ad: Metamorphous, mürekkep + 2 px koyu gölge (parlak zeminde okunur kalsın)
             bossNameShadow = UiFactory.MakeText("BossNameShadow", bossRoot, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(2f, -2f), new Vector2(780f, BossNameH), "", 26, new Color(0.02f, 0.015f, 0.02f, 0.85f), TextAlignmentOptions.Center, false);
@@ -400,7 +429,7 @@ namespace Hexwrath.UI
                 var bp = BannerText.rectTransform.anchoredPosition;
                 if (Mathf.Abs(bp.y + by) > 0.01f) BannerText.rectTransform.anchoredPosition = new Vector2(0f, -by);
             }
-            if (!show) { bossRef = null; bossShownName = null; return; }
+            if (!show) { bossRef = null; bossShownName = null; HideBossCard(); return; }
 
             string nm = !string.IsNullOrEmpty(boss.DisplayName) ? boss.DisplayName : RunManager.BossName(boss.Boss);
             if (nm != bossShownName)
@@ -416,11 +445,21 @@ namespace Hexwrath.UI
                 bossRef = boss;
                 bossShownRatio = ratio; bossGhostRatio = ratio; bossPrevRatio = ratio;
                 bossGhostHold = 0f; bossShownPhase = 0; bossPhasePulse = 0f;
+                StartBossIntro(nm);   // C-08: muhafız kartı + bar açılışı (0,9 sn)
             }
+            // C-08: giriş sırasında bar sıfırdan doluyor gibi açılır, blok 0,25 sn'de belirir
+            float reveal = 1f;
+            if (bossIntroT >= 0f)
+            {
+                reveal = EaseOutCubic(Mathf.Clamp01(bossIntroT / 0.35f));
+                if (bossBarCg != null) bossBarCg.alpha = Mathf.Clamp01(bossIntroT / 0.25f);
+            }
+            else if (bossBarCg != null && bossBarCg.alpha < 1f) bossBarCg.alpha = 1f;
             bossShownRatio = Mathf.MoveTowards(bossShownRatio, ratio, udt * 1.6f);
+            float shownV = bossShownRatio * reveal;
             if (bossFill != null)
             {
-                bossFill.fillAmount = bossShownRatio;
+                bossFill.fillAmount = shownV;
                 bossFill.color = Color.Lerp(BossFillLow, BossFillHigh, Mathf.Clamp01(ratio));
             }
             if (ratio < bossPrevRatio - 0.0005f) bossGhostHold = HpGhostHold;
@@ -428,12 +467,12 @@ namespace Hexwrath.UI
             if (ratio >= bossGhostRatio) { bossGhostRatio = ratio; bossGhostHold = 0f; }
             else if (bossGhostHold > 0f) bossGhostHold = Mathf.Max(0f, bossGhostHold - udt);
             else bossGhostRatio = Mathf.MoveTowards(bossGhostRatio, ratio, udt * HpGhostDrain);
-            if (bossGhost != null) bossGhost.fillAmount = bossGhostRatio;
+            if (bossGhost != null) bossGhost.fillAmount = bossGhostRatio * reveal;
             if (bossEdge != null)
             {
-                bossEdge.rectTransform.anchoredPosition = new Vector2(3f + Mathf.Clamp((BossBarW - 6f) * bossShownRatio - 1.5f, 0f, BossBarW - 9f), -3f);
+                bossEdge.rectTransform.anchoredPosition = new Vector2(3f + Mathf.Clamp((BossBarW - 6f) * shownV - 1.5f, 0f, BossBarW - 9f), -3f);
                 var ec = bossEdge.color;
-                ec.a = bossShownRatio > 0.02f ? 0.9f : 0f;
+                ec.a = shownV > 0.02f ? 0.9f : 0f;
                 bossEdge.color = ec;
             }
             // Faz: 1 savaş, 2 ikinci faz, 3 öfke (Enraged). Yeni açılan elmas kısa süre büyür (parlar).
@@ -677,10 +716,344 @@ namespace Hexwrath.UI
             if (cw < 10f || ch < 10f) return;
             RunEndRoot.transform.localScale = new Vector3(cw / 1920f, ch / 1080f, 1f);
         }
+        // ═══════════════ C-07 / C-08: ölüm anı · kat geçişi · boss girişi ═══════════════
+        static float EaseOutCubic(float k) { k = Mathf.Clamp01(k); float i = 1f - k; return 1f - i * i * i; }
+        static float EaseOutQuad(float k) { k = Mathf.Clamp01(k); return 1f - (1f - k) * (1f - k); }
+
+        /// <summary>
+        /// Run-end sahnesinin altına kurulan fx katmanı (HUD'ın üstünde, RunEndScreen'in altında):
+        /// ölüm vinyeti + kara örtü, kat perdesi (iris + çizgi + kart) ve boss giriş kartı.
+        /// Hepsi raycast'siz; dokunmayı engellemez.
+        /// </summary>
+        void BuildFxLayers(Transform root)
+        {
+            UiFactory.FontScale = 1f;
+            var fx = UiFactory.Rect("FxLayer", root, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
+            fx.offsetMin = Vector2.zero;
+            fx.offsetMax = Vector2.zero;
+
+            // Ölüm anı (§7): ekran kenarlarından içe kapanan kırmızı vinyet, ardından kara örtü
+            deathVig = UiFactory.MakeImage("DeathVignette", fx, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero, new Color(0.70f, 0.14f, 0.10f, 0f), BuildVignetteSprite(), false);
+            deathVig.rectTransform.offsetMin = Vector2.zero;
+            deathVig.rectTransform.offsetMax = Vector2.zero;
+            deathBlack = UiFactory.MakeImage("DeathBlack", fx, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero, new Color(0.035f, 0.027f, 0.031f, 0f), null, false);
+            deathBlack.rectTransform.offsetMin = Vector2.zero;
+            deathBlack.rectTransform.offsetMax = Vector2.zero;
+
+            // Kat perdesi (C-08): tam kara örtü + ortadan dışa büyüyen kara iris
+            floorBlack = UiFactory.MakeImage("FloorBlack", fx, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero, new Color(0.027f, 0.024f, 0.039f, 0f), null, false);
+            floorBlack.rectTransform.offsetMin = Vector2.zero;
+            floorBlack.rectTransform.offsetMax = Vector2.zero;
+            floorDisc = UiTheme.C(fx, "FloorIris", 0f, 0f, 320f, 320f, new Color(0.027f, 0.024f, 0.039f, 0f), UiTheme.DiscFadeSprite);
+            floorDisc.gameObject.SetActive(false);
+
+            // 1920×1080 tasarım sahnesi (tuval oranına gerilir): kart ve çizgiler burada ölçülür
+            fxStage = UiFactory.Rect("FxStage", fx, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1920f, 1080f));
+
+            // İnce bronz çizgi: perde açılırken ortadan dışa uzanır, sonra solar
+            floorLine = UiFactory.MakeImage("FloorLine", fxStage, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(40f, 3f), UiTheme.A(UiTheme.BronzeLight, 0f), null, false);
+
+            // ── Kat kartı: KAT GEÇİŞİ · II. KAT · altın çizgi · kat adı ──
+            floorCardRoot = UiFactory.Rect("FloorCard", fxStage, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1100f, 340f));
+            floorCardCg = floorCardRoot.gameObject.AddComponent<CanvasGroup>();
+            floorCardCg.alpha = 0f;
+            floorCardCg.blocksRaycasts = false;
+            floorCardCg.interactable = false;
+            UiTheme.C(floorCardRoot, "CardGlow", 0f, 0f, 1500f, 520f, new Color(0.027f, 0.024f, 0.039f, 0.92f), UiTheme.GlowSprite);
+            var fEyebrow = UiTheme.TopCenterText(floorCardRoot, "FloorEyebrow", 70f, 1100f, 24f, "KAT GEÇİŞİ", 15, UiTheme.BronzeLight, true);
+            fEyebrow.characterSpacing = 7f;
+            var fTitle = UiTheme.TopCenterText(floorCardRoot, "FloorTitle", 92f, 1100f, 112f, "KAT", 84, UiTheme.Gold, true);
+            fTitle.characterSpacing = 3f;
+            floorCardLine = UiFactory.Rect("FloorGoldLine", floorCardRoot, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(270f, -42f), new Vector2(0f, 2f));
+            var fLineImg = floorCardLine.gameObject.AddComponent<Image>();
+            fLineImg.color = UiTheme.A(UiTheme.Gold, 0.85f);
+            fLineImg.raycastTarget = false;
+            var fDia = UiTheme.C(floorCardRoot, "FloorGoldDia", -280f, 42f, 10f, 10f, UiTheme.A(UiTheme.Gold, 0.95f), UiKit.DiamondFill);
+            floorCardDia = fDia.rectTransform;
+            var fTheme = UiKit.Label(floorCardRoot, "FloorTheme", 0f, 226f, 1100f, 46f, "", 25f, UiTheme.BronzeLight, true, TextAlignmentOptions.Center, 6f);
+            floorCardRoot.gameObject.SetActive(false);
+
+            // ── Boss giriş kartı: sol altta kesik köşe panel + kırmızı çubuk + mühür ikonu + ad ──
+            bossCardRoot = UiFactory.Rect("BossCard", fxStage, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(64f, 92f), new Vector2(620f, 104f));
+            bossCardHome = new Vector2(64f, 92f);
+            bossCardCg = bossCardRoot.gameObject.AddComponent<CanvasGroup>();
+            bossCardCg.alpha = 0f;
+            bossCardCg.blocksRaycasts = false;
+            bossCardCg.interactable = false;
+            var bPanel = UiKit.Panel(bossCardRoot, "Panel", 0f, 0f, 620f, 104f, 14, new Color(0.078f, 0.063f, 0.094f, 0.94f), UiTheme.A(UiTheme.Bronze, 0.55f), false, 2);
+            UiTheme.C(bPanel, "CardGlow", 310f, 52f, 760f, 220f, new Color(0.14f, 0.05f, 0.04f, 0.55f), UiTheme.GlowSprite);
+            UiKit.VLine(bPanel, "Accent", 6f, 8f, 4f, 88f, UiTheme.A(UiTheme.Red, 0.9f));
+            UiKit.ArtIcon(bPanel, "map_boss", 54f, 52f, 46f, UiTheme.A(UiTheme.Red, 0.95f));
+            UiKit.Label(bPanel, "Eyebrow", 92f, 14f, 480f, 20f, "MUHAFIZ", 13f, UiTheme.BronzeLight, true, TextAlignmentOptions.Left, 6f);
+            bossCardName = UiKit.Head(bPanel, "Name", 92f, 34f, 500f, 54f, "", 34f, UiTheme.Ink, TextAlignmentOptions.Left, 2f);
+            bossCardRoot.gameObject.SetActive(false);
+            UiFactory.FontScale = 1f;
+        }
+
+        /// <summary>FxStage'i tuval oranına gerer (run-end sahnesiyle aynı mantık; dar ekranda yazı büyür).</summary>
+        void FitFxStage()
+        {
+            if (fxStage == null || controls == null || controls.Canvas == null) return;
+            var cr = (RectTransform)controls.Canvas.transform;
+            float cw = cr.rect.width, ch = cr.rect.height;
+            if (cw < 10f || ch < 10f) return;
+            fxStage.localScale = new Vector3(cw / 1920f, ch / 1080f, 1f);
+        }
+
+        void SetTitleScale(float s)
+        {
+            var v = new Vector3(s, s, 1f);
+            if (runEndTitle != null) runEndTitle.rectTransform.localScale = v;
+            if (runEndShadow != null) runEndShadow.rectTransform.localScale = v;
+        }
+
+        /// <summary>Run-end açılırken: sayaç hedeflerini (önek / sayı / sonek) hazırlar, hepsi sıfırdan sayılır.</summary>
+        void PrepareTileCounters(string[] values)
+        {
+            int n = runEndTileValues != null ? runEndTileValues.Length : 0;
+            tileCountTarget = new float[n];
+            tileCountPre = new string[n];
+            tileCountSuf = new string[n];
+            tileCountSep = new char[n];
+            for (int i = 0; i < n; i++)
+            {
+                string v = values != null && i < values.Length && values[i] != null ? values[i] : "";
+                int a = -1, b = -1;
+                for (int j = 0; j < v.Length; j++) { if (v[j] >= '0' && v[j] <= '9') { if (a < 0) a = j; b = j; } }
+                if (a < 0) { tileCountPre[i] = v; tileCountSuf[i] = ""; tileCountTarget[i] = -1f; tileCountSep[i] = '\0'; continue; }
+                char sep = '\0';
+                string digits = "";
+                for (int j = a; j <= b; j++)
+                {
+                    if (v[j] >= '0' && v[j] <= '9') digits += v[j];
+                    else if (sep == '\0' && (v[j] == '.' || v[j] == ',')) sep = v[j];
+                }
+                float target;
+                if (!float.TryParse(digits, NumberStyles.Integer, CultureInfo.InvariantCulture, out target)) target = 0f;
+                tileCountPre[i] = v.Substring(0, a);
+                tileCountSuf[i] = v.Substring(b + 1);
+                tileCountTarget[i] = target;
+                tileCountSep[i] = sep;
+            }
+        }
+
+        /// <summary>Run-end sayaçları: t saniyeden itibaren soldan sağa sırayla 0'dan hedefe sayar (biçim korunur).</summary>
+        void ApplyTileCounts(float t)
+        {
+            if (runEndTileValues == null || tileCountTarget == null) return;
+            for (int i = 0; i < runEndTileValues.Length && i < tileCountTarget.Length; i++)
+            {
+                var tx = runEndTileValues[i];
+                if (tx == null) continue;
+                if (tileCountTarget[i] < 0f) { if (tx.text != tileCountPre[i]) tx.text = tileCountPre[i]; continue; }
+                float k = EaseOutQuad(Mathf.Clamp01((t - i * TileCountStep) / TileCountDur));
+                int val = Mathf.RoundToInt(tileCountTarget[i] * k);
+                string num = tileCountSep[i] == '\0'
+                    ? val.ToString(CultureInfo.InvariantCulture)
+                    : val.ToString("N0", CultureInfo.InvariantCulture).Replace(',', tileCountSep[i]);
+                string s = tileCountPre[i] + num + tileCountSuf[i];
+                if (tx.text != s) tx.text = s;
+            }
+        }
+
+        /// <summary>C-07: run-end sahnesi ilk kez göründüğünde ölüm/zafer girişini başlatır.</summary>
+        void BeginRunEnd(bool victory)
+        {
+            runEndT = 0f;
+            runEndVictory = victory;
+            if (runEndCg != null) runEndCg.alpha = 0f;
+            SetTitleScale(1.12f);
+            ApplyTileCounts(0f);
+            CancelFloorTransition();
+            HideBossCard();
+            // §7: ölümcül hasarda 0,55 sn yavaş çekim — kare donar, vinyet kapanır, ekran söner
+            if (!victory) GameFeel.ParrySlow(DeathSlowDur);
+        }
+
+        /// <summary>Run-end kapanınca (dirilme / devam) bütün geçiş katmanlarını sıfırlar.</summary>
+        void EndRunEnd()
+        {
+            runEndT = -1f;
+            if (runEndCg != null) runEndCg.alpha = 1f;
+            SetTitleScale(1f);
+            if (deathVig != null) { var c = deathVig.color; c.a = 0f; deathVig.color = c; }
+            if (deathBlack != null) { var c = deathBlack.color; c.a = 0f; deathBlack.color = c; }
+            CancelFloorTransition();
+            HideBossCard();
+        }
+
+        /// <summary>
+        /// C-07 zaman çizelgesi (unscaled):
+        /// Ölüm  — 0→0,34 kırmızı vinyet (α≤0,46), 0,10→0,52 kara örtü, 0,40→0,74 run-end sönümü,
+        ///         0,44→0,68 başlık 1,12→1, 0,42'den sayaçlar (son sütun 0,815'te biter — AutoShot 0,90 sn).
+        /// Zafer — 0,02→0,36 run-end sönümü, 0,06→0,32 başlık, 0,10'dan sayaçlar.
+        /// </summary>
+        void UpdateRunEndAnim(float udt)
+        {
+            if (runEndT < 0f) return;
+            runEndT += udt;
+            float t = runEndT;
+            if (!runEndVictory)
+            {
+                float v = EaseOutQuad(Mathf.Clamp01(t / 0.34f)) * 0.46f;
+                if (deathVig != null) deathVig.color = new Color(0.70f, 0.14f, 0.10f, v);
+                float b = Mathf.Clamp01((t - 0.10f) / 0.42f);
+                b = b * b * (3f - 2f * b);
+                if (deathBlack != null) deathBlack.color = new Color(0.035f, 0.027f, 0.031f, b * 0.92f);
+            }
+            float fadeDelay = runEndVictory ? 0.02f : 0.40f;
+            float titleDelay = runEndVictory ? 0.06f : 0.44f;
+            float countDelay = runEndVictory ? 0.10f : 0.42f;
+            if (runEndCg != null) runEndCg.alpha = EaseOutQuad(Mathf.Clamp01((t - fadeDelay) / RunEndFadeDur));
+            SetTitleScale(Mathf.Lerp(1.12f, 1f, EaseOutCubic(Mathf.Clamp01((t - titleDelay) / 0.24f))));
+            ApplyTileCounts(t - countDelay);
+        }
+
+        /// <summary>C-08: kat geçişi başlar — iris kapanır, bronz çizgi uzanır, kat kartı çizilir (unscaled 1,46 sn).</summary>
+        void StartFloorTransition(string banner, float dur)
+        {
+            floorT = 0f;
+            floorBannerText = banner ?? "";
+            floorBannerDur = Mathf.Max(0.1f, dur);
+            floorBannerQueued = true;
+            // Eski duyuru perdenin altında kaybolur; oda türü yazısı perde kalkarken (1,20 sn) yeniden gelir
+            if (BannerText != null) { BannerText.text = ""; bannerTimer = 0f; queuedBanner = null; }
+            if (floorDisc != null) { floorDisc.rectTransform.sizeDelta = new Vector2(320f, 320f); floorDisc.color = new Color(0.027f, 0.024f, 0.039f, 0f); floorDisc.gameObject.SetActive(true); }
+            if (floorBlack != null) floorBlack.color = new Color(0.027f, 0.024f, 0.039f, 0f);
+            if (floorLine != null) { floorLine.rectTransform.sizeDelta = new Vector2(40f, 3f); floorLine.color = UiTheme.A(UiTheme.BronzeLight, 0f); }
+            if (floorCardRoot != null)
+            {
+                floorCardRoot.gameObject.SetActive(true);
+                floorCardRoot.localScale = Vector3.one * 1.05f;
+                floorCardCg.alpha = 0f;
+                var title = floorCardRoot.Find("FloorTitle");
+                if (title != null)
+                {
+                    var tx = title.GetComponent<Text>();
+                    if (tx != null) tx.text = Roman(rooms != null ? rooms.Floor : 1) + ". KAT";
+                }
+                var theme = floorCardRoot.Find("FloorTheme");
+                if (theme != null)
+                {
+                    var tx = theme.GetComponent<Text>();
+                    if (tx != null) tx.text = rooms != null ? UiTheme.Spaced(ArenaBuilder.ThemeName(rooms.Floor)) : "";
+                }
+            }
+            if (floorCardLine != null) floorCardLine.sizeDelta = new Vector2(0f, 2f);
+            if (floorCardDia != null) { var p = floorCardDia.anchoredPosition; p.x = -280f; floorCardDia.anchoredPosition = p; }
+            HideBossCard();
+        }
+
+        void CancelFloorTransition()
+        {
+            floorT = -1f;
+            floorBannerQueued = false;
+            if (floorDisc != null) floorDisc.gameObject.SetActive(false);
+            if (floorBlack != null) { var c = floorBlack.color; c.a = 0f; floorBlack.color = c; }
+            if (floorLine != null) { var c = floorLine.color; c.a = 0f; floorLine.color = c; }
+            if (floorCardRoot != null) floorCardRoot.gameObject.SetActive(false);
+            if (floorCardCg != null) floorCardCg.alpha = 0f;
+        }
+
+        void UpdateFloorTransition(float udt)
+        {
+            if (rooms != null && rooms.RunOver) { CancelFloorTransition(); return; }
+            if (floorT < 0f) return;
+            floorT += udt;
+            float t = floorT;
+            // 1) İris: 0→0,24 kara daire 320→3200 px büyür (α ilk 0,06 sn'de)
+            if (floorDisc != null)
+            {
+                float k = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / FloorIrisDur));
+                float sz = Mathf.Lerp(320f, 3200f, k);
+                floorDisc.rectTransform.sizeDelta = new Vector2(sz, sz);
+                floorDisc.color = new Color(0.027f, 0.024f, 0.039f, Mathf.Clamp01(t / 0.06f));
+            }
+            // 2) Tam kara örtü: 0,20→0,28 kapanır, 1,20→1,46 açılır
+            if (floorBlack != null)
+            {
+                float a = Mathf.Clamp01((t - 0.20f) / 0.08f) * (1f - Mathf.Clamp01((t - FloorLift) / (FloorTotal - FloorLift)));
+                floorBlack.color = new Color(0.027f, 0.024f, 0.039f, a);
+            }
+            // 3) Bronz çizgi: 0,04→0,20 ortadan dışa 40→1900 px, 0,22→0,36 solar
+            if (floorLine != null)
+            {
+                float w = Mathf.Lerp(40f, 1900f, EaseOutCubic(Mathf.Clamp01((t - 0.04f) / 0.16f)));
+                floorLine.rectTransform.sizeDelta = new Vector2(w, 3f);
+                floorLine.color = UiTheme.A(UiTheme.BronzeLight, 0.85f * (1f - Mathf.Clamp01((t - 0.22f) / 0.14f)));
+            }
+            // 4) Kat kartı: 0,30→0,46 girer (ölçek 1,05→1), 1,22→1,44 söner
+            if (floorCardRoot != null && floorCardCg != null)
+            {
+                float kin = Mathf.Clamp01((t - FloorCardIn) / 0.16f);
+                float kout = 1f - Mathf.Clamp01((t - 1.22f) / 0.22f);
+                floorCardCg.alpha = EaseOutQuad(kin) * kout;
+                float sc = Mathf.Lerp(1.05f, 1f, EaseOutCubic(kin));
+                floorCardRoot.localScale = new Vector3(sc, sc, 1f);
+            }
+            // 5) Altın çizgi: 0,40→0,86 soldan sağa çizilir, elmas ucunu izler
+            if (floorCardLine != null)
+            {
+                float w = 560f * EaseOutCubic(Mathf.Clamp01((t - FloorLineStart) / 0.46f));
+                floorCardLine.sizeDelta = new Vector2(w, 2f);
+                if (floorCardDia != null) { var p = floorCardDia.anchoredPosition; p.x = -280f + w; floorCardDia.anchoredPosition = p; }
+            }
+            // 6) 1,20: oda türü duyurusu perde kalkarken üst ortaya gelir
+            if (floorBannerQueued && t >= FloorLift)
+            {
+                floorBannerQueued = false;
+                if (BannerText != null) { queuedBanner = null; BannerText.text = floorBannerText; bannerDuration = floorBannerDur; bannerTimer = floorBannerDur; }
+            }
+            if (t >= FloorTotal) CancelFloorTransition();
+        }
+
+        static string Roman(int n)
+        {
+            if (n <= 0) return "I";
+            string[] ones = { "", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX" };
+            string[] tens = { "", "X", "XX", "XXX", "XL", "L", "LX", "LXX", "LXXX", "XC" };
+            if (n >= 100) return n.ToString(CultureInfo.InvariantCulture);
+            return tens[n / 10] + ones[n % 10];
+        }
+
+        /// <summary>C-08: yeni boss göründüğünde sol alttaki muhafız kartı kayarak gelir; üstteki "UYANDI" yazısı yutulur.</summary>
+        void StartBossIntro(string nm)
+        {
+            bossIntroT = 0f;
+            if (bossCardRoot == null) return;
+            if (bossCardName != null) bossCardName.text = nm ?? "";
+            bossCardRoot.anchoredPosition = bossCardHome + new Vector2(-28f, 0f);
+            if (bossCardCg != null) bossCardCg.alpha = 0f;
+            bossCardRoot.gameObject.SetActive(true);
+        }
+
+        void HideBossCard()
+        {
+            bossIntroT = -1f;
+            if (bossCardRoot != null && bossCardRoot.gameObject.activeSelf) bossCardRoot.gameObject.SetActive(false);
+            if (bossCardCg != null) bossCardCg.alpha = 0f;
+            if (bossBarCg != null) bossBarCg.alpha = 1f;
+        }
+
+        void UpdateBossIntro(float udt)
+        {
+            if (bossIntroT < 0f) return;
+            bossIntroT += udt;
+            float k = bossIntroT;
+            if (bossCardRoot != null && bossCardCg != null)
+            {
+                bossCardCg.alpha = Mathf.Clamp01(k / 0.14f) * Mathf.Clamp01((BossIntroDur - k) / 0.22f);
+                float x = bossCardHome.x - 28f * (1f - EaseOutCubic(Mathf.Clamp01(k / 0.18f)));
+                bossCardRoot.anchoredPosition = new Vector2(x, bossCardHome.y);
+            }
+            if (k >= BossIntroDur) { bossIntroT = -1f; if (bossCardRoot != null) bossCardRoot.gameObject.SetActive(false); }
+        }
+
         void BuildRunEnd(Transform root)
         {
             // Byte F6: 844×390 (20:9) ekranda HUD tuvali 2337 birime genişliyor, run-end içeriği solda 1920'de kalıp
             // sağda 158 px kara şerit bırakıyordu → içerik 1920×1080 sahne olarak gerilir, dar ekranda yazı ×1,3.
+            BuildFxLayers(root);   // C-07/C-08 fx katmanı: HUD'ın üstünde, RunEndScreen'in altında çizilir
             float endAspect = (float)Screen.width / Mathf.Max(1, Screen.height);
             bool nar = endAspect > 1.95f;
             float F = nar ? 1.40f : 1f;
@@ -814,6 +1187,8 @@ namespace Hexwrath.UI
             ert.pivot = new Vector2(0f, 1f);
             ert.anchoredPosition = Vector2.zero;
             ert.sizeDelta = new Vector2(1920f, 1080f);
+            runEndCg = end.gameObject.AddComponent<CanvasGroup>();
+            runEndCg.alpha = 1f;
             FitRunEndStage();
             RunEndRoot.SetActive(false);
         }
@@ -845,6 +1220,7 @@ namespace Hexwrath.UI
                     if (runEndTileStones[i] != null) runEndTileStones[i].color = gold ? UiTheme.A(UiTheme.Gold, 0.11f) : new Color(1f, 1f, 1f, 0f);
                 }
             }
+            PrepareTileCounters(s.TileValues);   // C-07: sütunlar açılışta 0'dan hedefe sayar
 
             // Alt satır: ölçülen genişliklere göre ortalanmış akış
             bool hasSig = !string.IsNullOrEmpty(s.Signature);
@@ -973,6 +1349,17 @@ namespace Hexwrath.UI
         public void ShowBanner(string text, float duration)
         {
             if (BannerText == null) return;
+            // C-08: boss girişi — "… UYANDI" yazısı boss kartına devredilir (üst ortada iki yazı çakışmaz)
+            if (rooms != null && rooms.CurrentKind == RoomKind.Boss && text != null && text.EndsWith("UYANDI")) return;
+            // C-08: kat geçişi — NextFloor'un oda türü duyurusu perde + kat kartı olarak oynatılır; yazı perde kalkarken gelir.
+            // Yalnız gerçek kat değişiminde (Floor != shownFloor) ve oda türü etiketiyle tetiklenir; ApplySave / LoadRoom duyuruları geçiş açmaz.
+            if (rooms != null && !rooms.RunOver && shownFloor >= 0 && rooms.Floor != shownFloor && floorT < 0f
+                && text == RunManager.KindLabel(rooms.CurrentKind))
+            {
+                shownFloor = rooms.Floor;
+                StartFloorTransition(text, duration);
+                return;
+            }
             queuedBanner = null;
             BannerText.text = text;
             bannerDuration = Mathf.Max(0.1f, duration);
@@ -1074,6 +1461,13 @@ namespace Hexwrath.UI
         void LateUpdate()
         {
             float udt = Time.unscaledDeltaTime;
+            // C-07/C-08: geçiş katmanları HUD'dan bağımsız işler (unscaled; oyun donmuşken de akar)
+            if (rooms == null) rooms = Phase1Bootstrap.Instance != null ? Phase1Bootstrap.Instance.Rooms : null;
+            if (rooms != null && shownFloor < 0) shownFloor = rooms.Floor;   // ilk kare: geçiş tetiklenmesin
+            FitFxStage();
+            UpdateFloorTransition(udt);
+            UpdateBossIntro(udt);
+            UpdateRunEndAnim(udt);
             UpdateBanner(udt);
             UpdateFloating(udt);
             UpdateTip(udt);
@@ -1215,11 +1609,16 @@ namespace Hexwrath.UI
                 if (RunEndRoot != null)
                 {
                     bool over = rooms.RunOver;
-                    if (RunEndRoot.activeSelf != over) RunEndRoot.SetActive(over);
+                    if (RunEndRoot.activeSelf != over)
+                    {
+                        RunEndRoot.SetActive(over);
+                        if (!over) EndRunEnd();   // dirilme / devam: ölüm örtüsü ve geçişler sıfırlanır
+                    }
                     if (over && shownRunEndVersion != rooms.RunEndVersion)
                     {
                         shownRunEndVersion = rooms.RunEndVersion;
                         RefreshRunEnd();
+                        BeginRunEnd(rooms.Victory);   // C-07: ölüm anı / zafer girişi
                     }
                 }
             }

@@ -27,6 +27,13 @@ namespace Hexwrath.UI
         TouchControls controls;
         Canvas canvas;
         GameObject startRoot, pauseRoot;
+        // C-09: açılış/kapanış hareketi (unscaled) — kök CanvasGroup kapanış fade'ini taşır
+        CanvasGroup startCg, pauseCg;
+        float startFade = -1f, pauseFade = -1f;
+        const float StartFadeDur = 0.12f, PauseFadeDur = 0.10f;
+        // Başlangıç ekranı nefes alan öğeler (OYNA halesi, kor parıltısı, filigran salınımı)
+        Image playGlow, emberWide, emberCore;
+        RectTransform sigilRoot;
 
         // ── Başlangıç ekranı ─────────────────────────────────────────────────────
         GameObject continueObj, saveLineObj;
@@ -45,8 +52,9 @@ namespace Hexwrath.UI
         Image muteTrack, muteKnob;
 
         // Slider geometrisi (hit alanı 420x34; ray görseli 420x20, iç 417x17)
+        // C-09: sürgü dokunma yüksekliği 34 → 56 (parmakla rahat tutulur), satır adımı 60
         const float RayW = 462f, RayInset = 1.5f, RayIn = 17f;
-        const float KnobMinX = 13f, KnobMaxX = RayW - 13f, HitH = 34f;
+        const float KnobMinX = 13f, KnobMaxX = RayW - 13f, HitH = 56f, RowPitch = 60f;
 
         // Duraklatma paneli iç ölçüleri (kesik köşeli taş panel 912 × değişken yükseklik)
         const float PW = 912f, PColX = 142f, PColW = 624f, PCenterX = PW * 0.5f;
@@ -95,6 +103,7 @@ namespace Hexwrath.UI
         {
             var start = Full(parent, "StartScreen");
             startRoot = start.gameObject;
+            startCg = start.gameObject.AddComponent<CanvasGroup>();
             bool nar = UiKit.Narrow;
             float F = nar ? 1.40f : 1f;
             UiFactory.FontScale = F;
@@ -108,11 +117,12 @@ namespace Hexwrath.UI
             var stage = UiFactory.Rect("Stage", start, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1920f, 1080f));
             const float cx = 960f;
             UiTheme.C(stage, "CenterGlow", cx, 440f, 2500f, 1600f, new Color(0.118f, 0.088f, 0.108f, 1f), UiTheme.GlowSprite);
-            UiTheme.C(stage, "EmberWide", cx, 890f, 1300f, 520f, UiTheme.A(UiTheme.Ember, 0.13f), UiTheme.GlowSprite);
-            UiTheme.C(stage, "EmberCore", cx, 960f, 760f, 320f, UiTheme.A(UiTheme.Orange, 0.34f), UiTheme.GlowSprite);
+            emberWide = UiTheme.C(stage, "EmberWide", cx, 890f, 1300f, 520f, UiTheme.A(UiTheme.Ember, 0.13f), UiTheme.GlowSprite);
+            emberCore = UiTheme.C(stage, "EmberCore", cx, 960f, 760f, 320f, UiTheme.A(UiTheme.Orange, 0.34f), UiTheme.GlowSprite);
             // Filigran 15° döndürülmüş: yuvalar dikey eksene oturmaz, "ÇEMBER" yazısının altında kara leke kalmaz
             var sigil = UiTheme.Sigil(stage, "Sigil", cx, 440f, 780f, 1.18f, 0.35f);
             sigil.localRotation = Quaternion.Euler(0f, 0f, 15f);
+            sigilRoot = sigil;
             UiKit.Ornament(stage, 36f, 30f, 34f, UiTheme.A(UiTheme.BronzeLight, 0.55f));
 
             // Üst süsleme: ortada altın elmas, iki yana solarak giden ince çizgi
@@ -127,47 +137,66 @@ namespace Hexwrath.UI
             float tpx = titleSize * F * 1.12f;
             float titleY = topY + 16f;
             UiTheme.C(stage, "TitleGlow", cx, titleY + tpx * 0.55f, 1500f, tpx * 2.4f, UiTheme.A(UiTheme.Gold, 0.10f), UiTheme.GlowSprite);
-            UiKit.Head(stage, "Title", cx - 940f, titleY, 1880f, tpx * 1.2f, UiTheme.SpacedWide("HEXWRATH"), titleSize, UiTheme.Gold, TextAlignmentOptions.Center);
+            var titleObj = UiKit.Head(stage, "Title", cx - 940f, titleY, 1880f, tpx * 1.2f, UiTheme.SpacedWide("HEXWRATH"), titleSize, UiTheme.Gold, TextAlignmentOptions.Center).gameObject;
 
             // Alt rün çizgisi (elmas düğümlü) + alt başlık
             float divY = titleY + tpx * 1.12f + 24f;
             UiKit.Divider(stage, cx, divY, 540f, UiTheme.A(UiTheme.BronzeLight, 0.7f), 8f);
             float subPx = 21f * F * 1.12f;
             float subY = divY + 20f;
-            UiKit.Label(stage, "Subtitle", cx - 500f, subY, 1000f, subPx * 1.3f, "ÖZ · FORM · MÜHÜR", 21f, UiTheme.BronzeLight, true, TextAlignmentOptions.Center, 8f);
+            var subObj = UiKit.Label(stage, "Subtitle", cx - 500f, subY, 1000f, subPx * 1.3f, "ÖZ · FORM · MÜHÜR", 21f, UiTheme.BronzeLight, true, TextAlignmentOptions.Center, 8f).gameObject;
 
-            // Birincil: OYNA (tek altın eylem) — kesik köşeli taş + altın çerçeve, solda altın çubuk, sağda elmas
-            float btnW = 460f, btnH = 88f, bx = cx - btnW * 0.5f;
+            // Açılış hareketi (0,18 sn ease-out): başlık yukarıdan iner, süs çizgisi ve alt başlık kısa gecikmeyle izler
+            UiKit.Reveal(titleObj, 0f, -18f, 0f, 0.20f);
+            RevealChild(stage, "DivL", 0f, -10f, 0.05f, 0.20f);
+            RevealChild(stage, "DivDia", 0f, -10f, 0.05f, 0.20f);
+            RevealChild(stage, "DivR", 0f, -10f, 0.05f, 0.20f);
+            UiKit.Reveal(subObj, 0f, -10f, 0.08f, 0.20f);
+
+            // Birincil: OYNA (tek altın eylem) — kesik köşeli taş + altın çerçeve, solda altın çubuk + seçili çentiği, sağda elmas
+            float btnW = 460f, btnH = 96f, bx = cx - btnW * 0.5f;
             float playY = subY + subPx * 1.3f + (nar ? 40f : 46f);
+            // OYNA halesi: düğmenin arkasında nefes alan altın ışık (tek baskın eylemi işaret eder)
+            playGlow = UiTheme.C(stage, "PlayGlow", cx, playY + btnH * 0.5f, btnW + 220f, btnH + 160f, UiTheme.A(UiTheme.Gold, 0.16f), UiTheme.GlowSprite);
             var playOuter = Button(stage, "PlayButton", bx, playY, btnW, btnH, 14, UiTheme.Gold, UiTheme.Hex("#241b12"), true, out _);
-            UiKit.HLine(playOuter.transform, "Bar", 0f, 18f, 5f, btnH - 36f, UiTheme.Gold);
-            UiKit.Label(playOuter.transform, "Label", 44f, 0f, btnW - 120f, btnH, "OYNA", 30f, UiTheme.Gold, true, TextAlignmentOptions.Left, 14f);
+            UiKit.SelectedMark(playOuter.transform, 0f, 0f, btnH);
+            UiKit.HLine(playOuter.transform, "Bar", 12f, 20f, 4f, btnH - 40f, UiTheme.A(UiTheme.Gold, 0.55f));
+            UiKit.Label(playOuter.transform, "Label", 52f, 0f, btnW - 130f, btnH, "OYNA", 31f, UiTheme.Gold, true, TextAlignmentOptions.Left, 14f);
             UiKit.Diamond(playOuter.transform, "Dia", btnW - 46f, btnH * 0.5f, 14f, UiTheme.Gold);
             playOuter.gameObject.AddComponent<TapButtonWidget>().onClick = OnPlayPressed;
+            Hit124(playOuter.gameObject, btnW, btnH);
+            UiKit.Press(playOuter.gameObject);
+            UiKit.Reveal(playOuter.gameObject, 0f, -14f, 0.12f, 0.18f);
 
             // İkincil: DEVAM ET (kayıt varsa) — kesik köşeli, bronz çerçeve, krem yazı
             float contH = 76f;
-            float contY = playY + btnH + (nar ? 24f : 16f);
+            float contY = playY + btnH + (nar ? 30f : 40f);   // 124 px dokunma alanları çakışmasın (OYNA altı 673, DEVAM üstü 675)
             var contOuter = Button(stage, "ContinueButton", bx, contY, btnW, contH, 12, UiTheme.A(UiTheme.Bronze, 0.62f), UiTheme.Hex("#15111a"), true, out _);
             UiKit.Diamond(contOuter.transform, "Dia", 46f, contH * 0.5f, 11f, UiTheme.BronzeLight);
             UiKit.Label(contOuter.transform, "Label", 72f, 0f, btnW - 100f, contH, "DEVAM ET", 25f, UiTheme.Ink, true, TextAlignmentOptions.Left, 10f);
             contOuter.gameObject.AddComponent<TapButtonWidget>().onClick = OnContinuePressed;
+            Hit124(contOuter.gameObject, btnW, contH);
+            UiKit.Press(contOuter.gameObject);
+            UiKit.Reveal(contOuter.gameObject, 0f, -14f, 0.16f, 0.18f);
             continueObj = contOuter.gameObject;
 
             // Kayıt satırı: ◆ KAYIT · KAT 3 · ODA 2 · DÖNGÜ 1
-            float saveY = contY + contH + (nar ? 32f : 18f);
+            float saveY = contY + contH + (nar ? 44f : 34f);
             var saveLine = UiFactory.Rect("SaveLine", stage, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -saveY), new Vector2(700f, 28f));
             saveLineObj = saveLine.gameObject;
             saveDot = UiFactory.MakeImage("Dot", saveLine, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(10f, 10f), UiTheme.Gold, UiKit.DiamondFill, false);
             saveText = UiFactory.MakeText("Text", saveLine, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(600f, 28f), "", 17, UiTheme.BronzeLight, TextAlignmentOptions.Center, false);
 
             // Üçüncül: ÇEMBER — altı çizili düz yazı düğmesi (kutu değil), yanında kor kırığı sayısı
-            float hubY = saveY + (nar ? 60f : 46f);
+            float hubY = saveY + (nar ? 74f : 66f);
             var hubHit = UiFactory.MakeImage("HubButton", stage, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -hubY), new Vector2(460f, 56f), new Color(0f, 0f, 0f, 0f), null, true);
             hubLabel = UiKit.Label(hubHit.transform, "Label", 0f, 2f, 460f, 40f, "ÇEMBER", 23f, UiTheme.BronzeLight, true, TextAlignmentOptions.Center, 4f);
             UiKit.HLine(hubHit.transform, "Underline", 100f, 50f, 260f, 2f, UiTheme.A(UiTheme.Gold, 0.75f));
             UiKit.Diamond(hubHit.transform, "Dia", 92f, 51f, 9f, UiTheme.Gold);
             hubHit.gameObject.AddComponent<TapButtonWidget>().onClick = OnHubPressed;
+            Hit124(hubHit.gameObject, 460f, 56f);
+            UiKit.Press(hubHit.gameObject);
+            UiKit.Reveal(hubHit.gameObject, 0f, -12f, 0.20f, 0.18f);
 
             // Sağ alt: v0.1 + SES anahtarı (hap değil: yazı + kesik köşeli rünik anahtar)
             UiKit.Label(stage, "Ver", 1920f - 40f - 220f, 1080f - 36f - 24f, 220f, 24f, "v0.1", 15f, UiTheme.Muted, false, TextAlignmentOptions.Right);
@@ -178,8 +207,34 @@ namespace Hexwrath.UI
             cornerStone = UiTheme.Fill(cornerTrack.transform, "Stone", UiTheme.ChipSelBg, UiKit.Cut(5, true, false, true, false), 1.5f);
             cornerKnob = UiFactory.MakeImage("Knob", cornerTrack.transform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(12f, 0f), new Vector2(16f, 16f), UiTheme.Gold, UiKit.DiamondFill, false);
             tog.gameObject.AddComponent<TapButtonWidget>().onClick = OnToggleMute;
+            Hit124(tog.gameObject, togW, togH);
+            UiKit.Press(tog.gameObject);
 
             UiFactory.FontScale = 1f;
+        }
+
+        /// <summary>C-09: 124 px'ten alçak dokunma hedeflerinin üstüne saydam, görünmez dokunma alanı koyar (olay köke iletilir).</summary>
+        static void Hit124(GameObject go, float w, float h)
+        {
+            if (go == null || h >= 123.5f) return;
+            var hit = UiFactory.MakeImage("Hit", go.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(w, 124f), new Color(0f, 0f, 0f, 0f), null, true);
+            hit.transform.SetAsLastSibling();
+        }
+
+        /// <summary>C-09: alçak düğmenin altına doğru büyüyen 124 px dokunma alanı (üstündeki sürgüyle çakışmaz).</summary>
+        static void Hit124FromTop(GameObject go, float w, float top)
+        {
+            if (go == null) return;
+            var hit = UiFactory.MakeImage("Hit", go.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -top), new Vector2(w, 124f), new Color(0f, 0f, 0f, 0f), null, true);
+            hit.transform.SetAsLastSibling();
+        }
+
+        /// <summary>Ada göre çocuk öğeye açılış hareketi ekler (bölünmüş süs çizgisi parçaları gibi tek tek kurulan öğeler için).</summary>
+        static void RevealChild(Transform parent, string name, float dx, float dy, float delay, float duration)
+        {
+            if (parent == null) return;
+            var t = parent.Find(name);
+            if (t != null) UiKit.Reveal(t.gameObject, dx, dy, delay, duration);
         }
 
         /// <summary>Kesik köşeli düğme: dış siluet çerçeve rengi (1,5 px) + içi taş dolgu. Dönen Image'ın rengi çerçevedir.</summary>
@@ -231,6 +286,7 @@ namespace Hexwrath.UI
         {
             var pause = Full(parent, "PauseScreen");
             pauseRoot = pause.gameObject;
+            pauseCg = pause.gameObject.AddComponent<CanvasGroup>();
             bool nar = UiKit.Narrow;
             float F = nar ? 1.40f : 1f;
             UiFactory.FontScale = F;
@@ -245,13 +301,14 @@ namespace Hexwrath.UI
             // Dikey akış: dar ekranda yazı ×1,4 büyür → panel yükselir, içerik çakışmaz
             float titleSize = 44f, tpx = titleSize * F * 1.12f, titleY = 24f, titleH = tpx * 1.2f;
             float divY = titleY + titleH + 4f;
-            float btnH = 68f, btnGap = 12f;
-            float b1 = divY + 30f, b2 = b1 + btnH + btnGap, b3 = b2 + btnH + btnGap;
-            float notePx = 16f * F * 1.12f, noteY = b3 + btnH + 14f;
-            float sepY = noteY + notePx * 1.35f + 14f;
-            float s1 = sepY + 12f, s2 = s1 + 40f;
-            float muteY = s2 + HitH * 0.5f + 10f;
-            float PH = muteY + 44f + 30f;
+            // C-09: düğme 72 yüksek, adım 124 → her düğmenin görünmez 124 px dokunma alanı komşusuna değmeden dizilir
+            float btnH = 72f, btnPitch = 124f;
+            float b1 = divY + 30f, b2 = b1 + btnPitch, b3 = b2 + btnPitch;
+            float notePx = 16f * F * 1.12f, noteY = b3 + btnH + 30f;
+            float sepY = noteY + notePx * 1.35f + 18f;
+            float s1 = sepY + 16f, s2 = s1 + RowPitch;
+            float muteY = s2 + HitH + 24f;
+            float PH = muteY + 124f + 16f;
 
             // Ortada taş panel (kesik köşe; kuşak yerine köşe süsleri)
             var panel = UiKit.Panel(stage, "Panel", (1920f - PW) * 0.5f, (1080f - PH) * 0.5f, PW, PH, 22, UiTheme.A(UiTheme.Panel2, 0.985f), UiTheme.A(UiTheme.Bronze, 0.6f), true, 2);
@@ -265,22 +322,29 @@ namespace Hexwrath.UI
 
             // DEVAM ET — tek altın eylem (kesik köşeli taş + altın çerçeve + sol altın çubuk)
             var resume = Button(panel, "ResumeButton", PColX, b1, PColW, btnH, 12, UiTheme.Gold, UiTheme.Hex("#241b12"), true, out _);
-            UiKit.HLine(resume.transform, "Bar", 0f, 14f, 5f, btnH - 28f, UiTheme.Gold);
-            UiKit.Label(resume.transform, "Label", 36f, 0f, PColW - 110f, btnH, "DEVAM ET", 27f, UiTheme.Gold, true, TextAlignmentOptions.Left, 10f);
+            UiKit.SelectedMark(resume.transform, 0f, 0f, btnH);
+            UiKit.HLine(resume.transform, "Bar", 12f, 16f, 4f, btnH - 32f, UiTheme.A(UiTheme.Gold, 0.55f));
+            UiKit.Label(resume.transform, "Label", 44f, 0f, PColW - 120f, btnH, "DEVAM ET", 27f, UiTheme.Gold, true, TextAlignmentOptions.Left, 10f);
             UiKit.Diamond(resume.transform, "Dia", PColW - 40f, btnH * 0.5f, 13f, UiTheme.Gold);
             resume.gameObject.AddComponent<TapButtonWidget>().onClick = ClosePause;
+            Hit124(resume.gameObject, PColW, btnH);
+            UiKit.Press(resume.gameObject);
 
             // BÜYÜ ÇEMBERİ [C] — ikincil (bronz çerçeve, krem yazı, tuş çentiği)
             var craft = Button(panel, "CraftButton", PColX, b2, PColW, btnH, 12, UiTheme.A(UiTheme.Bronze, 0.6f), UiTheme.Hex("#15111a"), true, out _);
-            UiKit.Label(craft.transform, "Label", 36f, 0f, PColW - 130f, btnH, "BÜYÜ ÇEMBERİ", 25f, UiTheme.Ink, true, TextAlignmentOptions.Left, 6f);
+            UiKit.Label(craft.transform, "Label", 44f, 0f, PColW - 130f, btnH, "BÜYÜ ÇEMBERİ", 25f, UiTheme.Ink, true, TextAlignmentOptions.Left, 6f);
             UiKit.KeyCap(craft.transform, PColW - 16f - 44f, (btnH - 30f) * 0.5f, "C", 30f, 44f, 16f);
             craft.gameObject.AddComponent<TapButtonWidget>().onClick = OnPauseCraft;
+            Hit124(craft.gameObject, PColW, btnH);
+            UiKit.Press(craft.gameObject);
 
             // ANA MENÜYE DÖN — uyarı tonu (turuncu çerçeve + sol turuncu çubuk)
             var menu = Button(panel, "MenuButton", PColX, b3, PColW, btnH, 12, UiTheme.A(UiTheme.Orange, 0.5f), UiTheme.Hex("#1a1210"), true, out _);
-            UiKit.HLine(menu.transform, "Bar", 0f, 14f, 4f, btnH - 28f, UiTheme.A(UiTheme.OrangeSoft, 0.85f));
-            UiKit.Label(menu.transform, "Label", 36f, 0f, PColW - 60f, btnH, "ANA MENÜYE DÖN", 25f, UiTheme.OrangeSoft, true, TextAlignmentOptions.Left, 6f);
+            UiKit.HLine(menu.transform, "Bar", 0f, 16f, 4f, btnH - 32f, UiTheme.A(UiTheme.OrangeSoft, 0.85f));
+            UiKit.Label(menu.transform, "Label", 44f, 0f, PColW - 60f, btnH, "ANA MENÜYE DÖN", 25f, UiTheme.OrangeSoft, true, TextAlignmentOptions.Left, 6f);
             menu.gameObject.AddComponent<TapButtonWidget>().onClick = ReturnToMenu;
+            Hit124(menu.gameObject, PColW, btnH);
+            UiKit.Press(menu.gameObject);
 
             // Uyarı notu
             UiKit.Label(panel, "Note", 0f, noteY, PW, notePx * 1.35f, "Kayıt otomatik · <color=#d8b184>mevcut run korunur</color>", 16f, UiTheme.Muted, false, TextAlignmentOptions.Center);
@@ -296,8 +360,22 @@ namespace Hexwrath.UI
             muteTrack = UiFactory.MakeImage("Track", muteStone.transform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-14f, 0f), new Vector2(46f, 22f), UiTheme.ChipSelBg, UiKit.Cut(5, true, false, true, false), false);
             muteKnob = UiFactory.MakeImage("Knob", muteTrack.transform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(12f, 0f), new Vector2(15f, 15f), UiTheme.Gold, UiKit.DiamondFill, false);
             muteOuter.gameObject.AddComponent<TapButtonWidget>().onClick = OnToggleMute;
+            Hit124FromTop(muteOuter.gameObject, 190f, 0f);
+            UiKit.Press(muteOuter.gameObject);
 
             UiKit.Label(panel, "EscHint", PColX, muteY, PColW - 52f, 44f, "ESC: devam et", 15f, UiTheme.A(UiTheme.Muted, 0.9f), false, TextAlignmentOptions.Right);
+
+            // C-09 açılış hareketi: panel hafifçe yükselir, başlık → düğmeler → ses bölümü sırayla belirir (0,18 sn ease-out)
+            UiKit.Reveal(panel.gameObject, 0f, 14f, 0f, 0.18f);
+            RevealChild(panel, "TitleHalo", 0f, -8f, 0.02f, 0.18f);
+            RevealChild(panel, "Title", 0f, -8f, 0.02f, 0.18f);
+            RevealChild(panel, "DivL", 0f, -6f, 0.04f, 0.18f);
+            RevealChild(panel, "DivDia", 0f, -6f, 0.04f, 0.18f);
+            RevealChild(panel, "DivR", 0f, -6f, 0.04f, 0.18f);
+            UiKit.Reveal(resume.gameObject, 20f, 0f, 0.06f, 0.18f);
+            UiKit.Reveal(craft.gameObject, 20f, 0f, 0.10f, 0.18f);
+            UiKit.Reveal(menu.gameObject, 20f, 0f, 0.14f, 0.18f);
+            UiKit.Reveal(muteOuter.gameObject, 0f, 0f, 0.18f, 0.18f);
             UiFactory.FontScale = 1f;
         }
 
@@ -337,6 +415,10 @@ namespace Hexwrath.UI
             forceNoContinue = !showContinue;
             PauseOpen = false;
             StartVisible = true;
+            startFade = -1f;
+            pauseFade = -1f;
+            if (startCg != null) { startCg.alpha = 1f; startCg.blocksRaycasts = true; }
+            if (pauseCg != null) { pauseCg.alpha = 1f; pauseCg.blocksRaycasts = true; }
             pauseRoot.SetActive(false);
             startRoot.SetActive(true);
             RefreshStart();
@@ -346,10 +428,19 @@ namespace Hexwrath.UI
 
         public void CloseStart()
         {
+            if (!StartVisible && startFade < 0f) return;
             StartVisible = false;
             forceNoContinue = false;
-            startRoot.SetActive(false);
             ApplyBlock(false);
+            // C-09: ekran bir anda kaybolmaz — 0,12 sn sönüm (dokunuşlar hemen kesilir)
+            if (startRoot.activeInHierarchy && startCg != null)
+            {
+                startFade = StartFadeDur;
+                startCg.blocksRaycasts = false;
+                var rv = startRoot.GetComponentInChildren<UiReveal>(true);
+                if (rv != null) rv.Finish();
+            }
+            else startRoot.SetActive(false);
         }
 
         public void OpenPause()
@@ -358,6 +449,8 @@ namespace Hexwrath.UI
             var craft = controls != null ? controls.Craft : null;
             if (craft != null && craft.IsOpen) craft.Close();
             PauseOpen = true;
+            pauseFade = -1f;
+            if (pauseCg != null) { pauseCg.alpha = 1f; pauseCg.blocksRaycasts = true; }
             pauseRoot.SetActive(true);
             RefreshSound();
             if (controls != null) controls.SetMove(0f, 0f);
@@ -368,9 +461,16 @@ namespace Hexwrath.UI
         {
             if (!PauseOpen) return;
             PauseOpen = false;
-            pauseRoot.SetActive(false);
             Sfx.SaveSettings();
             ApplyBlock(false);
+            if (pauseRoot.activeInHierarchy && pauseCg != null)
+            {
+                pauseFade = PauseFadeDur;
+                pauseCg.blocksRaycasts = false;
+                var rv = pauseRoot.GetComponentInChildren<UiReveal>(true);
+                if (rv != null) rv.Finish();
+            }
+            else pauseRoot.SetActive(false);
         }
 
         public void TogglePause()
@@ -393,6 +493,10 @@ namespace Hexwrath.UI
             StartVisible = false;
             PauseOpen = false;
             forceNoContinue = false;
+            startFade = -1f;
+            pauseFade = -1f;
+            if (startCg != null) { startCg.alpha = 1f; startCg.blocksRaycasts = true; }
+            if (pauseCg != null) { pauseCg.alpha = 1f; pauseCg.blocksRaycasts = true; }
             if (startRoot != null) startRoot.SetActive(false);
             if (pauseRoot != null) pauseRoot.SetActive(false);
             ApplyBlock(false);
@@ -413,6 +517,45 @@ namespace Hexwrath.UI
 
         void Update()
         {
+            float udt = Time.unscaledDeltaTime;
+            // C-09 kapanış sönümü (unscaled): alfa 1 → 0, bitince kök kapanır
+            if (startFade >= 0f && startRoot != null)
+            {
+                startFade -= udt;
+                if (startCg != null) startCg.alpha = Mathf.Clamp01(startFade / StartFadeDur);
+                if (startFade <= 0f)
+                {
+                    startFade = -1f;
+                    if (startCg != null) startCg.alpha = 1f;
+                    if (!StartVisible) startRoot.SetActive(false);
+                }
+            }
+            if (pauseFade >= 0f && pauseRoot != null)
+            {
+                pauseFade -= udt;
+                if (pauseCg != null) pauseCg.alpha = Mathf.Clamp01(pauseFade / PauseFadeDur);
+                if (pauseFade <= 0f)
+                {
+                    pauseFade = -1f;
+                    if (pauseCg != null) pauseCg.alpha = 1f;
+                    if (!PauseOpen) pauseRoot.SetActive(false);
+                }
+            }
+            // Başlangıç ekranı nefes alır: OYNA halesi, kor parıltısı, filigranın yavaş salınımı (unscaled → duraklatmadan etkilenmez)
+            if (StartVisible && startRoot != null && startRoot.activeSelf)
+            {
+                float now = Time.unscaledTime;
+                float breath = 0.5f + 0.5f * Mathf.Sin(now * 2.1f);
+                if (playGlow != null)
+                {
+                    playGlow.color = UiTheme.A(UiTheme.Gold, 0.09f + 0.10f * breath);
+                    float gs = 1f + 0.035f * breath;
+                    playGlow.rectTransform.localScale = new Vector3(gs, gs, 1f);
+                }
+                if (emberCore != null) emberCore.color = UiTheme.A(UiTheme.Orange, 0.29f + 0.06f * breath);
+                if (emberWide != null) emberWide.color = UiTheme.A(UiTheme.Ember, 0.11f + 0.03f * breath);
+                if (sigilRoot != null) sigilRoot.localRotation = Quaternion.Euler(0f, 0f, 15f + 3.2f * Mathf.Sin(now * 0.22f));
+            }
             if (!StartVisible && !PauseOpen) return;
             var kb = Keyboard.current;
             if (kb == null) return;

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using TMPro;
 using Text = TMPro.TextMeshProUGUI;
@@ -139,6 +140,48 @@ namespace Hexwrath.UI
         /// <summary>Dolu elmas (merkez koordinat, sol-üst orijin).</summary>
         public static Image Diamond(Transform parent, string name, float cx, float cy, float size, Color c)
             => UiTheme.C(parent, name, cx, cy, size, size, c, DiamondFill);
+
+        // ── C-09 §9: seçili öğe işareti ─────────────────────────────────────────
+        /// <summary>
+        /// Seçili satır/dilim işareti: sol kenarda 3 px altın çubuk (arkasında sağa sönen ince ışık) ve solunda 8 px elmas çentik oku.
+        /// Öğenin çocuğu olarak eklenir: (x, y) öğe içinde sol-üst nokta, h öğe yüksekliği. Yanıp sönmez; tek bakışta "seçili" der.
+        /// </summary>
+        public static RectTransform SelectedMark(Transform parent, float x, float y, float h, float alpha = 1f)
+        {
+            var root = UiFactory.Rect("SelectedMark", parent, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(x, -y), new Vector2(18f, h));
+            // Hale: çubuktan sağa doğru sönen altın ışık (kutu değil ışık)
+            UiTheme.TL(root, "Glow", 0f, 0f, 30f, h, UiTheme.A(UiTheme.Gold, 0.15f * alpha), GradientSprite);
+            // 3 px altın kenar + üstünde 1 px krem çizgi (taş oyma kenarı gibi okunur)
+            UiTheme.TL(root, "Edge", 0f, 0f, 3f, h, UiTheme.A(UiTheme.Gold, alpha));
+            UiTheme.TL(root, "EdgeHot", 0f, 0f, 1f, h, UiTheme.A(UiTheme.Ink, 0.55f * alpha));
+            // 8 px elmas çentik oku: öğenin dışında, dikey ortada
+            Diamond(root, "Notch", -11f, h * 0.5f, 8f, UiTheme.A(UiTheme.Gold, alpha));
+            return root;
+        }
+
+        // ── C-09 §9: hareket ────────────────────────────────────────────────────
+        /// <summary>
+        /// Açılış hareketi (0,18 sn ease-out, unscaled): CanvasGroup alfa 0→1 ve (dx, dy) kayması sıfıra iner.
+        /// Kök her etkinleştiğinde yeniden oynar; delay ile satırlar sırayla gelir.
+        /// </summary>
+        public static UiReveal Reveal(GameObject go, float dx = 24f, float dy = 0f, float delay = 0f, float duration = 0.18f)
+        {
+            if (go == null) return null;
+            var r = go.GetComponent<UiReveal>();
+            if (r == null) r = go.AddComponent<UiReveal>();
+            r.Setup(dx, dy, delay, duration);
+            return r;
+        }
+
+        /// <summary>Basış squash (0,94): dokununca öğe hafifçe içeri çöker, bırakınca yaylanarak geri döner (unscaled).</summary>
+        public static UiPress Press(GameObject go, float target = 0.94f)
+        {
+            if (go == null) return null;
+            var p = go.GetComponent<UiPress>();
+            if (p == null) p = go.AddComponent<UiPress>();
+            p.Setup(target);
+            return p;
+        }
 
         /// <summary>
         /// C-03: dumanlı cam panel — kesik köşe koyu zemin, içe ikinci oyma kesim, üstten inen ince ışık ve
@@ -352,6 +395,124 @@ namespace Hexwrath.UI
                 rt.offsetMin = Vector2.zero;
                 rt.offsetMax = Vector2.zero;
             }
+        }
+    }
+
+    /// <summary>
+    /// C-09 §9 açılış hareketi: CanvasGroup alfa 0→1 + (dx, dy) kayması sıfıra iner; 0,18 sn ease-out, unscaled.
+    /// Kök her etkinleştiğinde baştan oynar (menüler SetActive ile açılıyor). Kurulumda taban konum bir kez yakalanır.
+    /// </summary>
+    public class UiReveal : MonoBehaviour
+    {
+        CanvasGroup cg;
+        RectTransform rt;
+        Vector2 basePos;
+        bool ready, captured, playing;
+        float dx, dy, delay, duration, t;
+
+        public bool Playing => playing;
+
+        public void Setup(float dx, float dy, float delay, float duration)
+        {
+            if (!captured)
+            {
+                rt = (RectTransform)transform;
+                basePos = rt.anchoredPosition;
+                captured = true;
+            }
+            if (cg == null)
+            {
+                cg = GetComponent<CanvasGroup>();
+                if (cg == null) cg = gameObject.AddComponent<CanvasGroup>();
+            }
+            this.dx = dx; this.dy = dy;
+            this.delay = Mathf.Max(0f, delay);
+            this.duration = Mathf.Max(0.05f, duration);
+            ready = true;
+            Begin();
+        }
+
+        void OnEnable() { if (ready) Begin(); }
+
+        /// <summary>Hareketi anında bitirir (kapanış fade'i sırasında alfa çakışmasın diye).</summary>
+        public void Finish()
+        {
+            if (!captured) return;
+            playing = false;
+            if (cg != null) cg.alpha = 1f;
+            rt.anchoredPosition = basePos;
+        }
+
+        void Begin()
+        {
+            if (rt == null) rt = (RectTransform)transform;
+            if (cg == null) cg = GetComponent<CanvasGroup>();
+            t = 0f;
+            playing = true;
+            if (cg != null) cg.alpha = 0f;
+            rt.anchoredPosition = basePos + new Vector2(dx, dy);
+        }
+
+        void Update()
+        {
+            if (!playing || rt == null) return;
+            t += Time.unscaledDeltaTime;
+            float k = Mathf.Clamp01((t - delay) / duration);
+            float e = 1f - Mathf.Pow(1f - k, 3f);
+            if (cg != null) cg.alpha = e;
+            rt.anchoredPosition = basePos + new Vector2(dx * (1f - e), dy * (1f - e));
+            if (k >= 1f)
+            {
+                playing = false;
+                if (cg != null) cg.alpha = 1f;
+                rt.anchoredPosition = basePos;
+            }
+        }
+    }
+
+    /// <summary>
+    /// C-09 §9 basış squash'ı: parmak değince öğe 0,94 ölçeğe iner, kalkınca yaylanarak 1'e döner (unscaled).
+    /// TapButtonWidget'ın OnPointerDown'ına dokunmadan aynı nesneye ikinci işleyici olarak eklenir.
+    /// </summary>
+    public class UiPress : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IPointerExitHandler
+    {
+        float target = 0.94f, cur = 1f, want = 1f;
+        Vector3 baseScale = Vector3.one;
+        bool ready;
+
+        public void Setup(float target)
+        {
+            if (!ready)
+            {
+                baseScale = transform.localScale;
+                ready = true;
+            }
+            this.target = Mathf.Clamp(target, 0.8f, 1f);
+        }
+
+        public void OnPointerDown(PointerEventData e) { want = target; }
+        public void OnPointerUp(PointerEventData e) { want = 1f; }
+        public void OnPointerExit(PointerEventData e) { want = 1f; }
+
+        void OnDisable()
+        {
+            want = 1f; cur = 1f;
+            if (ready) transform.localScale = baseScale;
+        }
+
+        void Update()
+        {
+            if (!ready) return;
+            if (Mathf.Abs(cur - want) < 0.0004f)
+            {
+                if (cur != want) { cur = want; transform.localScale = baseScale * cur; }
+                return;
+            }
+            // İnerken hızlı (dokunuş anında tepki), dönerken yaylı (ease-out)
+            float speed = want < cur ? 26f : 13f;
+            cur = Mathf.Lerp(cur, want, 1f - Mathf.Exp(-Time.unscaledDeltaTime * speed));
+            if (Mathf.Abs(cur - want) < 0.0015f) cur = want;
+            transform.localScale = baseScale * cur;
         }
     }
 }

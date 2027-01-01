@@ -52,33 +52,8 @@ namespace Hexwrath.UI
         static Color Hex(string h) { ColorUtility.TryParseHtmlString(h, out var c); return c; }
         static Color A(Color c, float a) { c.a = a; return c; }
 
-        static Sprite chipSprite, panelSprite;
-        static Sprite ChipSprite => chipSprite != null ? chipSprite : (chipSprite = MakeRound(10f));
-        static Sprite PanelSprite => panelSprite != null ? panelSprite : (panelSprite = MakeRound(14f));
-
-        static Sprite MakeRound(float radius)
-        {
-            const int size = 64;
-            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
-            tex.wrapMode = TextureWrapMode.Clamp;
-            tex.filterMode = FilterMode.Bilinear;
-            var px = new Color32[size * size];
-            for (int y = 0; y < size; y++)
-            {
-                for (int x = 0; x < size; x++)
-                {
-                    float cx = Mathf.Clamp(x + 0.5f, radius, size - radius);
-                    float cy = Mathf.Clamp(y + 0.5f, radius, size - radius);
-                    float dx = x + 0.5f - cx, dy = y + 0.5f - cy;
-                    float d = Mathf.Sqrt(dx * dx + dy * dy);
-                    float a = Mathf.Clamp01(radius - d + 0.5f);
-                    px[y * size + x] = new Color32(255, 255, 255, (byte)(a * 255f));
-                }
-            }
-            tex.SetPixels32(px);
-            tex.Apply();
-            return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(radius, radius, radius, radius));
-        }
+        // C-09: eski yuvarlak "hap" sprite'ları (MakeRound / ChipSprite / PanelSprite) kaldırıldı —
+        // bütün yüzeyler artık UiKit.Cut / CutRing kesik köşe diliyle çiziliyor.
 
         TouchControls controls;
         PlayerCombat combat;
@@ -149,8 +124,9 @@ namespace Hexwrath.UI
         /// <summary>Bronz çerçeveli taş panel; iç yüzeyin RectTransform'unu döndürür (çocuklar bunun içine).</summary>
         static RectTransform Panel(Transform parent, string name, float x, float y, float w, float h, Color bg, Color border, float bw = 2f)
         {
-            var outer = TLImg(parent, name, x, y, w, h, border, PanelSprite, false);
-            var inner = StretchFill(outer.transform, bg, PanelSprite, bw);
+            // C-09: yuvarlak "hap" panel yerine kesik köşe taş çerçeve (HUD ve menülerle aynı dil: sol üst + sağ alt kesik)
+            var outer = TLImg(parent, name, x, y, w, h, border, UiKit.Cut(14, true, false, true, false), false);
+            var inner = StretchFill(outer.transform, bg, UiKit.Cut(13, true, false, true, false), bw);
             return inner.rectTransform;
         }
 
@@ -189,7 +165,25 @@ namespace Hexwrath.UI
             BuildTopBar();
             BuildLeftPanel();
             BuildRightColumn();
+            RevealCraft();
             root.gameObject.SetActive(false);
+        }
+
+        /// <summary>
+        /// C-09: çark açılırken paneller kısa kademeli süzülmeyle gelir (sol panel soldan, sağ sütun + el şeridi sağdan).
+        /// UiReveal her açılışta OnEnable ile yeniden oynar; ClearChildren yalnız dinamik kökleri boşalttığı için panel nesneleri kalıcıdır.
+        /// </summary>
+        void RevealCraft()
+        {
+            var rt = root.transform;
+            var brand = rt.Find("Brand");
+            if (brand != null) UiKit.Reveal(brand.gameObject, 0f, 10f, 0f, 0.18f);
+            var left = rt.Find("LeftPanel");
+            if (left != null) UiKit.Reveal(left.gameObject, -26f, 0f, 0f, 0.24f);
+            var hand = rt.Find("HandBar");
+            if (hand != null) UiKit.Reveal(hand.gameObject, 26f, 0f, 0.04f, 0.22f);
+            var ctrl = rt.Find("ControlPanel");
+            if (ctrl != null) UiKit.Reveal(ctrl.gameObject, 26f, 0f, 0.08f, 0.22f);
         }
 
         void BuildTopBar()
@@ -205,8 +199,8 @@ namespace Hexwrath.UI
         void MakeTopPill(float x, float w, string label, bool active)
         {
             var pill = Img("Tab_" + label, root, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(x, -16f), new Vector2(w, 40f),
-                active ? A(HandActiveBg, 0.95f) : A(PanelCol, 0.8f), ChipSprite, false);
-            if (active) StretchFill(pill.transform, A(HandActiveBg, 0.9f), ChipSprite, 2f);
+                active ? A(HandActiveBg, 0.95f) : A(PanelCol, 0.8f), UiKit.Cut(8, true, false, true, false), false);
+            if (active) StretchFill(pill.transform, A(HandActiveBg, 0.9f), UiKit.Cut(7, true, false, true, false), 2f);
             TLText(pill.transform, "Label", 0f, 0f, w, 40f, label, 17, active ? Gold : Muted, active, TextAlignmentOptions.Center);
         }
 
@@ -436,8 +430,8 @@ namespace Hexwrath.UI
         void MakeWeaponCard(Transform parent, float x)
         {
             WeaponDef def = combat.WeaponDef;
-            var card = TLImg(parent, "Hand_Weapon", x, 0f, 475f, 112f, A(Bronze, 0.55f), ChipSprite, false);
-            var inner = StretchFill(card.transform, A(Panel2, 0.92f), ChipSprite, 2f);
+            var card = TLImg(parent, "Hand_Weapon", x, 0f, 475f, 112f, A(Bronze, 0.55f), UiKit.Cut(12, true, false, true, false), false);
+            var inner = StretchFill(card.transform, A(Panel2, 0.92f), UiKit.Cut(11, true, false, true, false), 2f);
             var it = inner.transform;
             // §13c: solda 28 px silah ikonu (bronzeLight), sağında ad ve özet
             var wIcon = GameArt.Icon(WeaponData.IconId(def.id));
@@ -463,7 +457,7 @@ namespace Hexwrath.UI
             TLText(it, "Layers", 78f, 75f, 330f, 18f, layerLine, 12, openNames.Count == 0 ? A(Muted, 0.9f) : Gold);
 
             // BIRAK: silah rafta kalır, sağ el yedek büyüye döner
-            var leave = TLImg(it, "UnequipButton", 366f, 34f, 96f, 38f, A(Orange, 0.75f), ChipSprite, true);
+            var leave = TLImg(it, "UnequipButton", 366f, 34f, 96f, 38f, A(Orange, 0.75f), UiKit.Cut(8, true, false, true, false), true);
             var lt = leave.gameObject.AddComponent<TapButtonWidget>();
             lt.onClick = () =>
             {
@@ -472,12 +466,15 @@ namespace Hexwrath.UI
                 if (controls != null) controls.RefreshAllLabels();
                 Refresh();
             };
-            var li = StretchFill(leave.transform, A(Hex("#241a1d"), 0.98f), ChipSprite, 2f);
+            // C-09: BIRAK dokunma alanı 124×48 (görsel düğme 96×38; kartın sağ kenarına taşmaz, DEĞİŞTİR ile çakışmaz)
+            Img("Hit", leave.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(124f, 48f), new Color(0f, 0f, 0f, 0f), null, true);
+            UiKit.Press(leave.gameObject, 0.93f);
+            var li = StretchFill(leave.transform, A(Hex("#241a1d"), 0.98f), UiKit.Cut(7, true, false, true, false), 2f);
             TLText(li.transform, "Label", 0f, 0f, 92f, 34f, "BIRAK", 15, OrangeSoft, true, TextAlignmentOptions.Center);
 
             if (combat.Rack.Count > 1)
             {
-                var swap = TLImg(it, "SwapButton", 366f, 8f, 96f, 22f, A(Bronze, 0.6f), ChipSprite, true);
+                var swap = TLImg(it, "SwapButton", 366f, 8f, 96f, 22f, A(Bronze, 0.6f), UiKit.Cut(6, true, false, true, false), true);
                 var st = swap.gameObject.AddComponent<TapButtonWidget>();
                 st.onClick = () =>
                 {
@@ -488,17 +485,22 @@ namespace Hexwrath.UI
                     if (controls != null) controls.RefreshAllLabels();
                     Refresh();
                 };
-                var si = StretchFill(swap.transform, A(Panel2, 0.98f), ChipSprite, 1.5f);
+                Img("Hit", swap.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(124f, 26f), new Color(0f, 0f, 0f, 0f), null, true);
+                UiKit.Press(swap.gameObject, 0.93f);
+                var si = StretchFill(swap.transform, A(Panel2, 0.98f), UiKit.Cut(5, true, false, true, false), 1.5f);
                 TLText(si.transform, "Label", 0f, 0f, 92f, 19f, "DEĞİŞTİR", 11, Ink, true, TextAlignmentOptions.Center);
             }
         }
 
         void MakeHandCard(Transform parent, float x, string label, CraftedSpell s, bool active, HandSide hand)
         {
-            var card = TLImg(parent, "Hand_" + label, x, 0f, 475f, 86f, active ? Gold : A(Bronze, 0.42f), ChipSprite, true);
+            var card = TLImg(parent, "Hand_" + label, x, 0f, 475f, 86f, active ? Gold : A(Bronze, 0.42f), UiKit.Cut(12, true, false, true, false), true);
             var tap = card.gameObject.AddComponent<TapButtonWidget>();
             tap.onClick = () => SelectHand(hand);
-            var inner = StretchFill(card.transform, active ? HandActiveBg : A(Panel2, 0.92f), ChipSprite, 2f);
+            var inner = StretchFill(card.transform, active ? HandActiveBg : A(Panel2, 0.92f), UiKit.Cut(11, true, false, true, false), 2f);
+            // C-09: düzenlenen elde sol kenar + dışa bakan elmas çentik (SelectedMark); basınca yaylı squash
+            if (active) UiKit.SelectedMark(card.transform, 0f, 0f, 86f);
+            UiKit.Press(card.gameObject, 0.95f);
             var it = inner.transform;
             TLText(it, "HandLabel", 16f, 8f, 300f, 18f, label, 14, active ? Gold : Muted, true);
             TLText(it, "Name", 16f, 24f, 420f, 30f, SpellData.GetEssence(s.essence).nameTr + " · " + SpellData.GetForm(s.form).shortTr, 22, active ? Ink : A(Ink, 0.86f), true);
@@ -555,6 +557,8 @@ namespace Hexwrath.UI
                 else if (unlocked) { ringColor = A(Bronze, 0.45f); ringSize = NodeSize + 4f; }
                 else { ringColor = A(LockedCol, 0.6f); ringSize = NodeSize + 2f; }
 
+                // C-09: seçili özün arkasında altın hale (halka zaten altın; hale seçimi uzaktan okutur)
+                if (isActive) CImg(wheelDyn, "Halo", pos.x, pos.y, NodeSize + 58f, NodeSize + 58f, A(Gold, 0.22f), UiTheme.GlowSprite);
                 CImg(wheelDyn, "Ring", pos.x, pos.y, ringSize, ringSize, ringColor, UiFactory.Circle);
 
                 Color discColor = isActive ? def.color
@@ -566,6 +570,9 @@ namespace Hexwrath.UI
                 var tap = disc.gameObject.AddComponent<TapButtonWidget>();
                 EssenceType captured = e;
                 tap.onClick = () => SelectEssence(captured);
+                // C-09: dokunma alanı düğüm çemberinin sınırına kadar (72 → 80; komşu düğümle aralık 82,8 px)
+                CImg(disc.transform, "Hit", NodeSize * 0.5f, NodeSize * 0.5f, NodeSize + 8f, NodeSize + 8f, new Color(0f, 0f, 0f, 0f), null, true);
+                UiKit.Press(disc.gameObject, 0.92f);
 
                 // Öz ikonu (gerçek 128px silüet, öz rengine boyanır)
                 Sprite icon = GameArt.Icon(GameArt.EssenceIconId(e));
@@ -621,10 +628,12 @@ namespace Hexwrath.UI
         void MakeChip(Transform parent, string name, float x, float y, float w, float h, bool selected, Sprite icon, string label, int fontSize, System.Action onClick, bool locked = false, bool neutral = false)
         {
             Color border = neutral ? BronzeLight : locked ? LockedCol : selected ? Gold : A(Bronze, 0.42f);
-            var outer = TLImg(parent, name, x, y, w, h, border, ChipSprite, true);
+            // C-09: seçili çipin arkasında altın hale (çipin altında çizilir → çerçeve ışıkla çevrilir)
+            if (selected) CImg(parent, name + "_Halo", x + w * 0.5f, y + h * 0.5f, w + 26f, h + 26f, A(Gold, 0.22f), UiTheme.GlowSprite);
+            var outer = TLImg(parent, name, x, y, w, h, border, UiKit.Cut(9, true, false, true, false), true);
             var tap = outer.gameObject.AddComponent<TapButtonWidget>();
             tap.onClick = onClick;
-            var inner = StretchFill(outer.transform, selected ? A(ChipSelBg, 0.98f) : locked ? A(Hex("#0e0c12"), 0.95f) : A(Panel2, 0.95f), ChipSprite, 2f);
+            var inner = StretchFill(outer.transform, selected ? A(ChipSelBg, 0.98f) : locked ? A(Hex("#0e0c12"), 0.95f) : A(Panel2, 0.95f), UiKit.Cut(8, true, false, true, false), 2f);
             var it = inner.transform;
             float ih = h - 4f;
             float tx = 9f;
@@ -637,6 +646,11 @@ namespace Hexwrath.UI
             }
             var t = TLText(it, "Label", tx, 0f, w - 4f - tx - 6f, ih, label, fontSize, selected ? Gold : locked ? A(UiTheme.Muted, 0.55f) : Ink, selected, TextAlignmentOptions.Left);
             Fit(t, fontSize);
+            // C-09: seçili çipte sağ üst köşede küçük altın elmas (oyma mühürü gibi)
+            if (selected) TLImg(outer.transform, "SelDia", w - 17f, 5f, 9f, 9f, Gold, UiKit.DiamondFill);
+            // C-09: dokunma alanı çip aralığının tamamı (161,6×44 → 169,6×50): çipler arasında ölü bölge kalmaz
+            Img("Hit", outer.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(w + 8f, h + 6f), new Color(0f, 0f, 0f, 0f), null, true);
+            UiKit.Press(outer.gameObject, 0.93f);
         }
 
         void RefreshSummary(CraftedSpell active, CraftedSpell left, CraftedSpell right)
@@ -655,10 +669,13 @@ namespace Hexwrath.UI
                 + (SpellData.IsRealSeal(active.seal) ? "" : "    MÜHÜR YOK"), 15, Muted, false);
 
             // KAPAT
-            var close = TLImg(summaryRoot, "CloseButton", 788f, 10f, 130f, 40f, A(Bronze, 0.7f), ChipSprite, true);
+            var close = TLImg(summaryRoot, "CloseButton", 788f, 10f, 130f, 40f, A(Bronze, 0.7f), UiKit.Cut(8, true, false, true, false), true);
             var tap = close.gameObject.AddComponent<TapButtonWidget>();
             tap.onClick = Close;
-            var inner = StretchFill(close.transform, A(Hex("#241a1d"), 0.98f), ChipSprite, 2f);
+            // C-09: KAPAT dokunma alanı 130×48 + basış squash (durum etiketiyle çakışmaz)
+            Img("Hit", close.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(130f, 48f), new Color(0f, 0f, 0f, 0f), null, true);
+            UiKit.Press(close.gameObject, 0.93f);
+            var inner = StretchFill(close.transform, A(Hex("#241a1d"), 0.98f), UiKit.Cut(7, true, false, true, false), 2f);
             TLText(inner.transform, "Label", 0f, 0f, 126f, 36f, "KAPAT", 18, Ink, true, TextAlignmentOptions.Center);
 
             // Durum etiketi (istisna / uyum / kırık)
@@ -668,7 +685,7 @@ namespace Hexwrath.UI
             else if (combat.WeaponEquipped) { pillText = "SİLAH ELDE · SOL SERBEST"; pillCol = BronzeLight; }
             else if (exc) { pillText = "İSTİSNA REAKSİYONU"; pillCol = Orange; }
             else { pillText = "UYUMLU ÇİFT"; pillCol = Compatible; }
-            var pill = TLImg(summaryRoot, "StatePill", 750f, 56f, 168f, 26f, A(PanelCol, 0.9f), ChipSprite, false);
+            var pill = TLImg(summaryRoot, "StatePill", 750f, 56f, 168f, 26f, A(PanelCol, 0.9f), UiKit.Cut(6, true, false, true, false), false);
             CImg(pill.transform, "Dot", 12f, 10f, 7f, 7f, pillCol, UiFactory.Circle);
             TLText(pill.transform, "Label", 24f, 0f, 142f, 26f, pillText, 11, pillCol, true, TextAlignmentOptions.Left);
         }
@@ -744,8 +761,8 @@ namespace Hexwrath.UI
                 int col = i % 3, row = i / 3;
                 bool hit = (p.a == left.essence && p.b == right.essence) || (p.a == right.essence && p.b == left.essence);
                 string label = SpellData.GetEssence(p.a).nameTr + " – " + SpellData.GetEssence(p.b).nameTr + " · " + p.nameTr;
-                var chip = TLImg(exRoot, "Ex_" + i, col * 286f, row * 36f, 280f, 32f, hit ? Orange : A(Bronze, 0.3f), ChipSprite, false);
-                var inner = StretchFill(chip.transform, hit ? Hex("#2a170d") : A(Panel2, 0.7f), ChipSprite, 1.5f);
+                var chip = TLImg(exRoot, "Ex_" + i, col * 286f, row * 36f, 280f, 32f, hit ? Orange : A(Bronze, 0.3f), UiKit.Cut(6, true, false, true, false), false);
+                var inner = StretchFill(chip.transform, hit ? Hex("#2a170d") : A(Panel2, 0.7f), UiKit.Cut(5, true, false, true, false), 1.5f);
                 TLText(inner.transform, "Label", 0f, 0f, 276f, 29f, label, 14, hit ? OrangeSoft : Muted, hit, TextAlignmentOptions.Center);
             }
         }
