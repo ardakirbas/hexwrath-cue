@@ -579,6 +579,16 @@ namespace Hexwrath.Rendering
 
         struct Anchor { public Vector3 face, outDir, tanDir; public int side; }
 
+        /// <summary>Dalga 4 / B-07: duvara asılan prop'ların içeride durduğu mesafe. Duvar 2.0 bay gövdesi 0,2–0,41 m,
+        /// zemin dibi moloz 0,5–1,7 m taşar; 0,46 m arkalık blokların önünde kalır (eski sancaklar 0,12'de gömülüyordu).</summary>
+        const float WallHang = 0.46f;
+
+        /// <summary>Duvar yüzeyinden d m içeride, duvar boyunca along, y yükseklikte nokta (q: +z = inward).</summary>
+        static Vector3 WallPt(Vector3 face, Vector3 inward, Vector3 tan, float d, float along, float y)
+        {
+            return face + inward * d + tan * along + Vector3.up * y;
+        }
+
         struct Rng
         {
             uint s;
@@ -591,28 +601,42 @@ namespace Hexwrath.Rendering
             public float Float() { return (Next(65536)) / 65535f; }
         }
 
-        /// <summary>Biyoma göre prop küme tipi havuzu (Dalga 7: kare başına 8–15 küme, arketip + biyom çeşitliliği).</summary>
+        /// <summary>Biyoma göre prop küme tipi havuzu (Dalga 7: kare başına 8–15 küme, arketip + biyom çeşitliliği).
+        /// Dalga 4 / B-07: PropsV3 (p3_*) kümeleri 28–38 çoğunlukta (~%60), eski kit ~%40; 10 ve 20 de p3'e çevrildi.
+        /// 10 = devrik kolonad yığını, 20 = kaidede v2 heykel + buhurdan sayılır.</summary>
         static int[] TypePool(RoomShapeDef def, int theme)
         {
-            // biyom imza tipleri: 15 buz, 14 kök/sarmaşık, 12 lahit, 13 rün kaidesi, 11 kafes, 16 sancak sırası, 17 mum
-            int b1 = theme == 2 ? 15 : (theme == 4 ? 14 : (theme == 3 ? 12 : (theme == 5 ? 13 : (theme == 1 ? 11 : 16))));
-            int b2 = theme == 2 ? 15 : (theme == 4 ? 14 : (theme == 3 ? 17 : (theme == 5 ? 13 : (theme == 1 ? 17 : 17))));
-            // PropsV3 imza tipi: 21 mangal, 22 lahit, 23 kırık sütun, 24 buz, 25 kök, 26 sancak, 27 sarkan kafes
+            // biyom imza tipleri: 15 buz, 14 kök/sarmaşık, 12 lahit, 13 rün kaidesi, 11 kafes, 17 mum; tema 0: 29 meşale çifti, 36 sunak
+            int b1 = theme == 2 ? 15 : (theme == 4 ? 14 : (theme == 3 ? 12 : (theme == 5 ? 13 : (theme == 1 ? 11 : 29))));
+            int b2 = theme == 2 ? 15 : (theme == 4 ? 14 : (theme == 3 ? 17 : (theme == 5 ? 13 : (theme == 1 ? 17 : 36))));
+            // PropsV3 imza tipi: 24 buz, 25 kök, 22 lahit, 23 kırık sütun, 27 sarkan kafes, 26 sancak
             int b3 = theme == 2 ? 24 : (theme == 4 ? 25 : (theme == 3 ? 22 : (theme == 5 ? 23 : (theme == 1 ? 27 : 26))));
+            // Açık Avlu: duvar yok (kümeler kemer altından 5,6 m içeri kaydırılıyor) → yalnız zemine basan kümeler.
+            if (def.arcadeRoof > 0.01f) return CourtPool(theme);
             switch (def.shape)
             {
-                case RoomShape.CathedralNave: return new[] { 16, 16, 18, 12, 19, 20, 20, 17, 4, 4, 8, 5, 2, 26, 23, 21, b1, b2, b3 };
-                case RoomShape.OpenCourt: return new[] { 18, 18, 12, 16, 17, 13, 5, 3, 21, 22, 21, 22, b1, b2, b3 };
-                case RoomShape.Cross: return new[] { 18, 12, 19, 20, 20, 13, 16, 17, 4, 10, 3, 21, 23, b1, b2, b3 };
-                case RoomShape.Octagon: return new[] { 4, 4, 20, 20, 13, 17, 8, 5, 10, 21, 23, b1, b2, b3, 12 };
-                case RoomShape.BridgeChasm: return new[] { 10, 10, 11, 3, 3, 5, 7, 27, 23, b1, b2, b3, 4 };
-                case RoomShape.CenterPit: return new[] { 3, 3, 10, 0, 0, 7, 4, 23, 21, b1, b2, b3, 17 };
-                case RoomShape.LShape: return new[] { 0, 0, 1, 1, 2, 3, 4, 5, 10, 22, 23, b1, b2, b3 };
-                case RoomShape.Gallery: return new[] { 16, 5, 7, 11, 3, 0, 4, 27, 26, 23, b1, b2, b3, 17 };
-                case RoomShape.Terraces: return new[] { 5, 8, 3, 10, 17, 4, 7, 22, 23, 21, b1, b2, b3, 1 };
-                case RoomShape.Service: return new[] { 0, 0, 1, 1, 2, 2, 3, 17, 7, 21, b1, b3 };
-                default: return new[] { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 20, 17, 21, 22, 23, 26, 27, b1, b2, b3 };
+                // katedral nefi: bol meşale çifti, vitray, sunak, heykel; sancaklar 16/26 eski kit
+                case RoomShape.CathedralNave: return new[] { 29, 29, 35, 35, 36, 36, 32, 32, 34, 28, 30, 31, 33, 16, 26, 23, 21, 18, b1, b2, b3 };
+                case RoomShape.Cross: return new[] { 29, 35, 36, 34, 32, 32, 31, 30, 33, 10, 18, 19, 23, 21, b1, b2, b3 };
+                case RoomShape.Octagon: return new[] { 32, 32, 33, 30, 30, 36, 29, 34, 20, 10, 13, 23, 21, 12, b1, b2, b3 };
+                case RoomShape.BridgeChasm: return new[] { 29, 29, 35, 34, 28, 32, 30, 36, 33, 10, 11, 7, 27, 23, b1, b2, b3 };
+                case RoomShape.CenterPit: return new[] { 32, 33, 30, 29, 36, 28, 31, 34, 20, 10, 1, 7, 23, 21, b1, b2, b3 };
+                case RoomShape.LShape: return new[] { 29, 29, 30, 31, 32, 33, 34, 35, 36, 28, 20, 10, 0, 1, 5, 22, 23, b1, b2, b3 };
+                case RoomShape.Gallery: return new[] { 29, 29, 35, 34, 28, 36, 32, 33, 30, 31, 10, 20, 16, 7, 11, 23, 17, b1, b2, b3 };
+                case RoomShape.Terraces: return new[] { 29, 29, 30, 32, 33, 34, 36, 35, 31, 28, 20, 10, 5, 8, 23, 22, 21, b1, b2, b3 };
+                case RoomShape.Service: return new[] { 29, 30, 30, 32, 33, 34, 36, 28, 35, 10, 20, 0, 1, 2, 3, b1, b3 };
+                default: return new[] { 28, 29, 29, 30, 31, 32, 32, 33, 34, 35, 35, 36, 36, 10, 20, 20, 0, 1, 2, 4, 21, 22, 23, 26, b1, b2, b3 };
             }
+        }
+
+        /// <summary>Açık Avlu havuzu: yalnız zemine basan kümeler. Duvara asılan tipler (5, 6, 7, 9, 13, 14, 16, 24, 25, 26, 27,
+        /// 28, 29, 34, 35, 36) ve üstünde duvar parçası taşıyanlar (3, 15) avlunun ortasında havada kalır → dışarıda.
+        /// Kk sandık/fıçı (0, 1, 2) ve kk sancak da avludan çıkarıldı. Biyom: 37 buz dikiti, 38 kök yığını (zeminde).</summary>
+        static int[] CourtPool(int theme)
+        {
+            if (theme == 2) return new[] { 32, 32, 33, 33, 30, 30, 10, 20, 20, 37, 37, 21, 22, 23, 4 };
+            if (theme == 4) return new[] { 32, 32, 33, 33, 30, 30, 10, 20, 20, 38, 38, 21, 22, 23, 4 };
+            return new[] { 32, 32, 33, 33, 30, 30, 10, 20, 20, 21, 22, 22, 23, 12, 4 };
         }
 
         static bool InDeckOrPit(RoomShapeDef def, float x, float z)
@@ -858,13 +882,10 @@ namespace Hexwrath.Rendering
                 case 9: // arma sancağı
                     Add(parent, "kk:banner_shield_red", face + Vector3.up * 3.2f, q, Vector3.one * 0.8f, KitMat.Banner);
                     break;
-                case 10: // kırık sütun yığını
-                    Add(parent, "cv:column_plinth", b + tan * 0.6f, qa, new Vector3(0.9f, 0.9f, 0.9f), KitMat.Carved);
-                    Add(parent, "kk:pillar", b + tan * 0.6f + Vector3.up * 0.5f, q, new Vector3(0.8f, 0.55f, 0.8f), KitMat.Wall);
-                    Add(parent, "kk:pillar", b - tan * 0.5f + inward * 0.55f + Vector3.up * 0.36f, qb, new Vector3(0.7f, 0.5f, 0.7f), KitMat.Wall);
-                    Add(parent, "cv:broken_block", b - tan * 1.2f + inward * 0.35f, qa, Vector3.one * 0.6f, KitMat.Carved);
-                    Add(parent, "cv:rubble_pile", b + inward * 0.6f + tan * 0.15f, q, Vector3.one * 0.55f, KitMat.Carved);
-                    Add(parent, "wb:broken_capital", b - tan * 0.35f + inward * 0.95f, qb, Vector3.one * 0.9f, KitMat.WallProp);
+                case 10: // kırık kolonad yığını (PropsV3, Dalga 4 / B-07): devrik kolonad + kırık başlık + sütun kütüğü (~4,6 m genişlik)
+                    Add(parent, "wb:p3_colonnade_broken", b - tan * 0.35f, qa, Vector3.one * 0.72f, KitMat.WallProp);
+                    Add(parent, "wb:p3_capital_cracked", b + tan * 1.55f + inward * 0.45f, qb, Vector3.one * 0.68f, KitMat.WallProp);
+                    Add(parent, "wb:p3_column_stump", b + tan * 0.35f + inward * 1.25f, q, Vector3.one * 0.75f, KitMat.WallProp);
                     break;
                 case 11: // zincirli kafes
                     Add(parent, "kk:barrier", b + tan * 0.4f, q, new Vector3(0.85f, 0.9f, 0.85f), KitMat.Prop);
@@ -911,11 +932,13 @@ namespace Hexwrath.Rendering
                     Add(parent, "cv:statue_plinth", b - tan * 0.92f + inward * 0.1f, qb, new Vector3(0.38f, 0.80f, 0.26f), KitMat.Carved);
                     Add(parent, "kk:candle_triple", b + inward * 0.55f, q, Vector3.one * 0.8f, KitMat.Prop, false, false);
                     break;
-                case 20: // kaide üstünde heykel (Duvar 2.0 heykel sınıfı)
+                case 20: // kaide üstünde heykel (PropsV3 v2: şövalye/kral/melek) + buhurdan — eski wb:statue_* v1 kalktı
                 {
-                    Add(parent, "cv:statue_plinth", b, q, new Vector3(1.15f, 1.0f, 1.0f), KitMat.Carved);
-                    string[] st = { "wb:statue_knight", "wb:statue_angel", "wb:statue_saint", "wb:statue_king", "wb:statue_sphinx" };
-                    Add(parent, st[Mathf.Abs(seed) % st.Length], b + Vector3.up * 1.52f, qa, Vector3.one * 0.85f, KitMat.WallProp);
+                    Add(parent, "wb:p3_pedestal_carved", b, q, Vector3.one, KitMat.WallProp);
+                    string[] st = { "wb:p3_statue_knight_v2", "wb:p3_statue_king_v2", "wb:p3_statue_angel_v2" };
+                    float[] sc = { 0.90f, 0.86f, 0.82f };
+                    int si = Mathf.Abs(seed) % st.Length;
+                    Add(parent, st[si], b + Vector3.up * 1.03f, qa, Vector3.one * sc[si], KitMat.WallProp);
                     Add(parent, "wb:censer", b + tan * 1.35f + inward * 0.35f, qb, Vector3.one * 0.85f, KitMat.WallProp);
                     break;
                 }
@@ -951,28 +974,130 @@ namespace Hexwrath.Rendering
                     Add(parent, "wb:p3_cage_hanging", face + inward * 0.75f + Vector3.up * ceilY, q, Vector3.one * 1.0f, KitMat.WallProp, true, true);
                     Add(parent, "wb:p3_column_stump", b + tan * 0.9f + inward * 0.3f, qa, Vector3.one * 0.75f, KitMat.WallProp);
                     break;
-                default: // mum kümesi + buhurdan
+                // ── Dalga 4 / B-07: PropsV3 (p3_*) kümeleri ──────────────────────────────
+                case 28: // silah askısı + kalkan kupası + kırık sütun (duvara asılı iki parça + zeminde kütük)
+                    Add(parent, "wb:p3_weapon_rack", WallPt(face, inward, tan, WallHang, -0.35f, 0.02f), q, Vector3.one, KitMat.WallProp);
+                    Add(parent, "wb:p3_shield_trophy", WallPt(face, inward, tan, WallHang + 0.01f, 1.15f, 1.15f), q, Vector3.one * 0.95f, KitMat.WallProp);
+                    Add(parent, "wb:p3_column_stump", b + tan * 1.05f + inward * 0.35f, qb, Vector3.one * 0.8f, KitMat.WallProp);
+                    break;
+                case 29: // duvar meşalesi çifti (farklı yükseklikte) + zincir sarkıt
+                    Add(parent, "wb:p3_torch_wall", WallPt(face, inward, tan, WallHang, -0.95f, 2.25f), q, Vector3.one, KitMat.WallProp, false, true);
+                    Add(parent, "wb:p3_torch_wall", WallPt(face, inward, tan, WallHang, 0.95f, 2.85f), q, Vector3.one, KitMat.WallProp, false, true);
+                    Add(parent, "wb:p3_chain_swag", WallPt(face, inward, tan, WallHang - 0.02f, 0f, 4.55f), q, Vector3.one * 0.9f, KitMat.WallProp, false, true);
+                    break;
+                case 30: // ayaklı meşale + dua kaidesi (tepede üçlü mum)
+                    Add(parent, "wb:p3_torch_stand", b - tan * 0.55f + inward * 0.1f, q, Vector3.one, KitMat.WallProp);
+                    Add(parent, "wb:p3_pedestal_carved", b + tan * 0.8f + inward * 0.2f, qa, Vector3.one * 0.9f, KitMat.WallProp);
+                    Add(parent, "kk:candle_triple", b + tan * 0.8f + inward * 0.2f + Vector3.up * 0.945f, qa, Vector3.one * 0.8f, KitMat.Prop, false, false);
+                    break;
+                case 31: // kırık merdiven (yaw+180 → kırık üst basamak duvara yaslı) + kırık başlık + kurukafa yığını
+                    Add(parent, "wb:p3_stairs_broken", WallPt(face, inward, tan, 1.68f, -0.35f, 0f), Quaternion.Euler(0f, yaw + 180f, 0f), Vector3.one, KitMat.WallProp);
+                    Add(parent, "wb:p3_capital_cracked", b + tan * 1.35f + inward * 0.5f, qb, Vector3.one * 0.8f, KitMat.WallProp);
+                    Add(parent, "wb:skull_pile", b - tan * 0.9f + inward * 1.95f, qb, Vector3.one * 0.85f, KitMat.WallProp);
+                    break;
+                case 32: // heykel v2 (şövalye/kral/melek/sfenks, tohumla seçilir) oyma kaide üstünde + mum
+                {
+                    Add(parent, "wb:p3_pedestal_carved", b + inward * 0.15f, qa, Vector3.one, KitMat.WallProp);
+                    string[] st = { "wb:p3_statue_knight_v2", "wb:p3_statue_king_v2", "wb:p3_statue_angel_v2", "wb:p3_statue_sphinx_v2" };
+                    float[] sc = { 0.90f, 0.86f, 0.82f, 1.05f };
+                    float[] zo = { 0f, 0f, 0f, -0.26f };   // sfenksin gövdesi öne taşar → kaide ortasına çek
+                    int si = Mathf.Abs(seed) % st.Length;
+                    Add(parent, st[si], b + inward * (0.15f + zo[si]) + Vector3.up * 1.03f, q, Vector3.one * sc[si], KitMat.WallProp);
+                    Add(parent, "kk:candle_triple", b + tan * 0.72f + inward * 0.62f, q, Vector3.one * 0.8f, KitMat.Prop, false, false);
+                    break;
+                }
+                case 33: // açık lahit (kapak duvara yaslı, köken duvardan 1,95 m içeride) + devrik sütun gövdesi
+                    Add(parent, "wb:p3_sarcophagus_open", WallPt(face, inward, tan, 1.95f, -0.45f, 0f), q, Vector3.one * 0.8f, KitMat.WallProp);
+                    Add(parent, "wb:p3_column_stump", b + tan * 1.35f + inward * 0.5f, qb, Vector3.one * 0.72f, KitMat.WallProp);
+                    break;
+                case 34: // demir kapı kanadı duvara yaslanmış (−9° → tepe duvara 0,43 m yatar) + zincir sarkıt
+                    Add(parent, "wb:p3_gate_iron", WallPt(face, inward, tan, 0.80f, -0.2f, 0f), Quaternion.Euler(-9f, yaw, 0f), Vector3.one, KitMat.WallProp);
+                    Add(parent, "wb:p3_chain_swag", WallPt(face, inward, tan, WallHang - 0.02f, 1.55f, 3.25f), q, Vector3.one * 0.72f, KitMat.WallProp, false, true);
+                    break;
+                case 35: // vitray pencere çerçevesi duvar nişinde + tavandan sarkan kafes
+                    Add(parent, "wb:p3_window_frame", WallPt(face, inward, tan, 0.42f, -0.55f, 1.35f), q, Vector3.one * 0.95f, KitMat.WallProp, false, true);
+                    Add(parent, "wb:p3_cage_hanging", WallPt(face, inward, tan, 0.80f, 1.05f, ceilY), q, Vector3.one, KitMat.WallProp);
+                    break;
+                case 36: // sunak nişi: oyma sunak + dua kaidesi + üçlü mum
+                    Add(parent, "wb:p3_altar_ornate", WallPt(face, inward, tan, 0.68f, -0.15f, 0f), q, Vector3.one * 0.95f, KitMat.WallProp);
+                    Add(parent, "wb:p3_pedestal_carved", b + tan * 1.55f + inward * 0.55f, qa, Vector3.one * 0.8f, KitMat.WallProp);
+                    Add(parent, "kk:candle_triple", b + tan * 1.55f + inward * 0.55f + Vector3.up * 0.84f, qa, Vector3.one * 0.75f, KitMat.Prop, false, false);
+                    break;
+                case 37: // buz dikiti kümesi (zeminde; duvarsız avluda da kullanılır)
+                    Add(parent, "wb:p3_ice_cluster", b + tan * 0.3f, qa, Vector3.one * 0.72f, KitMat.WallProp);
+                    Add(parent, "wb:p3_ice_cluster", b - tan * 1.05f + inward * 0.35f, qb, Vector3.one * 0.5f, KitMat.WallProp);
+                    Add(parent, "cv:ice_stalagmite", b + inward * 0.9f + tan * 0.85f, q, new Vector3(0.85f, 1.25f, 0.85f), KitMat.Carved);
+                    break;
+                case 38: // kök yığını (zeminde; duvarsız avluda da kullanılır)
+                    Add(parent, "wb:p3_root_mound", b + tan * 0.2f, qa, Vector3.one * 0.95f, KitMat.WallProp);
+                    Add(parent, "wb:p3_root_mound", b - tan * 1.15f + inward * 0.4f, qb, Vector3.one * 0.65f, KitMat.WallProp);
+                    Add(parent, "cv:ivy", b + inward * 0.95f + tan * 0.6f, q, new Vector3(0.8f, 0.7f, 0.8f), KitMat.Carved);
+                    break;
+                default: // mum kümesi + buhurdan (kk altın sandık kalktı → p3 oyma kaide)
                     Add(parent, "kk:candle_triple", b + tan * 0.5f, q, Vector3.one * 0.9f, KitMat.Prop, false, false);
                     Add(parent, "wb:censer", b - tan * 0.9f + inward * 0.55f, qb, Vector3.one * 0.85f, KitMat.WallProp);
                     Add(parent, "kk:candle_triple", b - tan * 0.45f + inward * 0.25f, qa, Vector3.one * 0.75f, KitMat.Prop, false, false);
                     Add(parent, "kk:candle_lit", b - tan * 1.1f, qb, Vector3.one * 0.85f, KitMat.Prop, false, false);
-                    Add(parent, "kk:chest_gold", b + inward * 0.9f + tan * 0.15f, q, Vector3.one * 0.55f, KitMat.Prop);
+                    Add(parent, "wb:p3_pedestal_carved", b + inward * 0.9f + tan * 0.15f, q, Vector3.one * 0.5f, KitMat.WallProp);
                     break;
             }
         }
 
-        /// <summary>Dalga 12: Açık Avlu ortasındaki düz siyah blok yerine PropsV3 taş anıt — oyma kaide + kırık kolonad + devrilmiş sütun.</summary>
+        /// <summary>Dalga 12: Açık Avlu ortasındaki düz siyah blok yerine PropsV3 taş anıt — oyma kaide + kırık kolonad + devrilmiş sütun.
+        /// Dalga 4 / B-07: anıt çevresi "yaşanmış" hale getirildi (17 mesh) — iki yanda kaidede melek (batı) ve sfenks (doğu),
+        /// kaidenin kuzey yüzüne yaslı kırık merdiven, güney yüzüne yaslı demir kapı kanadı, ön-batıda yerde mangal (ayak + kase),
+        /// güneydoğuda ayaklı meşale, kuzey uçlarda iki sancak direği, güneydoğuda çatlak lahit; avlu duvarlarına sekiz p3_torch_wall.
+        /// Havada asılı duran iki brazier_bowl (y 1,95) kaldırıldı. Işık eklenmedi.
+        /// Avlu sabitleri: sütun (±20, z ±5/±10) ve (±6/±12/±18, z ±15), mangal (±5,2, 0) ve (±17, ±12), taşlar (±6, 0) ve (0, ±6),
+        /// doğuşlar (±8, ±5); parçalar bu noktalara en az 0,9 m, doğuşlara 2,4 m uzakta — görüş hattı ve doğuş noktaları açık.</summary>
         public static void CourtMonument(Transform parent)
         {
             Load();
             if (!BaysReady) return;
+            // 1) anıt çekirdeği: oyma kaide + üstünde kırık kolonad + devrik sütunlar
             Add(parent, "wb:p3_column_stump", new Vector3(0f, 0f, 0f), Quaternion.Euler(0f, 12f, 0f), new Vector3(2.3f, 1.85f, 2.3f), KitMat.WallProp);
             Add(parent, "wb:p3_colonnade_broken", new Vector3(0f, 1.97f, 0f), Quaternion.Euler(0f, 8f, 0f), new Vector3(0.92f, 0.92f, 0.92f), KitMat.WallProp);
             Add(parent, "wb:p3_column_broken", new Vector3(3.4f, 0f, -1.3f), Quaternion.Euler(0f, 34f, 0f), new Vector3(1.05f, 0.85f, 1.05f), KitMat.WallProp);
             Add(parent, "wb:p3_column_broken", new Vector3(-3.1f, 0f, 1.6f), Quaternion.Euler(0f, -52f, 0f), new Vector3(0.85f, 0.6f, 0.85f), KitMat.WallProp);
-            Add(parent, "wb:p3_brazier_bowl", new Vector3(0f, 1.95f, 2.55f), Quaternion.identity, Vector3.one * 0.8f, KitMat.WallProp);
-            Add(parent, "wb:p3_brazier_bowl", new Vector3(0f, 1.95f, -2.55f), Quaternion.identity, Vector3.one * 0.8f, KitMat.WallProp);
             Add(parent, "wb:p3_column_stump", new Vector3(-2.6f, 0f, -3.0f), Quaternion.Euler(0f, 40f, 0f), new Vector3(0.85f, 0.7f, 0.85f), KitMat.WallProp);
+            // 2) iki yanda kaide üstünde heykel v2 (doğuşa dönük): batıda melek, doğuda sfenks (gövdesi kaide ortasında)
+            Add(parent, "wb:p3_pedestal_carved", new Vector3(-4.4f, 0f, 2.4f), Quaternion.Euler(0f, 20f, 0f), Vector3.one, KitMat.WallProp);
+            Add(parent, "wb:p3_statue_angel_v2", new Vector3(-4.4f, 1.03f, 2.4f), Quaternion.Euler(0f, 180f, 0f), Vector3.one * 0.82f, KitMat.WallProp);
+            Add(parent, "wb:p3_pedestal_carved", new Vector3(4.6f, 0f, 2.6f), Quaternion.Euler(0f, -18f, 0f), Vector3.one, KitMat.WallProp);
+            Add(parent, "wb:p3_statue_sphinx_v2", new Vector3(4.6f, 1.03f, 2.84f), Quaternion.Euler(0f, 180f, 0f), Vector3.one * 0.85f, KitMat.WallProp);
+            // 3) kaidenin kuzey yüzüne yaslı kırık merdiven (yaw 180 → kırık üst basamak kaidede, basamaklar avluya iner)
+            Add(parent, "wb:p3_stairs_broken", new Vector3(0.9f, 0f, 3.4f), Quaternion.Euler(0f, 180f, 0f), Vector3.one, KitMat.WallProp);
+            // 4) kaidenin ön-batısında yerde mangal (ayak + kor kasesi); eski iki brazier_bowl (y 1,95) kaldırıldı
+            Add(parent, "wb:p3_brazier_stand", new Vector3(-1.5f, 0f, -2.1f), Quaternion.Euler(0f, 25f, 0f), Vector3.one * 0.95f, KitMat.WallProp);
+            Add(parent, "wb:p3_brazier_bowl", new Vector3(-1.5f, 1.30f, -2.1f), Quaternion.Euler(0f, -10f, 0f), Vector3.one * 0.9f, KitMat.WallProp);
+            // 5) ayaklı meşale (güneydoğu, lahit ile anıt arasında) + iki sancak direği (kuzey uçlar)
+            Add(parent, "wb:p3_torch_stand", new Vector3(2.4f, 0f, -3.9f), Quaternion.Euler(0f, 30f, 0f), Vector3.one, KitMat.WallProp);
+            Add(parent, "wb:banner_pole", new Vector3(-3.0f, 0f, 4.2f), Quaternion.Euler(0f, 180f, 0f), Vector3.one, KitMat.WallProp);
+            Add(parent, "wb:banner_pole", new Vector3(3.4f, 0f, 4.3f), Quaternion.Euler(0f, 165f, 0f), Vector3.one, KitMat.WallProp);
+            // 6) çatlak lahit (güneydoğu) + kaidenin güney yüzüne yaslı demir kapı kanadı (−9° → tepe kaideye yatar)
+            Add(parent, "wb:p3_sarcophagus_cracked", new Vector3(4.8f, 0f, -3.2f), Quaternion.Euler(0f, 20f, 0f), Vector3.one * 0.85f, KitMat.WallProp);
+            Add(parent, "wb:p3_gate_iron", new Vector3(1.6f, 0f, -1.55f), Quaternion.Euler(-9f, 180f, 0f), Vector3.one, KitMat.WallProp);
+            // 7) avlu duvar diplerine meşale arkalıkları (ışık yok)
+            CourtTorches(parent);
+        }
+
+        /// <summary>Dalga 4 / B-07: Açık Avlu duvarlarına (collider yüzü x = ±26, z = ±21) sekiz p3_torch_wall arkalığı.
+        /// Her duvarda iki meşale kapı açıklıklarından (yarıçap 1,9) ve ArenaVisuals'ın ışıklı ayaklı meşalelerinden
+        /// (batı duvarı, x −24,85, z ±8,82) uzakta; arkalık duvar bloklarının 0,46 m önünde, alev odaya bakar.</summary>
+        static void CourtTorches(Transform parent)
+        {
+            for (int s = -1; s <= 1; s += 2)
+            {
+                float x = s * 9.5f;
+                Add(parent, "wb:p3_torch_wall", new Vector3(x, 2.35f, 21f - WallHang), Quaternion.Euler(0f, 180f, 0f), Vector3.one, KitMat.WallProp, false, true);
+                Add(parent, "wb:p3_torch_wall", new Vector3(x, 2.35f, -21f + WallHang), Quaternion.identity, Vector3.one, KitMat.WallProp, false, true);
+            }
+            for (int s = -1; s <= 1; s += 2)
+            {
+                float z = s * 6.5f;
+                Add(parent, "wb:p3_torch_wall", new Vector3(26f - WallHang, 2.35f, z), Quaternion.Euler(0f, -90f, 0f), Vector3.one, KitMat.WallProp, false, true);
+                Add(parent, "wb:p3_torch_wall", new Vector3(-26f + WallHang, 2.35f, z), Quaternion.Euler(0f, 90f, 0f), Vector3.one, KitMat.WallProp, false, true);
+            }
         }
 
         static int Hash(int seed, int i, int j)
