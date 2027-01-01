@@ -68,7 +68,7 @@ namespace Hexwrath.Rendering
         // (CalExp −0,35→+0,52) yarı gölge bandını ve p90'ı geri verir, kontrast 1,14→1,03 koyu ucu ACES'ten sonra
         // açmaz yalnız sıkıştırmayı yumuşatır. Kaynaktan uzaklaşma korunur: çarpanlar tüm sahneye düz değil,
         // ambient/fill payına uygulanır (CalKey 0,96 sabit, yerel kaynaklar 190/36 cd sabit).
-        public static float CalKey = 0.96f, CalFill = 0.20f, CalAmb = 0.84f, CalSpot = 0.46f, CalContrast = 1.03f, CalExp = 0.52f, CalGround = 8.4f;
+        public static float CalKey = 0.96f, CalFill = 0.20f, CalAmb = 1.0f, CalSpot = 0.46f, CalContrast = 1.03f, CalExp = 0.64f, CalGround = 8.4f;
         // Dalga 11 (Duvar 3.0): oda ışık ölçeği kısılırken (medyan 45–55) vurgu ışıkları (okulus, huzme, pencere, ocak) geri alınır → p90 ≥110 korunur.
         public static float CalAccent = 7.0f;
         /// <summary>Dalga 24: yukarı bakan yüzey (zemin) gök ambiyansı çarpanı — zemin koyulaşır, duvarlar (ekvator) kalır.</summary>
