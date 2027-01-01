@@ -1825,8 +1825,11 @@ namespace Hexwrath.Rendering
         // kapanır, parlak zemin bandındaki pikseller orta tona iner (orta ton %26 → %64–70 hedefi).
         const float WallTint = 1.50f;   // ışık turu: albedo medyanı 100 duvarı 2,6× ile doyuruyordu (>220 %1,3–2,2); 1,35 ile duvar orta tona iner
         const float PillarTint = 1.0f;
-        const float FloorTint = 1.28f;
-        const float CeilingTint = 2.4f;
+        // D36 (wave36 rooms): duvar sıcak tuğla, zemin soğuk açık mavi-gri kalıyordu (ton kopukluğu); kaset tavan da
+        // bej "sera" gibi parlaktı. Zemin kısılır ve serin tint (0,93·0,96·1,02) nötr-sıcak tona çekilir (duvarla aynı
+        // taş ailesi); tavan 2,4 → 1,95 ve soğuk-nötr tintle koyulaşır.
+        const float FloorTint = 1.12f;
+        const float CeilingTint = 1.95f;
 
         static Color Desat(Color c, float keep)
         {
@@ -1908,7 +1911,7 @@ namespace Hexwrath.Rendering
                         {
                             SetTex(s.m, themed, s.tiling);
                             // Dalga 2: zemin tinti serin (0,86 · 0,97 · 1,12) — sıcak ışıkta pembe/kırmızı kaymasın (kırmızı piksel %37 → ≤%20).
-                            SetTint(s.m, Tinted(new Color(0.93f, 0.96f, 1.02f), bright), 0f, smooth);
+                            SetTint(s.m, Tinted(new Color(1.02f, 0.97f, 0.93f), bright), 0f, smooth);   // D36: soğuk mavi-gri → nötr-sıcak (duvarla uyum)
                             SetNormal(s.m, GameArt.ThemeFloorNormal(themeIndex), 0.8f);
                             SetPbr(s.m, GameArt.ThemeFloorORM(themeIndex), 1f, isDais ? 0.86f : 1f);   // D25: zemin ORM (sm ort 0,39)
                         }
@@ -1945,7 +1948,7 @@ namespace Hexwrath.Rendering
                         {
                             SetTex(s.m, themed, s.tiling);
                             // Tavan karanlık kalır (L1): yeni albedoyla 0,34 → CeilingTint (0,13) aynı ürünü korur.
-                            SetTint(s.m, Tinted(new Color(0.86f, 0.87f, 0.91f), CeilingTint), 0f, 0.12f);
+                            SetTint(s.m, Tinted(new Color(0.80f, 0.82f, 0.88f), CeilingTint), 0f, 0.12f);   // D36: daha soğuk ve koyu kaset tavan
                             SetNormal(s.m, GameArt.ThemeWallNormal(themeIndex), 0.8f);
                             SetPbr(s.m, GameArt.ThemeWallORM(themeIndex), 1f, 0.45f);   // tavan mat kalır (0,12 ≈ 0,29 × 0,45)
                         }
