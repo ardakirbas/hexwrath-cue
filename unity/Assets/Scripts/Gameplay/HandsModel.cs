@@ -1910,14 +1910,16 @@ namespace Hexwrath.Gameplay
             // hale_soft alfası yarıçapın 0,4'ünde ~0,4'e, 0,8'inde ~0,09'a düşer; bu yüzden geniş kuad
             // keskin bir halka değil yumuşak sönümlü bir kütle verir. Kazançlar eklemeli katmanın çekirdeği
             // normal atışta ~0,5–0,9, parlama anında ~1,0–1,2 katsayısına oturur (bloom eşiği ~1,15).
-            float outerSize = size * (2.30f + 1.00f * flare + 0.35f * k) * pulse;
-            float innerSize = size * (1.15f + 0.65f * flare) * pulse;
+            // Dalga 4 (wave36 combat_5): mızrak atışında hale 3,6 çapına büyüyüp elde "top" gibi okunuyordu;
+            // dış hale 1,7–2,7 çap, iç hale 1,05–1,6 çap (küre ~0,05 m → hale ~0,10–0,14 m).
+            float outerSize = size * (1.70f + 0.70f * flare + 0.25f * k) * pulse;
+            float innerSize = size * (1.05f + 0.55f * flare) * pulse;
             if (orbHaloOuter != null) orbHaloOuter.localScale = new Vector3(outerSize, outerSize, 1f);
             if (orbHaloInner != null) orbHaloInner.localScale = new Vector3(innerSize, innerSize, 1f);
             if (orbHaloOuterMat != null)
             {
                 Color tint = Color.Lerp(leftCastColor, Color.white, 0.20f * flare);
-                float gain = 0.42f + 0.38f * k + 0.30f * flare + 0.12f * settle;
+                float gain = 0.36f + 0.32f * k + 0.26f * flare + 0.10f * settle;
                 var c = new Color(tint.r * gain, tint.g * gain, tint.b * gain, 0.80f + 0.20f * flare);
                 if (orbHaloOuterMat.HasProperty("_BaseColor")) orbHaloOuterMat.SetColor("_BaseColor", c);
                 if (orbHaloOuterMat.HasProperty("_Color")) orbHaloOuterMat.SetColor("_Color", c);
@@ -1925,7 +1927,7 @@ namespace Hexwrath.Gameplay
             if (orbHaloInnerMat != null)
             {
                 Color core = Color.Lerp(leftCastColor, Color.white, 0.55f + 0.35f * flare);
-                float gain = 0.28f + 0.30f * k + 0.34f * flare + 0.08f * settle;
+                float gain = 0.24f + 0.26f * k + 0.30f * flare + 0.07f * settle;
                 var c = new Color(core.r * gain, core.g * gain, core.b * gain, 0.85f);
                 if (orbHaloInnerMat.HasProperty("_BaseColor")) orbHaloInnerMat.SetColor("_BaseColor", c);
                 if (orbHaloInnerMat.HasProperty("_Color")) orbHaloInnerMat.SetColor("_Color", c);
