@@ -124,8 +124,9 @@ namespace Hexwrath.Tests
             Assert.AreEqual(gy + 1.25f, cp.y, 0.15f, "kristal zeminden 1,25 m yukarıda olmalı");
             Assert.IsTrue(shape.InBounds(new Vector2(cp.x, cp.z), 1.5f), "parça iç alanda olmalı (duvar dibinde değil)");
 
-            // fiziksel olarak boş alan: parçanın gövdesi etrafında katı collider olmamalı
-            var hits = Physics.OverlapCapsule(new Vector3(cp.x, cp.y - 0.7f, cp.z), new Vector3(cp.x, cp.y + 0.9f, cp.z), 0.55f, ~0, QueryTriggerInteraction.Ignore);
+            // fiziksel olarak boş alan: parçanın gövdesi etrafında katı collider olmamalı.
+            // Kapsülün alt küresi zemine değmemeli: zemine temas da örtüşme sayılır (bkz. RunManager.TryFragmentSpot notu).
+            var hits = Physics.OverlapCapsule(new Vector3(cp.x, cp.y - 0.62f, cp.z), new Vector3(cp.x, cp.y + 0.9f, cp.z), 0.55f, ~0, QueryTriggerInteraction.Ignore);
             int solid = 0;
             string solidNames = "";
             foreach (var h in hits)

@@ -468,7 +468,9 @@ namespace Hexwrath.Tests
             float hp1 = combat.Hp;
             float ehp = e.Hp;
             combat.ReceiveEnemyAttack(20f, e.TorsoPosition, e, 4f);
-            Assert.AreEqual(hp1, combat.Hp, 0.01f, "parry hasar almamalı");
+            // Mükemmel parry (pencerenin ilk yarısı) +5 can verir; hasar yine alınmaz
+            Assert.AreEqual(Mathf.Min(combat.MaxHp, hp1 + 5f), combat.Hp, 0.01f, "parry hasar almamalı (mükemmel parry +5 can)");
+            Assert.AreEqual(1, combat.PerfectParryCount, "pencere başındaki parry mükemmel sayılmalı");
             Assert.AreEqual(1, combat.ParryCount, "parry sayacı");
             Assert.AreEqual(ehp - PlayerCombat.ParryDamage, e.Hp, 0.01f, "parry yansıtma hasarı");
             Assert.Greater(e.StunTimer, 2f, "parry düşmanı uzun sersemletmeli");
