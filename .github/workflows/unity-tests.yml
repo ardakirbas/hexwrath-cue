@@ -1,0 +1,70 @@
+name: Unity Tests (EditMode + PlayMode)
+
+# Bulutta derleme + test: yerelde Unity olmadan yapılan C#/sahne değişikliklerini
+# GitHub Actions üzerinde EditMode ve PlayMode testleriyle doğrular.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "unity/**"
+      - ".github/workflows/unity-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Unity testleri
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost \
+            /usr/local/share/chromium /usr/share/swift /usr/local/.ghcup 2>/dev/null || true
+          df -h /
+
+      - name: Cache Unity Library
+        uses: actions/cache@v4
+        with:
+          path: unity/Library
+          key: Library-Tests-${{ hashFiles('unity/Assets/**', 'unity/Packages/**', 'unity/ProjectSettings/**') }}
+          restore-keys: |
+            Library-Tests-
+            Library-WebGL-
+
+      - name: Run EditMode tests
+        uses: game-ci/unity-test-runner@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: unity
+          unityVersion: 6000.7.1f1
+          testMode: EditMode
+          artifactsPath: test-results/EditMode
+          customImage: unityci/editor:ubuntu-6000.7.1f1-webgl-4.0.0
+
+      - name: Run PlayMode tests
+        uses: game-ci/unity-test-runner@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: unity
+          unityVersion: 6000.7.1f1
+          testMode: PlayMode
+          artifactsPath: test-results/PlayMode
+          customImage: unityci/editor:ubuntu-6000.7.1f1-webgl-4.0.0
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: test-results
