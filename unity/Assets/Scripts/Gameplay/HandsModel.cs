@@ -680,7 +680,7 @@ namespace Hexwrath.Gameplay
         class SlotTint
         {
             public Color baseColor;   // _BaseColor (1 üstü = dokuyu aydınlatır, Dalga 2 pala yöntemi)
-            public float metallic;    // ORM metalik kanalının üstüne binen son değer
+            public float metallic;    // yalnızca ORM haritası yüklenemezse yedek (URP 17.7: harita varken metalik = ORM.R)
             public Color emission;    // _EmissionColor (çok düşük soğuk dolgu; siyah = kapalı)
             public SlotTint(float r, float g, float b, float metallic, float er, float eg, float eb)
             {
@@ -728,75 +728,83 @@ namespace Hexwrath.Gameplay
                 edge = new SlotTint(0.95f, 0.99f, 1.08f, 0.55f, 0.075f, 0.081f, 0.094f)
             };
 
-            // 1 · Paslı Pala: çukur paslı, mat gövde; ağız yarı parlak, yeşil paslı pirinç.
+            // Dalga 40 (D40): 6 silahın wpn_* dokuları grimdark palete çekildi (koyu dövme demir, koyu oksit
+            // pas, eski bronz, eski fildişi, koyu yağlı ahşap). Eski tablo dokuyu 1,3-1,54 ile aydınlatıyor,
+            // ağzı 0,04-0,084 emissive ile yakıyor ve pirinci mavi kanaldan (1,08-1,30) yeşilimsi altına
+            // itiyordu; karede "tebeşir gibi açık gri-mavi + turuncu boya" görünümünün kaynağı buydu.
+            // Şimdi tint nötr (≈1,0), çelik/ağız emissive kapatıldı, ağızda yalnızca ince soğuk bir kıvılcım var.
+            // Not: URP 17.7 Lit'te _METALLICSPECGLOSSMAP açıkken metalik = ORM.R ( _Metallic ile çarpılmaz ),
+            // smoothness = ORM.A * _Smoothness (=1); metalik alanı yalnızca harita yüklenemezse yedektir.
+
+            // 1 · Paslı Pala: koyu çukur paslı demir, eski bronz balçak, koyu deri (D32 pala paletiyle aynı aile).
             a[1] = new WeaponStyle
             {
                 key = "pala", idleScale = 0.70f, actionScale = 0.60f, trailZ = 0.470f, weight = 0.18f, gripCurl = 0f, gripZ = -0.011f,
                 idleDir = iD, idleUp = iU, blockDir = bD, blockUp = bU,
-                leather = new SlotTint(0.80f, 0.82f, 0.86f, 0.00f, 0f, 0f, 0f),
-                brass = new SlotTint(0.58f, 0.76f, 1.16f, 0.38f, 0.016f, 0.016f, 0.010f),
-                steel = new SlotTint(1.62f, 1.56f, 1.50f, 0.16f, 0.009f, 0.008f, 0.007f),
-                edge = new SlotTint(0.84f, 0.87f, 0.92f, 0.50f, 0.052f, 0.055f, 0.060f)
+                leather = new SlotTint(1.00f, 1.00f, 1.00f, 0.00f, 0f, 0f, 0f),
+                brass = new SlotTint(0.98f, 0.97f, 0.96f, 0.65f, 0f, 0f, 0f),
+                steel = new SlotTint(1.05f, 1.06f, 1.07f, 0.62f, 0f, 0f, 0f),
+                edge = new SlotTint(0.98f, 0.99f, 1.00f, 0.79f, 0.010f, 0.011f, 0.012f)
             };
 
-            // 2 · Savaş Baltası: dövme koyu demir baş, geniş parlak ağız, kalın kabza → parmaklar daha kapalı.
+            // 2 · Savaş Baltası: koyu dövme demir baş (çekiç izli), ince gri ağız, eski bronz kuşak, koyu deri kabza.
             a[2] = new WeaponStyle
             {
                 key = "battleaxe", idleScale = 0.62f, actionScale = 0.53f, trailZ = 0.560f, weight = 0.72f, gripCurl = 4.5f, gripZ = -0.013f,
                 idleDir = new Vector3(-0.16f, 0.90f, -0.36f), idleUp = new Vector3(0.06f, 0.10f, -1f),
                 blockDir = new Vector3(0.38f, 0.68f, -0.36f), blockUp = new Vector3(0.02f, 0.08f, -1f),
-                leather = new SlotTint(0.72f, 0.74f, 0.80f, 0.00f, 0f, 0f, 0f),
-                brass = new SlotTint(0.60f, 0.74f, 1.08f, 0.40f, 0.016f, 0.014f, 0.008f),
-                steel = new SlotTint(1.42f, 1.46f, 1.54f, 0.22f, 0.009f, 0.010f, 0.013f),
-                edge = new SlotTint(0.88f, 0.92f, 0.99f, 0.55f, 0.070f, 0.074f, 0.084f)
+                leather = new SlotTint(1.00f, 1.00f, 1.00f, 0.00f, 0f, 0f, 0f),
+                brass = new SlotTint(0.98f, 0.97f, 0.96f, 0.65f, 0f, 0f, 0f),
+                steel = new SlotTint(1.05f, 1.06f, 1.07f, 0.65f, 0f, 0f, 0f),
+                edge = new SlotTint(0.98f, 0.99f, 1.00f, 0.79f, 0.010f, 0.011f, 0.012f)
             };
 
-            // 3 · Kırık Mızrak: uzun, ince, ileri eğik; koyu demir baş, ahşap-deri sargı, ince kabza (−kıvrım).
+            // 3 · Kırık Mızrak: koyu yağlı ceviz sap + koyu deri sargı, koyu demir yaprak baş, ince ağız.
             a[3] = new WeaponStyle
             {
                 key = "spear", idleScale = 0.44f, actionScale = 0.38f, trailZ = 0.840f, weight = 0.45f, gripCurl = -4.0f, gripZ = -0.022f,
                 idleDir = new Vector3(-0.20f, 0.82f, -0.46f), idleUp = new Vector3(0.05f, 0.10f, -1f),
                 blockDir = new Vector3(0.30f, 0.56f, -0.62f), blockUp = new Vector3(0.02f, 0.08f, -1f),
-                leather = new SlotTint(0.98f, 0.95f, 0.90f, 0.00f, 0f, 0f, 0f),
-                brass = new SlotTint(0.60f, 0.72f, 1.06f, 0.40f, 0.014f, 0.012f, 0.008f),
-                steel = new SlotTint(1.30f, 1.36f, 1.46f, 0.24f, 0.008f, 0.009f, 0.012f),
-                edge = new SlotTint(0.98f, 1.02f, 1.10f, 0.55f, 0.068f, 0.073f, 0.084f)
+                leather = new SlotTint(1.00f, 1.00f, 1.00f, 0.00f, 0f, 0f, 0f),
+                brass = new SlotTint(0.98f, 0.97f, 0.96f, 0.65f, 0f, 0f, 0f),
+                steel = new SlotTint(1.05f, 1.06f, 1.07f, 0.64f, 0f, 0f, 0f),
+                edge = new SlotTint(0.98f, 0.99f, 1.00f, 0.79f, 0.010f, 0.011f, 0.012f)
             };
 
-            // 4 · Zincirli Topuz: yağlı koyu demir topuz + dikenler; en kalın kabza → parmaklar sıkı kapanır.
+            // 4 · Zincirli Topuz: yağlı kararmış demir topuz + dikenler, en kalın koyu deri kabza.
             a[4] = new WeaponStyle
             {
                 key = "flail", idleScale = 0.72f, actionScale = 0.62f, trailZ = 0.400f, weight = 0.65f, gripCurl = 5.5f, gripZ = -0.052f, flail = true,
                 idleDir = new Vector3(-0.16f, 0.86f, -0.40f), idleUp = new Vector3(0.05f, 0.12f, -1f),
                 blockDir = new Vector3(0.36f, 0.64f, -0.42f), blockUp = new Vector3(0.02f, 0.10f, -1f),
-                leather = new SlotTint(0.76f, 0.76f, 0.79f, 0.00f, 0f, 0f, 0f),
-                brass = new SlotTint(0.62f, 0.74f, 1.08f, 0.42f, 0.016f, 0.014f, 0.008f),
-                steel = new SlotTint(1.36f, 1.39f, 1.45f, 0.24f, 0.008f, 0.008f, 0.010f),
-                edge = new SlotTint(0.74f, 0.76f, 0.80f, 0.55f, 0.046f, 0.048f, 0.054f)
+                leather = new SlotTint(1.00f, 1.00f, 1.00f, 0.00f, 0f, 0f, 0f),
+                brass = new SlotTint(0.98f, 0.97f, 0.96f, 0.65f, 0f, 0f, 0f),
+                steel = new SlotTint(1.05f, 1.06f, 1.07f, 0.64f, 0f, 0f, 0f),
+                edge = new SlotTint(0.98f, 0.99f, 1.00f, 0.79f, 0.010f, 0.011f, 0.012f)
             };
 
-            // 5 · Kemik Orak: yarı mat yaşlı kemik gövde (metalik 0), fildişi parlak ağız, yeşil paslı pirinç.
+            // 5 · Kemik Orak: eski fildişi (sıcak-gri) gövde — metalik 0, yarı mat; bileylenmiş fildişi ağız; eski bronz.
             a[5] = new WeaponStyle
             {
                 key = "sickle", idleScale = 0.86f, actionScale = 0.74f, trailZ = 0.230f, weight = 0.22f, gripCurl = -1.0f, gripZ = -0.020f,
                 idleDir = new Vector3(-0.10f, 0.93f, -0.32f), idleUp = new Vector3(0.04f, 0.12f, -1f),
                 blockDir = new Vector3(0.42f, 0.72f, -0.30f), blockUp = new Vector3(0.02f, 0.10f, -1f),
-                leather = new SlotTint(0.78f, 0.80f, 0.86f, 0.00f, 0f, 0f, 0f),
-                brass = new SlotTint(0.58f, 0.78f, 1.12f, 0.36f, 0.012f, 0.014f, 0.010f),
-                steel = new SlotTint(0.98f, 0.95f, 0.88f, 0.00f, 0.009f, 0.008f, 0.006f),
-                edge = new SlotTint(0.98f, 0.96f, 0.90f, 0.04f, 0.036f, 0.034f, 0.028f)
+                leather = new SlotTint(1.00f, 1.00f, 1.00f, 0.00f, 0f, 0f, 0f),
+                brass = new SlotTint(0.98f, 0.97f, 0.96f, 0.64f, 0f, 0f, 0f),
+                steel = new SlotTint(1.02f, 1.01f, 1.00f, 0.00f, 0f, 0f, 0f),
+                edge = new SlotTint(1.00f, 0.99f, 0.98f, 0.00f, 0.007f, 0.007f, 0.006f)
             };
 
-            // 6 · Taş Çekiç: granit baş (metalik 0), açık taş vurucu yüz, ahşap haft; en ağır his.
+            // 6 · Taş Çekiç: koyu bazalt baş (metalik 0, mat), açınmış mat vurucu yüz, eski bronz kuşak, koyu ahşap-deri haft.
             a[6] = new WeaponStyle
             {
                 key = "hammer", idleScale = 0.68f, actionScale = 0.58f, trailZ = 0.480f, weight = 0.88f, gripCurl = 6.0f, gripZ = -0.019f,
                 idleDir = new Vector3(-0.18f, 0.88f, -0.38f), idleUp = new Vector3(0.06f, 0.10f, -1f),
                 blockDir = new Vector3(0.36f, 0.66f, -0.38f), blockUp = new Vector3(0.02f, 0.08f, -1f),
-                leather = new SlotTint(0.92f, 0.88f, 0.82f, 0.00f, 0f, 0f, 0f),
-                brass = new SlotTint(0.60f, 0.74f, 1.08f, 0.40f, 0.014f, 0.013f, 0.009f),
-                steel = new SlotTint(1.38f, 1.38f, 1.41f, 0.00f, 0.009f, 0.009f, 0.010f),
-                edge = new SlotTint(1.10f, 1.09f, 1.07f, 0.00f, 0.024f, 0.023f, 0.022f)
+                leather = new SlotTint(1.00f, 1.00f, 1.00f, 0.00f, 0f, 0f, 0f),
+                brass = new SlotTint(0.98f, 0.97f, 0.96f, 0.66f, 0f, 0f, 0f),
+                steel = new SlotTint(1.02f, 1.02f, 1.02f, 0.00f, 0f, 0f, 0f),
+                edge = new SlotTint(1.00f, 1.00f, 1.00f, 0.00f, 0f, 0f, 0f)
             };
             return a;
         }
