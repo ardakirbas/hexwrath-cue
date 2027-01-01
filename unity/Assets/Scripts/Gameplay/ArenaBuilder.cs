@@ -409,6 +409,9 @@ namespace Hexwrath.Gameplay
                 lights++;
             }
 
+            // Dalga 5 / A-09: mobilde nokta ışık gölgesi yok → sütun/heykel/büyük prop altına multiply kontak karartma
+            // + ocak arkası koyu gradyan kuad (tek mesh, tek draw call; StaticBatch'ten önce → batch'e girer).
+            ContactShade.Build(kitOk && kitRoot != null ? kitRoot : GeoRoot, def);
             // Fırlatılabilir taşlar
             for (int i = 0; i < def.stones.Count; i++)
             {
