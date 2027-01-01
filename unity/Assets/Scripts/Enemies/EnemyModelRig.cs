@@ -440,7 +440,11 @@ namespace Hexwrath.Enemies
                 case "Body":
                     if (mdl == "sporequeen" || mdl == "sporeimp") return Surf("enemy_mushroom");
                     if (mdl == "colossus" || mdl == "acidcolossus" || mdl == "ashwarden" || mdl == "clocklord") return Surf("enemy_basalt");
-                    return Surf("enemy_rag");
+                    // D41-A: gövde artık enemy_rag değil — rag'ın delik/leke deseni koyu renkte düz bir kütle gibi okunuyor,
+                    // zırh/doku ayrımı kayboluyordu. Ağır zırhlı gövdeler dövme demir (perçin + çekiç izi), kalanı sıcak
+                    // bazalt (çatlak dokusu); bez/pelerin yalnız Cloth'ta (enemy_rag) kalır → gövde/pelerin/zırh ayrımı seçilir.
+                    if (mdl == "hornbrute" || mdl == "towershield" || mdl == "tombguard" || mdl == "chainknight") return Surf("enemy_iron");
+                    return Surf("enemy_basalt");
             }
             if (mdl.StartsWith("skeleton")) return Surf("enemy_bone");
             if (mdl == "mushroomking" || mdl == "mushnub") return Surf("enemy_mushroom");

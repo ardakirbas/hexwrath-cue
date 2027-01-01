@@ -6,7 +6,7 @@
 
 **Doğrulanan gerçekler (16 dosyanın hepsi için):**
 
-**Sonradan eklenenler:** Sahnede elit olarak kullanılan iki KayKit GLB'si (`Knight`, `Rogue_Hooded`) bu tabloya §"KayKit modelleri" bölümünde eklendi; Küf Anası'nın şapkası ve önlüğü ile Zincir Yüzbaşısı'nın tonu SS 61–72 bulgularıyla koyulaştırıldı (Unity commit `7293484`). Bu dosya Unity'deki `RecolorTable.cs` ile birebir aynı değerleri taşır.
+**Sonradan eklenenler:** Sahnede elit olarak kullanılan iki KayKit GLB'si (`Knight`, `Rogue_Hooded`) bu tabloya §"KayKit modelleri" bölümünde eklendi; Küf Anası'nın şapkası ve önlüğü ile Zincir Yüzbaşısı'nın tonu SS 61–72 bulgularıyla koyulaştırıldı (Unity commit `7293484`). §1–18 ve Yedek bölümlerdeki tablolar ilk tasarım değerleridir; Unity'deki `RecolorTable.cs` sonradan birkaç yerde ayarlanmıştır (`Eye_*` emission 0,45→0,35; Knight `#5a4d44`; Mushroom King `#5e4c40`; Mushnub `#4a3a30`; Goleling/Goleling Evolved gövde tonları), bu yüzden bu bölümler C# ile birebir değildir. C# ile birebir aynı olan bölüm "Dalga 3 grimdark modelleri — D41-A"dır.
 
 - Doku yok (`Texture` nesnesi 0), vertex renk yok, `EmissiveFactor` her materyalde 0.
 - `DiffuseFactor` 0.8, `Shininess` 9.61 (parlak plastik görünüm buradan geliyor; Unity'de Smoothness düşürülür).
@@ -268,6 +268,176 @@ Not: Kaynak dokunun ten/kahve tonları sıcak ışıkta bej-pembe kütleye dönm
 
 ---
 
+## Dalga 3 grimdark modelleri — D41-A sıcak-koyu palet
+
+Dalga 3 (B-04/B-06, commit `9873861`) ile eklenen 20 GLB (17 normal düşman + 3 boss) `RecolorTable.cs`'e girdi ama bu dosyaya işlenmedi; D41-A bu boşluğu kapatır ve normal düşmanların mor-lavanta eksenini sıcak-koyu grimdark paletine çeker. **Bu bölümdeki tüm hex ve emission değerleri `RecolorTable.cs` ile birebir aynıdır; satır adları ve sırası değişmedi.** Bosslar (`AshWarden`, `AcidColossus`, `ClockLord`) bilinçli olarak dokunulmadı (§Bosslar).
+
+### Neden (wave37 bulgusu)
+
+- `combat_1/3` ve `kinds_1/4` karelerinde düşmanlar sıcak turuncu-kehribar katedralin içinde tamamen mavi-mor-lavanta bir kütle gibi duruyordu. Ölçüm: HornBrute gövde ortalaması RGB (45,39,72), R/B 0,63; `HornBrute_Body` #3d3847, `HornBrute_Dark` #655e78, `HornBrute_Cloth` #1f1a2a.
+- Gövde tonlarının sekizi mor eksendeydi: `2f2a38`, `2b2536`, `3a3545`, `3d3847`, `655e78`, `3b3645`, `2a222e`, `3a2e3a`; `Iron`/`Dark`/`Cloth` satırlarının neredeyse tamamı soğuk mor-gri, rün emission'larının yedisi mor/mavi/neon (`4df2ff`, `b36eff`, `5ef2ff`, `a65eff`, `e6b8ff`, `a8f0c6`, `8ef02c`).
+- `EnemyModelRig.SurfaceFor` gövdeye (`Body`) `enemy_rag` bağlıyordu. 512² rag dokusu (ort. 0,80; delik + leke + dokuma deseni) koyu tint altında düz kirli bir kütle gibi okunuyor, `Body` ile `Cloth` aynı dokuyu paylaştığı için pelerin/gövde ayrımı da kayboluyordu; zırh detayı seçilmiyordu.
+
+### Uygulanan kural
+
+1. **Luminance korunarak sıcak hue:** `Body`, `Cloth`, `Dark`, `Iron` satırlarındaki her yeni hex, eski hex'in lineer gri ortalamasını ±%2,5 içinde koruyacak şekilde sıcak bir aile tonundan ölçeklendi (ölçülen sapma −1,7…+2,3). Böylece karanlık sahnede okunurluk düşmez, yalnız renk ekseni döner (R>G>B; gövde/kumaş/deride R/B 1,3–2,0). Sıcak ışıkta yansıma parlaklığı eski mor tonla aynı kalır, ancak kırmızı ağırlığı arttığı için turuncu ışıkta ton eskisinden daha sıcak/parlak okunabilir. **Rune/Ember tabanları** bilinçli olarak daha koyu sıcak is-kömürüne çekildi (−%18…−33; emission kapalıyken mavi kalmasın diye); `SporeQueen`/`SporeImp` Ember tabanı −%19. `IceShard` bilinçli istisna: eski gövde (L 0,096) diğer tüm gövdelerden 2,5 kat parlaktı ve neon turkuaz okuyordu, o yüzden −%57 kısıldı.
+2. **Aile paleti:** kömür `#2e2620`, sıcak bazalt `#3e3228`, yağlı deri `#3f3024`, eski demir `#3e372e`, eski tunç `#69563e`, kan-kahve bez `#34261d`. `Body`→kömür/bazalt/deri, `Cloth`→kan-kahve bez, `Iron`→eski demir, `Dark`→eski tunç.
+3. **Tür başına tek aksan:** Rün, Ember ve Gills satırları aynı aksan ailesinde kalır; emission yoğunluğu 0,65 → en çok 0,55, göz/rün satırları 0,46–0,52 (sıcak renkler mor/maviden daha parlak okunduğu için kısıldı).
+4. **Rün tabanı:** `0c1a20` (mavi-siyah) tabanlar sıcak is-kömürüne çekildi (`1a120d`, `1c120c`, `171a0f`, `1a1d1c`); emission sönükken de mavi kalmıyor.
+5. **Kemik satırları** (`91856b`, `c9bea4`, `cfc5ab`) zaten sıcaktı, dokunulmadı; `SporeQueen`/`SporeImp` gövde-şapka, `RuneBomber` gövdesi ve `TombGuard` gövde/tunç satırları da zaten sıcak olduğu için kaldı.
+6. **Yüzey (`EnemyModelRig.SurfaceFor`, `Body`):** rag yerine ağır zırhlı gövdelerde `enemy_iron` (HornBrute, TowerShield, TombGuard, ChainKnight), kalan normal düşmanlarda `enemy_basalt`; `enemy_rag` yalnız `Cloth` (kapüşon/pelerin) satırında kalır. Bosslar ve mantar gövdeleri değişmedi.
+
+### Tür başına aksan (17 normal düşman)
+
+| Tür | Aksan | Rün emission (önce → sonra) | Not |
+|---|---|---|---|
+| GhoulRunner | soluk kemik | `#4df2ff` × 0.55 → `#d8bd86` × 0.48 | Ölü koşucu; kirli kemik gözler |
+| HornBrute | kor turuncusu | `#ff7329` × 0.55 → `#ff7a2e` × 0.50 | Ember `#ff8436` × 0.36 (önce `#ff7a2a` × 0.40); boynuzlar kemik |
+| RobeWarlock | mum kehribarı | `#b36eff` × 0.60 → `#ffb347` × 0.50 | Mor büyücü gözleri sıcak mum ışığına döndü |
+| TowerShield | soluk altın | `#ffcc80` × 0.55 → `#ffc470` × 0.50 | Zaten sıcak olan aksan hafif kısıldı |
+| RuneBomber | kor turuncusu | `#ff6429` × 0.60 → `#ff6a2c` × 0.55 | Ember `#ff7a2a` × 0.40 değişmedi; gövde zaten sıcak |
+| WingedBat | kan kırmızısı | `#d92638` × 0.60 → `#d9362e` × 0.52 | Ember `#ff7a2a` × 0.40 → `#e8563a` × 0.36 (aynı kırmızı aile) |
+| CrownSeer | soluk kehribar | `#5ef2ff` × 0.60 → `#ffd08a` × 0.46 | Turkuaz neon gitti; buz halesi VFX tarafında kalır |
+| RuneCask | kor turuncusu | `#a65eff` × 0.60 → `#ff7a2e` × 0.55 | Mor kristal sıcak kor kristali oldu |
+| IceShard | soluk buz beyazı | `#5ef2ff` × 0.65 → `#cfe6e2` × 0.50 | Bilinçli soğuk istisna: kırağı kristali; doygun turkuaz → gri-mavi kayrak |
+| TombGuard | kehribar-altın | `#ffd97d` × 0.55 → `#ffd27a` × 0.50 | Gövde/tunç zaten sıcaktı; yalnız bez ve rün kısıldı |
+| BoltArcher | soluk sarı-kemik | `#a8f0c6` × 0.55 → `#e8c98a` × 0.48 | Nane yeşili neon → eski kemik/kehribar |
+| RibCaller | kemik | `#d4ccb8` × 0.55 → `#d8ceb4` × 0.48 | Kemik zaten sıcaktı; yalnız kısıldı |
+| BoneSkitter | kemik | `#d4ccb8` × 0.50 → `#d8ceb4` × 0.46 | Sürü türü; kemik aksan korundu |
+| SporeQueen | patina yeşili | `#8ef02c` × 0.60 → `#9fc46a` × 0.48 | Gills `#9bbf6a` × 0.05, Ember `#c9c56a` × 0.34 (önce neon `#a8ff3c` × 0.40); gövde/şapka zaten sıcak |
+| ChainKnight | pas turuncusu | `#e6b8ff` × 0.55 → `#e08a45` × 0.50 | Lavanta rün gitti; Ember `#ff8a45` × 0.36 |
+| NightHood | kan-pas kırmızısı | `#a65eff` × 0.60 → `#d0563a` × 0.50 | Mor suikastçı → koyu kan-kahve deri + kırmızı rün |
+| SporeImp | patina yeşili | `#8ef02c` × 0.60 → `#9fc46a` × 0.48 | Gills `#9bbf6a` × 0.05, Ember `#c9c56a` × 0.34; gövde/şapka zaten sıcak |
+
+### Satır satır hedefler (D41-A öncesi → sonrası)
+
+Sütunlar: **Önce** = `RecolorTable.cs` D41-A öncesi base hex · **Sonra** = yeni base hex (kalın = değişti) · **Emission** = rün/ember/gills rengi × yoğunluk.
+
+| Model | Materyal | Rol | Önce | Sonra | Emission (önce → sonra) | Aile / not |
+|---|---|---|---|---|---|---|
+| GhoulRunner | `GhoulRunner_Body` | Body | #2f2a38 | **#372a1f** | — (değişmedi) | yağlı deri |
+| GhoulRunner | `GhoulRunner_Cloth` | Cloth | #2b2536 | **#33251c** | — (değişmedi) | koyu kahve bez |
+| GhoulRunner | `GhoulRunner_Bone` | Bone | #91856b | #91856b | — (değişmedi) | kemik — değişmedi |
+| GhoulRunner | `GhoulRunner_Iron` | Iron | #3b3645 | **#3e372e** | — (değişmedi) | eski demir |
+| GhoulRunner | `GhoulRunner_Rune` | Rune | #0c1a20 | **#1c120c** | `#4df2ff` × 0.55 → **`#d8bd86` × 0.48** | rün tabanı sıcak is-kömürü |
+| HornBrute | `HornBrute_Body` | Body | #3d3847 | **#45382d** | — (değişmedi) | sıcak bazalt |
+| HornBrute | `HornBrute_Dark` | Dark | #655e78 | **#735e44** | — (değişmedi) | eski tunç |
+| HornBrute | `HornBrute_Cloth` | Cloth | #1f1a2a | **#251a13** | — (değişmedi) | is-kömürü bez |
+| HornBrute | `HornBrute_Bone` | Bone | #91856b | #91856b | — (değişmedi) | kemik — değişmedi |
+| HornBrute | `HornBrute_Rune` | Rune | #0c1a20 | **#1c120c** | `#ff7329` × 0.55 → **`#ff7a2e` × 0.50** | rün tabanı sıcak is-kömürü |
+| HornBrute | `HornBrute_Ember` | Ember | #3a1608 | #3a1608 | `#ff7a2a` × 0.40 → **`#ff8436` × 0.36** | kor tabanı |
+| RobeWarlock | `RobeWarlock_Body` | Body | #241f2d | **#27201b** | — (değişmedi) | kömür |
+| RobeWarlock | `RobeWarlock_Cloth` | Cloth | #2b2536 | **#33251c** | — (değişmedi) | koyu kahve bez |
+| RobeWarlock | `RobeWarlock_Bone` | Bone | #91856b | #91856b | — (değişmedi) | kemik — değişmedi |
+| RobeWarlock | `RobeWarlock_Iron` | Iron | #3b3645 | **#3e372e** | — (değişmedi) | eski demir |
+| RobeWarlock | `RobeWarlock_Rune` | Rune | #0c1a20 | **#1a120d** | `#b36eff` × 0.60 → **`#ffb347` × 0.50** | rün tabanı sıcak is-kömürü |
+| TowerShield | `TowerShield_Body` | Body | #2f2a38 | **#352a22** | — (değişmedi) | sıcak bazalt |
+| TowerShield | `TowerShield_Cloth` | Cloth | #2b2536 | **#33251c** | — (değişmedi) | koyu kahve bez |
+| TowerShield | `TowerShield_Bone` | Bone | #c9bea4 | #c9bea4 | — (değişmedi) | kemik — değişmedi |
+| TowerShield | `TowerShield_Iron` | Iron | #3b3645 | **#3e372e** | — (değişmedi) | eski demir |
+| TowerShield | `TowerShield_Rune` | Rune | #0c1a20 | **#1a130d** | `#ffcc80` × 0.55 → **`#ffc470` × 0.50** | rün tabanı sıcak is-kömürü |
+| RuneBomber | `RuneBomber_Body` | Body | #2e211b | #2e211b | — (değişmedi) | zaten sıcak — değişmedi |
+| RuneBomber | `RuneBomber_Iron` | Iron | #3a3544 | **#3d362d** | — (değişmedi) | eski demir |
+| RuneBomber | `RuneBomber_Rune` | Rune | #0c1a20 | **#1a110c** | `#ff6429` × 0.60 → **`#ff6a2c` × 0.55** | rün tabanı sıcak is-kömürü |
+| RuneBomber | `RuneBomber_Ember` | Ember | #3a1608 | #3a1608 | `#ff7a2a` × 0.40 (değişmedi) | zaten sıcak — değişmedi |
+| WingedBat | `WingedBat_Body` | Body | #2a222e | **#2e2319** | — (değişmedi) | yağlı deri |
+| WingedBat | `WingedBat_Dark` | Dark | #3a2e3a | **#3e2f23** | — (değişmedi) | yağlı deri (kanat zarı) |
+| WingedBat | `WingedBat_Bone` | Bone | #91856b | #91856b | — (değişmedi) | kemik — değişmedi |
+| WingedBat | `WingedBat_Rune` | Rune | #0c1a20 | **#1c0f0c** | `#d92638` × 0.60 → **`#d9362e` × 0.52** | rün tabanı sıcak is-kömürü |
+| WingedBat | `WingedBat_Ember` | Ember | #3a1608 | #3a1608 | `#ff7a2a` × 0.40 → **`#e8563a` × 0.36** | kor tabanı |
+| CrownSeer | `CrownSeer_Body` | Body | #221d2e | **#251e19** | — (değişmedi) | kömür |
+| CrownSeer | `CrownSeer_Cloth` | Cloth | #1f1a2a | **#251a13** | — (değişmedi) | is-kömürü bez |
+| CrownSeer | `CrownSeer_Bone` | Bone | #c9bea4 | #c9bea4 | — (değişmedi) | kemik — değişmedi |
+| CrownSeer | `CrownSeer_Iron` | Iron | #3b3645 | **#3e372e** | — (değişmedi) | eski demir |
+| CrownSeer | `CrownSeer_Rune` | Rune | #0c1a20 | **#1a120d** | `#5ef2ff` × 0.60 → **`#ffd08a` × 0.46** | rün tabanı sıcak is-kömürü |
+| RuneCask | `RuneCask_Body` | Body | #2a2028 | **#29221c** | — (değişmedi) | kömür |
+| RuneCask | `RuneCask_Iron` | Iron | #3a3544 | **#3d362d** | — (değişmedi) | eski demir |
+| RuneCask | `RuneCask_Rune` | Rune | #0c1a20 | **#1a110c** | `#a65eff` × 0.60 → **`#ff7a2e` × 0.55** | rün tabanı sıcak is-kömürü |
+| IceShard | `IceShard_Body` | Body | #2a5d74 | **#333b3c** | — (değişmedi) | soğuk kayrak — buz istisnası |
+| IceShard | `IceShard_Dark` | Dark | #1b3a4d | **#242c2e** | — (değişmedi) | koyu soğuk kayrak — buz istisnası |
+| IceShard | `IceShard_Rune` | Rune | #0c1a20 | **#1a1d1c** | `#5ef2ff` × 0.65 → **`#cfe6e2` × 0.50** | rün tabanı koyu soğuk is (buz istisnası) |
+| TombGuard | `TombGuard_Body` | Body | #3a332d | #3a332d | — (değişmedi) | zaten sıcak — değişmedi |
+| TombGuard | `TombGuard_Cloth` | Cloth | #2a2229 | **#332018** | — (değişmedi) | koyu kahve bez |
+| TombGuard | `TombGuard_Bone` | Bone | #c9bea4 | #c9bea4 | — (değişmedi) | kemik — değişmedi |
+| TombGuard | `TombGuard_Iron` | Iron | #5a4a33 | #5a4a33 | — (değişmedi) | zaten sıcak — değişmedi |
+| TombGuard | `TombGuard_Rune` | Rune | #0c1a20 | **#1a130c** | `#ffd97d` × 0.55 → **`#ffd27a` × 0.50** | rün tabanı sıcak is-kömürü |
+| BoltArcher | `BoltArcher_Body` | Body | #241f2d | **#27201b** | — (değişmedi) | kömür |
+| BoltArcher | `BoltArcher_Cloth` | Cloth | #1f1a2a | **#251a13** | — (değişmedi) | is-kömürü bez |
+| BoltArcher | `BoltArcher_Bone` | Bone | #c9bea4 | #c9bea4 | — (değişmedi) | kemik — değişmedi |
+| BoltArcher | `BoltArcher_Iron` | Iron | #3b3645 | **#3e372e** | — (değişmedi) | eski demir |
+| BoltArcher | `BoltArcher_Rune` | Rune | #0c1a20 | **#1a120d** | `#a8f0c6` × 0.55 → **`#e8c98a` × 0.48** | rün tabanı sıcak is-kömürü |
+| RibCaller | `RibCaller_Body` | Body | #2b2630 | **#2f2620** | — (değişmedi) | kömür |
+| RibCaller | `RibCaller_Cloth` | Cloth | #231e2b | **#2a1e16** | — (değişmedi) | koyu kahve bez |
+| RibCaller | `RibCaller_Bone` | Bone | #cfc5ab | #cfc5ab | — (değişmedi) | kemik — değişmedi |
+| RibCaller | `RibCaller_Iron` | Iron | #4a4152 | **#4b4339** | — (değişmedi) | eski demir |
+| RibCaller | `RibCaller_Rune` | Rune | #0c1a20 | **#1a140e** | `#d4ccb8` × 0.55 → **`#d8ceb4` × 0.48** | rün tabanı sıcak is-kömürü |
+| BoneSkitter | `BoneSkitter_Body` | Body | #2a2530 | **#2d2620** | — (değişmedi) | kömür |
+| BoneSkitter | `BoneSkitter_Cloth` | Cloth | #2a2331 | **#30231b** | — (değişmedi) | koyu kahve bez |
+| BoneSkitter | `BoneSkitter_Bone` | Bone | #c9bea4 | #c9bea4 | — (değişmedi) | kemik — değişmedi |
+| BoneSkitter | `BoneSkitter_Rune` | Rune | #0c1a20 | **#1a140e** | `#d4ccb8` × 0.50 → **`#d8ceb4` × 0.46** | rün tabanı sıcak is-kömürü |
+| SporeQueen | `SporeQueen_Body` | Body | #3a3229 | #3a3229 | — (değişmedi) | zaten sıcak — değişmedi |
+| SporeQueen | `SporeQueen_Cap` | Cap | #5a4436 | #5a4436 | — (değişmedi) | zaten sıcak — değişmedi |
+| SporeQueen | `SporeQueen_Gills` | Gills | #8a6a45 | #8a6a45 | `#8ef02c` × 0.06 → **`#9bbf6a` × 0.05** | lamel (düşük ışıma) |
+| SporeQueen | `SporeQueen_Bone` | Bone | #91856b | #91856b | — (değişmedi) | kemik — değişmedi |
+| SporeQueen | `SporeQueen_Cloth` | Cloth | #26231c | #26231c | — (değişmedi) | zaten sıcak — değişmedi |
+| SporeQueen | `SporeQueen_Rune` | Rune | #0c1a20 | **#171a0f** | `#8ef02c` × 0.60 → **`#9fc46a` × 0.48** | rün tabanı sıcak is-kömürü |
+| SporeQueen | `SporeQueen_Ember` | Ember | #26320e | **#2b2a13** | `#a8ff3c` × 0.40 → **`#c9c56a` × 0.34** | kor tabanı |
+| ChainKnight | `ChainKnight_Body` | Body | #3a3545 | **#3d362e** | — (değişmedi) | dövme demir |
+| ChainKnight | `ChainKnight_Dark` | Dark | #655e78 | **#735e44** | — (değişmedi) | eski tunç |
+| ChainKnight | `ChainKnight_Cloth` | Cloth | #2a1c2e | **#2b1f17** | — (değişmedi) | koyu kan-kahve bez |
+| ChainKnight | `ChainKnight_Bone` | Bone | #91856b | #91856b | — (değişmedi) | kemik — değişmedi |
+| ChainKnight | `ChainKnight_Rune` | Rune | #0c1a20 | **#1a120c** | `#e6b8ff` × 0.55 → **`#e08a45` × 0.50** | rün tabanı sıcak is-kömürü |
+| ChainKnight | `ChainKnight_Ember` | Ember | #3a1608 | #3a1608 | `#ff7a2a` × 0.40 → **`#ff8a45` × 0.36** | kor tabanı |
+| NightHood | `NightHood_Body` | Body | #241f2c | **#27201b** | — (değişmedi) | kömür |
+| NightHood | `NightHood_Cloth` | Cloth | #1c1826 | **#221811** | — (değişmedi) | is-kömürü bez |
+| NightHood | `NightHood_Bone` | Bone | #91856b | #91856b | — (değişmedi) | kemik — değişmedi |
+| NightHood | `NightHood_Iron` | Iron | #4a4458 | **#4e463b** | — (değişmedi) | eski demir |
+| NightHood | `NightHood_Rune` | Rune | #0c1a20 | **#1c0f0c** | `#a65eff` × 0.60 → **`#d0563a` × 0.50** | rün tabanı sıcak is-kömürü |
+| SporeImp | `SporeImp_Body` | Body | #3a2e26 | #3a2e26 | — (değişmedi) | zaten sıcak — değişmedi |
+| SporeImp | `SporeImp_Cap` | Cap | #5a4436 | #5a4436 | — (değişmedi) | zaten sıcak — değişmedi |
+| SporeImp | `SporeImp_Gills` | Gills | #8a6a45 | #8a6a45 | `#8ef02c` × 0.06 → **`#9bbf6a` × 0.05** | lamel (düşük ışıma) |
+| SporeImp | `SporeImp_Bone` | Bone | #91856b | #91856b | — (değişmedi) | kemik — değişmedi |
+| SporeImp | `SporeImp_Rune` | Rune | #0c1a20 | **#171a0f** | `#8ef02c` × 0.60 → **`#9fc46a` × 0.48** | rün tabanı sıcak is-kömürü |
+| SporeImp | `SporeImp_Ember` | Ember | #26320e | **#2b2a13** | `#a8ff3c` × 0.40 → **`#c9c56a` × 0.34** | kor tabanı |
+
+### Bosslar — dokunulmadı
+
+Boss renkleri ayrı ve zaten ayarlı (kendi kor/asit/zaman kimlikleri, faz 2 emission hedefleri `emission2/emissionK2` ile tanımlı). D41-A kapsamında değiştirilmedi; `RecolorTable.cs` değerleri:
+
+| Model | Materyal | Base | Emission | Faz 2 (emission2 × k2) |
+|---|---|---|---|---|
+| AshWarden | `AshWarden_Body` | #2c2024 | — | — |
+| AshWarden | `AshWarden_Dark` | #3a2a2a | — | — |
+| AshWarden | `AshWarden_Bone` | #91856b | — | — |
+| AshWarden | `AshWarden_Iron` | #3a2f33 | — | — |
+| AshWarden | `AshWarden_Rune` | #0c1a20 | `#ff6429` × 0.55 | `#ffd9a0` × 2.00 |
+| AshWarden | `AshWarden_Ember` | #3a1608 | `#ff7a2a` × 0.45 | `#ffe2b8` × 2.40 |
+| AcidColossus | `AcidColossus_Body` | #302a36 | — | — |
+| AcidColossus | `AcidColossus_Dark` | #3d3644 | — | — |
+| AcidColossus | `AcidColossus_Bone` | #91856b | — | — |
+| AcidColossus | `AcidColossus_Rune` | #0c1a20 | `#8ef02c` × 0.60 | `#d8ff8a` × 2.00 |
+| AcidColossus | `AcidColossus_Ember` | #1e2c0c | `#9dff2e` × 0.45 | `#e6ffb0` × 2.40 |
+| ClockLord | `ClockLord_Body` | #17131d | — | — |
+| ClockLord | `ClockLord_Dark` | #262031 | — | — |
+| ClockLord | `ClockLord_Bone` | #91856b | — | — |
+| ClockLord | `ClockLord_Iron` | #4a4358 | — | — |
+| ClockLord | `ClockLord_Cloth` | #1d1828 | — | — |
+| ClockLord | `ClockLord_Rune` | #0c1a20 | `#e6b8ff` × 0.55 | `#fbe6ff` × 2.00 |
+| ClockLord | `ClockLord_Ember` | #241436 | `#c08cff` × 0.45 | `#f0dcff` × 2.40 |
+
+Not: `ClockLord` (Zaman Hükümdarı, `boss_3`) gövdesi koyu mor-kömür, rünü lavanta `#e6b8ff` görünse de wave37 boss karelerinde model altın-kehribar okuyor ve faz 2 hedefleri ayrı tanımlı; bu tur bilinçli olarak bırakıldı. `AcidColossus` gövdesi `#302a36` ve `AshWarden` `Iron` `#3a2f33` de aynı gerekçeyle değişmedi.
+
+### Okunurluk notu ve riskler
+
+- **`enemy_rag` okunurluğu:** 512² rag dokusu ort. 0,80 parlaklıkta; delikler ve leke bulutları koyu tint altında nokta nokta kir gibi görünüyor, dokuma lifleri 1280×720 karede seçilmiyor. Gövdeden kaldırıldı; `Cloth` (kapüşon/pelerin) için yeterli, ama büyük yüzeyde hâlâ zayıf — ileride lifleri kalınlaştırılmış ya da kumaş kıvrımı eklenmiş bir sürüm gerekebilir.
+- **`darkLift` etkisi:** Lineer gri < 0,12 olan tüm satırlarda `Recolor` rengi ×2,1 açıp kendi renginde hafif öz-ışık ekliyor. Yeni tonların luminance'ı eskiyle aynı olduğu için bu eşik aynı satırlarda tetikleniyor (ör. `HornBrute_Dark` #735e44 0,121 — eskisi #655e78 0,121 gibi eşiğin hemen üstünde, lift yok).
+- **`IceShard` istisnası:** Tek soğuk tür (Kırağı Kristali). Doygun turkuaz `#2a5d74`/`#1b3a4d` gri-mavi kayrağa (`#333b3c`/`#242c2e`) çekildi ve parlaklığı bilinçli düşürüldü (gövde L 0,096→0,042; diğer gövdeler 0,015–0,043 aralığında). Rün `#5ef2ff` × 0,65 → soluk buz beyazı `#cfe6e2` × 0,50. Tamamen sıcak yapılmadı ki buz kimliği kalsın; wave38'de kristal karanlıkta kaybolursa tek kaldıraç `IceShard_Body`/`IceShard_Dark` hex'lerini `#3f4a4c`/`#2b3436` gibi bir adım açmak.
+- **Sıcak ışıkta ton kayması:** Lineer luminance eşitlendi, ama albedo kırmızıya döndüğü için turuncu-kehribar ışıkta bu gövdeler eski mor tonlardan daha sıcak/doygun görünecek; zırh (`Iron`/`Dark`) ile deri (`Body`) ayrımı bu yüzden önemli. Karelerde kütle fazla turuncu okunursa tek kaldıraç `RecolorTable.cs` değerleri (daha az R, aynı luminance).
+- **Doğrulama:** Renkler bu turda kare üretilmeden seçildi (luminance hesabı + wave37 ölçümü); gerçek görünüm wave38 karelerinde kontrol edilmeli. Beklenen: gövde koyu sıcak kahve/bazalt, `Dark`/`Iron` tunç-demir parlaması, tek sıcak rün.
+- **Eski bölümlerle senkron:** §1–18 ve Yedek tablolar ilk tasarım değerleridir; Unity tablosunda sonradan yapılan ayarlar (ör. `Eye_*` emission 0,45→0,35; Knight `#5a4d44`; Mushroom King `#5e4c40`/`#b58a55`; Goleling/Goleling Evolved gövde tonları) yalnız `RecolorTable.cs`'te günceldir ve D41-A kapsamı dışında bırakıldı.
+
+---
+
 ## Yedek 5 model
 
 ### Yedek A. Mushnub — Çağırıcı'nın çağırdığı küçük mantar · rün `acid` #8ef02c · 1248 üçgen
@@ -376,3 +546,4 @@ Tüm 50 FBX içinde aynı adı paylaşan diğer materyaller (seçili 16 dışın
 - [ ] Renkler `docs/ui-mockups/palette.json` dışına çıkmadı (gövde `panel`/`panel2`/`stageCenter`/`bgDeep`, vurgu `bronze`/`bronzeLight`, rün `essences.*`, diş `bone`, dil `hpLow`, ağız `bgDeep`). Bilinçli istisnalar: koyu bronz #6b4a33 (Küf Anası şapkası), #5a3d2a (Knight), koyu erik #3a2430 (Rogue_Hooded) — sıcak ışıkta açık tonların bej-pembe kütleye dönmesini önlemek için.
 - [ ] Doğru ikiz dosyalar kullanıldı (`Ninja/`, `Orc/`, `Demon-LnfIziKv4o/`, `Yeti-ceRHrn8HHE/`).
 - [ ] Sahne ışığı koyu ortamda denendi: gövde silueti okunuyor, tek parlak nokta rün.
+- [ ] Dalga 3 modelleri (17 normal düşman + 3 boss) `RecolorTable.cs` içinde; D41-A sonrası normal düşmanlar sıcak-koyu palet ve `SurfaceFor` gövdesi `enemy_iron`/`enemy_basalt` (§Dalga 3 — D41-A).
