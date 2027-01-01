@@ -148,9 +148,12 @@ namespace Hexwrath.Rendering
             Color trimTone = tm > 0.001f ? Color.Lerp(Color.white, new Color(trim.r / tm, trim.g / tm, trim.b / tm, 1f), 0.55f) : Color.white;
             Color cool = Color.Lerp(Color.white, new Color(0.80f, 0.95f, 1.15f), 0.5f);
             SetTint(KitMat.Wall, warm * Bright[(int)KitMat.Wall]);
-            SetTint(KitMat.Floor, cool * Bright[(int)KitMat.Floor]);
+            // D38: katedral zemini soğuk mavi-gri okunuyordu (kare ölçümü: zemin açık mavi); sıcak-nötr taş + biraz koyu
+            Color warmFloorTone = new Color(1.05f, 0.97f, 0.89f);
+            Color floorBase = ti == 0 ? warmFloorTone : cool;
+            SetTint(KitMat.Floor, floorBase * Bright[(int)KitMat.Floor]);
             // Dalga 13: tavan kasetleri tema taş tonu (magenta) × 1,85 ile mor-pembe okunuyordu → nötr-soğuk taş tonu, daha düşük parlaklık
-            Color ceilC = ti == 0 ? new Color(0.94f, 1.02f, 1.09f) : new Color(0.70f, 0.80f, 0.98f) * 1.28f;   // Dalga 17: katedral tavanı mavi-leylak → nötr taş (diğer biyomlar D13 değeri)   // D15 (Byte D14): kaset tavanı sıcak (R−B +56/+44) → soğuk taş tonu (atlasın oker tonunu dengeler)
+            Color ceilC = ti == 0 ? new Color(1.0f, 0.97f, 0.93f) : new Color(0.70f, 0.80f, 0.98f) * 1.28f;   // D38: katedral tavanı mavi-mor okunuyordu → nötr-sıcak taş   // Dalga 17: katedral tavanı mavi-leylak → nötr taş (diğer biyomlar D13 değeri)   // D15 (Byte D14): kaset tavanı sıcak (R−B +56/+44) → soğuk taş tonu (atlasın oker tonunu dengeler)
             SetTint(KitMat.Ceiling, ceilC);
             // Dalga 14: kemer/sütun (Carved) ve kuşak (Trim) bej-leylak okunuyordu → duvar taşı ailesine yakın nötr-soğuk ton
             Color carvedTone = Color.Lerp(Color.white, tone, 0.14f);
@@ -161,11 +164,12 @@ namespace Hexwrath.Rendering
             SetTint(KitMat.Banner, Color.white * Bright[(int)KitMat.Banner]);
             SetTint(KitMat.WallBay, warm * Bright[(int)KitMat.WallBay]);
             SetTint(KitMat.WallProp, warm * Bright[(int)KitMat.WallProp]);
-            Color fbTint = (WarmFloor ? Color.Lerp(Color.white, warm, 0.55f) * 0.86f : Color.Lerp(Color.white, cool, 0.35f)) * Bright[(int)KitMat.FloorBay];
+            // D38: katedralde kit zemin döşemeleri de sıcak-nötr ve daha koyu (soğuk mavi zemin açık zemine dönüşüyordu)
+            Color fbTint = ((WarmFloor || ti == 0) ? Color.Lerp(Color.white, warmFloorTone, 0.55f) * 0.86f : Color.Lerp(Color.white, cool, 0.35f)) * Bright[(int)KitMat.FloorBay];
             SetTint(KitMat.FloorBay, fbTint);
             if (mossMat != null && mossMat.HasProperty("_BaseColor"))
                 mossMat.SetColor("_BaseColor", new Color(fbTint.r * 0.34f, fbTint.g * 0.42f, fbTint.b * 0.34f, 1f));
-            SetTint(KitMat.CeilBay, ceilC * 1.04f);
+            SetTint(KitMat.CeilBay, ceilC * (ti == 0 ? 0.86f : 1.04f));   // D38: katedral kaset tavanı koyulaştırıldı
             // Dalga 17 + V-02: tonoz kemeri nötr-soğuk taş, duvar taşı ailesiyle aynı tonda ve tavanın en parlak
             // kütlesi değil (tema tonu sadece %12 karışır; |R−B| ≈ 0,004). Tema 0: (0,70, 0,692, 0,696).
             SetTint(KitMat.Vault, Color.Lerp(Color.white, tone, 0.12f) * Bright[(int)KitMat.Vault]);
