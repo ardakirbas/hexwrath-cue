@@ -234,6 +234,9 @@ namespace Hexwrath.Rendering
         readonly List<Transform> shaftQuads = new List<Transform>();
         readonly List<Material> shaftMats = new List<Material>();
         readonly List<float> shaftAlpha = new List<float>();
+        // A-05: hacimsel huzme kesik koni — mesh yaşam döngüsü ve billboard istisnası (kuad yedeği false)
+        readonly List<Mesh> shaftMeshes = new List<Mesh>();
+        readonly List<bool> shaftIsCone = new List<bool>();
         readonly List<Light> cookieLights = new List<Light>();
         // ── Dalga 8: görüş vurgusu (kuzey duvarda büyük pencere + huzme + havuz + spot; açık avluda ay) ──
         Material accentMat, accentBeamMat, accentPoolMat, accentHaloMat, moonMat, moonHaloMat, moonPoolMat;
@@ -923,7 +926,8 @@ namespace Hexwrath.Rendering
             accentLight2 = null;
             hasAccent2 = false;
             for (int i = 0; i < shaftMats.Count; i++) if (shaftMats[i] != null) Destroy(shaftMats[i]);
-            shaftQuads.Clear(); shaftMats.Clear(); shaftAlpha.Clear();
+            for (int i = 0; i < shaftMeshes.Count; i++) if (shaftMeshes[i] != null) Destroy(shaftMeshes[i]);
+            shaftQuads.Clear(); shaftMats.Clear(); shaftAlpha.Clear(); shaftMeshes.Clear(); shaftIsCone.Clear();
             cookieLights.Clear();
             viewWarmLights.Clear(); viewWarmBase.Clear();
             torchLights.Clear(); torchBase.Clear();
@@ -984,10 +988,12 @@ namespace Hexwrath.Rendering
             omr.receiveShadows = false;
             oculusQuad = ogo.transform;
 
-            // 2) Huzme konisi — okulusun altında tavandan zemine dikey quad (Y ekseninde kameraya döner)
+            // 2) Huzme konisi (A-05) — okulus halkasından zemindeki havuza açılan 12 kenarlı kesik koni.
+            //    Üst çap halka (dia), alt çap zemin havuzu (poolDia; havuz halkadan darsa en az %8 aşağı genişler).
             float shaftH = H - 0.45f;
             float shaftW = dia * 0.62f;
-            MakeShaft("LightShaft_Main", co + new Vector3(0f, shaftH * 0.5f + 0.05f, 0f), shaftW, shaftH, LightTex("shaft_cone"), 0.66f);   // D19 reçete §6.1: 0,42→0,50
+            float poolDia = Mathf.Clamp(Mathf.Min(hx, hz) * 0.72f, 6f, 12f);   // D19 reçete §6.1: okulus zemin havuzu 6–12 m (8–20 idi)
+            MakeShaft("LightShaft_Main", co + new Vector3(0f, shaftH * 0.5f + 0.05f, 0f), shaftW, shaftH, LightTex("shaft_cone"), 0.66f, dia * 0.98f, Mathf.Max(poolDia, dia * 1.08f));   // D19 reçete §6.1: 0,42→0,50
             // 2b) Huzme tozu (reçete §4): huzme konisi içinde asılı kalan yavaş toz zerreleri (yalnız huzme hacminde)
             if (LightTex("dust_speck") != null)
             {
@@ -1023,8 +1029,10 @@ namespace Hexwrath.Rendering
                 spr.shadowCastingMode = ShadowCastingMode.Off;
                 spr.receiveShadows = false;
             }
-            // 3) Eğik tanrı ışını — köşeden 28° eğimle ikinci huzme (reçete §2: 7–10 m, alfa 0,15–0,25)
-            MakeShaft("LightShaft_Godray", co + new Vector3(-hx * 0.42f, shaftH * 0.5f + 0.05f, -hz * 0.38f), shaftW * 0.85f, shaftH * 0.95f, LightTex("shaft_godray"), 0.50f);   // D19: 0,30→0,34
+            // 3) Eğik tanrı ışını — köşeden 28° eğimle ikinci huzme (reçete §2: 7–10 m, alfa 0,15–0,25); aynı koni yolu,
+            //    dar tepeden (0,55×) zemine doğru (1,15×) açılır
+            float godW = shaftW * 0.85f;
+            MakeShaft("LightShaft_Godray", co + new Vector3(-hx * 0.42f, shaftH * 0.5f + 0.05f, -hz * 0.38f), godW, shaftH * 0.95f, LightTex("shaft_godray"), 0.50f, godW * 0.55f, godW * 1.15f);   // D19: 0,30→0,34
 
             // 4) Cookie'li spot ışıkları — biyoma göre desen (katedral fan, mahzen/asit ızgara, çan kulesi/zaman pencere)
             for (int k = 0; k < 2; k++)
@@ -1053,7 +1061,6 @@ namespace Hexwrath.Rendering
             pgo.transform.SetParent(arena.GeoRoot, false);
             pgo.transform.position = co + new Vector3(0f, 0.035f, 0f);
             pgo.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
-            float poolDia = Mathf.Clamp(Mathf.Min(hx, hz) * 0.72f, 6f, 12f);   // D19 reçete §6.1: okulus zemin havuzu 6–12 m (8–20 idi)
             pgo.transform.localScale = new Vector3(poolDia, poolDia, 1f);
             poolMat = new Material(palette.vfxAdditive);
             poolMat.name = "LightPoolMat";
@@ -1599,25 +1606,123 @@ namespace Hexwrath.Rendering
         }
 
 
-        void MakeShaft(string name, Vector3 pos, float width, float height, Texture2D tex, float alpha)
+        // ── A-05: hacimsel huzme — kart değil konik gövde ────────────────────────────
+        // Eski yol iki düz eklemeli kuad (yandan kart gibi, duvarı kesen sert dikdörtgen). Yeni yol: halkadan
+        // zemindeki havuza açılan 12 kenarlı kesik koni — 12 × 6 bant × 2 = 144 üçgen, tek draw call, iki yüz
+        // (Cull Off; shader arka yüz normalini kameraya çevirir → içeriden de görünür). Fragment'te
+        // alpha *= saturate(dot(N,V)) + yükseklik gradyanı + shaft_cone/godray dokusu + analitik sinüs gürültüsü.
+        // _CameraDepthTexture mobilde kapalı → mesafeye göre yumuşatma yok. Materyal new Material(shader) ile kurulur;
+        // shader derlemede yoksa (Shader.Find null) eski kuad + palette.vfxAdditive klonu yoluna güvenli dönüş.
+        const int ShaftConeSides = 12;
+        const int ShaftConeBands = 6;   // 12 × 6 × 2 = 144 üçgen (≈150)
+        static bool shaftConeFallbackLogged;
+
+        /// <summary>İki ucu açık kesik koni mesh'i: v=0 zemin (bottomDia), v=1 halka (topDia); normaller dışa bakar.</summary>
+        static Mesh BuildShaftConeMesh(string meshName, float topDia, float bottomDia, float height)
         {
+            float rt = Mathf.Max(0.02f, topDia * 0.5f);
+            float rb = Mathf.Max(0.02f, bottomDia * 0.5f);
+            float h = Mathf.Max(0.1f, height);
+            float drdy = (rt - rb) / h;                 // r'(y): aşağı doğru genişleyen konide negatif
+            int rings = ShaftConeBands + 1;
+            int vc = ShaftConeSides * rings;
+            var verts = new Vector3[vc];
+            var norms = new Vector3[vc];
+            var uvs = new Vector2[vc];
+            for (int r = 0; r < rings; r++)
+            {
+                float v = r / (float)ShaftConeBands;    // 0 taban (zemin) · 1 tepe (halka)
+                float y = -h * 0.5f + h * v;
+                float rad = Mathf.Lerp(rb, rt, v);
+                for (int s = 0; s < ShaftConeSides; s++)
+                {
+                    float a = (s / (float)ShaftConeSides) * Mathf.PI * 2f;
+                    float cx = Mathf.Cos(a), sz = Mathf.Sin(a);
+                    int i = r * ShaftConeSides + s;
+                    verts[i] = new Vector3(cx * rad, y, sz * rad);
+                    norms[i] = new Vector3(cx, -drdy, sz).normalized;   // dışa bakan eğik normal
+                    uvs[i] = new Vector2(s / (float)ShaftConeSides, v);
+                }
+            }
+            var tris = new int[ShaftConeSides * ShaftConeBands * 6];
+            int ti = 0;
+            for (int r = 0; r < ShaftConeBands; r++)
+            {
+                for (int s = 0; s < ShaftConeSides; s++)
+                {
+                    int s1 = (s + 1) % ShaftConeSides;
+                    int a0 = r * ShaftConeSides + s, a1 = r * ShaftConeSides + s1;
+                    int b0 = (r + 1) * ShaftConeSides + s, b1 = (r + 1) * ShaftConeSides + s1;
+                    tris[ti++] = a0; tris[ti++] = b0; tris[ti++] = a1;   // dışa bakan sarım (Unity ön yüz)
+                    tris[ti++] = a1; tris[ti++] = b0; tris[ti++] = b1;
+                }
+            }
+            var mesh = new Mesh { name = meshName };
+            mesh.SetVertices(verts);
+            mesh.SetNormals(norms);
+            mesh.SetUVs(0, uvs);
+            mesh.SetTriangles(tris, 0, true);
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        void MakeShaft(string name, Vector3 pos, float width, float height, Texture2D tex, float alpha, float topDia = -1f, float bottomDia = -1f)
+        {
+            var sh = Shader.Find("Hexwrath/ShaftCone");
+            // Player derlemesi Assets/Shaders altındaki referanssız shader'ı kırpar; kalıcı kopya Resources/Shaders'ta
+            // (KeyShardUnlit deseni: Resources.Load). Editörde Shader.Find, player'da Resources yükler.
+            if (sh == null) sh = Resources.Load<Shader>("Shaders/HexShaftCone");
+            if (sh != null && !sh.isSupported) sh = null;   // derlenemeyen shader magenta çizmesin → eski kuad yedeği
+            if (sh == null && !shaftConeFallbackLogged)
+            {
+                shaftConeFallbackLogged = true;
+                Debug.LogWarning("[Hexwrath] A-05 ShaftCone shader yok ya da bu aygitta derlenemedi — huzmeler eski kuad yolunda.");
+            }
+            if (sh != null)
+            {
+                float td = topDia > 0.01f ? topDia : width;
+                float bd = bottomDia > 0.01f ? bottomDia : width;
+                var cgo = new GameObject(name);
+                cgo.transform.SetParent(arena.GeoRoot, false);
+                cgo.transform.position = pos;
+                cgo.transform.rotation = Quaternion.identity;
+                var mesh = BuildShaftConeMesh(name + "ConeMesh", td, bd, height);
+                cgo.AddComponent<MeshFilter>().sharedMesh = mesh;
+                var m = new Material(sh);
+                m.name = name + "Mat";
+                m.SetTexture("_BaseMap", tex != null ? tex : ProceduralTextures.RadialGlow());
+                m.SetColor("_BaseColor", new Color(1f, 1f, 1f, alpha));
+                var mr = cgo.AddComponent<MeshRenderer>();
+                mr.sharedMaterial = m;
+                mr.shadowCastingMode = ShadowCastingMode.Off;
+                mr.receiveShadows = false;
+                shaftQuads.Add(cgo.transform);
+                shaftMats.Add(m);
+                shaftAlpha.Add(alpha);
+                shaftMeshes.Add(mesh);
+                shaftIsCone.Add(true);
+                return;
+            }
+            // Güvenli dönüş: shader yoksa eski düz kuad yolu (palette.vfxAdditive klonu, Y ekseninde kameraya döner)
             var go = GameObject.CreatePrimitive(PrimitiveType.Quad);
             go.name = name;
             var c = go.GetComponent<Collider>(); if (c != null) Destroy(c);
             go.transform.SetParent(arena.GeoRoot, false);
             go.transform.position = pos;
             go.transform.localScale = new Vector3(width, height, 1f);
-            var m = new Material(palette.vfxAdditive);
-            m.name = name + "Mat";
-            m.SetTexture("_BaseMap", tex != null ? tex : ProceduralTextures.RadialGlow());
-            m.SetColor("_BaseColor", new Color(1f, 1f, 1f, alpha));
-            var mr = go.GetComponent<MeshRenderer>();
-            mr.sharedMaterial = m;
-            mr.shadowCastingMode = ShadowCastingMode.Off;
-            mr.receiveShadows = false;
+            var qm = new Material(palette.vfxAdditive);
+            qm.name = name + "Mat";
+            qm.SetTexture("_BaseMap", tex != null ? tex : ProceduralTextures.RadialGlow());
+            qm.SetColor("_BaseColor", new Color(1f, 1f, 1f, alpha));
+            var qmr = go.GetComponent<MeshRenderer>();
+            qmr.sharedMaterial = qm;
+            qmr.shadowCastingMode = ShadowCastingMode.Off;
+            qmr.receiveShadows = false;
             shaftQuads.Add(go.transform);
-            shaftMats.Add(m);
+            shaftMats.Add(qm);
             shaftAlpha.Add(alpha);
+            shaftMeshes.Add(null);
+            shaftIsCone.Add(false);
         }
 
         // D19: `ls` artık oda ölçeğidir (LightScale × vitrin/boss çarpanları); CalAccent yalnız ışık şiddetine
@@ -2340,6 +2445,7 @@ namespace Hexwrath.Rendering
                 {
                     var q = shaftQuads[i];
                     if (q == null) continue;
+                    if (i < shaftIsCone.Count && shaftIsCone[i]) continue;   // A-05: koni hacimsel gövde, kameraya dönmez
                     Vector3 d = cameraTransform.position - q.position;
                     d.y = 0f;
                     if (d.sqrMagnitude > 0.01f) q.rotation = Quaternion.LookRotation(-d.normalized, Vector3.up);
