@@ -1,0 +1,8 @@
+Post simülasyonu — docs/reviews/wave33-cloud/hud (n=4)
+Yeni ayar: sahne ×1.000, ambient ×2.10 (gölge ağırlıklı), CalContrast ×0.90, vc ağırlığı 1.00
+kare                           |   med  koyu  orta    p5   p90  >220 |   med  koyu  orta    p5   p90  >220
+hud_1_bar_clamp                |  43.4  43.9  55.5   0.1  68.1  0.00 |  76.5  10.5  78.7  29.5 121.9  0.00
+hud_2_hit_spark                |  22.7  74.2  23.8   0.0  65.5  0.07 |  55.5  18.2  72.6  29.5 115.8  0.04
+hud_2b_hit_spark               |  23.3  75.2  22.9   0.0  61.2  0.00 |  55.8  18.2  73.8  29.5 110.4  0.00
+hud_3_infused_arc              |  26.3  68.1  26.0   0.0  83.7  0.01 |  58.2  16.6  69.7  29.5 136.9  0.00
+MEDYAN                         |  24.8  71.2  24.9   0.0  66.8  0.01 |  57.0  17.4  73.2  29.5 118.9  0.00

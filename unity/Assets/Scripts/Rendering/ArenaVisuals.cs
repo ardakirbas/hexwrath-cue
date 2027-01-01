@@ -61,12 +61,19 @@ namespace Hexwrath.Rendering
         // Dalga 23 (Arda 30 Aralık 15:34): "grimdark havasını çok kaybetmiş oyun / ışığı azalt loşlaştır / ışıktan uzaklaştıkça kararma oranını arttır".
         // Ziggurat tabanı fazla aydınlıktı: ortam/dolgu/zemin ışığı belirgin kısılır (koyu is-kömür gölge), kaynaklar (meşale/ocak/vitray/okulus)
         // korunur — karanlık ışık kaynağından UZAKLAŞTIKÇA gelir (düz post karartma yok). Pozlama hafif kısılır, kontrast artar.
-        public static float CalKey = 0.96f, CalFill = 0.09f, CalAmb = 0.40f, CalSpot = 0.42f, CalContrast = 1.14f, CalExp = -0.35f, CalGround = 8.4f;
+        // Dalga 35 (Arda 1 Ocak, "karartma hedefin çok ötesinde"): D23–D33 karanlığı fazla kaçtı — 00efac7 kareleri
+        // medyan 22 · koyu %71 · orta ton %26 · p5 0 (hedef 45–55 · %19–24 · %64–70 · 12–18). Düz post parlaklığı
+        // basılmaz: karanlığın kaynağı ortam/fill tabanı ve ACES'in siyah kırpması (lineer ~0,0035 altı sıfır).
+        // Ambient ×2,1 (CalAmb 0,40→0,84) gölge tabanını kırpma eşiğinin üstüne taşır, pozlama +0,87 EV
+        // (CalExp −0,35→+0,52) yarı gölge bandını ve p90'ı geri verir, kontrast 1,14→1,03 koyu ucu ACES'ten sonra
+        // açmaz yalnız sıkıştırmayı yumuşatır. Kaynaktan uzaklaşma korunur: çarpanlar tüm sahneye düz değil,
+        // ambient/fill payına uygulanır (CalKey 0,96 sabit, yerel kaynaklar 190/36 cd sabit).
+        public static float CalKey = 0.96f, CalFill = 0.20f, CalAmb = 0.84f, CalSpot = 0.46f, CalContrast = 1.03f, CalExp = 0.52f, CalGround = 8.4f;
         // Dalga 11 (Duvar 3.0): oda ışık ölçeği kısılırken (medyan 45–55) vurgu ışıkları (okulus, huzme, pencere, ocak) geri alınır → p90 ≥110 korunur.
         public static float CalAccent = 7.0f;
         /// <summary>Dalga 24: yukarı bakan yüzey (zemin) gök ambiyansı çarpanı — zemin koyulaşır, duvarlar (ekvator) kalır.</summary>
-        public static float CalSky = 0.68f;   // D23: yerel kaynak (okulus/vitray spotu/kova) çarpanı — ortamdan daha az kısılır, tepe korunur (D20 2,9 → 3,9)
-        public static float CalVignette = 0.22f; // D23: vinyet hafif artar (D20 0,20 → 0,24) — kenar kararması, düz karartma değil
+        public static float CalSky = 0.85f;   // D23: yerel kaynak (okulus/vitray spotu/kova) çarpanı — ortamdan daha az kısılır, tepe korunur (D20 2,9 → 3,9)
+        public static float CalVignette = 0.16f; // D23: vinyet hafif artar (D20 0,20 → 0,24) — kenar kararması, düz karartma değil
         // Dalga 25 / madde 4 (HDRI): gece göğü yansıması açık avluda tam, iç mekân odalarında düşük yoğunlukta
         // (D24 karanlığı ve kaynaktan uzaklaşma korunur; taş mat kalır, metal/parlak yüzeyler hafif gökyüzü yansıtır).
         public static float CalSkyRefl = 0.30f, CalInteriorRefl = 0.22f;
@@ -1654,7 +1661,7 @@ namespace Hexwrath.Rendering
             if (moonHaloMat != null)
                 moonHaloMat.SetColor("_BaseColor", new Color(0.60f, 0.72f, 1.0f, 0.30f * (bossLit ? 0.9f : 1f)));
             if (skyMoonLight != null)
-                skyMoonLight.intensity = 4800f * ls * (bossLit ? 0.9f : 1f);
+                skyMoonLight.intensity = 3600f * ls * (bossLit ? 0.9f : 1f);
             if (moonPoolMat != null)
                 moonPoolMat.SetColor("_BaseColor", new Color(0.70f, 0.74f, 0.84f, 0.06f * (bossLit ? 0.9f : 1f)));
             if (accentPoolMat != null)
@@ -1813,10 +1820,13 @@ namespace Hexwrath.Rendering
         // ── Tema uygulama ─────────────────────────────────────────────────────────
 
         // T1/T2 kalibrasyon: yeni albedolar medyan 100 (önce 32–45). Duvar 2,0 · sütun 0,72 · zemin 1,15 (kaide %55) · tavan 0,13.
-        const float WallTint = 1.35f;   // ışık turu: albedo medyanı 100 duvarı 2,6× ile doyuruyordu (>220 %1,3–2,2); 1,35 ile duvar orta tona iner
-        const float PillarTint = 0.9f;
-        const float FloorTint = 1.45f;
-        const float CeilingTint = 2.2f;
+        // Dalga 35: zemin açık gri-mavi "gündüz" plakaları duvar/tonozun 3–4 katı parlaktı (00efac7). Zemin albedosu
+        // kısılır (1,45→1,28), duvar/sütun/tonoz hafif kaldırılır (1,35→1,50 · 0,9→1,0 · 2,2→2,4): aradaki uçurum
+        // kapanır, parlak zemin bandındaki pikseller orta tona iner (orta ton %26 → %64–70 hedefi).
+        const float WallTint = 1.50f;   // ışık turu: albedo medyanı 100 duvarı 2,6× ile doyuruyordu (>220 %1,3–2,2); 1,35 ile duvar orta tona iner
+        const float PillarTint = 1.0f;
+        const float FloorTint = 1.28f;
+        const float CeilingTint = 2.4f;
 
         static Color Desat(Color c, float keep)
         {
@@ -2186,7 +2196,7 @@ namespace Hexwrath.Rendering
         /// <summary>Dalga 7: boss odası vurgu ışığı çarpanı (okulus halkası, huzmeler, spot dolgu, zemin havuzu, ocaklar).</summary>
         public static float BossAccentMul = 1.12f;
         /// <summary>Dalga 7: boss odasında pozlama kısma (EV) ve kontrast çarpanı — medyanı 45–55'e geri çekerken p90'ı açar.</summary>
-        public static float BossExpCut = -0.20f;
+        public static float BossExpCut = -0.35f;
         public static float BossContrastMul = 1.3f;
         /// <summary>Dalga 7: boss odasında zemin (tavan alt yüzü) ortam tonu çarpanı — CalGround üstüne biner, koyu%'yi düşürür.</summary>
         public static float BossGroundMul = 3.2f;
