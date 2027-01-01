@@ -68,9 +68,16 @@ namespace Hexwrath.Rendering
         // (CalExp −0,35→+0,52) yarı gölge bandını ve p90'ı geri verir, kontrast 1,14→1,03 koyu ucu ACES'ten sonra
         // açmaz yalnız sıkıştırmayı yumuşatır. Kaynaktan uzaklaşma korunur: çarpanlar tüm sahneye düz değil,
         // ambient/fill payına uygulanır (CalKey 0,96 sabit, yerel kaynaklar 190/36 cd sabit).
-        public static float CalKey = 0.96f, CalFill = 0.20f, CalAmb = 0.90f, CalSpot = 0.46f, CalContrast = 1.03f, CalExp = 0.54f, CalGround = 8.4f;
+        // Dalga 40 / D42 (wave39 oda kareleri: medyan 41–47, koyu<40 %33,8–61,1, p90 83–133; hedef 45–55 · ~%19–30 · ≥115):
+        // Düz post parlaklığı yine yok — karanlığın kaynağı ambient/fill tabanı ve ACES siyah kırpması. Ambient 0,90→1,00 (×1,11)
+        // gölge tabanını kırpma eşiğinin üstüne taşır (koyu %44→%30), fill 0,20→0,26 (×1,30) yarı gölge bandını ve p90'ı besler,
+        // pozlama +0,06 EV (0,54→0,60) orta tonu açar, kontrast 1,03→0,99 koyu ucu ACES'ten sonra sıkıştırmayı yumuşatır.
+        // Kaynaktan uzaklaşma korunur: çarpanlar ambient/fill payına uygulanır; CalKey 0,96, CalSpot 0,46 ve yerel kaynaklar sabit.
+        public static float CalKey = 0.96f, CalFill = 0.26f, CalAmb = 1.00f, CalSpot = 0.46f, CalContrast = 0.99f, CalExp = 0.60f, CalGround = 8.4f;
         // Dalga 11 (Duvar 3.0): oda ışık ölçeği kısılırken (medyan 45–55) vurgu ışıkları (okulus, huzme, pencere, ocak) geri alınır → p90 ≥110 korunur.
-        public static float CalAccent = 7.0f;
+        // D42: 7,0 → 7,8 (×1,11). D42 açılımından sonra kare p90 medyanı 112,8'de kalıyordu (hedef ≥115); CalAccent yalnız okulus
+        // tavan-ışığı (cookie spot) şiddetini ölçekler → medyan oynamaz (+0,0), p90 +2,6, >220 payı +0,05 (el/kolla birlikte ölçüm).
+        public static float CalAccent = 7.8f;
         /// <summary>Dalga 24: yukarı bakan yüzey (zemin) gök ambiyansı çarpanı — zemin koyulaşır, duvarlar (ekvator) kalır.</summary>
         public static float CalSky = 0.85f;   // D23: yerel kaynak (okulus/vitray spotu/kova) çarpanı — ortamdan daha az kısılır, tepe korunur (D20 2,9 → 3,9)
         public static float CalVignette = 0.16f; // D23: vinyet hafif artar (D20 0,20 → 0,24) — kenar kararması, düz karartma değil
@@ -79,7 +86,9 @@ namespace Hexwrath.Rendering
         public static float CalSkyRefl = 0.30f, CalInteriorRefl = 0.22f;
         public static float CalSkyExposure = 0.45f;
         // D23: gölge tonu koyu is-kömür + hafif soğuk — ortam renkleri %24 nötrleşir ve soğuk gölgeye kayar (mor/renkli değil)
-        static readonly Color SootTint = new Color(0.90f, 0.93f, 0.98f, 1f);
+        // D42: tint nötre çekilir (0,90/0,93/0,98 → 0,94/0,93/0,94; R/B 0,92→1,00, luma +%1). Sol elin mavi okunması ambient/fill
+        // payından geliyordu; soğuk ambient payı artırılmadan gölge tonu sıcağa kaydırılır (koyu is-kömür korunur).
+        static readonly Color SootTint = new Color(0.94f, 0.93f, 0.94f, 1f);
         static Color Soot(Color c) { float y = c.r * 0.30f + c.g * 0.59f + c.b * 0.11f; return Color.Lerp(c, new Color(y, y, y, 1f), 0.22f) * SootTint; }
 
         // Işık reçetesi (docs/art/lighting-recipe.md §1): taş soğuk-nötr kalır, odaya rengi ışık verir.
@@ -96,7 +105,9 @@ namespace Hexwrath.Rendering
                 stone = new Color(0.40f, 0.36f, 0.38f), mortar = new Color(0.10f, 0.08f, 0.09f),
                 trim = new Color(0.58f, 0.46f, 0.30f), patina = new Color(0.26f, 0.44f, 0.36f),
                 rune = H(0xFF9E42), fog = H(0x2A1E1A),
-                key = H(0xFFD9B0), fill = H(0x969298), sky = H(0x8A6650), equator = H(0x5A4136), ground = H(0x2C211D),
+                // D42: fill 0x969298 (soğuk gri) → 0x9E8F85 (sıcak gri). CalFill ×1,30 artarken soğuk dolgu payı büyümesin
+                // (sol el/ön kol mavi okunması bu dolgudan besleniyordu); luma −%1,7, R/B 0,99→1,19.
+                key = H(0xFFD9B0), fill = H(0x9E8F85), sky = H(0x8A6650), equator = H(0x5A4136), ground = H(0x2C211D),
                 ambient = H(0x5A4136),
                 dust = new Color(1f, 0.78f, 0.56f, 0.5f), ember = new Color(1f, 0.55f, 0.2f, 0.9f), brazier = H(0xFF8C42),
                 fogDensity = 0.015f, keyIntensity = 1.05f, fillIntensity = 0.60f, accentIntensity = 16f, accentRange = 6.5f,
@@ -1211,10 +1222,13 @@ namespace Hexwrath.Rendering
                 // Ay huzmesi: kuzey duvarın üstünden avlu ortasına eğik ışık (ls ile kısılmaz → görünür)
                 Vector3 top = new Vector3(co.x + hx * 0.30f, Mathf.Min(def.arcadeRoof + 9.5f, 16f), co.z + hz * 0.55f);
                 Vector3 floor = co + new Vector3(0f, 0.05f, 0f);
-                MakeAccentBeam(top, floor, 16f, 0.22f);
-                accentBaseAlpha = 0.80f;
-                accentBeamBase = 0.22f;
-                accentPoolBase = 0.14f;
+                // D42 (wave40): avlu court_1/2 medyanı 67–69 (hedef 45–55) — taşma avlu ortasına düşen soğuk ay ışığı + ay
+                // halesi/disk/huzme kuadlarından geliyordu. Soğuk taraf yarıya kısılır (mavi baskınlık azalır), sıcak ocaklar
+                // (BuildCourtWarmAccents) daha az kısılır → avlu hafif sıcak ağırlıklı kalır. Kaynak yine görünür (ay diski/hale).
+                MakeAccentBeam(top, floor, 16f, 0.12f);   // D42: 0,22 → 0,12 (ay huzmesi kuadı)
+                accentBaseAlpha = 0.54f;                  // D42: 0,80 → 0,54 (ay diski alfasi)
+                accentBeamBase = 0.12f;                   // D42: 0,22 → 0,12 (ApplyAccentSet huzme kuadı)
+                accentPoolBase = 0.075f;                  // D42: 0,14 → 0,075 (soğuk zemin havuzu)
                 accentMul = accent;
                 // Dalga 12 (reçete §6): ay ışığı kısılırken avluya 2 sıcak ocak aksanı + hale + sıcak zemin lekesi
                 BuildCourtWarmAccents(co, def);
@@ -1403,7 +1417,7 @@ namespace Hexwrath.Rendering
                 var hm = new Material(palette.vfxAdditive);
                 hm.name = "CourtWarmHaloMat";
                 hm.SetTexture("_BaseMap", LightTex("halo_soft") != null ? LightTex("halo_soft") : ProceduralTextures.RadialGlow());
-                hm.SetColor("_BaseColor", new Color(CourtWarm.r, CourtWarm.g, CourtWarm.b, 0.55f));
+                hm.SetColor("_BaseColor", new Color(CourtWarm.r, CourtWarm.g, CourtWarm.b, 0.38f));   // D42: 0,55 → 0,38 (ocak halesi; kurulum değeri, her karede ApplyLightRig içindeki courtWarmHaloMats döngüsü yeniler)
                 var hmr = hgo.GetComponent<MeshRenderer>();
                 hmr.sharedMaterial = hm;
                 hmr.shadowCastingMode = ShadowCastingMode.Off;
@@ -1419,7 +1433,7 @@ namespace Hexwrath.Rendering
                 var pm = new Material(palette.vfxAdditive);
                 pm.name = "CourtWarmPoolMat";
                 pm.SetTexture("_BaseMap", LightTex("vitrail_pool") != null ? LightTex("vitrail_pool") : ProceduralTextures.RadialGlow());
-                pm.SetColor("_BaseColor", new Color(CourtWarm.r, CourtWarm.g, CourtWarm.b, 0.56f));
+                pm.SetColor("_BaseColor", new Color(CourtWarm.r, CourtWarm.g, CourtWarm.b, 0.20f));   // D42: 0,56 → 0,20 (yakın plan zemin lekesi court_1/2'de patlıyordu)
                 var pmr = pgo.GetComponent<MeshRenderer>();
                 pmr.sharedMaterial = pm;
                 pmr.shadowCastingMode = ShadowCastingMode.Off;
@@ -1868,11 +1882,11 @@ namespace Hexwrath.Rendering
                 moonMat.SetColor("_BaseColor", new Color(0.92f, 0.95f, 1.0f, a));
             }
             if (moonHaloMat != null)
-                moonHaloMat.SetColor("_BaseColor", new Color(0.60f, 0.72f, 1.0f, 0.30f * (bossLit ? 0.9f : 1f)));
+                moonHaloMat.SetColor("_BaseColor", new Color(0.60f, 0.72f, 1.0f, 0.15f * (bossLit ? 0.9f : 1f)));   // D42: 0,30 → 0,15 (48 m hale kuadı kadrajın üst yarısını maviye boğuyordu)
             if (skyMoonLight != null)
-                skyMoonLight.intensity = 3600f * ls * (bossLit ? 0.9f : 1f);
+                skyMoonLight.intensity = 1800f * ls * (bossLit ? 0.9f : 1f);   // D42: 3600 → 1800 (avlu ortasına düşen soğuk spot; 1296 → 648 cd)
             if (moonPoolMat != null)
-                moonPoolMat.SetColor("_BaseColor", new Color(0.70f, 0.74f, 0.84f, 0.06f * (bossLit ? 0.9f : 1f)));
+                moonPoolMat.SetColor("_BaseColor", new Color(0.70f, 0.74f, 0.84f, 0.030f * (bossLit ? 0.9f : 1f)));   // D42: 0,06 → 0,030 (zeminde ay havuzu kuadı)
             if (accentPoolMat != null)
             {
                 var c = accentIsSky ? new Color(0.72f, 0.82f, 1f) : Color.Lerp(theme.key, theme.rune, 0.15f);
@@ -2313,7 +2327,9 @@ namespace Hexwrath.Rendering
             {
                 if (courtWarmLights[i] == null) continue;
                 courtWarmLights[i].color = CourtWarm;
-                courtWarmLights[i].intensity = 96f * (bossLit ? BossAccentMul * 0.6f : 1f);   // avlu ışık ölçeği 0,52: sıcak aksan ölçeklenmez
+                // D42: 96 → 54 cd. İki ocak (±6,2 · z−3 · y 2,2 m) kamera yanındayken yakın plan zemini 10+ lüks ile patlatıyordu
+                // (court_1/2 medyanı 67–69). Sıcak taraf soğuk taraftan (ay spotu ×0,50) daha az kısılır → avlu sıcak ağırlıklı.
+                courtWarmLights[i].intensity = 54f * (bossLit ? BossAccentMul * 0.6f : 1f);   // avlu ışık ölçeği 0,52: sıcak aksan ölçeklenmez
             }
             for (int i = 0; i < torchLights.Count; i++)
             {
@@ -2336,9 +2352,9 @@ namespace Hexwrath.Rendering
             for (int i = 0; i < candleHaloMats.Count; i++)
                 if (candleHaloMats[i] != null) candleHaloMats[i].SetColor("_BaseColor", new Color(CandleColor.r, CandleColor.g, CandleColor.b, 0.46f));
             for (int i = 0; i < courtWarmHaloMats.Count; i++)
-                if (courtWarmHaloMats[i] != null) courtWarmHaloMats[i].SetColor("_BaseColor", new Color(CourtWarm.r, CourtWarm.g, CourtWarm.b, 0.55f));
+                if (courtWarmHaloMats[i] != null) courtWarmHaloMats[i].SetColor("_BaseColor", new Color(CourtWarm.r, CourtWarm.g, CourtWarm.b, 0.38f));   // D42: 0,55 → 0,38
             for (int i = 0; i < courtWarmPoolMats.Count; i++)
-                if (courtWarmPoolMats[i] != null) courtWarmPoolMats[i].SetColor("_BaseColor", new Color(CourtWarm.r, CourtWarm.g, CourtWarm.b, 0.40f));
+                if (courtWarmPoolMats[i] != null) courtWarmPoolMats[i].SetColor("_BaseColor", new Color(CourtWarm.r, CourtWarm.g, CourtWarm.b, 0.20f));   // D42: 0,40 → 0,20 (eklemeli leke; yakın planda doğrudan parlaklık ekliyordu)
             // A-04: görünür alevlerin rengi — sıcak çekirdek (FlameTint) biyomun ışık rengine hafifçe kayar; parlaklık
             // gain × titreme (LateUpdate). Renk burada bir kez kurulur, LateUpdate yalnız parlaklığı oynatır.
             for (int i = 0; i < flames.Count; i++)
@@ -2460,7 +2476,10 @@ namespace Hexwrath.Rendering
         /// <summary>Dalga 7: boss odası vurgu ışığı çarpanı (okulus halkası, huzmeler, spot dolgu, zemin havuzu, ocaklar).</summary>
         public static float BossAccentMul = 1.12f;
         /// <summary>Dalga 7: boss odasında pozlama kısma (EV) ve kontrast çarpanı — medyanı 45–55'e geri çekerken p90'ı açar.</summary>
-        public static float BossExpCut = -0.30f;
+        /// D42: −0,30 → −0,33. D42 küresel açılımı (CalAmb 0,90→1,00, CalFill 0,20→0,26, CalExp +0,06) boss karelerini de
+        /// ~+5 puan yukarı çeker (wave38 boss medyanı 40,3–57,3). Boss'ta yalnız −0,03 EV geri alınır: düşük boss karesi
+        /// ~45'e (bandın tabanı) çıkar, üst uç 55'i ~6 puan aşar (tavanı da kapatmak istenirse tek satır: −0,36).
+        public static float BossExpCut = -0.33f;
         public static float BossContrastMul = 1.3f;
         /// <summary>Dalga 7: boss odasında zemin (tavan alt yüzü) ortam tonu çarpanı — CalGround üstüne biner, koyu%'yi düşürür.</summary>
         public static float BossGroundMul = 3.2f;

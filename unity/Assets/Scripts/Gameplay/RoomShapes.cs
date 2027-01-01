@@ -983,12 +983,16 @@ namespace Hexwrath.Gameplay
         }
 
         /// <summary>12 Açık Avlu: 52×42; 6 m kemeraltı (çatı 5,5), 40×30 açık avlu, 22 m'de gökyüzü düzlemi, ortada dikilitaş.</summary>
+        /// D42 (wave40): avlu court_1/2 medyanı 67–69 → 45–55 bandı. Ay spotu/halesi/huzmesi/disk kuadları yarıya kısılır
+        /// (ArenaVisuals açık gök bloğu), sıcak ocaklar daha az kısılır. Burada ambScale 1,00→1,30 (avlu ls 0,36→0,468;
+        /// key/ambient/fill +%30, ay spotu etkilenmez) → court_3'ün karanlık kemeraltı bandı kırpma eşiğinin üstünde kalır;
+        /// viewContrast 1,30→1,24 koyu ucu açar, viewBoost 1,65→1,45 aksan halesini daraltır, viewAccent 4,2→3,4 (spot 3,0'da kırpılı).
         static RoomShapeDef OpenCourt()
         {
             var d = new RoomShapeDef
             {
                 shape = RoomShape.OpenCourt, nameTr = "Açık Avlu", halfX = 26f, halfZ = 21f, height = 22f,
-                ringSize = 0f, runeCircle = 0f, lightScale = 0.36f, viewAccent = 4.2f, viewBoost = 1.65f, viewContrast = 1.30f, arcadeRoof = 5.5f, skyHeight = 22f
+                ringSize = 0f, runeCircle = 0f, lightScale = 0.36f, viewAccent = 3.4f, viewBoost = 1.45f, viewContrast = 1.24f, ambScale = 1.30f, arcadeRoof = 5.5f, skyHeight = 22f
             };
             for (int i = 0; i < 4; i++) d.doors[i] = true;
             // kemeraltı iç kenarında sütunlar (kare 1,0; ~5–6 m aralık)
@@ -1041,7 +1045,10 @@ namespace Hexwrath.Gameplay
 
         static RoomShapeDef Service()
         {
-            var d = new RoomShapeDef { shape = RoomShape.Service, nameTr = "Servis Hücresi", halfX = 9f, halfZ = 9f, height = 8.5f, ringSize = 0f, runeCircle = 6f, lightScale = 0.44f, viewAccent = 0.6f, ambScale = 0.50f };
+            // D42 (wave40): servis hücresi wave39 medyanı 33,4–33,3 (koyu %57,8) → hedef 45–50. ls 0,22 → 0,255 (×1,16):
+            // lightScale 0,44→0,50 (rigLs ×1,14 → iki ocak 16 cd → 18,2 cd; ocak ölçeği ambScale'den bağımsız), ambScale 0,50→0,51.
+            // Daha büyük artış (ör. 0,62/0,68 → ls ×1,92) ACES siyah kırpmasından çıkan kareyi ~67 medyana taşır (aşırı).
+            var d = new RoomShapeDef { shape = RoomShape.Service, nameTr = "Servis Hücresi", halfX = 9f, halfZ = 9f, height = 8.5f, ringSize = 0f, runeCircle = 6f, lightScale = 0.50f, viewAccent = 0.6f, ambScale = 0.51f };
             d.doors[(int)DoorSide.South] = true;
             d.braziers.AddRange(new[] { Br(-6f, 7.4f), Br(6f, 7.4f) });
             d.pedestalAnchor = new Vector2(0f, 5.4f);
