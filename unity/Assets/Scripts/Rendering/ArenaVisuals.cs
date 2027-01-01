@@ -77,7 +77,11 @@ namespace Hexwrath.Rendering
         // Dalga 11 (Duvar 3.0): oda ışık ölçeği kısılırken (medyan 45–55) vurgu ışıkları (okulus, huzme, pencere, ocak) geri alınır → p90 ≥110 korunur.
         // D42: 7,0 → 7,8 (×1,11). D42 açılımından sonra kare p90 medyanı 112,8'de kalıyordu (hedef ≥115); CalAccent yalnız okulus
         // tavan-ışığı (cookie spot) şiddetini ölçekler → medyan oynamaz (+0,0), p90 +2,6, >220 payı +0,05 (el/kolla birlikte ölçüm).
-        public static float CalAccent = 7.8f;
+        // D42-E (wave40): 7,8 → 8,6 (×1,10). p90'ı düşük odalar (longhall 90,9–94,2 · square 92,4–93,0 · service 95,3–97,3 · nave 100–105,3 ·
+        // start 102,7–104,2 · gallery 106,9–107,7 · octagon 108,4–108,9) yalnız bu spotla besleniyor. Spot dışında hiçbir şeyi büyütmez:
+        // okulus halkası/huzmesi/havuzu `ls`e bağlı (ApplyLightRig), hale ve huzme taşmaz → yeni >220 kaynağı açılmaz.
+        // Tahmin (D42'nin 7,0→7,8 ölçümünden doğrusal): p90 +~2,3, medyan +0,0, >220 payı +~0,05 — meşale kısımı (TorchIntensity, aşağıda) fazlasıyla geri alır.
+        public static float CalAccent = 8.6f;
         /// <summary>Dalga 24: yukarı bakan yüzey (zemin) gök ambiyansı çarpanı — zemin koyulaşır, duvarlar (ekvator) kalır.</summary>
         public static float CalSky = 0.85f;   // D23: yerel kaynak (okulus/vitray spotu/kova) çarpanı — ortamdan daha az kısılır, tepe korunur (D20 2,9 → 3,9)
         public static float CalVignette = 0.16f; // D23: vinyet hafif artar (D20 0,20 → 0,24) — kenar kararması, düz karartma değil
@@ -203,7 +207,15 @@ namespace Hexwrath.Rendering
         readonly List<Material> candleHaloMats = new List<Material>();
         // Dalga 20: meşale 54 cd · 6,5 m → 64 cd · 4,6 m (kaynağa yakın parlak, 4 m ötede karanlığa düşer); şamdan 11→12 cd · 2,3 m.
         // Dalga 23: düşüş profili dikleşir — meşale menzili 6,5→5,2 m, şamdan 3,2→2,5 m (kaynak dibi sıcak, 4–5 m ötede koyu).
-        public const float TorchIntensity = 190f, TorchRange = 3.6f, CandleIntensity = 36f, CandleRange = 1.9f;
+        // D42-E (wave40): meşale 190 cd · 3,6 m → 150 cd · 3,2 m; ayaklı meşale duvardan 1,15 m → 2,30 m içeride (BuildLocalSources `inset`).
+        // Kaynak: wave40 >220 taraması — terraces_3 %1,03 (hedef <%0,5), service 0,77–0,79, start 0,60–0,62, terraces 0,48, octagon 0,42,
+        // bridge 0,39–0,44. Kümelerin hepsi duvar dibindeki meşale lekesi (terraces_3'te 1280×720'de ~230–244 düz tepe, yumuşak bloom değil;
+        // 160×90 analizinde batı duvarındaki iki meşalenin izdüşümü). 190 cd × 1,15 m duvarda ~135 lüks; URP (1−(d/r)^4)²/d² profiliyle
+        // ~2,5 m yarıçapında kırpılıyor. 150 cd · 3,2 m · 2,30 m: duvar lekesi yarıçapı ~2,5 → ~1,4 m (alan ×0,31); ışık 2,32 m yüksekte
+        // olduğundan zemin kırpma lekesi ~2,0 → ~1,4 m yarıçap (alan ×0,5) → terraces_3 ~%0,35, diğer odalar <%0,3.
+        // Meşale dibi ışığı ×~0,72; kaynak hâlâ görünür gövde + alev + hale taşır, p90 havuzu
+        // p90 eşiğinin üstünde kalır. Medyan kaybı service'te lightScale/ambScale/viewAccent telafisiyle geri alınır (RoomShapes).
+        public const float TorchIntensity = 150f, TorchRange = 3.2f, CandleIntensity = 36f, CandleRange = 1.9f;
         static readonly Color CandleColor = new Color(1f, 0.85f, 0.68f, 1f);
         // Dalga 20: sıcak ışık doygunluğu kısılır (turuncu → sıcak beyaz). Alev/hale görseli doygun kalır; taşa düşen ışık nötrleşir (w−c +19…+48 → +15…+30).
         static readonly Color WarmNeutral = new Color(1f, 0.90f, 0.80f, 1f);
@@ -1418,7 +1430,7 @@ namespace Hexwrath.Rendering
                 var l = lgo.AddComponent<Light>();
                 l.type = LightType.Point;
                 l.color = CourtWarm;
-                l.intensity = 56f;
+                l.intensity = 26f;   // D42-E: 56 → 26 cd (kurulum değeri; her karede ApplyLightRig içindeki döngü 26 cd yazar)
                 l.range = 15f;
                 l.shadows = LightShadows.None;
                 courtWarmLights.Add(l);
@@ -1432,7 +1444,7 @@ namespace Hexwrath.Rendering
                 var hm = new Material(palette.vfxAdditive);
                 hm.name = "CourtWarmHaloMat";
                 hm.SetTexture("_BaseMap", LightTex("halo_soft") != null ? LightTex("halo_soft") : ProceduralTextures.RadialGlow());
-                hm.SetColor("_BaseColor", new Color(CourtWarm.r, CourtWarm.g, CourtWarm.b, 0.38f));   // D42: 0,55 → 0,38 (ocak halesi; kurulum değeri, her karede ApplyLightRig içindeki courtWarmHaloMats döngüsü yeniler)
+                hm.SetColor("_BaseColor", new Color(CourtWarm.r, CourtWarm.g, CourtWarm.b, 0.22f));   // D42: 0,55 → 0,38 · D42-E: 0,38 → 0,22 (ocak halesi; kurulum değeri, her karede ApplyLightRig içindeki courtWarmHaloMats döngüsü yeniler)
                 var hmr = hgo.GetComponent<MeshRenderer>();
                 hmr.sharedMaterial = hm;
                 hmr.shadowCastingMode = ShadowCastingMode.Off;
@@ -1448,7 +1460,7 @@ namespace Hexwrath.Rendering
                 var pm = new Material(palette.vfxAdditive);
                 pm.name = "CourtWarmPoolMat";
                 pm.SetTexture("_BaseMap", LightTex("vitrail_pool") != null ? LightTex("vitrail_pool") : ProceduralTextures.RadialGlow());
-                pm.SetColor("_BaseColor", new Color(CourtWarm.r, CourtWarm.g, CourtWarm.b, 0.20f));   // D42: 0,56 → 0,20 (yakın plan zemin lekesi court_1/2'de patlıyordu)
+                pm.SetColor("_BaseColor", new Color(CourtWarm.r, CourtWarm.g, CourtWarm.b, 0.10f));   // D42: 0,56 → 0,20 · D42-E: 0,20 → 0,10 (eklemeli zemin lekesi; court_1/2'nin ön planı ve court_3'ün orta bandı bu kuaddan pay alıyordu)
                 var pmr = pgo.GetComponent<MeshRenderer>();
                 pmr.sharedMaterial = pm;
                 pmr.shadowCastingMode = ShadowCastingMode.Off;
@@ -1477,9 +1489,12 @@ namespace Hexwrath.Rendering
             bool mobileBudget = Application.isMobilePlatform;
             int wantTorch = Mathf.Clamp(Mathf.RoundToInt(area / 160f), 2, mobileBudget ? 2 : (openSky ? 2 : 4));
             int wantCandle = mobileBudget ? 0 : Mathf.Clamp(Mathf.RoundToInt(area / 180f), 2, 4);
-            // ── Aday noktalar: yan duvar dipleri (x = ±(hx−1,15)), z = ±0,42hz ve 0; sonra 4 köşe ──
+            // ── Aday noktalar: yan duvar içi (x = ±(hx−inset)), z = ±0,42hz ve 0; sonra 4 köşe ──
+            // D42-E (wave40): inset 1,15 → 2,30 m. Ayaklı meşale (p3_torch_stand, 2,54 m) duvara 1,15 m kalınca 150 cd'lik ışık taşı
+            // doğrudan yıkıyor ve >220 kırpılıyordu (terraces_3 %1,03). 2,30 m'de duvar lekesi yarıçapı ~2,5 → ~1,4 m; kaynak gövdesi
+            // odanın içinde serbest durur, hale/alev `head`e bağlı olduğu için birlikte kayar. Şamdan adayları da aynı listeden gelir.
             var cand = new List<Vector2>();
-            float inset = 1.15f;
+            float inset = 2.30f;
             for (int sgn = -1; sgn <= 1; sgn += 2)
             {
                 float x = sgn * (hx - inset);
@@ -2353,7 +2368,11 @@ namespace Hexwrath.Rendering
                 courtWarmLights[i].color = CourtWarm;
                 // D42: 96 → 54 cd. İki ocak (±6,2 · z−3 · y 2,2 m) kamera yanındayken yakın plan zemini 10+ lüks ile patlatıyordu
                 // (court_1/2 medyanı 67–69). Sıcak taraf soğuk taraftan (ay spotu ×0,50) daha az kısılır → avlu sıcak ağırlıklı.
-                courtWarmLights[i].intensity = 54f * (bossLit ? BossAccentMul * 0.6f : 1f);   // avlu ışık ölçeği 0,52: sıcak aksan ölçeklenmez
+                // D42-E (wave40): 54 → 26 cd. Ölçüm: court_1/2 66,0/66,4 (koyu %12,4, orta %71) — hedef 45–55. Bu iki ocak yalnız
+                // court_1/2'de menzilde (8 m); court_3'ün genel görünüm kamerası 19 m uzakta, 15 m menzil dışı → court_3'ü asıl besleyen
+                // taban (ambScale) + kuad lekeleri. Bu yüzden taban kısılmaz (OpenCourt ambScale 1,30→1,26), sıcak ocak ×0,48 kısılır:
+                // court_1/2 ~%22–31 sıcak payının yarısı gider → ~52; court_3 ~46,5–47 (48,6'dan −1,5…−2, kırpma eşiği üstünde kalır).
+                courtWarmLights[i].intensity = 26f * (bossLit ? BossAccentMul * 0.6f : 1f);   // avlu ışık ölçeği: sıcak aksan ölçeklenmez (mutlak cd)
             }
             for (int i = 0; i < torchLights.Count; i++)
             {
@@ -2376,9 +2395,9 @@ namespace Hexwrath.Rendering
             for (int i = 0; i < candleHaloMats.Count; i++)
                 if (candleHaloMats[i] != null) candleHaloMats[i].SetColor("_BaseColor", new Color(CandleColor.r, CandleColor.g, CandleColor.b, 0.46f));
             for (int i = 0; i < courtWarmHaloMats.Count; i++)
-                if (courtWarmHaloMats[i] != null) courtWarmHaloMats[i].SetColor("_BaseColor", new Color(CourtWarm.r, CourtWarm.g, CourtWarm.b, 0.38f));   // D42: 0,55 → 0,38
+                if (courtWarmHaloMats[i] != null) courtWarmHaloMats[i].SetColor("_BaseColor", new Color(CourtWarm.r, CourtWarm.g, CourtWarm.b, 0.22f));   // D42: 0,55 → 0,38 · D42-E: 0,38 → 0,22
             for (int i = 0; i < courtWarmPoolMats.Count; i++)
-                if (courtWarmPoolMats[i] != null) courtWarmPoolMats[i].SetColor("_BaseColor", new Color(CourtWarm.r, CourtWarm.g, CourtWarm.b, 0.20f));   // D42: 0,40 → 0,20 (eklemeli leke; yakın planda doğrudan parlaklık ekliyordu)
+                if (courtWarmPoolMats[i] != null) courtWarmPoolMats[i].SetColor("_BaseColor", new Color(CourtWarm.r, CourtWarm.g, CourtWarm.b, 0.10f));   // D42: 0,40 → 0,20 · D42-E: 0,20 → 0,10 (eklemeli leke; yakın planda doğrudan parlaklık ekliyordu)
             // A-04: görünür alevlerin rengi — sıcak çekirdek (FlameTint) biyomun ışık rengine hafifçe kayar; parlaklık
             // gain × titreme (LateUpdate). Renk burada bir kez kurulur, LateUpdate yalnız parlaklığı oynatır.
             for (int i = 0; i < flames.Count; i++)

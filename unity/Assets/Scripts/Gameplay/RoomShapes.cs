@@ -583,7 +583,9 @@ namespace Hexwrath.Gameplay
 
         static RoomShapeDef Square()
         {
-            var d = new RoomShapeDef { shape = RoomShape.Square, nameTr = "Kare Hücre", halfX = 15f, halfZ = 15f, height = 9.5f, ringSize = 10.6f, runeCircle = 15f, lightScale = 0.70f, viewAccent = 1.00f, viewWindow = 1.45f, ambScale = 0.86f };
+            // D42-E (wave40): p90 92,4–93,0 (hedef ≥115) — viewAccent 1,00→1,70 (vitray spotu 118→200 cd; accentMul 1,05→1,785, kırpma sınırı 3,0'ın altında),
+            // viewBoost 1,00→1,25 (hale/huzme/havuz +%25; pencere kuadı 0,66→0,78 tavanına çıkar, tepe ~178 luma → >220 açmaz). Medyan +0,2 tahmini.
+            var d = new RoomShapeDef { shape = RoomShape.Square, nameTr = "Kare Hücre", halfX = 15f, halfZ = 15f, height = 9.5f, ringSize = 10.6f, runeCircle = 15f, lightScale = 0.70f, viewAccent = 1.70f, viewBoost = 1.25f, viewWindow = 1.45f, ambScale = 0.86f };
             for (int i = 0; i < 4; i++) d.doors[i] = true;
             float[] p = { -7.5f, 7.5f };
             foreach (float x in p) foreach (float z in p)
@@ -603,7 +605,9 @@ namespace Hexwrath.Gameplay
 
         static RoomShapeDef LongHall()
         {
-            var d = new RoomShapeDef { shape = RoomShape.LongHall, nameTr = "Uzun Salon", halfX = 22f, halfZ = 14f, height = 9.5f, ringSize = 12f, runeCircle = 16f, lightScale = 0.680f, viewAccent = 2.80f, viewBoost = 1.22f, viewContrast = 1.10f, viewWindow = 1.62f };
+            // D42-E (wave40): p90 90,9–94,2 (en düşük). viewAccent 2,80 → 2,94 çarpanıyla spot kırpma sınırında (3,0) → tek kullanılabilir
+            // kaldıraç viewBoost 1,22→1,60: hale/huzme/havuz +%31 (huzme 0,33→0,44 < BeamMax 0,72), pencere zaten 0,78 tavanında → medyan +0,0.
+            var d = new RoomShapeDef { shape = RoomShape.LongHall, nameTr = "Uzun Salon", halfX = 22f, halfZ = 14f, height = 9.5f, ringSize = 12f, runeCircle = 16f, lightScale = 0.680f, viewAccent = 2.80f, viewBoost = 1.60f, viewContrast = 1.10f, viewWindow = 1.62f };
             for (int i = 0; i < 4; i++) d.doors[i] = true;
             float[] px = { -8f, 8f }, pz = { -8.5f, 8.5f };
             foreach (float x in px) foreach (float z in pz)
@@ -629,7 +633,10 @@ namespace Hexwrath.Gameplay
 
         static RoomShapeDef PillarForest()
         {
-            var d = new RoomShapeDef { shape = RoomShape.PillarForest, nameTr = "Sütun Ormanı", halfX = 21f, halfZ = 18f, height = 10f, ringSize = 12f, runeCircle = 16f, lightScale = 0.88f, viewAccent = 3.60f, viewBoost = 1.80f, viewContrast = 1.55f, viewWindow = 1.78f };
+            // D42-E (wave40): pillarforest_1 56,8 (üst sınır 55) → ambScale 1,00→0,90 (ls 0,88→0,792, taban ×0,90; yerel kaynaklar 0,88'de kalır),
+            // viewContrast 1,55→1,62 (koyu uç korunur), viewBoost 1,80→1,95 (hale/huzme +%8, p90'ı CalAccent artışıyla birlikte ≥115'te tutar).
+            // Tahmin: medyan 56,8 → ~52,5, p90 −4 + CalAccent +2,3 + boost +1,5 ≈ 115.
+            var d = new RoomShapeDef { shape = RoomShape.PillarForest, nameTr = "Sütun Ormanı", halfX = 21f, halfZ = 18f, height = 10f, ringSize = 12f, runeCircle = 16f, lightScale = 0.88f, viewAccent = 3.60f, viewBoost = 1.95f, viewContrast = 1.62f, viewWindow = 1.78f, ambScale = 0.90f };
             for (int i = 0; i < 4; i++) d.doors[i] = true;
             float[] px = { -14f, -7f, 7f, 14f }, pz = { -11f, -4f, 4f, 11f };
             foreach (float x in px) foreach (float z in pz)
@@ -661,10 +668,13 @@ namespace Hexwrath.Gameplay
         /// <summary>4 L Biçimi: 46×38 ayak izi, iki dikdörtgen koldan oluşur; sektör merkezi iç köşeye kayar.</summary>
         static RoomShapeDef LShape()
         {
+            // D42-E (wave40): lshape_1/2 59,5/59,9 (koyu %19,5–20,4 — en açık koyu uç) → ambScale 0,93→0,78 (ls 0,781→0,655, taban ×0,84),
+            // viewContrast 1,0→1,25 (koyu uç ~%26–28'e çıkar, medyan aşağı gelir), viewAccent 1,6→2,0 (spot 227→284 cd, kırpma altında) ve
+            // viewBoost 1,0→1,25 (hale/huzme/havuz +%25) → p90 110,9 → ~117. Tahmin: medyan ~50,5–51, koyu %26–28.
             var d = new RoomShapeDef
             {
                 shape = RoomShape.LShape, nameTr = "L Avlu", halfX = 23f, halfZ = 19f, height = 9.5f,
-                ringSize = 12f, runeCircle = 16f, lightScale = 0.84f, viewAccent = 1.6f, ambScale = 0.93f, center = new Vector2(-8f, -8f)
+                ringSize = 12f, runeCircle = 16f, lightScale = 0.84f, viewAccent = 2.0f, viewBoost = 1.25f, viewContrast = 1.25f, ambScale = 0.78f, center = new Vector2(-8f, -8f)
             };
             for (int i = 0; i < 4; i++) d.doors[i] = true;
             d.cells = new List<Rect> { R(-23f, -19f, 23f, -3f), R(-23f, -3f, -3f, 19f) };
@@ -825,10 +835,12 @@ namespace Hexwrath.Gameplay
         /// <summary>8 Sekizgen Rotunda: karşılıklı kenarlar 42 (apothem 21), r=18'de 8 sütun, merkez disk +0,3.</summary>
         static RoomShapeDef Octagon()
         {
+            // D42-E (wave40): p90 108,4–108,9 (hedef ≥115) — viewBoost 2,8→2,95 (hale +%5; huzme ve havuz zaten tavanında: BeamMax 0,72 / havuz 1,0),
+            // viewAccent 4,6 zaten kırpma sınırının üstünde (etkisiz) → kalan payı CalAccent 8,6 (+~2,3 p90) veriyor. Medyan +0,0.
             var d = new RoomShapeDef
             {
                 shape = RoomShape.Octagon, nameTr = "Sekizgen Rotunda", halfX = 21f, halfZ = 21f, height = 11.5f,
-                ringSize = 0f, runeCircle = 0f, lightScale = 0.90f, viewAccent = 4.6f, viewBoost = 2.8f, ambScale = 0.97f, viewContrast = 1.72f, viewWindow = 1.75f
+                ringSize = 0f, runeCircle = 0f, lightScale = 0.90f, viewAccent = 4.6f, viewBoost = 2.95f, ambScale = 0.97f, viewContrast = 1.72f, viewWindow = 1.75f
             };
             for (int i = 0; i < 4; i++) d.doors[i] = true;
             const float v = 8.70f, e = 21f;
@@ -872,10 +884,11 @@ namespace Hexwrath.Gameplay
         /// <summary>9 İki Katlı Galeri: 42×32; kuzeyde iki galeri +3,4 (altında 6 sütun), yan duvarlarda 11 basamaklı merdiven.</summary>
         static RoomShapeDef Gallery()
         {
+            // D42-E (wave40): p90 106,9–107,7 → viewBoost 1,75→2,05 (hale +%17; huzme 0,62→0,72 tavanına dayanır, havuz 1,0'da kalır). Medyan +0,1.
             var d = new RoomShapeDef
             {
                 shape = RoomShape.Gallery, nameTr = "İki Katlı Galeri", halfX = 21f, halfZ = 16f, height = 12.5f,
-                ringSize = 12f, runeCircle = 16f, lightScale = 0.88f, viewAccent = 4.2f, viewBoost = 1.75f, ambScale = 0.84f, viewContrast = 1.30f, viewWindow = 1.75f, upperShelter = true
+                ringSize = 12f, runeCircle = 16f, lightScale = 0.88f, viewAccent = 4.2f, viewBoost = 2.05f, ambScale = 0.84f, viewContrast = 1.30f, viewWindow = 1.75f, upperShelter = true
             };
             for (int i = 0; i < 4; i++) d.doors[i] = true;
             d.decks.Add(new DeckDef(-19f, 10f, -6f, 16f, 3.4f));
@@ -907,10 +920,15 @@ namespace Hexwrath.Gameplay
         /// <summary>10 Köprülü Uçurum: 48×30; uçurum x∈[−12;12], z∈[−5;5] × −3,5; iki köprü, batı rampası, çukurda zıplama pedi.</summary>
         static RoomShapeDef BridgeChasm()
         {
+            // D42-E (wave40): bridge_3 65,2 (p90 132,8) · bridge_1/2 55,9/55,5 — hedef 50–55. viewAccent 4,8 kırpma sınırının üstünde olduğu için
+            // (accentMul 3,15 → hem vitray hem spot 3,0'da kırpılı) etkisiz; asıl kaldıraç viewBoost 2,10→1,45: havuz 1,0 tavanından 0,88'e
+            // iner, huzme 0,72→0,505, hale 0,66→0,46 — bridge_3'ün aydınlık zemin havuzu ve genel görünüm bu üçünden besleniyor.
+            // ambScale 1,00→0,84 (ls 0,87→0,731, taban ×0,84) + viewContrast 1,12→1,20 (koyu %21,5 → ~25).
+            // Tahmin: bridge_3 65,2 → ~53,5; bridge_1/2 55,9/55,5 → ~50, p90 132,8 → ~125.
             var d = new RoomShapeDef
             {
                 shape = RoomShape.BridgeChasm, nameTr = "Köprülü Uçurum", halfX = 24f, halfZ = 15f, height = 12f,
-                ringSize = 0f, runeCircle = 0f, lightScale = 0.87f, viewAccent = 4.8f, viewBoost = 2.10f, viewContrast = 1.12f, viewWindow = 2.10f, pitFloor = -3.5f
+                ringSize = 0f, runeCircle = 0f, lightScale = 0.87f, viewAccent = 4.8f, viewBoost = 1.45f, viewContrast = 1.20f, viewWindow = 2.10f, pitFloor = -3.5f, ambScale = 0.84f
             };
             for (int i = 0; i < 4; i++) d.doors[i] = true;
             d.cells = new List<Rect>
@@ -947,10 +965,12 @@ namespace Hexwrath.Gameplay
         /// <summary>11 Katedral Nefi: 52×26, H 13; z=±7'de 12 sütun, 12,4 m boş orta nef.</summary>
         static RoomShapeDef CathedralNave()
         {
+            // D42-E (wave40): p90 100–105,3 → viewAccent 2,7→3,0 (accentMul 2,835→3,15; spot kırpma sınırı 3,0'da → +%6),
+            // viewBoost 1,30→1,55 (hale/huzme/havuz +%19; pencere 0,78 tavanında). Medyan +0,0…+0,3.
             var d = new RoomShapeDef
             {
                 shape = RoomShape.CathedralNave, nameTr = "Katedral Nefi", halfX = 26f, halfZ = 13f, height = 13f,
-                ringSize = 12f, runeCircle = 18f, lightScale = 0.66f, viewAccent = 2.7f, viewBoost = 1.30f, viewWindow = 1.25f
+                ringSize = 12f, runeCircle = 18f, lightScale = 0.66f, viewAccent = 3.0f, viewBoost = 1.55f, viewWindow = 1.25f
             };
             for (int i = 0; i < 4; i++) d.doors[i] = true;
             float[] px = { -21f, -14f, -7f, 7f, 14f, 21f };
@@ -987,12 +1007,17 @@ namespace Hexwrath.Gameplay
         /// (ArenaVisuals açık gök bloğu), sıcak ocaklar daha az kısılır. Burada ambScale 1,00→1,30 (avlu ls 0,36→0,468;
         /// key/ambient/fill +%30, ay spotu etkilenmez) → court_3'ün karanlık kemeraltı bandı kırpma eşiğinin üstünde kalır;
         /// viewContrast 1,30→1,24 koyu ucu açar, viewBoost 1,65→1,45 aksan halesini daraltır, viewAccent 4,2→3,4 (spot 3,0'da kırpılı).
+        /// D42-E (wave40): court_1/2 hâlâ 66,0/66,4 (D42'nin ambScale 1,30 telafisi kısmayı yiyordu). İki bileşenli model (court_3'ün
+        /// D41→D42 ölçümü 40,8→48,6'dan: x = 0,0657·ls + 0,0083 → taban %74, sabit gök %26; court_3'ün kamerası ocaklardan 19 m uzakta,
+        /// 15 m menzil dışı) → court_3'ü asıl besleyen taban. Bu yüzden ambScale yalnız 1,30→1,26 (court_3 48,6→~47,3, kırpma eşiği üstünde);
+        /// court_1/2'nin sıcak payı (medyanın ~%22–31'i) ArenaVisuals'ta kısılır: ocak 54→26 cd, hale 0,38→0,22, leke 0,20→0,10.
+        /// Tahmin: court_1/2 66,0/66,4 → ~51–54 (koyu %12,4 → ~%22–26, orta %71 → ~%64), court_3 ~46,5–47,3. Ay diski/huzmesi değişmez.
         static RoomShapeDef OpenCourt()
         {
             var d = new RoomShapeDef
             {
                 shape = RoomShape.OpenCourt, nameTr = "Açık Avlu", halfX = 26f, halfZ = 21f, height = 22f,
-                ringSize = 0f, runeCircle = 0f, lightScale = 0.36f, viewAccent = 3.4f, viewBoost = 1.45f, viewContrast = 1.24f, ambScale = 1.30f, arcadeRoof = 5.5f, skyHeight = 22f
+                ringSize = 0f, runeCircle = 0f, lightScale = 0.36f, viewAccent = 3.4f, viewBoost = 1.45f, viewContrast = 1.24f, ambScale = 1.26f, arcadeRoof = 5.5f, skyHeight = 22f
             };
             for (int i = 0; i < 4; i++) d.doors[i] = true;
             // kemeraltı iç kenarında sütunlar (kare 1,0; ~5–6 m aralık)
@@ -1033,7 +1058,10 @@ namespace Hexwrath.Gameplay
 
         static RoomShapeDef Start()
         {
-            var d = new RoomShapeDef { shape = RoomShape.Start, nameTr = "Başlangıç Hücresi", halfX = 12f, halfZ = 12f, height = 9f, ringSize = 6f, runeCircle = 12f, lightScale = 0.62f, viewAccent = 2.30f, viewBoost = 1.50f, viewWindow = 1.20f };
+            // D42-E (wave40): p90 102,7–104,2 → viewAccent 2,30→2,80 (accentMul 2,415→2,94, spot +%22; pencere zaten 0,78 tavanında),
+            // viewBoost 1,50→1,65 (hale/huzme/havuz +%10). >220 0,60–0,62'nin kaynağı meşale lekesiydi (ArenaVisuals D42-E: inset 2,30 m,
+            // 150 cd · 3,2 m → ~%0,22). Medyan +0,2.
+            var d = new RoomShapeDef { shape = RoomShape.Start, nameTr = "Başlangıç Hücresi", halfX = 12f, halfZ = 12f, height = 9f, ringSize = 6f, runeCircle = 12f, lightScale = 0.62f, viewAccent = 2.80f, viewBoost = 1.65f, viewWindow = 1.20f };
             // Giriş odasının güney kapısı yoktur; graf 1–3 ileri bağ verebildiği için K, D, B kapı yuvaları açıktır
             d.doors[(int)DoorSide.North] = true; d.doors[(int)DoorSide.East] = true; d.doors[(int)DoorSide.West] = true;
             d.braziers.AddRange(new[] { Br(-9.6f, 9.6f), Br(9.6f, 9.6f), Br(-9.6f, -9.6f), Br(9.6f, -9.6f) });
@@ -1048,7 +1076,11 @@ namespace Hexwrath.Gameplay
             // D42 (wave40): servis hücresi wave39 medyanı 33,4–33,3 (koyu %57,8) → hedef 45–50. ls 0,22 → 0,255 (×1,16):
             // lightScale 0,44→0,50 (rigLs ×1,14 → iki ocak 16 cd → 18,2 cd; ocak ölçeği ambScale'den bağımsız), ambScale 0,50→0,51.
             // Daha büyük artış (ör. 0,62/0,68 → ls ×1,92) ACES siyah kırpmasından çıkan kareyi ~67 medyana taşır (aşırı).
-            var d = new RoomShapeDef { shape = RoomShape.Service, nameTr = "Servis Hücresi", halfX = 9f, halfZ = 9f, height = 8.5f, ringSize = 0f, runeCircle = 6f, lightScale = 0.50f, viewAccent = 0.6f, ambScale = 0.51f };
+            // D42-E (wave40): meşale kısımı (190→150 cd · 3,6→3,2 m · duvardan 2,30 m) bu küçük hücrede en çok hissedilir (iki meşale
+            // odayı neredeyse tek başına tutuyordu) → lightScale 0,50→0,52 (ocak 18,2→18,6 cd, meşale 95→78 cd), ambScale 0,51→0,58
+            // (ls 0,255→0,302, taban ×1,18), viewAccent 0,60→0,95 (okulus spotu 51→80 cd) ve viewBoost 1,0→1,15 (hale/huzme +%15).
+            // Tahmin: medyan 46,8 → ~48, p90 95,3–97,3 → ~101, >220 0,77–0,79 → ~%0,30.
+            var d = new RoomShapeDef { shape = RoomShape.Service, nameTr = "Servis Hücresi", halfX = 9f, halfZ = 9f, height = 8.5f, ringSize = 0f, runeCircle = 6f, lightScale = 0.52f, viewAccent = 0.95f, viewBoost = 1.15f, ambScale = 0.58f };
             d.doors[(int)DoorSide.South] = true;
             d.braziers.AddRange(new[] { Br(-6f, 7.4f), Br(6f, 7.4f) });
             d.pedestalAnchor = new Vector2(0f, 5.4f);
@@ -1058,7 +1090,8 @@ namespace Hexwrath.Gameplay
 
         static RoomShapeDef Warden()
         {
-            var d = new RoomShapeDef { shape = RoomShape.Warden, nameTr = "Muhafız Avlusu", halfX = 24f, halfZ = 22f, height = 14f, ringSize = 0f, runeCircle = 20f, lightScale = 0.93f, viewAccent = 4.4f, viewBoost = 2.85f, viewContrast = 1.64f, viewWindow = 1.74f };
+            // D42-E (wave40): p90 111,4 (hedef ≥115) → viewBoost 2,85→2,95 (hale +%3,5; huzme/havuz tavanında) + CalAccent 8,6 (+~2,3). Medyan +0,0.
+            var d = new RoomShapeDef { shape = RoomShape.Warden, nameTr = "Muhafız Avlusu", halfX = 24f, halfZ = 22f, height = 14f, ringSize = 0f, runeCircle = 20f, lightScale = 0.93f, viewAccent = 4.4f, viewBoost = 2.95f, viewContrast = 1.64f, viewWindow = 1.74f };
             d.doors[(int)DoorSide.South] = true;
             d.gateHalfWidth = 2.8f; d.gateHeight = 6f;
             for (int k = 0; k < 8; k++)

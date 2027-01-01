@@ -79,11 +79,16 @@ namespace Hexwrath.Gameplay
         Light vmKey, vmRim;
         // D41-B: rim 0,98→0,70 ve daha nötr (0,80·0,84·0,90); anahtar 0,72→0,86 (toplam şiddet −%8,
         // mavi kanal −%9, R/B ≈ 1,04 → eller mavi-gri kütle yerine nötr sıcak-okunur; pala çeliği 49–52 bandında kalır).
-        // D41-C: anahtar 0,86→1,08, rim 0,70→0,66; rim rengi (0,80·0,84·0,90) → (0,88·0,91·0,90) (R≥B, anahtara
+        // D42-B: anahtar 0,86→1,08, rim 0,70→0,66; rim rengi (0,80·0,84·0,90) → (0,88·0,91·0,90) (R≥B, anahtara
         // göre göreli serin kalır ama mutlak nötr). Neden: katedral LUT'u gölge/orta tonda B'yi yükseltiyor (soğuk
         // dolgu) ve el albedosu soğuk (R/B 0,89); sol ön kol yalnız rime yaslandığı için mavi-mor kütle okunuyordu.
         // Anahtar/rim oranı 1,23 → 1,64 (sağ taraf daha parlak kalır, asimetri korunur), toplam ışık artar
         // (eller karanlık kütleye dönmez). HEX_VMKEY / HEX_VMRIM aşağıda bu tabanların üstüne yazar.
+        // D42-D: renkler (1,00·0,97·0,87) → (1,00·0,95·0,88) ve (0,88·0,91·0,90) → (0,93·0,89·0,88) (rim artık R>G>B).
+        // D42-B'de G fazlası (albedo G/R 1,09 + tint G 1,03 + kehribar katedral ışığı) ön kolları zeytin yeşili
+        // ("goblin kolu") okutuyordu (wave40 rooms: service sol R/G 0,92 → G>R). Şiddetler (1,08 / 0,66) korunur;
+        // rim'in G'si R'nin altına iner, B'si anahtarla eşitlenir, anahtarın G/B'si hafif kısılır → eller nötr-sıcak
+        // deri/çelik (R≥G>B) kalır. (hands/crypt modu soğuk LUT'u yüzünden R/B ≈ 0,74 kalır; katedral/rooms öncelikli.)
         float vmBaseKey = 1.08f, vmBaseRim = 0.66f, vmBoost = 1f;
 
         void BuildViewLights()
@@ -99,11 +104,13 @@ namespace Hexwrath.Gameplay
             // (sıcak ocak yansıması + soğuk taş kenar hissi korunur, doygunluk düşer); şiddetler değişmedi.
             // D41-B: kenar rengi (0,70·0,77·0,90) → (0,80·0,84·0,90): ellerin mavi-gri okunması giderildi, şiddet
             // vmBaseRim ile düşürüldü; anahtar yükseltilerek toplam ışık korundu (eller karanlık kütleye dönmedi).
-            // D41-C: anahtar (1·0,94·0,86) → (1·0,97·0,87) (sıcak ocak yansıması kalır, turuncuya kaçmaz);
+            // D42-B: anahtar (1·0,94·0,86) → (1·0,97·0,87) (sıcak ocak yansıması kalır, turuncuya kaçmaz);
             // kenar (0,80·0,84·0,90) → (0,88·0,91·0,90) — B kanalı düşer, R/B 1,13 → 1,02; kenar hâlâ anahtardan
             // göreli soğuk (soğuk taş kenar hissi), ama sol kol artık mavi-mor değil nötr koyu çelik/deri okunur.
-            vmKey = MakeViewLight("VmKey", new Vector3(0.30f, 0.22f, 0.06f), new Color(1.00f, 0.97f, 0.87f), vmBaseKey, 1.15f);
-            vmRim = MakeViewLight("VmRim", new Vector3(-0.42f, 0.30f, -0.10f), new Color(0.88f, 0.91f, 0.90f), vmBaseRim, 1.0f);
+            // D42-D: anahtar (1,00·0,95·0,88), kenar (0,93·0,89·0,88) — ikisi de R≥G>B; yeşil-zeytin okuma biter,
+            // kenar düşük şiddetli nötr-sıcak dolguya döner (B'si anahtarla eşit), sol kol mavi-mor değil.
+            vmKey = MakeViewLight("VmKey", new Vector3(0.30f, 0.22f, 0.06f), new Color(1.00f, 0.95f, 0.88f), vmBaseKey, 1.15f);
+            vmRim = MakeViewLight("VmRim", new Vector3(-0.42f, 0.30f, -0.10f), new Color(0.93f, 0.89f, 0.88f), vmBaseRim, 1.0f);
         }
         Light MakeViewLight(string nm, Vector3 localPos, Color c, float intensity, float range)
         {
