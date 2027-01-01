@@ -219,11 +219,13 @@ def make_burst(style, seed):
         m = np.maximum(m, dots(r, th, seed + 2, 16, 0.24, 0.47, 0.016, smin=True, smax=2.6))
         m = np.maximum(m, ring(r, 0.29, 0.02, (9, 1.1), th) * 0.45)
     elif style == "shards":
-        m = np.maximum(m, np.exp(-(r / 0.06) ** 2))
-        m = np.maximum(m, rays(r, th, 8, 0.46, 0.075, seed, phase=0.35) ** 0.8)
-        m = np.maximum(m, rays(r, th, 8, 0.26, 0.11, seed + 3, phase=0.35 + math.pi / 8) * 0.6)
-        m = np.maximum(m, dots(r, th, seed + 2, 14, 0.2, 0.44, 0.014))
-        m = np.maximum(m, ring(r, 0.30, 0.02, (8, 0.9), th) * 0.35)
+        # kaya kırılması: küt kaya kolları, iri moloz taneleri, toz bulutu ve ince çakıl
+        m = np.maximum(m, np.exp(-(r / 0.075) ** 2) * 0.80)
+        m = np.maximum(m, rays(r, th, 7, 0.44, 0.090, seed, phase=0.35) ** 1.5)
+        m = np.maximum(m, rays(r, th, 6, 0.27, 0.075, seed + 3, phase=0.35 + math.pi / 7) * 0.65)
+        m = np.maximum(m, dots(r, th, seed + 2, 20, 0.16, 0.45, 0.024))
+        m = np.maximum(m, dots(r, th, seed + 7, 26, 0.12, 0.46, 0.010))
+        m = np.maximum(m, ring(r, 0.25, 0.030, (6, 0.7), th) * 0.28)
     elif style == "bolt":
         m = np.maximum(m, np.exp(-(r / 0.08) ** 2))
         m = np.maximum(m, np.exp(-(r / 0.22) ** 2) * 0.4)
@@ -243,12 +245,31 @@ def make_burst(style, seed):
             m = np.maximum(m, arm2)
         m = np.maximum(m, ring(r, 0.30, 0.01, (3, 0.9), th) * 0.3)
     elif style == "splash":
-        m = np.maximum(m, np.exp(-(r / 0.06) ** 2))
-        wave = 1.0 + 0.06 * np.sin(th * 7 + 0.6)
-        m = np.maximum(m, ring(r / wave, 0.29, 0.022) * 0.95)
-        m = np.maximum(m, ring(r / wave, 0.36, 0.012) * 0.55)
-        m = np.maximum(m, dots(r, th, seed + 2, 12, 0.34, 0.47, 0.018, smin=True, smax=1.6))
-        m = np.maximum(m, rays(r, th, 10, 0.26, 0.03, seed, phase=0.2) * 0.6)
+        # su sıçraması: düzensiz darbe halkası, kıvrılan fıskiyeler, taç dalgası, saçılan damlalar
+        m = np.maximum(m, np.exp(-(r / 0.060) ** 2) * 0.90)
+        # darbe halkası: düzgün çember değil, üç harmonikli düzensiz dalga
+        crown = ring(r, 0.115, 0.022) * (0.50 + 0.32 * np.sin(th * 3 + 0.4) + 0.20 * np.sin(th * 5 - 1.1))
+        m = np.maximum(m, crown * 0.85)
+        # fıskiyeler: eşit aralıklı değil; boy, kıvrım ve kalınlık rastgele
+        a = 0.15
+        for k in range(8):
+            a0 = a + rng.random() * 0.55
+            a = a0 + 0.62 + rng.random() * 0.30
+            L = 0.30 + 0.22 * rng.random()
+            bend = (rng.random() - 0.5) * 1.5
+            t = np.clip(r / L, 0.0, 1.0)
+            da = ang_diff(th, a0 + bend * t ** 1.5)
+            w = (0.026 + 0.014 * rng.random()) * (1.0 - 0.80 * t) + 0.005
+            jet = np.exp(-(da * r / w) ** 2) * np.where(t < 1.0, (1.0 - t) ** 0.6, 0.0) * smoothstep(0.06, 0.11, r)
+            m = np.maximum(m, jet * (0.70 + 0.28 * rng.random()))
+            # fıskiyenin ucundaki kopan damla
+            ex, ey = L * math.cos(a0 + bend), L * math.sin(a0 + bend)
+            m = np.maximum(m, np.exp(-(((x - ex) ** 2 + (y - ey) ** 2) / (0.020 + 0.010 * rng.random()) ** 2)) * 0.85)
+        # dış taç dalgası: ince, düzensiz, kopuk
+        wob = 0.34 * (1.0 + 0.07 * np.sin(th * 4 + 2.1) + 0.05 * np.sin(th * 7 - 0.5))
+        m = np.maximum(m, np.exp(-((r - wob) / 0.014) ** 2) * (0.42 + 0.25 * np.sin(th * 6 + 0.9)) * 0.80)
+        m = np.maximum(m, dots(r, th, seed + 2, 18, 0.30, 0.48, 0.013))
+        m = np.maximum(m, dots(r, th, seed + 9, 10, 0.16, 0.46, 0.007))
     elif style == "splatter":
         m = np.maximum(m, np.exp(-(r / 0.07) ** 2))
         m = np.maximum(m, rays(r, th, 13, 0.42, 0.045, seed, phase=0.1) ** 1.3)
@@ -269,11 +290,13 @@ def make_burst(style, seed):
             m = np.maximum(m, b)
         m = np.maximum(m, dots(r, th, seed + 2, 14, 0.2, 0.46, 0.010))
     elif style == "splinters":
-        m = np.maximum(m, np.exp(-(r / 0.055) ** 2))
-        m = np.maximum(m, rays(r, th, 7, 0.48, 0.026, seed, phase=0.25) ** 1.2)
-        m = np.maximum(m, rays(r, th, 7, 0.30, 0.014, seed + 1, phase=0.25 + 0.4) * 0.75)
-        m = np.maximum(m, dots(r, th, seed + 2, 12, 0.2, 0.44, 0.013))
-        m = np.maximum(m, ring(r, 0.26, 0.016, (7, 1.2), th) * 0.35)
+        # kemik kırılması: kalın kama biçimli kıymıklar, kırık halka, uzun kıymık taneleri
+        m = np.maximum(m, np.exp(-(r / 0.050) ** 2) * 0.90)
+        m = np.maximum(m, rays(r, th, 9, 0.46, 0.058, seed, phase=0.25) ** 1.9)
+        m = np.maximum(m, rays(r, th, 6, 0.29, 0.040, seed + 1, phase=0.65) ** 1.6 * 0.80)
+        m = np.maximum(m, dots(r, th, seed + 2, 16, 0.22, 0.46, 0.016, smin=True, smax=3.2) * 0.85)
+        m = np.maximum(m, dots(r, th, seed + 5, 14, 0.16, 0.44, 0.009))
+        m = np.maximum(m, ring(r, 0.21, 0.017, (5, 0.5), th) ** 2 * 0.55)
     elif style == "implode":
         # koyu merkez (maske 0), ince parlak halka, içe akan iplikler, dış halka
         hole = smoothstep(0.085, 0.125, r)
