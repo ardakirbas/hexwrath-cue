@@ -276,6 +276,46 @@ namespace Hexwrath.Rendering
             int ti = ((idx % RuneCircleVariant.Length) + RuneCircleVariant.Length) % RuneCircleVariant.Length;
             return Resources.Load<Texture2D>("Art/Env/RuneCircles/rune_circle_" + RuneCircleNames[RuneCircleVariant[ti]]);
         }
+        // ── A-06 (Dalga 37): zemine KAZINMIŞ rün çemberi ────────────────────────────────────────────
+        // Neden görünmüyordu: (1) kuad y=0,02'deydi; GeometryKit.FloorGrid p3_tile_floor_* mesh'lerini
+        // topY−0,05'e koyar, mesh tepe kabartmaları −0,05+[0,008…0,100] → döşeme üstü +0,008…+0,100;
+        // çizgi ZTest LEqual ile döşemenin ALTINDA kalıyordu (oluk kuadı y=0,018'de büsbütün gömülüydü).
+        // (2) Eski materyal eklemeliydi ve _BaseColor'ın RGB'si ile alfası aynı katsayıyla (0,34×0,46)
+        // çarpılıyordu → katkı katsayının karesi (≈0,024): açık sıcak zeminde görünmez.
+        // (3) "Oluk" kuadı URP/Unlit'e dayanıyordu; o shader derlemede yok → hiç oluşmuyordu.
+        // Çözüm: doku iki kanallı (RGB ışık sızması · A oluk), materyal Hexwrath/RuneInlay (önce koyu
+        // oluk açar, sonra içine ışık sızar), kuad en yüksek döşeme kabartmasının 4 mm üstünde durur.
+        const float RuneFloorLift = 0.104f;    // en yüksek döşeme kabartması (p3_tile_floor_broken +0,100) + 4 mm
+        // Çember ışıması: çekirdek tepe ≈ 0,95×1,06 ≈ 1,01 → bloom eşiği 1,15'in altında (neon değil,
+        // hafif sızma); hale çekirdeğin %34'ü ve soğuk tonda (kaynak çevresinde sıcak-soğuk ayrım).
+        const float RuneInlayEmission = 0.95f;
+        const float RuneInlayCoolMul = 0.34f;
+        const float RuneInlayGroove = 0.90f;
+        Material runeInlayMat;        // merkez zemin çemberi (_Hole = kaide yarıçapı)
+        Material runeInlayAuxMat;     // kaide tepesi halkası + kapı eşiği halkası (_Hole = 0)
+        bool runeInlayTried;
+        /// <summary>A-06: kazınmış çember materyali (Hexwrath/RuneInlay). Shader yoksa null → eski eklemeli yol.</summary>
+        Material EnsureRuneInlay()
+        {
+            if (runeInlayMat != null) return runeInlayMat;
+            if (runeInlayTried) return null;
+            runeInlayTried = true;
+            Shader sh = Shader.Find("Hexwrath/RuneInlay");
+            if (sh == null) sh = Resources.Load<Shader>("Shaders/RuneInlay");
+            if (sh == null) return null;
+            runeInlayMat = new Material(sh) { name = "RuneInlayMat" };
+            runeInlayMat.SetFloat("_Groove", RuneInlayGroove);
+            runeInlayMat.SetColor("_GrooveColor", new Color(0.020f, 0.018f, 0.022f, 1f));
+            runeInlayMat.SetFloat("_CoreEdge", 0.35f);
+            runeInlayMat.SetFloat("_CoreSoft", 0.50f);
+            runeInlayMat.SetFloat("_HoleFeather", 0.045f);
+            runeInlayMat.renderQueue = 3000;
+            runeInlayAuxMat = new Material(sh) { name = "RuneInlayAuxMat" };
+            runeInlayAuxMat.CopyPropertiesFromMaterial(runeInlayMat);
+            runeInlayAuxMat.SetFloat("_Hole", 0f);
+            runeInlayAuxMat.renderQueue = 3000;
+            return runeInlayMat;
+        }
         // ── Dalga 33 (A-02): portal/vitray — eklemeli turuncu dikdörtgen yerine sivri kemerli kurşun çizgili cam ──
         // Eski yol: additive quad + WindowGradTex (amber lerp, koyu kurşun çizgileri siliyordu, quad'ın kemeri yoktu,
         // alfa maskesi yoktu → duvarda dev turuncu blok). Yeni yol: alfa karışımlı URP/Unlit quad + hazır doku
@@ -421,9 +461,11 @@ namespace Hexwrath.Rendering
             shaftDustMat = null;
             if (runeCircleMat != null) Destroy(runeCircleMat);
             runeCircleMat = null;
-            if (runeGrooveMat != null) Destroy(runeGrooveMat);
-            runeGrooveMat = null;
-            floorGroove = null;
+            if (runeInlayMat != null) Destroy(runeInlayMat);
+            runeInlayMat = null;
+            if (runeInlayAuxMat != null) Destroy(runeInlayAuxMat);
+            runeInlayAuxMat = null;
+            runeInlayTried = false;
             if (bossSealMat != null) Destroy(bossSealMat);
             bossSealMat = null;
             if (bossArchMat != null) Destroy(bossArchMat);
@@ -578,14 +620,14 @@ namespace Hexwrath.Rendering
                 float circle0 = def.runeCircle;
                 if (circle0 > 0.1f)
                 {
-                    AddRuneGroove("RuneGroove_Floor", new Vector3(def.center.x, 0.018f, def.center.y), new Vector2(circle0, circle0));
-                    var c0 = AddRuneQuad("RuneCircle_Floor", new Vector3(def.center.x, 0.02f, def.center.y), new Vector2(circle0, circle0), Quaternion.Euler(90f, 0f, 0f), 1f, true);
+                    // A-06: y 0,02 → RuneFloorLift (0,104): en yüksek döşeme kabartmasının (+0,100) 4 mm üstü.
+                    var c0 = AddRuneQuad("RuneCircle_Floor", new Vector3(def.center.x, RuneFloorLift, def.center.y), new Vector2(circle0, circle0), Quaternion.Euler(90f, 0f, 0f), 1f, true);
                     if (c0 != null) c0.name = "RuneCircle_Floor";
                 }
                 if (def.doors[(int)DoorSide.South])
                 {
                     Vector2 dp = def.doorPos[(int)DoorSide.South];
-                    AddRuneQuad("RuneCircle_Portal", new Vector3(dp.x, 0.025f, dp.y + 1.8f), new Vector2(4.4f, 4.4f), Quaternion.Euler(90f, 0f, 0f), 1f, true);
+                    AddRuneQuad("RuneCircle_Portal", new Vector3(dp.x, RuneFloorLift, dp.y + 1.8f), new Vector2(4.4f, 4.4f), Quaternion.Euler(90f, 0f, 0f), 1f, true);
                 }
                 return;
             }
@@ -628,13 +670,14 @@ namespace Hexwrath.Rendering
             float circle = def != null ? def.runeCircle : 15f;
             if (circle > 0.1f)
             {
-                AddRuneGroove("RuneGroove_Floor", new Vector3(0f, 0.018f, 0f), new Vector2(circle, circle));
-                var c = AddRuneQuad("RuneCircle_Floor", new Vector3(0f, 0.02f, 0f), new Vector2(circle, circle), Quaternion.Euler(90f, 0f, 0f), 1f, true);
+                // A-06: y 0,02 → RuneFloorLift (0,104). Oluk artık ayrı kuad değil, RuneInlay shader'ının içinde
+                // (dokunun A kanalı önce zemini karartır, RGB kanalı oluk içine ışık sızdırır).
+                var c = AddRuneQuad("RuneCircle_Floor", new Vector3(0f, RuneFloorLift, 0f), new Vector2(circle, circle), Quaternion.Euler(90f, 0f, 0f), 1f, true);
                 if (c != null) c.name = "RuneCircle_Floor";
             }
             // Kapı eşiği rün halkası (yalnız güney kapısı olan odada)
             if (def != null && def.doors[(int)DoorSide.South])
-                AddRuneQuad("RuneCircle_Portal", new Vector3(0f, 0.025f, -(hz - 1.8f)), new Vector2(4.4f, 4.4f), Quaternion.Euler(90f, 0f, 0f), 1f, true);
+                AddRuneQuad("RuneCircle_Portal", new Vector3(0f, RuneFloorLift, -(hz - 1.8f)), new Vector2(4.4f, 4.4f), Quaternion.Euler(90f, 0f, 0f), 1f, true);
         }
 
         Renderer AddRuneQuad(string name, Vector3 pos, Vector2 size, Quaternion rot, float flip, bool circle = false)
@@ -656,34 +699,8 @@ namespace Hexwrath.Rendering
         }
 
         readonly List<MeshRenderer> runeStrips = new List<MeshRenderer>();
-        Material runeGrooveMat;
-        Renderer floorGroove;
-
-        /// <summary>Zemin rün çemberinin altına koyu "oyulmuş oluk" katmanı (aynı dokunun alfası): çizgiler taşa
-        /// kazınmış okunur. URP/Unlit shader derlemede yoksa (MakeWindowMat null) katman eklenmez.</summary>
-        Renderer AddRuneGroove(string name, Vector3 pos, Vector2 size)
-        {
-            if (runeGrooveMat == null)
-            {
-                runeGrooveMat = MakeWindowMat(null, "RuneGrooveMat");
-                if (runeGrooveMat == null) return null;
-                runeGrooveMat.SetColor("_BaseColor", new Color(0.045f, 0.042f, 0.050f, 1f));
-            }
-            var go = GameObject.CreatePrimitive(PrimitiveType.Quad);
-            go.name = name;
-            var col = go.GetComponent<Collider>();
-            if (col != null) Destroy(col);
-            go.transform.SetParent(arena.GeoRoot, false);
-            go.transform.position = pos;
-            go.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
-            go.transform.localScale = new Vector3(size.x, size.y, 1f);
-            var mr = go.GetComponent<MeshRenderer>();
-            mr.sharedMaterial = runeGrooveMat;
-            mr.shadowCastingMode = ShadowCastingMode.Off;
-            mr.receiveShadows = false;
-            if (name.StartsWith("RuneGroove_Floor")) floorGroove = mr;
-            return mr;
-        }
+        // A-06: AddRuneGroove (ayrı "RuneGroove_Floor" kuadı) kaldırıldı — oluk ve ışık sızması artık tek
+        // kuadda Hexwrath/RuneInlay ile: RGB = sızma, A = oluk maskesi.
 
         // ── §18g: boss odası giydirmesi ──────────────────────────────────────────
         static readonly string[] ArchNames = { "arch_cathedral_rose", "arch_crypt_niche", "arch_belltower_clock", "arch_bonebridges_ribs", "arch_acidpit_pipe", "arch_timefracture_gear" };
@@ -697,8 +714,8 @@ namespace Hexwrath.Rendering
         public void SetBossArena(bool on, int themeIdx, string bossArch = null)
         {
             bossArenaOn = on;
-            // Boss mührü 20 m, zemin oluğu 15 m: mührün altında kalan oluk görünmesin.
-            if (floorGroove != null) floorGroove.enabled = !on;
+            // A-06: ayrı "RuneGroove_Floor" kuadı kaldırıldı; oluk zemin çemberi materyalinin içinde.
+            // Boss mührü (20 m) zemin çemberinin materyalini değiştirdiği için oluk da birlikte gider.
             Renderer floorCircle = null;
             for (int i = 0; i < runeStrips.Count; i++)
                 if (runeStrips[i] != null && runeStrips[i].gameObject.name == "RuneCircle_Floor") { floorCircle = runeStrips[i]; break; }
@@ -709,14 +726,18 @@ namespace Hexwrath.Rendering
                 {
                     float baseCircle = arena != null && arena.Shape != null ? Mathf.Max(15f, arena.Shape.runeCircle) : 15f;
                     floorCircle.transform.localScale = new Vector3(baseCircle, baseCircle, 1f);
-                    if (runeCircleMat != null) floorCircle.sharedMaterial = runeCircleMat;
+                    // A-06: boss odasından çıkarken kazınmış çember materyaline dön (yoksa eski eklemeli materyal).
+                    if (runeInlayMat != null) floorCircle.sharedMaterial = runeInlayMat;
+                    else if (runeCircleMat != null) floorCircle.sharedMaterial = runeCircleMat;
                 }
                 return;
             }
             Texture2D seal = Resources.Load<Texture2D>("Art/Env/BossFloor/boss_seal_broken");
-            if (seal != null && runeCircleMat != null && floorCircle != null)
+            // A-06: boss mührü hâlâ eklemeli (boss_seal_broken.png beyaz+alfa); kaynak materyal runeAdditiveMat
+            // (runeCircleMat artık kazınmış shader olabilir, eklemeli blend ondan miras alınamaz).
+            if (seal != null && runeAdditiveMat != null && floorCircle != null)
             {
-                if (bossSealMat == null) { bossSealMat = new Material(runeCircleMat); bossSealMat.name = "BossSealMat"; }
+                if (bossSealMat == null) { bossSealMat = new Material(runeAdditiveMat); bossSealMat.name = "BossSealMat"; }
                 bossSealMat.SetTexture("_BaseMap", seal);
                 floorCircle.sharedMaterial = bossSealMat;
                 // Oda 20 m: mühür halkası da 20 m (spec §4: boss mührü 20 m çap)
@@ -2117,14 +2138,29 @@ namespace Hexwrath.Rendering
             }
 
             // Rün şeritleri ve zemin çemberi
-            if (runeAdditiveMat != null)
+            // A-06: zemin çemberleri artık Hexwrath/RuneInlay (kazınmış oluk + içine sızan ışık). Shader
+            // derlemede yoksa (EnsureRuneInlay null) eski eklemeli yol aynen çalışır; duvar şeritleri
+            // her durumda eklemeli kalır (runeAdditiveMat).
+            Material inlay = EnsureRuneInlay();
+            if (runeAdditiveMat != null || inlay != null)
             {
                 Texture2D stripTex = GameArt.RuneH != null ? GameArt.RuneH : ProceduralTextures.RuneStrip(themeIndex, theme.rune);
-                // Dalga 34: zemin çemberi hazır 512² oyma varlıklardan (biyoma göre wheel/binding/fracture);
-                // varlık yoksa eski prosedürel çember (kalın neon çizgiler) geri düşüş olarak kalır.
+                // Dalga 34 / A-06: zemin çemberi 1024² iki kanallı oyma varlıklardan (RGB ışık sızması, A oluk);
+                // varlık yoksa eski prosedürel çember geri düşüş olarak kalır.
                 Texture2D circleTex = RuneCircleAsset(themeIndex);
                 if (circleTex == null) circleTex = ProceduralTextures.RuneCircle(themeIndex, theme.rune);
-                if (runeGrooveMat != null) runeGrooveMat.SetTexture("_BaseMap", circleTex);
+                if (inlay != null)
+                {
+                    // Kaide bölgesi: çemberin altında dais yarıçapı kadar delik (ringSize/runeCircle; Kare 0,707,
+                    // Başlangıç 0,5). Feather 0,045 olduğundan en iç ana halka (r=0,828) kesilmez.
+                    float hole = 0f;
+                    var shp = arena != null ? arena.Shape : null;
+                    if (shp != null && shp.ringSize > 0.01f && shp.runeCircle > 0.1f)
+                        hole = Mathf.Clamp(shp.ringSize / shp.runeCircle, 0f, 0.9f);
+                    inlay.SetFloat("_Hole", hole);
+                    inlay.SetTexture("_BaseMap", circleTex);
+                    runeInlayAuxMat.SetTexture("_BaseMap", circleTex);
+                }
                 for (int i = 0; i < runeStrips.Count; i++)
                 {
                     var r = runeStrips[i];
@@ -2133,6 +2169,13 @@ namespace Hexwrath.Rendering
                     // Aynı materyali paylaşan quad'lar farklı doku ister: iki materyal kullan
                     if (isCircle)
                     {
+                        if (inlay != null)
+                        {
+                            // Zemin çemberi kaide deliğini taşır; kaide tepesi ve kapı halkası deliksiz kopyayı kullanır.
+                            r.sharedMaterial = r.gameObject.name == "RuneCircle_Floor" ? inlay : runeInlayAuxMat;
+                            continue;
+                        }
+                        if (runeAdditiveMat == null) continue;
                         if (runeCircleMat == null)
                         {
                             runeCircleMat = new Material(runeAdditiveMat);
@@ -2143,6 +2186,7 @@ namespace Hexwrath.Rendering
                     }
                     else
                     {
+                        if (runeAdditiveMat == null) continue;
                         runeAdditiveMat.SetTexture("_BaseMap", stripTex);
                         r.sharedMaterial = runeAdditiveMat;
                     }
@@ -2409,6 +2453,22 @@ namespace Hexwrath.Rendering
                 float pulse = 0.46f + 0.09f * Mathf.Sin(t * 1.3f + 1.2f) + 0.02f * Mathf.Sin(t * 4.6f);
                 Color c = Color.Lerp(theme.rune, new Color(0.52f, 0.47f, 0.44f), 0.38f);
                 runeCircleMat.SetColor("_BaseColor", new Color(c.r, c.g, c.b, 1f) * (pulse * rBoost * 0.34f));
+            }
+            if (runeInlayMat != null)
+            {
+                // A-06: kazınmış çember ışıması. pulse 0,80…1,06; e = pulse·rBoost·0,95 → tepe ≈ 1,01,
+                // bloom eşiği 1,15'in altında (abartılı neon yok, yalnız ince sızma). Çekirdek sıcak
+                // (tema rünü → 1,00/0,86/0,62 karışımı %60), hale soğuk (→ 0,60/0,72/0,95 karışımı %72,
+                // 0,34×) → kaynağın çevresinde sıcak-soğuk ayrım. Eski eklemeli yol yerine bu geçerli.
+                float ipulse = 0.93f + 0.10f * Mathf.Sin(t * 1.3f + 1.2f) + 0.03f * Mathf.Sin(t * 4.6f);
+                float e = ipulse * rBoost * RuneInlayEmission;
+                Color warm = Color.Lerp(theme.rune, new Color(1.00f, 0.86f, 0.62f), 0.60f);
+                Color cool = Color.Lerp(theme.rune, new Color(0.60f, 0.72f, 0.95f), 0.72f);
+                Color cw = new Color(warm.r, warm.g, warm.b, 1f) * e;
+                Color cc = new Color(cool.r, cool.g, cool.b, 1f) * (e * RuneInlayCoolMul);
+                runeInlayMat.SetColor("_ColorWarm", cw);
+                runeInlayMat.SetColor("_ColorCool", cc);
+                if (runeInlayAuxMat != null) { runeInlayAuxMat.SetColor("_ColorWarm", cw); runeInlayAuxMat.SetColor("_ColorCool", cc); }
             }
             // §18g: boss mührü rün rengiyle nabız atar (0,55 + 0,25×pulse); öfke/faz 2'de 1,3 kat
             if (bossArenaOn && bossSealMat != null)
