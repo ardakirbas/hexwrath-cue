@@ -422,7 +422,9 @@ namespace Hexwrath.Rendering
                 // D40 (wave37 boss kareleri, e2906a2): D38 (CalAmb 0,90 · CalExp 0,54) boss odalarını fazla kararttı —
                 // medyan 38–43 (hedef 45–55), koyu %44–52 (hedef <%40). ×1,25–1,35 ışık: 0,46→0,60 · 0,61→0,72 · 0,56→0,74.
                 case (int)Hexwrath.Enemies.BossKind.Colossus: return 0.60f;
-                case (int)Hexwrath.Enemies.BossKind.Sovereign: return 0.72f;
+                // D43 (wave39): Sovereign 0,72 → 0,79 (+%10). Aşağıdaki ambGainNow 0,86 → 1,12 ile birlikte toplam ışık ×1,43:
+                // koyu %41–44 → ~%32, medyan 46–52 → ~50–55, p90 (frozen) 164 → ~140.
+                case (int)Hexwrath.Enemies.BossKind.Sovereign: return 0.79f;
                 case (int)Hexwrath.Enemies.BossKind.Warden: return 0.74f;
                 default: return 1f;
             }
@@ -434,6 +436,19 @@ namespace Hexwrath.Rendering
             {
                 case (int)Hexwrath.Enemies.BossKind.Colossus: return 0.95f;
                 case (int)Hexwrath.Enemies.BossKind.Sovereign: return 1.0f;
+                // D43 (wave39): Warden vurgu ×1,0 → ×1,60 — katedral bossu p90 85–95'te kalıyordu (hedef ≥115, 115–150 iyi).
+                // rigLs (okulus/ocak/spot/huzme) ×1,6: p90 86–95 → ~107–119, medyan 50 → 51 (vurgu medyana dokunmaz), koyu %27–30 korunur.
+                case (int)Hexwrath.Enemies.BossKind.Warden: return 1.60f;
+                default: return 1f;
+            }
+        }
+        /// <summary>D43 (wave39): boss mührü emissive (LateUpdate bpulse) tür başına çarpanı. Warden mührü sıcak kehribar
+        /// (rün 0xFF9E42) — p90'ı ışık kaynağı gibi yükseltir; diğer bosslarda 1 (mühür sakin kalır).</summary>
+        static float BossSealExtra(int bossKind)
+        {
+            switch (bossKind)
+            {
+                case (int)Hexwrath.Enemies.BossKind.Warden: return 1.45f;
                 default: return 1f;
             }
         }
@@ -2088,12 +2103,14 @@ namespace Hexwrath.Rendering
             {
                 // D37 (wave36 boss): Asit Kolosu arenası neon yeşile boğuluyordu (yeşil %38–39, S 0,65). Asit rengi
                 // yalnız rune/ember/patina'da kalsın; ana ışık, dolgu, sis, gök ve zemin nötralize edilir.
-                theme.key = Desat(theme.key, 0.30f);
-                theme.fill = Desat(theme.fill, 0.35f);
-                theme.sky = Desat(theme.sky, 0.22f);
-                theme.equator = Desat(theme.equator, 0.25f);
-                theme.ground = Desat(theme.ground, 0.28f);
-                theme.fog = Desat(theme.fog, 0.35f);
+                // D43 (wave39): yeşil ışık kalıntısı kapatılır (Desat keep yarıya): ana ışık 0,30→0,22 · dolgu 0,35→0,25 ·
+                // gök 0,22→0,12 · ekvator 0,25→0,12 · zemin 0,28→0,16 · sis 0,35→0,20. Yeşil yalnız asit havuzu + çekirdek + ründe.
+                theme.key = Desat(theme.key, 0.22f);
+                theme.fill = Desat(theme.fill, 0.25f);
+                theme.sky = Desat(theme.sky, 0.12f);
+                theme.equator = Desat(theme.equator, 0.12f);
+                theme.ground = Desat(theme.ground, 0.16f);
+                theme.fog = Desat(theme.fog, 0.20f);
                 theme.brazier = Desat(theme.brazier, 0.60f);
                 theme.rune = Desat(theme.rune, 0.80f);
                 theme.saturation = 3f;
@@ -2154,7 +2171,14 @@ namespace Hexwrath.Rendering
                         {
                             SetTex(s.m, themed, s.tiling);
                             // Dalga 2: zemin tinti serin (0,86 · 0,97 · 1,12) — sıcak ışıkta pembe/kırmızı kaymasın (kırmızı piksel %37 → ≤%20).
-                            SetTint(s.m, Tinted(new Color(1.02f, 0.97f, 0.93f), bright), 0f, smooth);   // D36: soğuk mavi-gri → nötr-sıcak (duvarla uyum)
+                            // D36: soğuk mavi-gri → nötr-sıcak (duvarla uyum).
+                            // D43 (wave39): Asit Kolosu arenası — acidpit_floor.png albedosu adaçayı yeşili (kare piksellerinin
+                            // %46–52'si yeşil-baskın, S 0,62; medyan rgb 35·62·24). Boss ışığı Desat sonrası zaten nötr; yeşil
+                            // zeminden geliyor. Yalnız boss+asit temasında tint (1,02·0,97·0,93) → (1,63·0,90·1,35): kırmızı +%60,
+                            // mavi +%45, yeşil sabit → koyu sıcak kahve-kömür taş; maskeli zemin doygunluğu 0,62 → 0,41–0,45.
+                            // Yeşil yalnız asit havuzları + boss çekirdeği + ründe kalır (biyom kimliği korunur).
+                            Color fTint = (bossLit && themeIndex == 4) ? new Color(1.63f, 0.90f, 1.35f) : new Color(1.02f, 0.97f, 0.93f);
+                            SetTint(s.m, Tinted(fTint, bright), 0f, smooth);
                             SetNormal(s.m, GameArt.ThemeFloorNormal(themeIndex), 0.8f);
                             SetPbr(s.m, GameArt.ThemeFloorORM(themeIndex), 1f, isDais ? 0.86f : 1f);   // D25: zemin ORM (sm ort 0,39)
                         }
@@ -2434,7 +2458,11 @@ namespace Hexwrath.Rendering
             float ambGainNow = theme.ambGain > 0f ? theme.ambGain : 1f;
             // Dalga 13: timefracture biyomu açıldı (biome_6 34→47); Sovereign arenası aynı temayı kullanıyor ve
             // 1.66 ortam çarpanı neon patlaması yaptı (med 49→70, p90 199, >220 %5) → boss odasında biyom kazancı kısılır.
-            if (bossLit && themeIndex == 5) ambGainNow = 0.86f;
+            // D43 (wave39): 0,86 çok kıstı — Sovereign koyu %41–44 (hedef ~%30). 0,86 → 1,12 (BossExtra 0,72→0,79 ile toplam
+            // ×1,43): koyu ~%32, medyan ~50–55, frozen p90 164 → ~140; boss LUT'u (lut_timefracture_boss) değişmedi.
+            if (bossLit && themeIndex == 5) ambGainNow = 1.12f;
+            // D43 (wave39): Colossus boss amb ×1,06 — zemin tinti koyulaştırırken (luma ~−10%) koyu %35–39 → ~%30–37, medyan 48–52.
+            else if (bossLit && themeIndex == 4) ambGainNow = 1.06f;
             float amb = ls * CalAmb * ambGainNow;
             // Dalga 23: ortam tonu is-kömür (Soot) — renkli/mor gölge yerine nötr-soğuk koyu taban; karanlık kaynaktan uzaklaştıkça büyür.
             RenderSettings.ambientSkyColor = Soot(theme.sky) * (amb * CalSky);
@@ -2593,7 +2621,8 @@ namespace Hexwrath.Rendering
                 if (bossSealInlay)
                 {
                     float bpulse = 0.93f + 0.05f * Mathf.Sin(t * 1.6f + 0.8f) + 0.015f * Mathf.Sin(t * 4.6f);
-                    float e = bpulse * (bossEnraged ? 1.10f : 1.0f);
+                    // D43 (wave39): tür başına mühür çarpanı — Warden ×1,45 (p90 86–95 → ~107–119; tepe e ≈ 1,35 → bloom eşiği 1,35).
+                    float e = bpulse * (bossEnraged ? 1.10f : 1.0f) * BossSealExtra(bossLitKind);
                     Color warm = Color.Lerp(theme.rune, new Color(1.00f, 0.86f, 0.62f), 0.60f);
                     Color cool = Color.Lerp(theme.rune, new Color(0.60f, 0.72f, 0.95f), 0.72f);
                     bossSealMat.SetColor("_ColorWarm", new Color(warm.r, warm.g, warm.b, 1f) * e);

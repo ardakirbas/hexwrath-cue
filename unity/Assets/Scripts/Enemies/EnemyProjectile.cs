@@ -24,7 +24,9 @@ namespace Hexwrath.Enemies
         Transform visual;
         Light glow;
 
-        public static EnemyProjectile Spawn(Vector3 pos, Vector3 dir, float speed, float radius, float damage, Color color, float knockback = 5f, EnemyBody returnTo = null, float returnDamage = 0f, float returnStun = 0f)
+        // D43 (wave39): glowIntensity — mermi ışık kaynağının cd'si (varsayılan 5, eski değer). Saat Kadranı 6 mermi aynı anda
+        // doğduğu için 6 × 5 cd zemini pembeye boğuyordu → çağıran 3,2 geçer (aşağıda EnemyAI bossAttack==6).
+        public static EnemyProjectile Spawn(Vector3 pos, Vector3 dir, float speed, float radius, float damage, Color color, float knockback = 5f, EnemyBody returnTo = null, float returnDamage = 0f, float returnStun = 0f, float glowIntensity = 5f)
         {
             var go = new GameObject("EnemyOrb");
             go.transform.position = pos;
@@ -49,7 +51,7 @@ namespace Hexwrath.Enemies
             var l = glowGo.AddComponent<Light>();
             l.type = LightType.Point;
             l.color = color;
-            l.intensity = 5f;
+            l.intensity = glowIntensity;
             l.range = 3.5f;
             l.shadows = LightShadows.None;
             var p = go.AddComponent<EnemyProjectile>();

@@ -249,7 +249,10 @@ namespace Hexwrath.Enemies
                 }
                 else
                 {
-                    Color zc = color; zc.a = acid ? 0.62f : 0.5f;
+                    // D43 (wave39): Sovereign faz2 blink zaman alanı (r 3 m → 6,3 m additive disk, TimeCol 0,90·0,72·1,0)
+                    // zeminin üstüne pembe-turuncu bir havuz yayıyordu (frozen karesi p90 164). Asit 0,62 kalır; zaman alanı
+                    // 0,50 → 0,24 (alanın oyun içi etkisi değişmez, yalnız disk katkısı yarıya iner).
+                    Color zc = color; zc.a = acid ? 0.62f : 0.24f;
                     m = HitSparkFx.MakeAdditiveMat(SoftDiscTex(), zc);
                     m.name = acid ? "BossZoneAcidMat" : "BossZoneMat";
                 }

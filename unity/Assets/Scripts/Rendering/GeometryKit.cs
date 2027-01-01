@@ -174,7 +174,15 @@ namespace Hexwrath.Rendering
             Color fbTint = ((WarmFloor || ti == 0) ? Color.Lerp(Color.white, warmFloorTone, 0.55f) * 0.86f : Color.Lerp(Color.white, cool, 0.35f)) * Bright[(int)KitMat.FloorBay];
             SetTint(KitMat.FloorBay, fbTint);
             if (mossMat != null && mossMat.HasProperty("_BaseColor"))
-                mossMat.SetColor("_BaseColor", new Color(fbTint.r * 0.34f, fbTint.g * 0.42f, fbTint.b * 0.34f, 1f));
+            {
+                // D43 (wave39): yosun karosu asit biyomunda da yeşil kalıyordu (karo kenarlarının %44'ü bu materyal).
+                // Zemin tintiyle (ArenaVisuals Kind.Floor, boss+asit: 1,63·0,90·1,35) aynı yöne çevrilir: ti==4 için
+                // (0,34·0,42·0,34) → (0,50·0,40·0,44) — kırmızı ×1,47, mavi ×1,29, yeşil sabit → koyu sıcak kahve-gri yosun.
+                // Diğer biyomlarda eski koyu yeşil kalır.
+                Color mossTint = ti == 4 ? new Color(fbTint.r * 0.50f, fbTint.g * 0.40f, fbTint.b * 0.44f, 1f)
+                                         : new Color(fbTint.r * 0.34f, fbTint.g * 0.42f, fbTint.b * 0.34f, 1f);
+                mossMat.SetColor("_BaseColor", mossTint);
+            }
             SetTint(KitMat.CeilBay, ceilC * (ti == 0 ? 0.86f : 1.04f));   // D38: katedral kaset tavanı koyulaştırıldı
             // Dalga 17 + V-02: tonoz kemeri nötr-soğuk taş, duvar taşı ailesiyle aynı tonda ve tavanın en parlak
             // kütlesi değil (tema tonu sadece %12 karışır; |R−B| ≈ 0,004). Tema 0: (0,70, 0,692, 0,696).

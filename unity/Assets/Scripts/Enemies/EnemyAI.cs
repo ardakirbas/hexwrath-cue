@@ -801,7 +801,8 @@ namespace Hexwrath.Enemies
                         Vector3 dir = Quaternion.Euler(0f, idx * 60f, 0f) * Vector3.forward;
                         Vector3 p = o6 + dir * 1.2f;
                         p.y = 1.1f;
-                        EnemyProjectile.Spawn(p, dir, 12f, 0.36f, 14f, BossFx.TimeCol, 5f);
+                        // D43 (wave39): 6 mermi 0,15 sn arayla doğunca 6 × 5 cd ışık zemini pembe-turuncuya boğuyordu → 3,2 cd.
+                        EnemyProjectile.Spawn(p, dir, 12f, 0.36f, 14f, BossFx.TimeCol, 5f, glowIntensity: 3.2f);
                     });
                 }
                 WorldSfx("boss_time_lord_cast_1", 0.9f, 1.15f);
