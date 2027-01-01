@@ -43,7 +43,7 @@ namespace Hexwrath.Enemies
                 FlashLightVfx.Spawn(center + Vector3.up * 0.4f, col, 16f, 8f, 0.2f);
                 SpellEffects.SpawnDebris(boot.Palette, center, 5, 4.2f, 0.06f, 0.22f);
             }
-            Sfx.PlayNamed(sfx, 0.95f);
+            Sfx.PlayNamedAt(sfx, center, 0.95f);
             Phase1Bootstrap.Shake(0.45f);
             if (boot == null) return;
 
@@ -178,7 +178,7 @@ namespace Hexwrath.Enemies
                 }
                 if (CrystalChain >= 3)
                 {
-                    Sfx.PlayNamed("crystal_chain_1", 0.9f);
+                    Sfx.PlayNamedAt("crystal_chain_1", c, 0.9f);
                     boot.Hud?.ShowBanner("ZİNCİR KIRILMASI!", 0.9f);
                     CrystalChain = 0;
                 }
@@ -219,7 +219,7 @@ namespace Hexwrath.Enemies
                 RingVfx.Spawn(boot.Palette.FxGlow, floor, EmberCol, 0.45f, radius, 0.3f, Vector3.up, 0.2f);
                 FlashLightVfx.Spawn(center + Vector3.up * 0.3f, EmberCol, 10f, 6f, 0.18f);
             }
-            Sfx.PlayNamed("enemy_explode_1", 0.5f, 1.3f);
+            Sfx.PlayNamedAt("enemy_explode_1", floor, 0.5f, 1.3f);
             if (boot == null) return;
             for (int i = boot.Enemies.Count - 1; i >= 0; i--)
             {
@@ -269,7 +269,7 @@ namespace Hexwrath.Enemies
             {
                 if (boot == null) return;
                 if (boot.Palette != null) RingVfx.Spawn(boot.Palette.FxGlow, floor, AcidCol, 0.4f, radius, 0.4f, Vector3.up, 0.18f);
-                Sfx.PlayNamed("enemy_spit_1", 0.8f, 0.8f);
+                Sfx.PlayNamedAt("enemy_spit_1", floor, 0.8f, 0.8f);
                 if (boot.Player == null || boot.Combat == null) return;
                 Vector3 d = boot.Player.transform.position - floor; d.y = 0f;
                 if (d.magnitude < radius) boot.Combat.ReceiveEnemyAttack(dmg, floor, null, 5f);
@@ -312,7 +312,7 @@ namespace Hexwrath.Enemies
                 if (e.StunTimer > 0f) stunned++;
             }
             if (stunned < 3) return;
-            Sfx.PlayNamed("enemy_bone_ticks_1", 0.85f, 1.2f);
+            Sfx.PlayNamedAt("enemy_bone_ticks_1", member.TorsoPosition, 0.85f, 1.2f);
             boot.Hud?.ShowBanner("TEK KEMİK, TEK VURUŞ!", 0.9f);
             for (int i = list.Count - 1; i >= 0; i--)
             {
@@ -332,7 +332,7 @@ namespace Hexwrath.Enemies
             if (r != null)
             {
                 r.ExtendStun(0.3f);
-                Sfx.PlayNamed("enemy_chain_captain_1", 0.8f, 1.1f);
+                Sfx.PlayNamedAt("enemy_chain_captain_1", c, 0.8f, 1.1f);
                 boot.Hud?.ShowBanner("ZİNCİR BAĞI!", 0.9f);
             }
         }

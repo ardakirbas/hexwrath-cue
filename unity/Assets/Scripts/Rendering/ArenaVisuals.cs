@@ -77,6 +77,10 @@ namespace Hexwrath.Rendering
 
         // Işık reçetesi (docs/art/lighting-recipe.md §1): taş soğuk-nötr kalır, odaya rengi ışık verir.
         // Her biyomun tek hâkim tonu var: ana ışık + sis + Trilight ortam aynı aileden, ocak/okulus ona karşıt aksan.
+        // Dalga 33 (A-04): ocak accentIntensity 140 → 16 cd, accentRange 6,0 → 6,5 m. 140 cd (Dalga 24) mangalı
+        // patlatıp geniş sıcak yıkama veriyordu (medyan 39,6 · >220 %1,44 · sıcak leke %5,07); reçete §6.1: 12–14 cd · 6,5 m,
+        // localLs ≈ 0,6–1,0 → 16 cd × localLs ≈ 10–16 cd. Görünür alev gövdesi (flame_soft) kaynağı geri okutur;
+        // soğuk dolgu gelene (A-03) kadar oda medyanı/p90 bir miktar düşer — bilinçli, tek geri alma noktası bu satırlar.
         public static readonly ThemeVisual[] Themes =
         {
             // 0 · KÜLLÜ KATEDRAL — sıcak kor (ana ışık + sis + ortam sıcak aile)
@@ -88,7 +92,7 @@ namespace Hexwrath.Rendering
                 key = H(0xFFD9B0), fill = H(0x969298), sky = H(0x8A6650), equator = H(0x5A4136), ground = H(0x2C211D),
                 ambient = H(0x5A4136),
                 dust = new Color(1f, 0.78f, 0.56f, 0.5f), ember = new Color(1f, 0.55f, 0.2f, 0.9f), brazier = H(0xFF8C42),
-                fogDensity = 0.015f, keyIntensity = 1.05f, fillIntensity = 0.60f, accentIntensity = 140f, accentRange = 6.0f,
+                fogDensity = 0.015f, keyIntensity = 1.05f, fillIntensity = 0.60f, accentIntensity = 16f, accentRange = 6.5f,
                 exposure = 0.20f, contrast = 15f, saturation = 6f, bloomIntensity = 0.53f, bloomThreshold = 1.15f, bloomScatter = 0.50f,
                 dustRate = 22f, emberRate = 14f, ambGain = 1.00f,
             },
@@ -101,7 +105,7 @@ namespace Hexwrath.Rendering
                 key = H(0xF2C7A6), fill = H(0x94786A), sky = H(0x6E5A58), equator = H(0x5E463C), ground = H(0x2A211C),
                 ambient = H(0x5A3E44),
                 dust = new Color(1f, 0.55f, 0.4f, 0.45f), ember = new Color(1f, 0.4f, 0.15f, 0.9f), brazier = H(0xD17A55),
-                fogDensity = 0.0175f, keyIntensity = 1.05f, fillIntensity = 0.55f, accentIntensity = 140f, accentRange = 6.0f,
+                fogDensity = 0.0175f, keyIntensity = 1.05f, fillIntensity = 0.55f, accentIntensity = 16f, accentRange = 6.5f,
                 exposure = 0.26f, contrast = 15f, saturation = 4f, bloomIntensity = 0.50f, bloomThreshold = 1.15f, bloomScatter = 0.50f,
                 dustRate = 20f, emberRate = 20f, ambGain = 1.10f,
             },
@@ -114,7 +118,7 @@ namespace Hexwrath.Rendering
                 key = H(0xBFD6FF), fill = H(0x5E7FC4), sky = H(0x5A74A0), equator = H(0x3A4A66), ground = H(0x1C2430),
                 ambient = H(0x3A4A66),
                 dust = new Color(0.75f, 0.9f, 1f, 0.55f), ember = new Color(0.6f, 0.9f, 1f, 0.8f), brazier = H(0xDD995B),
-                fogDensity = 0.0135f, keyIntensity = 1.20f, fillIntensity = 0.85f, accentIntensity = 140f, accentRange = 6.0f,
+                fogDensity = 0.0135f, keyIntensity = 1.20f, fillIntensity = 0.85f, accentIntensity = 16f, accentRange = 6.5f,
                 exposure = 0.26f, contrast = 14f, saturation = 7f, bloomIntensity = 0.48f, bloomThreshold = 1.15f, bloomScatter = 0.50f,
                 dustRate = 34f, emberRate = 10f, ambGain = 0.95f,
             },
@@ -127,7 +131,7 @@ namespace Hexwrath.Rendering
                 key = H(0xFFE8C4), fill = H(0x7A8AA6), sky = H(0x8A7E6C), equator = H(0x5E5448), ground = H(0x2E2822),
                 ambient = H(0x5E5448),
                 dust = new Color(1f, 0.94f, 0.8f, 0.5f), ember = new Color(1f, 0.85f, 0.55f, 0.8f), brazier = H(0xD9A45E),
-                fogDensity = 0.016f, keyIntensity = 1.10f, fillIntensity = 0.55f, accentIntensity = 140f, accentRange = 6.0f,
+                fogDensity = 0.016f, keyIntensity = 1.10f, fillIntensity = 0.55f, accentIntensity = 16f, accentRange = 6.5f,
                 exposure = 0.13f, contrast = 15f, saturation = 6f, bloomIntensity = 0.51f, bloomThreshold = 1.15f, bloomScatter = 0.50f,
                 dustRate = 26f, emberRate = 8f, ambGain = 0.90f,
             },
@@ -140,7 +144,7 @@ namespace Hexwrath.Rendering
                 key = H(0xD6F0B0), fill = H(0x4C6E8A), sky = H(0x5E7A48), equator = H(0x3E4E32), ground = H(0x1C2416),
                 ambient = H(0x3E4E32),
                 dust = new Color(0.75f, 1f, 0.55f, 0.5f), ember = new Color(0.65f, 1f, 0.25f, 0.9f), brazier = H(0xE08A3C),
-                fogDensity = 0.0175f, keyIntensity = 1.10f, fillIntensity = 0.55f, accentIntensity = 140f, accentRange = 6.0f,
+                fogDensity = 0.0175f, keyIntensity = 1.10f, fillIntensity = 0.55f, accentIntensity = 16f, accentRange = 6.5f,
                 exposure = 0.18f, contrast = 15f, saturation = 7f, bloomIntensity = 0.50f, bloomThreshold = 1.15f, bloomScatter = 0.50f,
                 dustRate = 30f, emberRate = 16f, ambGain = 1.00f,
             },
@@ -153,7 +157,7 @@ namespace Hexwrath.Rendering
                 key = H(0xDCC6FF), fill = H(0x5E78B0), sky = H(0x6A5C8C), equator = H(0x463C5C), ground = H(0x201A2C),
                 ambient = H(0x463C5C),
                 dust = new Color(0.86f, 0.74f, 1f, 0.55f), ember = new Color(0.8f, 0.5f, 1f, 0.85f), brazier = H(0xC49CDE),
-                fogDensity = 0.016f, keyIntensity = 1.15f, fillIntensity = 0.75f, accentIntensity = 140f, accentRange = 6.0f,
+                fogDensity = 0.016f, keyIntensity = 1.15f, fillIntensity = 0.75f, accentIntensity = 16f, accentRange = 6.5f,
                 exposure = 0.46f, contrast = 14f, saturation = 6f, bloomIntensity = 0.48f, bloomThreshold = 1.15f, bloomScatter = 0.50f,
                 dustRate = 28f, emberRate = 14f, ambGain = 1.10f,
             },
@@ -189,8 +193,26 @@ namespace Hexwrath.Rendering
         Color BrazierColor { get { return Color.Lerp(theme.brazier, WarmNeutral, 0.30f); } }
         readonly List<Transform> halos = new List<Transform>();
         readonly List<Material> haloMaterials = new List<Material>();
-        readonly List<Transform> flameQuads = new List<Transform>();
-        readonly List<Material> flameMaterials = new List<Material>();
+        // Dalga 33 (A-04): görünür alev gövdesi — kaynağın üstünde iki çapraz eklemeli kuad (flame_soft dokusu),
+        // ışıkla aynı fazda titrer. Eski tek billboard + brazier_flame_sheet sert dikdörtgen veriyordu → kapatılmıştı.
+        class FlameFx
+        {
+            public Transform a, b;     // çapraz iki kuad (aynı materyali paylaşır)
+            public Material m;
+            public Vector3 basePos;    // alevin tabanı (dünya)
+            public float phase;        // ışık titremesiyle aynı faz (ocak/meşale indeksi)
+            public float rate;         // sinüs açısal hızı rad/s (ocak 4,4 · meşale 4,6 · şamdan 3,6 ≈ 0,7 Hz)
+            public float amp;          // titreme genliği (ocak ±%12 · meşale ±%10 · şamdan ±%7)
+            public float h, w;         // kuad boyu (m)
+            public float yaw;          // taban yönü (derece)
+            public float gain;         // HDR parlaklık çarpanı (çekirdek tepe ~1,2 lineer → hafif bloom)
+            public int kind;           // 0 ocak · 1 meşale · 2 şamdan
+            public Color tint = Color.white;
+        }
+        readonly List<FlameFx> flames = new List<FlameFx>();
+        static readonly Color FlameTint = new Color(1.00f, 0.74f, 0.42f, 1f);   // sıcak alev çekirdeği (lineer)
+        const float FlameGainBrazier = 1.18f, FlameGainTorch = 1.18f, FlameGainCandle = 0.95f;
+        const float BrazierHaloSize = 1.9f;   // A-04: ocak halesi 2,6 → 1,9 m (geniş sıcak yıkama daralır, alev öne çıkar)
         AudioSource ambience;
         string ambienceName;
         readonly List<Renderer> runeBands = new List<Renderer>();
@@ -236,66 +258,54 @@ namespace Hexwrath.Rendering
             var t = LightTex("vitrail_" + id);
             return t != null ? t : ProceduralTextures.GothicWindow();
         }
-        // Dalga 17: portal/vitray penceresi gradyanlı — üst/alt ve kenarlar koyulaşır, turuncu doygunluk ~%30 kısılır.
-        static readonly Dictionary<int, Texture2D> winGradCache = new Dictionary<int, Texture2D>();
-        static Texture2D WindowGradTex(int idx)
+        // ── Dalga 33 (A-02): portal/vitray — eklemeli turuncu dikdörtgen yerine sivri kemerli kurşun çizgili cam ──
+        // Eski yol: additive quad + WindowGradTex (amber lerp, koyu kurşun çizgileri siliyordu, quad'ın kemeri yoktu,
+        // alfa maskesi yoktu → duvarda dev turuncu blok). Yeni yol: alfa karışımlı URP/Unlit quad + hazır doku
+        // vitrail_lancet_<biyom>.png (512×768: taş çerçeve/archivolt + denizlik + dikme + iki sivri nef + dört yapraklı
+        // gül pencere + kurşun cames; dışı saydam → duvar görünür). Üretici: docs/art/make_light_wave33.py.
+        // Camın kendi rengi dokuda; _BaseColor yalnız alfayı taşır (ApplyAccentSet).
+        const float WindowAspect = 0.6667f;   // 512 × 768
+        static Texture2D WindowLancetTex(int idx)
         {
-            if (winGradCache.TryGetValue(idx, out var cached) && cached != null) return cached;
-            var src = VitrailTex(idx);
-            if (src == null) return null;
-            Texture2D tex = null;
-            try
-            {
-                if (!src.isReadable)
-                {
-                    var rt = RenderTexture.GetTemporary(src.width, src.height, 0, RenderTextureFormat.ARGB32);
-                    Graphics.Blit(src, rt);
-                    var prev = RenderTexture.active;
-                    RenderTexture.active = rt;
-                    tex = new Texture2D(src.width, src.height, TextureFormat.RGBA32, false);
-                    tex.ReadPixels(new Rect(0, 0, src.width, src.height), 0, 0);
-                    tex.Apply(false);
-                    RenderTexture.active = prev;
-                    RenderTexture.ReleaseTemporary(rt);
-                }
-                else
-                {
-                    tex = new Texture2D(src.width, src.height, TextureFormat.RGBA32, false);
-                    tex.SetPixels(src.GetPixels());
-                    tex.Apply(false);
-                }
-            }
-            catch (System.Exception)
-            {
-                tex = null;
-            }
-            if (tex == null) return src;
-            var px = tex.GetPixels();
-            int w = tex.width, h = tex.height;
-            for (int y = 0; y < h; y++)
-            {
-                float v = (y + 0.5f) / h;
-                float fv = Mathf.SmoothStep(0.30f, 1f, Mathf.Clamp01(Mathf.Min(v, 1f - v) / 0.24f));   // üst/alt %24 yumuşak koyulaşma
-                for (int x = 0; x < w; x++)
-                {
-                    float u = (x + 0.5f) / w;
-                    float fu = Mathf.SmoothStep(0.45f, 1f, Mathf.Clamp01(Mathf.Min(u, 1f - u) / 0.10f));  // kenarlar
-                    float f = fv * fu * 0.78f;
-                    var c = px[y * w + x];
-                    float l = c.r * 0.30f + c.g * 0.55f + c.b * 0.15f;
-                    // turuncu doygunluğu kıs: luma ile sıcak amber-beyaza çek
-                    c.r = Mathf.Lerp(c.r, l * 1.06f, 0.40f) * f;
-                    c.g = Mathf.Lerp(c.g, l * 0.96f, 0.40f) * f;
-                    c.b = Mathf.Lerp(c.b, l * 0.86f, 0.40f) * f;
-                    c.a = Mathf.Clamp01(c.a * f);
-                    px[y * w + x] = c;
-                }
-            }
-            tex.SetPixels(px);
-            tex.Apply(false);
-            tex.name = "WindowGrad_" + idx;
-            winGradCache[idx] = tex;
-            return tex;
+            string id = GameArt.ThemeIds[Mathf.Clamp(idx, 0, GameArt.ThemeIds.Length - 1)];
+            var t = LightTex("vitrail_lancet_" + id);
+            if (t != null) return t;
+            var v = VitrailTex(idx);                 // geri düşüş: eski yuvarlak kemer vitray
+            return v != null ? v : ProceduralTextures.GothicWindow();
+        }
+        /// <summary>Cam penceresi için alfa karışımlı (SrcAlpha / OneMinusSrcAlpha) URP/Unlit materyali.</summary>
+        static Material MakeWindowMat(Texture2D tex, string name)
+        {
+            var sh = Shader.Find("Universal Render Pipeline/Unlit");
+            if (sh == null) return null;
+            var m = new Material(sh);
+            m.name = name;
+            m.SetTexture("_BaseMap", tex);
+            m.SetColor("_BaseColor", Color.white);
+            m.SetFloat("_Surface", 1f);              // Transparent
+            m.SetFloat("_Blend", 0f);                // Alpha
+            m.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            m.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+            m.SetFloat("_SrcBlendAlpha", (float)BlendMode.One);
+            m.SetFloat("_DstBlendAlpha", (float)BlendMode.OneMinusSrcAlpha);
+            m.SetFloat("_ZWrite", 0f);
+            m.SetFloat("_Cull", 0f);
+            m.SetFloat("_ReceiveFog", 0f);
+            m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            m.SetOverrideTag("RenderType", "Transparent");
+            m.renderQueue = 3000;
+            return m;
+        }
+        /// <summary>Pencere materyali: alfa karışımlı vitray; gölgelendirici bulunamazsa eski eklemeli yola düşer.</summary>
+        Material NewWindowMat(string name)
+        {
+            var tex = WindowLancetTex(themeIndex);
+            var m = MakeWindowMat(tex, name);
+            if (m != null) return m;
+            m = new Material(palette.vfxAdditive);
+            m.name = name;
+            m.SetTexture("_BaseMap", tex);
+            return m;
         }
 
         Material runeAdditiveMat;
@@ -378,13 +388,12 @@ namespace Hexwrath.Rendering
             brazierLights.Clear();
             brazierBaseIntensity.Clear();
             halos.Clear();
-            flameQuads.Clear();
             runeStrips.Clear();
             runeBands.Clear();
             for (int i = 0; i < haloMaterials.Count; i++) if (haloMaterials[i] != null) Destroy(haloMaterials[i]);
             haloMaterials.Clear();
-            for (int i = 0; i < flameMaterials.Count; i++) if (flameMaterials[i] != null) Destroy(flameMaterials[i]);
-            flameMaterials.Clear();
+            for (int i = 0; i < flames.Count; i++) if (flames[i] != null && flames[i].m != null) Destroy(flames[i].m);
+            flames.Clear();
             for (int i = 0; i < runeBandMaterials.Count; i++) if (runeBandMaterials[i] != null) Destroy(runeBandMaterials[i]);
             runeBandMaterials.Clear();
             if (runeAdditiveMat != null) Destroy(runeAdditiveMat);
@@ -709,7 +718,7 @@ namespace Hexwrath.Rendering
                 if (col != null) Destroy(col);
                 go.transform.SetParent(arena.GeoRoot, true);
                 go.transform.position = l.transform.position + Vector3.up * -0.20f;   // ışık yükseldi; hale mangal ağzında kalsın
-                go.transform.localScale = Vector3.one * 2.6f;
+                go.transform.localScale = Vector3.one * BrazierHaloSize;   // A-04: 2,6 → 1,9 m (leke daralır, alev öne çıkar)
                 var mr = go.GetComponent<MeshRenderer>();
                 var hm = new Material(palette.vfxAdditive);
                 hm.name = "BrazierHaloMat";
@@ -724,38 +733,61 @@ namespace Hexwrath.Rendering
                 // Alev parçacıkları (küçük, düşük oranlı)
                 MakeFlameParticles(go.transform.position, hm);
 
-                // Gerçek alev sayfası: 4 kareli sprite sheet'ten oynayan billboard (bronz mangalın üstünde)
-                var fgo = GameObject.CreatePrimitive(PrimitiveType.Quad);
-                fgo.name = "BrazierFlameQuad_" + i;
-                var fcol = fgo.GetComponent<Collider>();
-                if (fcol != null) Destroy(fcol);
-                fgo.transform.SetParent(arena.GeoRoot, true);
-                fgo.transform.position = l.transform.position + Vector3.up * -0.20f;   // alev mangal ağzının üstünde (küp tepesi +0,5 m)
-                fgo.transform.localScale = new Vector3(1.25f, 1.25f, 1f);
-                var fmr = fgo.GetComponent<MeshRenderer>();
-                var fmat = new Material(palette.vfxAdditive);
-                fmat.name = "BrazierFlameMat";
-                var sheet = GameArt.Flame;
-                if (sheet != null)
-                {
-                    fmat.SetTexture("_BaseMap", sheet);
-                    fmat.SetTextureScale("_BaseMap", new Vector2(0.25f, 0.5f));
-                    fmat.SetTextureOffset("_BaseMap", new Vector2(0f, 0.5f));
-                }
-                else
-                {
-                    fmat.SetTexture("_BaseMap", ProceduralTextures.RadialGlow());
-                }
-                fmat.SetColor("_BaseColor", new Color(1f, 0.9f, 0.8f, 1f));
-                fmr.sharedMaterial = fmat;
-                fmr.shadowCastingMode = ShadowCastingMode.Off;
-                fmr.receiveShadows = false;
-                // Parse/Byte 86: sert kenarlı parlak turuncu dikdörtgen (alev sprite sheet'i opak çiziliyordu) → quad kapatıldı,
-                // alevi MakeFlameParticles + yumuşak hale taşır.
-                fgo.SetActive(false);
-                flameQuads.Add(fgo.transform);
-                flameMaterials.Add(fmat);
+                // A-04: görünür alev gövdesi — iki çapraz yumuşak-alfa kuad. Eski tek billboard + alev sayfası sert
+                // dikdörtgen veriyordu (kapalıydı); yeni doku flame_soft.png dört kenarda alfa 0.
+                // Yerleşim ölçüldü: wb:p3_brazier_stand (1,42 m × 2,15) kase ağzı 2,26 m'de, modelin kömür konisi 3,05 m'de
+                // biter; ışık 3,45 m'de (brazier küpü y=2,4 + 1,05). Alev tabanı kase ağzı → 1,15 m boy, tepe 3,4 m (ışığın dibi).
+                // Titreme ışıkla aynı fazda (LateUpdate: t·4,4 + i·1,7).
+                AddFlame(new Vector3(l.transform.position.x, l.transform.position.y - 1.20f, l.transform.position.z),
+                         0.64f, 1.15f, 23f + i * 41f, 0, i, 4.4f, 0.12f, FlameGainBrazier, "BrazierFlame_" + i);
             }
+        }
+
+        /// <summary>
+        /// A-04: görünür alev gövdesi — taban noktasına 90° çapraz iki eklemeli kuad (dokunun alfası yumuşak).
+        /// Kuadların yönü sabittir (billboard değil): yandan da hacim okunur, iki yüz aynı anda parlamaz.
+        /// </summary>
+        void AddFlame(Vector3 basePos, float w, float h, float yaw, int kind, float phase, float rate, float amp, float gain, string name)
+        {
+            if (palette.vfxAdditive == null) return;
+            var fmat = new Material(palette.vfxAdditive);
+            fmat.name = name + "Mat";
+            var tex = LightTex("flame_soft");
+            fmat.SetTexture("_BaseMap", tex != null ? tex : ProceduralTextures.RadialGlow());
+            fmat.SetTextureScale("_BaseMap", Vector2.one);
+            fmat.SetTextureOffset("_BaseMap", Vector2.zero);
+            fmat.SetColor("_BaseColor", Color.white);
+            var fx = new FlameFx
+            {
+                m = fmat, basePos = basePos, phase = phase, rate = rate, amp = amp,
+                h = h, w = w, yaw = yaw, gain = gain, kind = kind,
+            };
+            // Renk burada da kurulur: ApplyTheme yeniden çağrılmadan önce (şekil yeniden kurulumu) alev beyaz kalmasın.
+            bool hasTheme = theme.brazier.r + theme.brazier.g + theme.brazier.b > 0.01f;   // ThemeVisual struct: dolu mu?
+            Color fc = !hasTheme ? FlameTint
+                     : kind == 1 ? Color.Lerp(FlameTint, TorchColor, 0.30f)
+                     : kind == 2 ? Color.Lerp(FlameTint, CandleColor, 0.35f)
+                     : Color.Lerp(FlameTint, theme.brazier, 0.18f);
+            fx.tint = fc;
+            fmat.SetColor("_BaseColor", new Color(fc.r * gain, fc.g * gain, fc.b * gain, 1f));
+            Vector3 center = basePos + Vector3.up * (h * 0.5f);
+            for (int k = 0; k < 2; k++)
+            {
+                var q = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                q.name = name + (k == 0 ? "_A" : "_B");
+                var c = q.GetComponent<Collider>();
+                if (c != null) Destroy(c);
+                q.transform.SetParent(arena.GeoRoot, false);
+                q.transform.position = center;
+                q.transform.rotation = Quaternion.Euler(0f, yaw + k * 90f, 0f);
+                q.transform.localScale = new Vector3(w, h, 1f);
+                var mr = q.GetComponent<MeshRenderer>();
+                mr.sharedMaterial = fmat;
+                mr.shadowCastingMode = ShadowCastingMode.Off;
+                mr.receiveShadows = false;
+                if (k == 0) fx.a = q.transform; else fx.b = q.transform;
+            }
+            flames.Add(fx);
         }
 
         void MakeFlameParticles(Vector3 pos, Material mat)
@@ -1080,14 +1112,15 @@ namespace Hexwrath.Rendering
             if (!hasBest) return;
             Vector3 outDir = new Vector3(best.outDir.x, 0f, best.outDir.y);
             Vector3 mid = new Vector3(best.Mid.x, 0f, best.Mid.y);
-            // 2) Pencere boyutu: duvar uzunluğunun ~%42'si, yüksekliğin ~%42'si; kapı üstünde kalır
+            // 2) Pencere boyutu (Dalga 33 / A-02): yükseklik odadan (H × viewWindow), genişlik sivri kemer oranından
+            //    (512:768 = 2:3) — eski 10,5 m'lik yatay portal bloğu gitti, kemer bozulmaz. Kapı üstünde kalır.
             float H = def.height;
-            float winW = Mathf.Clamp(best.Length * 0.52f, 5.0f, 10.5f);   // Dalga 17: dev portal bloğu küçültüldü (14→10,5 m)
             float winH = Mathf.Clamp(H * 0.49f, 3.2f, 7.0f);
             float vwv = Mathf.Min(2.60f, Mathf.Max(0.3f, def.viewWindow));   // Dalga 17: 2,1× dev portal bloğu → 1,45× tavan
-            winW *= vwv * 0.84f; winH *= vwv * 0.88f;
+            winH *= vwv * 0.88f;
             float bottom = Mathf.Max(def.gateHeight + 0.70f, 2.4f);
             if (bottom + winH > H - 1.15f) { bottom = Mathf.Max(def.gateHeight + 0.5f, H - 1.15f - winH); winH = Mathf.Max(2.0f, H - 1.15f - bottom); }
+            float winW = Mathf.Clamp(winH * WindowAspect, 1.9f, 5.4f);
             float cy = bottom + winH * 0.5f;
             // Dalga 11: Duvar 3.0 bölme gövdesi 0,17–0,41 m, kornişi 0,8 m içeri taşar → vurgu penceresi (ve halesi) bölme ön yüzünün önüne alınır.
             Vector3 winPos = mid - outDir * 0.46f + Vector3.up * cy;
@@ -1099,9 +1132,7 @@ namespace Hexwrath.Rendering
             wgo.transform.position = winPos;
             wgo.transform.rotation = winRot;
             wgo.transform.localScale = new Vector3(winW, winH, 1f);
-            accentMat = new Material(palette.vfxAdditive);
-            accentMat.name = "ViewAccentWindowMat";
-            accentMat.SetTexture("_BaseMap", WindowGradTex(themeIndex));
+            accentMat = NewWindowMat("ViewAccentWindowMat");
             var wmr = wgo.GetComponent<MeshRenderer>();
             wmr.sharedMaterial = accentMat;
             wmr.shadowCastingMode = ShadowCastingMode.Off;
@@ -1167,10 +1198,10 @@ namespace Hexwrath.Rendering
                     Vector3 od2 = new Vector3(b2.outDir.x, 0f, b2.outDir.y);
                     Vector3 mid2 = new Vector3(b2.Mid.x, 0f, b2.Mid.y);
                     float vw = Mathf.Min(1.45f, Mathf.Max(0.3f, def.viewWindow));
-                    float w2 = Mathf.Clamp(b2.Length * 0.52f, 5.0f, 10.5f) * vw * 0.84f;
                     float h2 = Mathf.Clamp(H * 0.46f, 3.2f, 6.8f) * vw * 0.88f;
                     float bot2 = Mathf.Max(def.gateHeight + 0.70f, 2.4f);
                     if (bot2 + h2 > H - 1.15f) { bot2 = Mathf.Max(def.gateHeight + 0.5f, H - 1.15f - h2); h2 = Mathf.Max(2.0f, H - 1.15f - bot2); }
+                    float w2 = Mathf.Clamp(h2 * WindowAspect, 1.9f, 5.4f);   // A-02: sivri kemer oranı (512:768)
                     Vector3 wp2 = mid2 - od2 * 0.46f + Vector3.up * (bot2 + h2 * 0.5f);
                     Quaternion wr2 = Quaternion.Euler(0f, Mathf.Atan2(od2.x, od2.z) * Mathf.Rad2Deg, 0f);
                     var wgo2 = GameObject.CreatePrimitive(PrimitiveType.Quad);
@@ -1180,9 +1211,7 @@ namespace Hexwrath.Rendering
                     wgo2.transform.position = wp2;
                     wgo2.transform.rotation = wr2;
                     wgo2.transform.localScale = new Vector3(w2, h2, 1f);
-                    accentMat2 = new Material(palette.vfxAdditive);
-                    accentMat2.name = "ViewAccentWindow2Mat";
-                    accentMat2.SetTexture("_BaseMap", WindowGradTex(themeIndex));
+                    accentMat2 = NewWindowMat("ViewAccentWindow2Mat");
                     var wmr2 = wgo2.GetComponent<MeshRenderer>();
                     wmr2.sharedMaterial = accentMat2;
                     wmr2.shadowCastingMode = ShadowCastingMode.Off;
@@ -1349,6 +1378,9 @@ namespace Hexwrath.Rendering
                 hmr.receiveShadows = false;
                 torchHaloMats.Add(hm);
                 MakeFlameParticles(head, hm);
+                // A-04: meşale alevi — p3_torch_stand (2,54 m) kase ağzı 2,10 m, modelin kömür uçları 2,54 m; alev tabanı
+                // kase ağzında (2,08 m), 0,62 m boy → tepe 2,70 m (ışık 2,32 m'nin içinde). Meşale ışığıyla aynı faz (t·4,6 + i·2,1).
+                AddFlame(new Vector3(x, gy + 2.08f, z), 0.30f, 0.62f, 17f + placed * 53f + 28f, 1, placed, 4.6f, 0.10f, FlameGainTorch, "TorchFlame_" + placed);
                 placed++;
             }
             // ── Şamdanlar: sütun dibi/köşe; küçük sıcak ışık (12 cd · 2,3 m). Mobilde ışık yok, yalnız gövde + hale ──
@@ -1392,6 +1424,26 @@ namespace Hexwrath.Rendering
                 hmr.shadowCastingMode = ShadowCastingMode.Off;
                 hmr.receiveShadows = false;
                 candleHaloMats.Add(hm);
+                // A-04: şamdan alevleri — kk:candle_triple (0,87 m × 0,9) üç fitil; tepe noktaları modelden ölçüldü
+                // (0,237/0,873/−0,048 · −0,008/0,702/0 · 0,079/0,669/0,094), gövde yönü kadar döndürülür. Şamdan ışığı
+                // titremiyor → alev yavaş kendi titrer (±%7, 0,57 Hz).
+                {
+                    float cyaw = (placed * 61 + 23) % 360;
+                    float cyr = cyaw * Mathf.Deg2Rad;
+                    float cs = Mathf.Cos(cyr), sn = Mathf.Sin(cyr);
+                    Vector3[] wicks =
+                    {
+                        new Vector3(0.237f, 0.873f, -0.048f),
+                        new Vector3(-0.008f, 0.702f, 0.000f),
+                        new Vector3(0.079f, 0.669f, 0.094f),
+                    };
+                    for (int k = 0; k < wicks.Length; k++)
+                    {
+                        Vector3 lp = wicks[k] * 0.9f;
+                        Vector3 wp = pos + new Vector3(lp.x * cs + lp.z * sn, lp.y - 0.005f, -lp.x * sn + lp.z * cs);
+                        AddFlame(wp, 0.055f, 0.105f, cyaw + k * 29f, 2, placed + k * 0.37f, 3.6f, 0.07f, FlameGainCandle, "CandleFlame_" + placed + "_" + k);
+                    }
+                }
                 placed++;
             }
         }
@@ -1918,13 +1970,13 @@ namespace Hexwrath.Rendering
                 // Reçete §1: ocak rengi = tema aksanı; şiddet/menzil tema değeri. D20: taşa düşen ışık sıcak beyaza nötrlenir.
                 brazierLights[i].color = BrazierColor;
                 brazierLights[i].range = theme.accentRange;
-                brazierBaseIntensity[i] = theme.accentIntensity * localLs;   // D19: 13 cd × oda ölçeği (D18: 13×CalAccent=37 cd)
+                brazierBaseIntensity[i] = theme.accentIntensity * localLs;   // A-04: 16 cd × localLs (reçete §6.1: ocak 12–14 cd · 6,5 m)
                 brazierLights[i].intensity = brazierBaseIntensity[i];
             }
             for (int i = 0; i < haloMaterials.Count; i++)
             {
                 if (haloMaterials[i] == null) continue;
-                haloMaterials[i].SetColor("_BaseColor", new Color(theme.brazier.r, theme.brazier.g, theme.brazier.b, 0.5f));
+                haloMaterials[i].SetColor("_BaseColor", new Color(theme.brazier.r, theme.brazier.g, theme.brazier.b, 0.56f));   // A-04: 0,5 → 0,56 (küçülen hale biraz daha yoğun, leke yine dar)
             }
             for (int i = 0; i < courtWarmLights.Count; i++)
             {
@@ -1956,10 +2008,17 @@ namespace Hexwrath.Rendering
                 if (courtWarmHaloMats[i] != null) courtWarmHaloMats[i].SetColor("_BaseColor", new Color(CourtWarm.r, CourtWarm.g, CourtWarm.b, 0.55f));
             for (int i = 0; i < courtWarmPoolMats.Count; i++)
                 if (courtWarmPoolMats[i] != null) courtWarmPoolMats[i].SetColor("_BaseColor", new Color(CourtWarm.r, CourtWarm.g, CourtWarm.b, 0.40f));
-            for (int i = 0; i < flameMaterials.Count; i++)
+            // A-04: görünür alevlerin rengi — sıcak çekirdek (FlameTint) biyomun ışık rengine hafifçe kayar; parlaklık
+            // gain × titreme (LateUpdate). Renk burada bir kez kurulur, LateUpdate yalnız parlaklığı oynatır.
+            for (int i = 0; i < flames.Count; i++)
             {
-                if (flameMaterials[i] == null) continue;
-                flameMaterials[i].SetColor("_BaseColor", Color.Lerp(Color.white, theme.brazier, 0.3f));
+                var f = flames[i];
+                if (f == null || f.m == null) continue;
+                Color c = f.kind == 1 ? Color.Lerp(FlameTint, TorchColor, 0.30f)
+                        : f.kind == 2 ? Color.Lerp(FlameTint, CandleColor, 0.35f)
+                        : Color.Lerp(FlameTint, theme.brazier, 0.18f);
+                f.tint = c;
+                f.m.SetColor("_BaseColor", new Color(c.r * f.gain, c.g * f.gain, c.b * f.gain, 1f));
             }
 
             // Biyom ambiyansı (kayıtlı döngü sesi)
@@ -2217,26 +2276,42 @@ namespace Hexwrath.Rendering
                 {
                     var h = halos[i];
                     if (h == null) continue;
-                    float s = 2.5f + Mathf.PerlinNoise(t * 2.4f + i * 7.1f, 1.3f) * 0.5f;
+                    float s = BrazierHaloSize - 0.10f + Mathf.PerlinNoise(t * 2.4f + i * 7.1f, 1.3f) * 0.35f;   // A-04: ~1,8–2,15 m (eski 2,5–3,0)
                     h.localScale = new Vector3(s, s, 1f);
                     if (cameraTransform != null)
                     {
                         h.rotation = cameraTransform.rotation;
                     }
                 }
-                for (int i = 0; i < flameQuads.Count; i++)
+            }
+            // A-04: görünür alevler — ışık titremesiyle aynı faz ve hız (ocak t·4,4+i·1,7 ±%12 · meşale t·4,6+i·2,1 ±%10 ·
+            // şamdan kendi yavaş salınımı ±%7). Boy uzar/kısalır, genişlik %45 oranında eşlik eder, yön birkaç derece salınır.
+            for (int i = 0; i < flames.Count; i++)
+            {
+                var f = flames[i];
+                if (f == null || f.a == null || f.b == null) continue;
+                float ph = f.phase;
+                float n = f.kind == 1
+                    ? Mathf.PerlinNoise(t * 3.4f + ph * 9.1f, ph * 2.7f + 1.5f) - 0.5f
+                    : f.kind == 0
+                        ? Mathf.PerlinNoise(t * 3.1f + ph * 13.7f, ph * 3.3f + 0.5f) - 0.5f
+                        : Mathf.PerlinNoise(t * 2.6f + ph * 11.3f, ph * 4.1f + 2.0f) - 0.5f;
+                float sinPh = f.kind == 1 ? ph * 2.1f : f.kind == 0 ? ph * 1.7f : ph * 2.3f;
+                float flick = 1f + f.amp * Mathf.Sin(t * f.rate + sinPh) + f.amp * 0.55f * n;
+                float hs = f.h * flick;
+                float ws = f.w * (1f + 0.45f * (flick - 1f));
+                float sway = Mathf.Sin(t * f.rate * 0.5f + ph * 2.3f) * 3.5f + (Mathf.PerlinNoise(t * 1.6f + ph * 5.1f, 3.7f) - 0.5f) * 6f;
+                Vector3 center = f.basePos + Vector3.up * (hs * 0.5f);
+                f.a.position = center;
+                f.a.rotation = Quaternion.Euler(0f, f.yaw + sway, 0f);
+                f.a.localScale = new Vector3(ws, hs, 1f);
+                f.b.position = center;
+                f.b.rotation = Quaternion.Euler(0f, f.yaw + 90f + sway, 0f);
+                f.b.localScale = new Vector3(ws, hs, 1f);
+                if (f.m != null)
                 {
-                    var q = flameQuads[i];
-                    if (q == null) continue;
-                    float flick = 0.92f + Mathf.PerlinNoise(t * 6.5f + i * 5.3f, 2.1f) * 0.22f;
-                    q.localScale = new Vector3(1.2f * flick, 1.25f * flick, 1f);
-                    if (cameraTransform != null) q.rotation = cameraTransform.rotation;
-                    var fm = flameMaterials[i];
-                    if (fm != null && fm.HasProperty("_BaseMap"))
-                    {
-                        int frame = ((int)(t * 10f + i * 2f)) & 3;
-                        fm.SetTextureOffset("_BaseMap", new Vector2(frame * 0.25f, 0.5f));
-                    }
+                    float b = f.gain * flick;
+                    f.m.SetColor("_BaseColor", new Color(f.tint.r * b, f.tint.g * b, f.tint.b * b, 1f));
                 }
             }
         }

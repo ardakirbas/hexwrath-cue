@@ -323,6 +323,112 @@ def biomes():
     print('sample_biomes_v3.png', os.path.getsize(p) // 1024, 'KB')
 
 
+# ---------------------------------------------------------------- tonoz kemeri (V-02: voussoir kiti)
+# C# GeometryKit.VaultArch / props_v3.py sablonlari ile ayni sabitler ve ayni yay geometrisi.
+V_BETA0 = math.radians(5.0); V_TAN0 = math.tan(V_BETA0); V_GAP = 0.02; V_LEN = 1.9; V_EMBED = 0.10
+V_SPRING = 0.58      # impost yuksekligi 0.52 + 0.06 gomme (GeometryKit.cs VaultSpring)
+
+
+def vault_params(span, ceil):
+    """Iki merkezli sivri yay + voussoir dizilimi (GeometryKit.cs VaultArch ile birebir).
+    Kemer ayagi impost tepesinde baslar: spring = (0.52 + 0.06) * sy (impost 0.52 yuksek + 0.06 gomme)."""
+    rise = max(ceil - 0.55, 0.5); sy = 1.8
+    c = R = tha = dth = sx = 0.0; n = 14; spring = 0.0
+    for _ in range(6):
+        c = (rise * rise - span * span * 0.25) / span
+        R = span * 0.5 + c
+        tha = math.atan2(rise, c)
+        arc = 2 * R * tha
+        n = int(max(12, min(16, 2 * round((arc / V_LEN - 2) / 2))))
+        dth = 2 * tha / (n + 2)
+        dthb = dth * (1 - V_GAP)
+        sx = 2 * R * math.sin(dthb * 0.5)
+        sy = sx * V_TAN0 / math.tan(dthb * 0.5)
+        spring = V_SPRING * sy
+        rise = (ceil + V_EMBED - 0.36 * sy) - spring
+    return dict(rise=rise, spring=spring, apex=spring + rise, c=c, R=R, tha=tha, n=n, dth=dth, sx=sx, sy=sy)
+
+
+def vault_items(tex, tint, span, ceil, cx, z, seed=0, kit='new'):
+    """Kemer parcalarini sahne ogeleri olarak dondurur (kit='old': eski tek parca kaburga)."""
+    OP = os.path.join(HERE, 'out_props')
+    if kit == 'old':
+        syo = ceil / 2.41
+        return [dict(obj=os.path.join(OP, 'vault_rib.obj'), M=trs((cx, 0, z), s=(span / 4.0, syo, 1.0)), tex=tex, tint=tint, no_vc=True),
+                dict(obj=os.path.join(OP, 'vault_keystone.obj'), M=trs((cx, ceil - 0.02, z)), tex=tex, tint=tint, no_vc=True)]
+    p = vault_params(span, ceil)
+    c, R, tha, n, dth, sx, sy, spring = p['c'], p['R'], p['tha'], p['n'], p['dth'], p['sx'], p['sy'], p['spring']
+    j0 = n // 2
+    sc = (sx, sy, sx)
+    def pt(u):
+        if u <= tha:
+            return (c - R * math.cos(u), R * math.sin(u))
+        th = 2 * tha - u
+        return (-c + R * math.cos(th), R * math.sin(th))
+    out = []
+    for j in range(n + 2):
+        u = (j + 0.5) * dth
+        px, py = pt(u)
+        ax, ay = pt(u + 0.004); bx, by = pt(u - 0.004)
+        ang = math.atan2(ay - by, ax - bx)
+        iskey = j == j0 or j == j0 + 1
+        v = ((j0 + seed) % 3) if iskey else ((j + seed) % 2)
+        if not iskey and (j * 7 + seed * 3) % 11 == 0:
+            v = 2
+        nm = ('vault_keystone_' if iskey else 'vault_voussoir_') + 'abc'[v] + '.obj'
+        out.append(dict(obj=os.path.join(OP, nm), M=trs((cx + px, spring + py, z), rz=ang, s=sc), tex=tex, tint=tint, no_vc=True))
+    ap = pt(tha)
+    out.append(dict(obj=os.path.join(OP, 'vault_boss.obj'), M=trs((cx + ap[0], spring + ap[1], z), s=sc), tex=tex, tint=tint, no_vc=True))
+    for sg in (-1, 1):
+        out.append(dict(obj=os.path.join(OP, 'vault_impost.obj'), M=trs((cx + sg * span * 0.5, spring - 0.52 * sy, z), s=sc), tex=tex, tint=tint, no_vc=True))
+    return out
+
+
+def vault():
+    """sample_vault_v2.png: V-02 voussoir kemeri — tepe yakin, ayak yakin, oyun ici eski/yeni kiyas (Kit_Vault tinti)."""
+    tex = _tex('wall_atlas_v2.png'); OP = os.path.join(HERE, 'out_props')
+    TINT = (0.70, 0.6916, 0.6958)          # ApplyTheme tema 0: Lerp(white, tone, 0.12) * Bright[Vault] (0.70)
+    CEIL_T = (0.978, 1.061, 1.134)         # CeilBay = ceilC * 1.04 (tema 0)
+    FLOOR_T = (0.979, 1.006, 1.041)        # FloorBay (tema 0, soguk)
+    span, ceil = 10.0, 9.7                 # Kare odasi kemer acikligi / tavan
+    p = vault_params(span, ceil)
+    W, H = 1280, 1010
+    sheet = Image.new('RGB', (W, H), (13, 12, 17)); d = ImageDraw.Draw(sheet); f = ImageFont.truetype(FONT, 15)
+    # 1) tepe yakin (alt/yan): kilit taslari + rozet + voussoir derzleri
+    sc = vault_items(tex, TINT, span, ceil, 0.0, 0.0)
+    im = render(sc, (2.4, p['apex'] - 3.6, 3.4), (0.0, p['apex'] + 0.15, 0.0), W=640, H=420, fov=52, light=LIGHT, bg=(13, 12, 17))
+    label(im, 'tepe: 2 yarim kilit + rozet (voussoir derzleri)', (10, 8), 15)
+    sheet.paste(im, (0, 0))
+    # 2) ayak yakin: impost + alt voussoirler
+    im = render(sc, (-0.6, 1.5, 5.6), (-4.5, 2.1, 0.0), W=640, H=420, fov=58, light=LIGHT, bg=(13, 12, 17))
+    label(im, 'ayak: impost + alt voussoirler (derz dili koyu harç)', (10, 8), 15)
+    sheet.paste(im, (640, 0))
+    # 3-4) oyun ici: tavan/duvar/zemin dokusuyla eski vs yeni (goz 1,7 m)
+    def room(kit):
+        s2 = []
+        for ix, fx in enumerate((-4, 0, 4)):
+            for iz, fz in enumerate((-2, 2)):
+                s2.append(dict(obj=os.path.join(OP, ('tile_ceiling_coffer_a' if (ix + iz) % 2 else 'tile_ceiling_coffer_b') + '.obj'),
+                               M=trs((fx, ceil, fz)), tex=tex, tint=CEIL_T, no_vc=True))
+                s2.append(dict(obj=os.path.join(OP, 'tile_floor_slab_a.obj'), M=trs((fx, 0, fz)), tex=tex, tint=FLOOR_T, no_vc=True))
+        for z in (-4.0, 0.0):
+            s2 += vault_items(tex, TINT, span, ceil, 0.0, z, kit=kit)
+        return s2
+    eye, tgt = (0.0, 1.7, 8.2), (0.0, 6.4, -2.0)
+    # ic mekan isigi: yonlu gunes/moon isigi 0.30 (kapali odada tavanin asil isigi alt seviye isiklari)
+    LR = dict(LIGHT); LR['dir_int'] = 0.30
+    im = render(room('old'), eye, tgt, W=640, H=590, fov=62, light=LR, bg=(13, 12, 17))
+    label(im, 'ESKI: p3_vault_rib (sy 4,0) + keystone — bej boynuz', (10, 8), 15)
+    sheet.paste(im, (0, 420))
+    im = render(room('new'), eye, tgt, W=640, H=590, fov=62, light=LR, bg=(13, 12, 17))
+    label(im, 'YENI: voussoir kemer (%d blok + 2 yarim kilit + rozet + 2 impost)' % p['n'], (10, 8), 15)
+    sheet.paste(im, (640, 420))
+    d.text((8, 420 - 20), 'Kare odasi acikligi 10,0 m / tavan 9,7 m · Kit_Vault tint (0,70, 0,692, 0,696) · ic mekan isigi (yonlu 0.30) · vertex color yok (Unity)',
+           font=f, fill=(210, 200, 185))
+    pth = os.path.join(HERE, 'sample_vault_v2.png'); sheet.save(pth)
+    print('sample_vault_v2.png', os.path.getsize(pth) // 1024, 'KB', 'n=%d dth=%.2f sx=%.2f sy=%.2f' % (p['n'], math.degrees(p['dth']), p['sx'], p['sy']))
+
+
 if __name__ == '__main__':
     which = sys.argv[1] if len(sys.argv) > 1 else 'hepsi'
     if which in ('sample', 'hepsi'): sample()
@@ -336,3 +442,4 @@ if __name__ == '__main__':
     if which in ('propsb', 'hepsi'): propsb()
     if which in ('statues_v2', 'hepsi'): statues_v2()
     if which in ('biomes', 'hepsi'): biomes()
+    if which in ('vault', 'hepsi'): vault()

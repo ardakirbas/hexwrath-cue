@@ -133,7 +133,7 @@ namespace Hexwrath.Spells
                     SpellCombat.ApplyHit(owner, e, spell, PulseDamage, dir, PulseForce, false);
                 }
             }
-            Sfx.Play(SfxId.TotemPulse, 0.65f);
+            Sfx.PlayAt(SfxId.TotemPulse, transform.position, 0.65f);
         }
     }
 }

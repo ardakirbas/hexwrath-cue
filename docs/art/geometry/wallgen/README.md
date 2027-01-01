@@ -172,18 +172,37 @@ Plakalar pahlı/kırık köşeli (`_slab`, `cuts`), aralarında 4,4 cm harç; al
 **Not (ton, Dalga 12 sonrası):** kaset tavanların tamamı artık **nötr soğuk taş** hücreleridir: taban `ST_XD`, kaset gözleri `ST_D`/`ST_M` (×0,78), x kirişleri `ST`, z kirişleri `ST_M`/`ST` (alt yüz 0,86 / yan 0,92 → ızgara kontrastı kısık), rozet `ST_D`, halka `ST_XD`. Önceki sıcak bronz halka (`BRZ_D`) ve açık `ST_L` gözler Unity karesinde mor-pembe/bej "sera ızgarası" gibi okunuyordu; kaldırıldı. Zemin plakalarında (`_paved_tile`/`_slab`) derzler silikleştirildi: plaka yan yüzü `×0,74` (önce 0,45), alt harç `ST_D × 0,82` (önce `ST_XD × 0,55`), aralık 0,8 cm (önce 2,2 cm + 4,4 cm boşluk), çatlak tüpleri ince `ST_D`. Blok ton farkı (`ST/ST_M/ST_L/ST_D`) aynen kaldı.
 
 **D) Tonoz / kiriş seti (4 parça)**
+- **Not (V-02):** `vault_rib` ve `vault_keystone` artık yalnızca **yedek**: `CeilingVault` yeni voussoir setini kullanır, mesh'ler kitte yoksa bu ikisine düşer (bkz. D2).
 - `vault_rib` (320 / 28 KB): 4 m açıklık sivri tonoz kaburgası, ayaklar x ±2 y 0, tepe +2,41; 4 kenarlı `tube` (twist π/4, r 0,15) + koyu oyma şerit + kilit taşı + bronz halka + impost blokları. Tavan yüksekliğine göre `sy` ölçeklenir (ör. 4,75 m tavan için sy 2).
 - `vault_keystone` (202 / 15 KB): kilit taşı + sarkan rozet (y −0,24…−0,50), tonoz tepesine.
 - `beam_timber_4m` (264 / 16 KB): ahşap kiriş (x ekseni, 4 m), iki demir kuşak + perçinler, uçlarda taş konsollar.
 - `beam_stone_4m` (96 / 9 KB): 3 bloklu taş lento, alt oyma şerit, çatlak, hafif sarkma.
 
+**D2) Voussoir tonoz kemeri seti (8 parça, V-02 — eski `vault_rib` yerine)**
+Eski tek parça kaburga tavan yüksekliğine göre 4–6× gerilip açık bej "geyik boynuzu" gibi okunuyordu. Yeni set, iki merkezli sivri yay üzerine dizilen **sabit şablon** taş kama bloklardan oluşur; C# (`GeometryKit.VaultArch`) her bloğu yay açısına göre ölçekler, böylece germe bozulması olmaz.
+
+| parça | üçgen | ölçü (şablon, m) | ne |
+|---|---|---|---|
+| `vault_voussoir_a` / `_b` | 30 | x −0,53…0,56, y 0…0,36, z ±0,19 | yarım kama blok (2β₀ = 10°), yüz/pah/alt yüz/ekstrados + koyu harç dili (kesitin 1 cm içine gömülü, yüzeyden taşmaz) |
+| `vault_voussoir_c` | 50 | aynı + z ±0,23 | koyu blok + yüzlerde pahlı kabartma eşkenar dörtgen (kesik piramit) |
+| `vault_keystone_a` / `_b` / `_c` | 50 | y −0,04…0,40, z ±0,26 | yarım kilit taşı (3,5–4 cm sarkan), yüzlerde kabartma |
+| `vault_boss` | 8 | y −0,34…0,37, z ±0,25 | tepe rozeti: iki yarım kilit taşının birleştiği yerde sarkan pahlı elmas (oktahedron) |
+| `vault_impost` | 32 | x ±0,66, y 0…0,52, z ±0,34 | kemer ayağı: koyu taban + çıkıntı kuşak + açık üst blok (taban kapalı) |
+
+Renk atlas hücresinden gelir (vertex color Unity'de okunmaz): yüz `ST_M`/`(6,3)`/`(0,0)`, pah `(0,5)`/`(1,3)`, alt yüz `ST_D`/`ST_XD`, harç `MORTAR_D`, rozet üstü `ST_M` altı `ST_D`. `Kit_Vault` tinti koyu soğuk taş (`Bright[Vault] = 0,70`, tema tonu %12 → tema 0'da 0,70 / 0,692 / 0,696), böylece kemer tavanın en parlak kütlesi değil (albedo 0,28–0,37; eski kaburga 0,51).
+
+C# tarafı: `CeilingVault` → `VaultArch(parent, cx, span, z, ceil, seed)`. Yay: ayak yüksekliği `spring = 0,58·sy` (impost 0,52 + 0,06 gömme), intrados tepesi `ceil + 0,10 − 0,36·sy`; `n = clamp(2·round((yay/1,9 − 2)/2), 12, 16)` voussoir + 2 yarım kilit taşı (tepede tam birleşir) + rozet + 2 impost; `sx = 2R·sin(dthb/2)`, `sy = sx·tan5°/tan(dthb/2)`, `dthb = dth·0,98` (derz boşluğu). Kemer açıklığı/esleşmesi (`nx/nz/bw/row`) eski düzenle aynı. Kare oda 10/9,7: n 12, sx 1,42, sy 1,63 → **582 üçgen/kemer** (eski 522); en büyük oda (Nef 17,33/13,2) n 14 → **642**; Muhafız 16/14,2 n 14 → 642. Yeni mesh'ler kitte yoksa `VaultArch` eski `p3_vault_rib` + `p3_vault_keystone`'a düşer.
+
+Önizleme: `python3 previews.py vault` → `sample_vault_v2.png` (1280×1010: tepe yakın, ayak yakın, oyun içi eski/yeni, iç mekân ışığı yönlü 0,30).
+
 **Üretim**
 ```
 cd docs/art/geometry/wallgen
 python3 props_v3.py out_props                                  # 28 parça (vertex color'lı)
-python3 props_v3.py out_props - --unity ../../../unity/Assets/ArtGenerated/Models/WallBays   # + Unity kopyası p3_*.obj (vc'siz)
+python3 props_v3.py out_props - --unity ../../../../unity/Assets/ArtGenerated/Models/WallBays   # + Unity kopyası p3_*.obj (vc'siz)
 python3 previews.py props    # sample_props_v3.png (15 prop, 5×3 kontakt)
 python3 previews.py tiles    # sample_tiles_v3.png (8 döşeme + setten kurulu oda, 1280×1300)
+python3 previews.py vault    # sample_vault_v2.png (voussoir tonoz kemeri, eski/yeni)
 ```
 **Unity kopyası (`Models/WallBays/p3_*.obj` + `.meta`, 28 dosya)** — `GeometryKitBuilder.BuildWallBays()` `WallBaysV3/bay3_*.obj` + `WallBays/` içinde `bay_`/`bay3_` önekli olmayan her OBJ'yi `wb:<ad>` anahtarıyla okur; bu yüzden `p3_<ad>` önekli kopyalar **builder değişikliği olmadan** `wb:p3_<ad>` olarak kitte yer alır (vertex color'siz, atlas tonu; `WallBayV3_Themed.mat` / `WallBay_VC`, atlas + normal zaten ortak). Guid'ler `hexwrath-propsv3-2026:<dosya>` md5'i, meta şablonu mevcut `WallBays/*.obj.meta`'dan kopya.
 Kullanım notları: zemin `p3_tile_floor_*` → KayKit `floor_tile_large` yerine 4 m ızgara (`topY − 0,05`, y ölçeği 1); tavan `p3_tile_ceiling_*` → `Quaternion.Euler(180, yaw, 0)` yerine **identity rot** (mesh zaten −y'ye bakar) ve `topY + 0,05`; tonoz kaburgası `sy = (tavanY − 0) / 2,2`; sarkan kafes `p3_cage_hanging` tavan altına, y 0 = tavan düzlemi; `p3_ice_wall`, `p3_root_wall`, `p3_banner_*` duvara z≈0 düzleminden öne bakar.

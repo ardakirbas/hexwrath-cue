@@ -329,6 +329,11 @@ namespace Hexwrath.UI
         float rKeyArmAt = -1f;
 
         public Canvas Canvas;
+        /// <summary>C-01 güvenli alan: SafeRoot (dört kenar paylı), SafeTop/SafeBottom bantları. HUD ve üst-sağ küme bunun içine kurulur.</summary>
+        UiKit.SafeAreaLayout safeArea;
+        public RectTransform SafeRoot => safeArea != null ? safeArea.Full : null;
+        public RectTransform SafeTop => safeArea != null ? safeArea.Top : null;
+        public RectTransform SafeBottom => safeArea != null ? safeArea.Bottom : null;
         public bool StickActive;
         public Image DefenseImage;
         public Image DefenseAura;
@@ -484,31 +489,36 @@ namespace Hexwrath.UI
             leftHandName.font = UiFactory.DisplayFont;
             rightHandName = UiFactory.MakeText("RightHandName", root, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 1f), new Vector2(-208f, 92f), new Vector2(340f * UiKit.NF, 30f * UiKit.NF), "", Mathf.RoundToInt(20 * UiKit.NF), UiTheme.Ink, TextAlignmentOptions.Center, false);
             rightHandName.font = UiFactory.DisplayFont;
-            // U3: üst sağ köşe temizlendi. Dokunmatikte yalnız 36 px duraklat ikonu (ses ve çember duraklatma menüsünde);
+            // C-01: güvenli alan kökleri. Bakış alanı (tam ekran) ve iki el taşının üstünde, üst-sağ kümeden önce kurulur;
+            // böylece çentik/gesture payı olan ekranlarda üst-sağ küme ve HUD içeri kayar (LookPad tam ekran kalır).
+            safeArea = new UiKit.SafeAreaLayout();
+            safeArea.Build(root);
+            Transform safe = safeArea.Full;
+            // U3 + C-01: üst sağ köşe güvenli alan içinde. Dokunmatikte tek oyma taş duraklat düğmesi (~124 canvas px ≈ 45 fiziksel px);
             // masaüstünde kompakt 3 ikon + kısa etiket (tuş kabı yok).
             if (Application.isMobilePlatform)
             {
-                var pauseOnly = BuildIconButton("PauseButton", root, -42f, -52f, 44f, 2, "", out _);
-                pauseOnly.onClick = () => { if (MenuScreens.Instance != null) MenuScreens.Instance.TogglePause(); };
+                var pauseStone = BuildPauseStone(safe);
+                pauseStone.onClick = () => { if (MenuScreens.Instance != null) MenuScreens.Instance.TogglePause(); };
             }
             else
             {
-                var sound = BuildIconButton("SoundButton", root, -397f, -62f, 150f, 0, "SES AÇIK", out SoundText);
+                var sound = BuildIconButton("SoundButton", safe, -397f, -62f, 150f, 0, "SES AÇIK", out SoundText);
                 sound.onClick = () =>
                 {
                     Sfx.ToggleMute();
                     if (SoundText != null) SoundText.text = Sfx.Muted ? "SES KAPALI" : "SES AÇIK";
                     if (MenuScreens.Instance != null) MenuScreens.Instance.RefreshSound();
                 };
-                var craftBtn = BuildIconButton("CraftButton", root, -247f, -62f, 122f, 1, "ÇEMBER", out _);
+                var craftBtn = BuildIconButton("CraftButton", safe, -247f, -62f, 122f, 1, "ÇEMBER", out _);
                 craftBtn.onClick = () => { if (Craft != null) Craft.Toggle(); };
-                var pauseBtn = BuildIconButton("PauseButton", root, -106f, -62f, 132f, 2, "DURAKLAT", out _);
+                var pauseBtn = BuildIconButton("PauseButton", safe, -106f, -62f, 132f, 2, "DURAKLAT", out _);
                 pauseBtn.onClick = () => { if (MenuScreens.Instance != null) MenuScreens.Instance.TogglePause(); };
                 // Sıranın altında sağdan sola sönen ince bronz çizgi + elmas düğüm (kompakt sıraya göre kısaltıldı)
-                var keyLine = UiFactory.MakeImage("KeyLine", root, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 0.5f), new Vector2(-40f, -86f * UiKit.NK), new Vector2(430f * UiKit.NK, 2f),
+                var keyLine = UiFactory.MakeImage("KeyLine", safe, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 0.5f), new Vector2(-40f, -86f * UiKit.NK), new Vector2(430f * UiKit.NK, 2f),
                     UiTheme.A(UiTheme.Bronze, 0.55f), UiKit.GradientSprite, false);
                 keyLine.rectTransform.localScale = new Vector3(-1f, 1f, 1f);
-                var keyDia = UiFactory.MakeImage("KeyDiamond", root, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 0.5f), new Vector2(-40f, -86f * UiKit.NK), new Vector2(11f * UiKit.NK, 11f * UiKit.NK), UiTheme.A(UiTheme.BronzeLight, 0.8f), UiKit.DiamondFill, false);
+                var keyDia = UiFactory.MakeImage("KeyDiamond", safe, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 0.5f), new Vector2(-40f, -86f * UiKit.NK), new Vector2(11f * UiKit.NK, 11f * UiKit.NK), UiTheme.A(UiTheme.BronzeLight, 0.8f), UiKit.DiamondFill, false);
             }
 
             // 5) Bağlamsal kap / fırlat düğmesi
@@ -755,8 +765,38 @@ namespace Hexwrath.UI
             return btn;
         }
 
+        /// <summary>C-01 mobil duraklat taşı: kesik köşe koyu taş + bronz çerçeve + iç oyma çerçeve + mürekkep iki çubuk + alt elmas.
+        /// Boyut Narrow'dan bağımsız sabittir (NK uygulanmaz): 124 canvas px, 844×390'da (ölçek ≈0,361) ≈45 fiziksel px (hedef ≥42).</summary>
+        public const float PauseStoneSize = 124f;
+        TapButtonWidget BuildPauseStone(Transform parent)
+        {
+            const float size = PauseStoneSize, margin = 22f;
+            var rt = UiFactory.Rect("PauseButton", parent, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 0.5f),
+                new Vector2(-(margin + size * 0.5f), -(margin + size * 0.5f)), new Vector2(size, size));
+            // Taş: sol-üst + sağ-alt kesik köşe, bronz çerçeve; raycast taşın tamamında (parmak payı)
+            var stone = UiKit.Panel(rt, "Stone", 0f, 0f, size, size, 14, UiTheme.Hex("#171219"), UiTheme.A(UiTheme.Bronze, 0.95f), true, 2, true, false, true, false);
+            // İç oyma çerçeve (bronz %34, 1 px) + üst kenar ışığı: yüzeye oturan ikinci kesim
+            var carve = UiFactory.MakeImage("Carve", stone, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero,
+                UiTheme.A(UiTheme.Bronze, 0.34f), UiKit.CutRing(11, true, false, true, false, 1), false);
+            carve.type = Image.Type.Sliced;
+            carve.rectTransform.offsetMin = new Vector2(10f, 10f);
+            carve.rectTransform.offsetMax = new Vector2(-10f, -10f);
+            UiKit.HLine(stone, "TopLight", 18f, 4f, size - 36f, 1.5f, UiTheme.A(UiTheme.BronzeLight, 0.5f));
+            // Duraklat işareti: iki dikey oyma çubuk (mürekkep) + koyu gölge; çubuk başları altın pahlı
+            const float barW = 9f, barH = 34f, gap = 23f;
+            float top = size * 0.5f - barH * 0.5f;
+            for (int i = 0; i < 2; i++)
+            {
+                float x = size * 0.5f + (i == 0 ? -gap * 0.5f : gap * 0.5f) - barW * 0.5f;
+                UiKit.HLine(stone, "BarShadow" + i, x + 1.5f, top + 1.5f, barW, barH, new Color(0.02f, 0.015f, 0.025f, 0.85f));
+                UiKit.HLine(stone, "Bar" + i, x, top, barW, barH, UiTheme.A(UiTheme.Ink, 0.95f));
+                UiKit.HLine(stone, "BarCap" + i, x, top, barW, 3f, UiTheme.A(UiTheme.Gold, 0.5f));
+            }
+            UiKit.Diamond(stone, "Dia", size * 0.5f, size - 17f, 8f, UiTheme.A(UiTheme.BronzeLight, 0.75f));
+            return stone.gameObject.AddComponent<TapButtonWidget>();
+        }
         /// <summary>U3: üst sağ kompakt düğme — 22 px ikon (0 ♪ ses, 1 halka+elmas çember, 2 iki çubuk duraklat) + kısa etiket.
-        /// Metin boşsa yalnız ikon (dokunmatikte 44 px duraklat düğmesi).</summary>
+        /// Metin boşsa yalnız ikon.</summary>
         TapButtonWidget BuildIconButton(string name, Transform root, float centerX, float y, float width, int icon, string text, out Text label)
         {
             float nf = UiKit.NK;
@@ -1047,6 +1087,8 @@ namespace Hexwrath.UI
 
         void Update()
         {
+            // C-01: ekran boyutu / yönelim değişince güvenli alan anchor'ları yenilenir (değişmediyse erken çıkar).
+            if (safeArea != null) safeArea.Apply();
             if (player == null || combat == null) return;
             AnimateHand(leftHandRoot, leftButton);
             AnimateHand(rightHandRoot, rightButton);

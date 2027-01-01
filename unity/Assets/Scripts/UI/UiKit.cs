@@ -276,5 +276,55 @@ namespace Hexwrath.UI
                 return reticleSprite;
             }
         }
+
+        // ── Güvenli alan (Screen.safeArea) ───────────────────────────────────────
+        /// <summary>
+        /// Tam ekran güvenli alan kökleri. <see cref="Full"/> dört kenardan da çentik/gesture payı kadar içeridedir
+        /// (sol-üst blok, üst-sağ küme); <see cref="Top"/> tam genişlik + yalnız üst pay (başlık, duyuru, ipucu, boss barı —
+        /// yatayda ekranın gerçek merkezinde kalır); <see cref="Bottom"/> tam genişlik + yalnız alt pay (bağlamsal ipucu pili).
+        /// Anchor'lar Screen.safeArea / ekran oranıdır; ekran ya da yönelim değişince Apply() yeniden hesaplar.
+        /// </summary>
+        public class SafeAreaLayout
+        {
+            public RectTransform Full, Top, Bottom;
+            int lastW = -1, lastH = -1;
+            Rect lastSafe;
+            bool valid;
+
+            public void Build(Transform parent)
+            {
+                Full = UiFactory.Rect("SafeRoot", parent, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
+                Top = UiFactory.Rect("SafeTopBand", parent, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
+                Bottom = UiFactory.Rect("SafeBottomBand", parent, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
+                Apply();
+            }
+
+            /// <summary>Screen.safeArea'yı anchor'lara çevirir; değer değişmediyse hiçbir şey yapmaz (her kare çağrılabilir).</summary>
+            public void Apply()
+            {
+                int w = Screen.width, h = Screen.height;
+                if (w <= 0 || h <= 0) return;
+                Rect sa = Screen.safeArea;
+                if (valid && w == lastW && h == lastH && sa == lastSafe) return;
+                // Rotasyon anında boş/bozuk dikdörtgen gelebilir: son iyi düzeni koru, sonraki karede yeniden dene.
+                if (sa.width < w * 0.5f || sa.height < h * 0.5f) return;
+                lastW = w; lastH = h; lastSafe = sa; valid = true;
+                float x0 = Mathf.Clamp01(sa.xMin / w), x1 = Mathf.Clamp01(sa.xMax / w);
+                float y0 = Mathf.Clamp01(sa.yMin / h), y1 = Mathf.Clamp01(sa.yMax / h);
+                if (x1 - x0 < 0.5f || y1 - y0 < 0.5f) return;
+                Set(Full, x0, y0, x1, y1);
+                Set(Top, 0f, y0, 1f, 1f);
+                Set(Bottom, 0f, 0f, 1f, y1);
+            }
+
+            static void Set(RectTransform rt, float x0, float y0, float x1, float y1)
+            {
+                if (rt == null) return;
+                rt.anchorMin = new Vector2(x0, y0);
+                rt.anchorMax = new Vector2(x1, y1);
+                rt.offsetMin = Vector2.zero;
+                rt.offsetMax = Vector2.zero;
+            }
+        }
     }
 }

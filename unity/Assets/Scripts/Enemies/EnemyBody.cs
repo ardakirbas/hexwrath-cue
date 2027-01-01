@@ -220,6 +220,8 @@ namespace Hexwrath.Enemies
 
         public Vector3 TorsoPosition => Torso != null ? Torso.position : transform.position;
         public Vector3 AimPoint => TorsoPosition + Vector3.up * (0.15f * Scale);
+        // B-09: gövde sesleri konumsal (3D) — göğüs hizasından yayılır
+        void WorldSfx(string name, float volume = 1f, float pitch = 1f) => Sfx.PlayNamedAt(name, TorsoPosition, volume, pitch);
         public bool IsStunned => StunTimer > 0f;
         public event Action<EnemyBody> OnDied;
 
@@ -654,7 +656,7 @@ namespace Hexwrath.Enemies
             if (WardHp > 0f && WardHp < WardMax && EliteAffix == 2)
             {
                 wardRegen -= dt;
-                if (wardRegen <= 0f) { WardHp = WardMax; Sfx.PlayNamed("enemy_shield_block_1", 0.45f, 1.25f); }
+                if (wardRegen <= 0f) { WardHp = WardMax; WorldSfx("enemy_shield_block_1", 0.45f, 1.25f); }
             }
             if (SlamCooldown > 0f) SlamCooldown = Mathf.Max(0f, SlamCooldown - dt);
             if (ExtraSlowTimer > 0f) ExtraSlowTimer = Mathf.Max(0f, ExtraSlowTimer - dt);
@@ -1005,9 +1007,9 @@ namespace Hexwrath.Enemies
                 if (WardHp <= 0f)
                 {
                     WardHp = 0f;
-                    Sfx.PlayNamed("enemy_shield_break_1", 0.7f);
+                    WorldSfx("enemy_shield_break_1", 0.7f);
                 }
-                else Sfx.PlayNamed("enemy_shield_block_1", 0.5f);
+                else WorldSfx("enemy_shield_block_1", 0.5f);
                 UpdateHealthBar();
                 return;
             }
@@ -1063,7 +1065,7 @@ namespace Hexwrath.Enemies
             {
                 dmg *= 1.1f;
                 bool heavyNow = forceSpeed >= 15f || dmg >= 20f || wallSlamMult > 1f;
-                if (heavyNow) { dmg *= 1.5f; FrozenUntil = 0f; Sfx.PlayNamed("enemy_shield_break_1", 0.5f, 1.35f); }
+                if (heavyNow) { dmg *= 1.5f; FrozenUntil = 0f; WorldSfx("enemy_shield_break_1", 0.5f, 1.35f); }
             }
             LastHitDamage = dmg;
             HitCount++;
@@ -1076,7 +1078,7 @@ namespace Hexwrath.Enemies
                 // H6: öldüren vuruş → altın halka (satır 2) + 0,04 sn durma + essence_full_1 %50
                 HitSparkFx.Spark(hitPoint, dir, HitFeedback.Gold, true, true);
                 GameFeel.HitStop(0.04f);
-                Sfx.PlayNamed("essence_full_1", 0.5f);
+                WorldSfx("essence_full_1", 0.5f);
                 Die(dir, forceSpeed);
                 return;
             }
@@ -1226,7 +1228,7 @@ namespace Hexwrath.Enemies
             if (HealthBar != null) HealthBar.SetVisible(false);
             DestroyArmorVisuals();
             if (AI != null) AI.enabled = false;
-            Sfx.PlayNamed("enemy_death_alt_" + (IsBoss ? 2 : UnityEngine.Random.Range(1, 3)), IsBoss ? 1f : 0.72f, IsBoss ? 0.7f : 1f);
+            WorldSfx("enemy_death_alt_" + (IsBoss ? 2 : UnityEngine.Random.Range(1, 3)), IsBoss ? 1f : 0.72f, IsBoss ? 0.7f : 1f);
             // H5: zemine kül lekesi (ash_stain_1..3)
             if (Phase1Bootstrap.Instance != null && Phase1Bootstrap.Instance.Palette != null)
             {
@@ -1318,7 +1320,7 @@ namespace Hexwrath.Enemies
                 if (ArmorAlive > 0) DamageArmor(armorDmg);
                 else { Hp -= armorDmg; if (Hp <= 0f) { Hp = 0f; Die(Vector3.zero, 0f); } UpdateHealthBar(); }
                 HitSparkFx.Spark(point, -dir, Gold, true, false);
-                Sfx.PlayNamed("enemy_shield_break_1", 0.9f);
+                WorldSfx("enemy_shield_break_1", 0.9f);
                 Phase1Bootstrap.Shake(0.5f);
                 if (AI != null) AI.OnBossWallCrash();
                 return;
@@ -1482,7 +1484,7 @@ namespace Hexwrath.Enemies
                 tumble.life = 1.15f;
                 part.visual = null;
             }
-            Sfx.PlayNamed("enemy_shield_break_1", 0.9f);
+            WorldSfx("enemy_shield_break_1", 0.9f);
             Vector3 outDir = part.worldPos - TorsoPosition;
             HitSparkFx.Spark(part.worldPos, outDir.sqrMagnitude > 0.001f ? outDir.normalized : Vector3.up, Gold, true, false);
             if (Phase1Bootstrap.Instance != null && Phase1Bootstrap.Instance.Palette != null)
@@ -1493,7 +1495,7 @@ namespace Hexwrath.Enemies
         {
             furyOpened = true;
             ExtendStun(1.2f);
-            Sfx.PlayNamed("elite_roar_1", 0.85f, 0.8f);
+            WorldSfx("elite_roar_1", 0.85f, 0.8f);
             var boot = Phase1Bootstrap.Instance;
             if (boot == null) return;
             boot.Hud?.ShowBanner((string.IsNullOrEmpty(DisplayName) ? "MUHAFIZ" : DisplayName) + " ÖFKELENDİ!", 1.6f);
@@ -1514,7 +1516,7 @@ namespace Hexwrath.Enemies
             if (WeakTimer <= 0f && Time.time >= weakSfxAt)
             {
                 weakSfxAt = Time.time + 0.25f;
-                Sfx.PlayNamed("weak_open_1", 0.6f);
+                WorldSfx("weak_open_1", 0.6f);
             }
             WeakTimer = seconds;
             WeakMult = dmgMult;
@@ -1549,7 +1551,7 @@ namespace Hexwrath.Enemies
                 Hp = 0f;
                 HitSparkFx.Spark(hitPoint, dir, Gold, true, true);
                 GameFeel.HitStop(0.04f);
-                Sfx.PlayNamed("essence_full_1", 0.5f);
+                WorldSfx("essence_full_1", 0.5f);
                 Die(dir, forceSpeed);
                 return;
             }
@@ -1587,7 +1589,7 @@ namespace Hexwrath.Enemies
             er.AfterKindBody();   // taç, AttachModel'in renderer kapatmasından sonra kurulmalı
             er.AI = root.AddComponent<EnemyAI>();
             er.AI.Init(er);
-            if (er.IsElite) Sfx.PlayNamed("elite_roar_1", 0.8f);
+            if (er.IsElite) Sfx.PlayNamedAt("elite_roar_1", er.TorsoPosition, 0.8f);
             return er;
         }
 

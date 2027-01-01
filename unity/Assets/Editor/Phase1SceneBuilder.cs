@@ -358,6 +358,9 @@ namespace Hexwrath.EditorTools
         [MenuItem("Hexwrath/Phase 1/Build Linux Release Player")]
         public static void BuildLinuxRelease()
         {
+            // Kit kayıt defterleri (GeometryKit/WallBayKit) yeni OBJ'leri (p3_vault_* vb.) ancak burada tazelenir;
+            // BuildAll bunu çağırmadığı için bulut derlemesinde yeni tonoz kemeri fallback'e düşüyordu.
+            Hexwrath.EditorTools.GeometryKitBuilder.Build();
             BuildAll();
             if (!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Standalone, BuildTarget.StandaloneLinux64))
             {

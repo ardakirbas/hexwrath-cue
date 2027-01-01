@@ -714,7 +714,187 @@ def beam_stone_4m(seed=64):
         box(m, xs[i] + 0.02, xs[i + 1] - 0.02, y0, y1, -0.24, 0.24, cell, cell_top=ST_L, jitter=0.02, rng=rng)
         # alt oyma serit
         box(m, xs[i] + 0.12, xs[i + 1] - 0.12, y0 - 0.05, y0, -0.16, 0.16, ST_D, jitter=0.02, rng=rng)
-    tube(m, [(-0.1, -0.30, 0.25), (-0.22, -0.2, 0.25), (-0.05, -0.05, 0.25), (-0.18, 0.1, 0.25)], 0.02, cell=ST_XD, sides=4, cap=False)
+        tube(m, [(-0.1, -0.30, 0.25), (-0.22, -0.2, 0.25), (-0.05, -0.05, 0.25), (-0.18, 0.1, 0.25)], 0.02, cell=ST_XD, sides=4, cap=False)
+    return m
+
+
+# ---------------------------------------------------------------- 26+. TONOZ KEMERI KITI (voussoir + yarim kilit + tepe rozeti + ayak)
+# Eski tek parca `vault_rib` tavan yuksekligine gore 4-6x geriliyor, acik bej "geyik boynuzu" gibi okunuyordu.
+# Yeni kemer: iki merkezli sivri yay uzerine dizilen tas kama bloklar (voussoir). Sablon blogun yarim kama acisi
+# beta0 = 5 derece (2*beta0 = 10 derece), intrados kirisi 1.0 m (x -0.5..0.5, y = 0). C# her blogu yayin acisina
+# gore olcekler: sx = 2R sin(dthb/2), sy = sx*tan(beta0)/tan(dthb/2), sz = sx  (dthb = dth*(1-V_GAP)).
+# Boylece kama acisi tam oturur, germe bozulmasi olmaz. Bloklar arasinda %2 derz boslugu + koyu harç dili vardir.
+# Sablon ekseni: x = yay tegeti, y = disa radyal (intrados y=0, ekstrados y=T), z = derinlik (kalinlik).
+V_BETA0 = math.radians(5.0)
+V_TAN0 = math.tan(V_BETA0)
+V_RNOM = 0.5 / V_TAN0          # 5.715 m: kama kenarlarinin kesisim noktasi (y = -V_RNOM)
+V_GAP = 0.02                   # derz boslugu orani (GeometryKit.cs VaultGap ile ayni)
+
+
+def _v_hw(y):
+    """Kama sablonunun y yuksekligindeki yarim genisligi (intrados y=0'da 0.5)."""
+    return (V_RNOM + y) * V_TAN0
+
+
+def _vq(m, pts, cell, ref, cols=None, uvs=None):
+    """Dortgen; normali ref (govde ici) noktasindan disa bakacak sekilde yonlendirilir."""
+    P = [np.asarray(p, float) for p in pts]
+    n = np.cross(P[1] - P[0], P[2] - P[0])
+    c = (P[0] + P[1] + P[2] + P[3]) / 4.0
+    if float(np.dot(n, c - np.asarray(ref, float))) < 0.0:
+        P = P[::-1]
+        if cols is not None: cols = cols[::-1]
+        if uvs is not None: uvs = uvs[::-1]
+    m.quad(P[0], P[1], P[2], P[3], cell, uvs=uvs, cols=cols)
+
+
+def _vt(m, pts, cell, ref, cols=None, uvs=None):
+    """Ucgen; normali ref noktasindan disa bakar."""
+    P = [np.asarray(p, float) for p in pts]
+    n = np.cross(P[1] - P[0], P[2] - P[0])
+    c = (P[0] + P[1] + P[2]) / 3.0
+    if float(np.dot(n, c - np.asarray(ref, float))) < 0.0:
+        P = P[::-1]
+        if cols is not None: cols = cols[::-1]
+        if uvs is not None: uvs = uvs[::-1]
+    if uvs is None:
+        uvs = [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0)]
+    if cols is None:
+        cols = [_col(cell, 1.0, 0.5)] * 3
+    m.tri(P[0], P[1], P[2], auv(cell, *uvs[0]), auv(cell, *uvs[1]), auv(cell, *uvs[2]), col=(cols[0], cols[1], cols[2]))
+
+
+def _v_wedge(m, T, zf, yb, zs, y0, cells, ref, plug=True, plug_cell=None, plug_yp=0.010):
+    """Kapali kama blok (6 kenarli kesit x iki radyal uc) + +x ucunda koyu harç dili (derz).
+    cells: (face, bevel, soffit, end, top). Kesit (z,y): (zf,T) (zf,yb) (zs,y0) (-zs,y0) (-zf,yb) (-zf,T).
+    Ucgen: 6 yan dortgen (12) + 2 uc (4+4) + harç dili (5 dortgen = 10) = 30.
+    Harç dili, kesitin `inset` kadar iceri gomulmus kopyasidir; boylece derz yuzeyden tasmaz,
+    disaridan koyu ve hafif girintili bir oluk (golge cizgisi) olarak okunur."""
+    c_face, c_bev, c_sof, c_end, c_top = cells
+    prof = [(zf, T), (zf, yb), (zs, y0), (-zs, y0), (-zf, yb), (-zf, T)]
+    ec = [c_face, c_bev, c_sof, c_bev, c_face, c_top]
+    es = [1.00, 1.07, 0.80, 1.07, 1.00, 0.52]        # yuz / pah / alt yuz golgelemesi (vertex color; Unity atlas hucresini kullanir)
+    k = len(prof)
+    for i in range(k):
+        z0, ya = prof[i]; z1, yb_ = prof[(i + 1) % k]
+        h0, h1 = _v_hw(ya), _v_hw(yb_)
+        pts = [(-h0, ya, z0), (h0, ya, z0), (h1, yb_, z1), (-h1, yb_, z1)]
+        cc = [_col(ec[i], es[i], 0.15 if j < 2 else 0.85) for j in range(4)]
+        _vq(m, pts, ec[i], ref, cols=cc)
+    for sx in (-1.0, 1.0):
+        cap = [(sx * _v_hw(y), y, z) for (z, y) in prof]
+        for t in range(1, k - 1):
+            cc = [_col(c_end, 0.62, v) for v in (0.5, 0.2, 0.85)]
+            _vt(m, [cap[0], cap[t], cap[t + 1]], c_end, ref, cols=cc)
+    if plug:
+        pc = plug_cell if plug_cell is not None else MORTAR_D
+        d = plug_yp                                        # girinti (yerel birim; sx/sy ile ~1.5-2.5 cm)
+        ip = [prof[0]]
+        for i in range(1, k - 1):                          # 1..4: yuz, pah, alt yuz, pah (kose noktalari iceri)
+            # kose normali: iki komsu kenarin disa normallerinin toplami
+            n1 = _v_n2(prof[i][0] - prof[i - 1][0], prof[i][1] - prof[i - 1][1])
+            n2 = _v_n2(prof[i + 1][0] - prof[i][0], prof[i + 1][1] - prof[i][1])
+            nz, ny = n1[0] + n2[0], n1[1] + n2[1]
+            ln = math.hypot(nz, ny) or 1.0
+            ip.append((prof[i][0] + nz / ln * d, prof[i][1] + ny / ln * d))
+        ip.append(prof[k - 1])
+        h = _v_hw(ip[2][1])
+        x0, x1 = h - 0.030, h + 0.060
+        for i in range(1, k):                              # 5 gorunur kenar: yuz, pah, alt yuz, pah, yuz
+            z0, ya = ip[i - 1]; z1, yb_ = ip[i]
+            h0, h1 = _v_hw(ya), _v_hw(yb_)
+            cc = [_col(pc, 0.92, 0.2 if j < 2 else 0.8) for j in range(4)]
+            _vq(m, [(x0, ya, z0), (x1, ya, z0), (x1, yb_, z1), (x0, yb_, z1)], pc, ref, cols=cc)
+
+
+def _v_n2(dz, dy):
+    """(z,y) duzleminde saat yonunde giden kesit kenarinin disa bakan birim normali."""
+    ln = math.hypot(dz, dy) or 1.0
+    return (-dy / ln, dz / ln)
+
+
+def _v_boss_face(m, zf, yb, T, out, c_top, c_side, ref, raise_=0.042, xh=0.30, yh=0.118):
+    """Yuzde kabartma eskenar dortgen (kesik piramit: ust yuz kucuk, yanlar egimli): 4 yan + ust = 10 ucgen."""
+    ym = (yb + T) * 0.5
+    base = [(xh, ym, out * zf), (0.0, ym + yh, out * zf), (-xh, ym, out * zf), (0.0, ym - yh, out * zf)]
+    top = [(p[0] * 0.62, ym + (p[1] - ym) * 0.62, out * (zf + raise_)) for p in base]
+    for i in range(4):
+        j = (i + 1) % 4
+        cs = [_col(c_side, 0.95, 0.3), _col(c_side, 0.95, 0.3), _col(c_side, 1.05, 0.9), _col(c_side, 1.05, 0.9)]
+        _vq(m, [base[i], base[j], top[j], top[i]], c_side, ref, cols=cs)
+    cc = [_col(c_top, 1.05, v) for v in (0.2, 0.9, 0.9, 0.2)]
+    _vq(m, top, c_top, ref, cols=cc)
+
+
+def _voussoir(name, T, zf, yb, zs, cells, boss=None):
+    m = WMesh(name)
+    ref = (0.0, T * 0.45, 0.0)
+    _v_wedge(m, T, zf, yb, zs, 0.0, cells, ref)
+    if boss is not None:
+        _v_boss_face(m, zf, yb, T, 1.0, boss[0], boss[1], ref, raise_=0.030, xh=0.26, yh=0.100)
+        _v_boss_face(m, zf, yb, T, -1.0, boss[0], boss[1], ref, raise_=0.030, xh=0.26, yh=0.100)
+    return m
+
+
+def vault_voussoir_a():
+    """Kama blok a: orta ton (yuz ST_M, pah 0/5, alt yuz ST_D)."""
+    return _voussoir('vault_voussoir_a', 0.360, 0.190, 0.100, 0.085, (ST_M, (0, 5), ST_D, ST_D, ST_XD))
+
+
+def vault_voussoir_b():
+    """Kama blok b: koyu-iri yuz (6/3), acik pah (1/3), alt yuz 0/5."""
+    return _voussoir('vault_voussoir_b', 0.355, 0.184, 0.092, 0.093, ((6, 3), (1, 3), (0, 5), ST_XD, ST_XD))
+
+
+def vault_voussoir_c():
+    """Kama blok c: koyu blok (yuz 0/0) + yuzlerde kucuk pahli kabartma (acik tas). 40 ucgen."""
+    return _voussoir('vault_voussoir_c', 0.366, 0.196, 0.108, 0.078, ((0, 0), ST_M, ST_XD, ST_D, ST_XD),
+                     boss=((1, 3), (0, 5)))
+
+
+def _keystone(name, T, zf, yb, zs, y0, cells, c_boss, c_bside):
+    m = WMesh(name)
+    ref = (0.0, T * 0.45, 0.0)
+    _v_wedge(m, T, zf, yb, zs, y0, cells, ref)
+    _v_boss_face(m, zf, yb, T, 1.0, c_boss, c_bside, ref)
+    _v_boss_face(m, zf, yb, T, -1.0, c_boss, c_bside, ref)
+    return m
+
+
+def vault_keystone_a():
+    """Yarim kilit tasi a: kalin (T 0.40), 3.5 cm sarkan, yuzlerde kabartma eskenar dortgen. 46 ucgen."""
+    return _keystone('vault_keystone_a', 0.400, 0.215, 0.115, 0.098, -0.035, (ST_M, (0, 5), ST_D, ST_D, ST_XD), (1, 5), (0, 5))
+
+
+def vault_keystone_b():
+    return _keystone('vault_keystone_b', 0.396, 0.210, 0.108, 0.104, -0.030, ((6, 3), (1, 3), (0, 5), ST_XD, ST_XD), (0, 6), (0, 5))
+
+
+def vault_keystone_c():
+    return _keystone('vault_keystone_c', 0.404, 0.220, 0.122, 0.092, -0.040, ((0, 0), ST_M, ST_XD, ST_D, ST_XD), (0, 1), (0, 5))
+
+
+def vault_boss(seed=67):
+    """Tepe rozeti: iki yarim kilit tasinin birlestigi yerde sarkan pahli elmas (oktahedron, 8 ucgen)."""
+    m = WMesh('vault_boss')
+    eq = [(0.27, 0.12), (0.0, 0.37), (-0.27, 0.12), (0.0, -0.34)]     # (x, y) ekvator: alt uc uzun sarkan damla
+    ctr = (0.0, 0.12, 0.0)
+    for i in range(4):
+        j = (i + 1) % 4
+        up = i in (0, 1)                                              # ust iki yuz acik tas, alt iki yuz koyu
+        cell = ST_M if up else ST_D
+        cc = [_col(cell, 1.06 if up else 0.86, v) for v in (0.2, 0.8, 0.5)]
+        _vt(m, [(eq[i][0], eq[i][1], 0.25), (eq[j][0], eq[j][1], 0.25), (0.0, 0.12, 0.25)], cell, ctr, cols=cc)
+        _vt(m, [(eq[i][0], eq[i][1], -0.25), (eq[j][0], eq[j][1], -0.25), (0.0, 0.12, -0.25)], cell, ctr, cols=cc)
+    return m
+
+
+def vault_impost(seed=68):
+    """Kemer ayagi (impost): koyu taban + cikinti kusak + acik ust blok. 32 ucgen, taban kapali."""
+    m = WMesh('vault_impost'); rng = random.Random(seed)
+    box(m, -0.62, 0.62, 0.0, 0.30, -0.30, 0.30, ST_D, skip=('bottom',), shade=0.95, cell_top=ST_D)
+    box(m, -0.66, 0.66, 0.30, 0.38, -0.34, 0.34, ST_XD, shade=1.0, cell_top=ST_XD)
+    box(m, -0.50, 0.50, 0.36, 0.52, -0.22, 0.22, ST_M, skip=('bottom',), shade=1.0, cell_top=ST_D)
     return m
 
 
@@ -746,6 +926,14 @@ PIECES = [
     ('tile_ceiling_plain', lambda: tile_ceiling_plain()),
     ('vault_rib', lambda: vault_rib()),
     ('vault_keystone', lambda: vault_keystone()),
+    ('vault_voussoir_a', lambda: vault_voussoir_a()),
+    ('vault_voussoir_b', lambda: vault_voussoir_b()),
+    ('vault_voussoir_c', lambda: vault_voussoir_c()),
+    ('vault_keystone_a', lambda: vault_keystone_a()),
+    ('vault_keystone_b', lambda: vault_keystone_b()),
+    ('vault_keystone_c', lambda: vault_keystone_c()),
+    ('vault_boss', lambda: vault_boss()),
+    ('vault_impost', lambda: vault_impost()),
     ('beam_timber_4m', lambda: beam_timber_4m()),
     ('beam_stone_4m', lambda: beam_stone_4m()),
 ]

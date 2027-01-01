@@ -45,7 +45,9 @@ namespace Hexwrath.Rendering
 
         // Atlas albedo medyanı 74 (tema albedo 100 × 1,35 duvarla aynı parlaklık için: 100×1,35/74 ≈ 1,82)
         // Duvar 2.0 atlas medyanı 93,9 ama vertex color (blok tonu × AO) ortalaması ~0,80 → etkin 75 → Bright ≈ 1,40.
-        static readonly float[] Bright = { 1.48f, 1.53f, 1.30f, 1.85f, 1.22f, 0.95f, 1.05f, 1.22f, 1.14f, 1.18f, 1.85f, 0.96f };
+        // V-02: Kit_Vault 0,96 → 0,70. Tonoz kemeri tavanın en parlak kütlesi olmasın: eski bej "geyik boynuzu"
+        // atlasın en açık hücresini (0,53) neredeyse tam parlaklıkta kullanıyordu; yeni voussoir seti soğuk taş (0,30-0,40).
+        static readonly float[] Bright = { 1.48f, 1.53f, 1.30f, 1.85f, 1.22f, 0.95f, 1.05f, 1.22f, 1.14f, 1.18f, 1.85f, 0.70f };
 
         public static bool Ready { get { Load(); return asset != null && meshMap != null && meshMap.Count > 0; } }
         /// <summary>Duvar 2.0 bölmeleri + süsleri yüklü mü? (ArenaBuilder kit korniş bandını buna göre atlar.)</summary>
@@ -151,8 +153,9 @@ namespace Hexwrath.Rendering
             SetTint(KitMat.WallProp, warm * Bright[(int)KitMat.WallProp]);
             SetTint(KitMat.FloorBay, (WarmFloor ? Color.Lerp(Color.white, warm, 0.55f) * 0.86f : Color.Lerp(Color.white, cool, 0.35f)) * Bright[(int)KitMat.FloorBay]);
             SetTint(KitMat.CeilBay, ceilC * 1.04f);
-            // Dalga 17: tonoz kaburgaları WallProp (sıcak ×1,14) ile krem-beyaz patlıyordu → nötr taş, daha düşük parlaklık
-            SetTint(KitMat.Vault, Color.Lerp(Color.white, tone, 0.16f) * Bright[(int)KitMat.Vault]);
+            // Dalga 17 + V-02: tonoz kemeri nötr-soğuk taş, duvar taşı ailesiyle aynı tonda ve tavanın en parlak
+            // kütlesi değil (tema tonu sadece %12 karışır; |R−B| ≈ 0,004). Tema 0: (0,70, 0,692, 0,696).
+            SetTint(KitMat.Vault, Color.Lerp(Color.white, tone, 0.12f) * Bright[(int)KitMat.Vault]);
             // p3 biyom atlası materyalleri: atlas kendi tonunu taşır, tema tonu WallProp tonuyla hafifçe çarpılır
             Color propC = warm * Bright[(int)KitMat.WallProp];
             for (int b = 0; b < 3; b++)
@@ -379,18 +382,96 @@ namespace Hexwrath.Rendering
                 }
             }
         }
-        // ── Tonoz kaburgası (Dalga 6 derinlik ikinci pası) ───────────────────────────
+        // ── Tonoz kemeri (V-02: voussoir taş kemer) ──────────────────────────────────
+        // Sablon: docs/art/geometry/wallgen/props_v3.py "26+. TONOZ KEMERI KITI" (vault_voussoir_a/b/c,
+        // vault_keystone_a/b/c, vault_boss, vault_impost). Blok = yarim kama (beta0 = 5 derece, intrados kirisi 1 m).
+        // Blok yay acisina gore olceklenir: sx = 2R sin(dthb/2), sy = sx tan(beta0)/tan(dthb/2) → kama tam oturur,
+        // germe bozulmasi olmaz. Aradaki %2 derz boslugu koyu harç dilini (atlas hucresi) gosterir.
+        const float VaultBeta0 = 5f * Mathf.Deg2Rad;
+        const float VaultGap = 0.02f;        // derz boslugu orani (props_v3.py V_GAP)
+        const float VaultBlockLen = 1.9f;    // hedef blok boyu (m) → 12..16 voussoir
+        const float VaultEmbed = 0.10f;      // tepe ekstradosunun tavan duzlemi ustune tasmasi (m)
+        const float VaultSpring = 0.58f;     // ayak: impost yuksekligi 0.52 + 0.06 gomme (× sy)
+        static readonly string[] VaultVoussoirNames = { "wb:p3_vault_voussoir_a", "wb:p3_vault_voussoir_b", "wb:p3_vault_voussoir_c" };
+        static readonly string[] VaultKeystoneNames = { "wb:p3_vault_keystone_a", "wb:p3_vault_keystone_b", "wb:p3_vault_keystone_c" };
+
+        /// <summary>Iki merkezli sivri yay noktasi: ayak (u=0) → tepe (u=tha) → diger ayak (u=2·tha).</summary>
+        static Vector2 VaultPoint(float u, float c, float R, float tha)
+        {
+            if (u <= tha) return new Vector2(c - R * Mathf.Cos(u), R * Mathf.Sin(u));
+            float th = 2f * tha - u;
+            return new Vector2(-c + R * Mathf.Cos(th), R * Mathf.Sin(th));
+        }
+
         /// <summary>
-        /// Tavan altına çapraz oyma kaburgalar koyar (kasetli tonoz hissi): odayı enine ve boyuna ~6 m'de bir geçen
-        /// sivri kemer kaburgaları; tepe noktası tavana değer, ayaklar duvara iner. Gölge atmaz (tavan L1 kuralı).
+        /// Tek sivri kemer: span aciklik, tepe ceil + VaultEmbed; n voussoir (12..16) + 2 yarim kilit tasi + tepe
+        /// rozeti + 2 impost. Bloklar sabit sablondan gelir, yalnizca yay acisina gore olceklenir; eski 4 m'lik
+        /// p3_vault_rib 4-6× gerilip bej "geyik boynuzu" gibi okunuyordu. Yeni mesh'ler kit'te yoksa eski kaburgaya
+        /// duser (WallBayKit.asset yeniden uretilmeden gorunum bozulmaz).
+        /// </summary>
+        static void VaultArch(Transform parent, float cx, float span, float z, float ceil, int seed)
+        {
+            span = Mathf.Max(1.2f, span);
+            float rise = Mathf.Max(ceil - 0.55f, 0.5f), sy = 1.8f;
+            float c = 0f, R = 1f, tha = 1f, dth = 0.15f, sx = 1f, spring = 0f;
+            int n = 12;
+            for (int it = 0; it < 6; it++)
+            {
+                c = (rise * rise - span * span * 0.25f) / span;
+                R = span * 0.5f + c;
+                tha = Mathf.Atan2(rise, c);
+                float arc = 2f * R * tha;
+                n = Mathf.Clamp(2 * Mathf.RoundToInt((arc / VaultBlockLen - 2f) * 0.5f), 12, 16);
+                dth = 2f * tha / (n + 2);
+                float dthb = dth * (1f - VaultGap);
+                sx = 2f * R * Mathf.Sin(dthb * 0.5f);
+                sy = sx * Mathf.Tan(VaultBeta0) / Mathf.Tan(dthb * 0.5f);
+                spring = VaultSpring * sy;                            // ayak (impost tepesi) yuksekligi
+                rise = ceil + VaultEmbed - 0.36f * sy - spring;        // intrados tepe yuksekligi (ayaga gore)
+            }
+            int j0 = n / 2;
+            var sc = new Vector3(sx, sy, sx);
+            // Kit'te yeni parcalar yoksa (WallBayKit.asset Unity Editor'de yeniden uretilmediyse) eski tek parca
+            // kaburgaya dus: gorunum bozulmaz, yalnizca V-02 oncesi hali kalir.
+            bool kit = meshMap.ContainsKey("wb:p3_vault_boss") && meshMap.ContainsKey("wb:p3_vault_impost");
+            for (int i = 0; kit && i < 3; i++)
+                if (!meshMap.ContainsKey(VaultVoussoirNames[i]) || !meshMap.ContainsKey(VaultKeystoneNames[i])) kit = false;
+            if (!kit)
+            {
+                Add(parent, "wb:p3_vault_rib", new Vector3(cx, 0f, z), Quaternion.identity, new Vector3(span / 4f, ceil / 2.41f, 1f), KitMat.Vault, false, false);
+                Add(parent, "wb:p3_vault_keystone", new Vector3(cx, ceil - 0.02f, z), Quaternion.identity, Vector3.one, KitMat.Vault, false, false);
+                return;
+            }
+            for (int j = 0; j < n + 2; j++)
+            {
+                float u = (j + 0.5f) * dth;
+                bool isKey = j == j0 || j == j0 + 1;
+                int v = isKey ? (((j0 + seed) % 3) + 3) % 3 : (((j + seed) % 2) + 2) % 2;
+                if (!isKey && (j * 7 + seed * 3) % 11 == 0) v = 2;     // ara sira kabartmali blok (voussoir_c)
+                Vector2 p = VaultPoint(u, c, R, tha);
+                Vector2 t = VaultPoint(u + 0.004f, c, R, tha) - VaultPoint(u - 0.004f, c, R, tha);
+                float ang = Mathf.Atan2(t.y, t.x) * Mathf.Rad2Deg;
+                Add(parent, isKey ? VaultKeystoneNames[v] : VaultVoussoirNames[v],
+                    new Vector3(cx + p.x, spring + p.y, z), Quaternion.Euler(0f, 0f, ang), sc, KitMat.Vault, false, false);
+            }
+            // Tepe rozeti (iki yarim kilit tasinin birlestigi yerde sarkan elmas) + iki impost
+            Add(parent, "wb:p3_vault_boss", new Vector3(cx, spring + rise, z), Quaternion.identity, sc, KitMat.Vault, false, false);
+            for (int sg = -1; sg <= 1; sg += 2)
+                Add(parent, "wb:p3_vault_impost", new Vector3(cx + sg * span * 0.5f, spring - 0.52f * sy, z), Quaternion.identity, sc, KitMat.Vault, false, false);
+        }
+
+        // ── Tonoz kaburgası (Dalga 6 derinlik ikinci pası; V-02: voussoir kemer) ─────
+        /// <summary>
+        /// Tavan altına sivri taş kemerler koyar: odayı enine (x) geçen voussoir kemerler z boyunca ~8 m'de bir
+        /// sıralanır; tepe tavana değer (ekstrados tavanın 10 cm üstüne taşar), ayaklar impostlara oturur.
+        /// Gölge atmaz (tavan L1 kuralı). Kemer acikligi/eslesme eski duzenle ayni (nx/nz/bw/row).
         /// </summary>
         public static void CeilingVault(Transform parent, float hx, float hz, float H, int seed)
         {
             Load();
             if (asset == null) return;
             float ceil = H + 0.2f;
-            // PropsV3 tonoz kaburgası: 4 m açıklık (ayaklar x ±2), tepe +2,41 → dikey ölçek sy = tavan / 2,41.
-            // Kaburgalar odayı enine (x) geçer, z boyunca sıralanır; yüksek odada kemer genişliği de büyür (lancet olmasın).
+            // Kemer genisligi eski 4 m'lik modulun dikey olcek katsayisina gore (ks): yuksek odada aciklik da buyur.
             float sy = ceil / 2.41f;
             float ks = Mathf.Max(1f, sy / 1.7f);
             // nx tek sayı: sütun ayakları oda orta aksına (x=0, kapı/doğuş aksı) düşmesin → kemer açıklığı merkezde kalır
@@ -404,8 +485,7 @@ namespace Hexwrath.Rendering
                 for (int r = 0; r < nx; r++)
                 {
                     float x = -hx + bw * (r + 0.5f);
-                    Add(parent, "wb:p3_vault_rib", new Vector3(x, 0f, z), Quaternion.identity, new Vector3(bw / 4f, sy, 1f), KitMat.Vault, false, false);
-                    Add(parent, "wb:p3_vault_keystone", new Vector3(x, ceil - 0.02f, z), Quaternion.identity, Vector3.one, KitMat.Vault, false, false);
+                    VaultArch(parent, x, bw, z, ceil, seed + r * 7 + k * 13);
                 }
             }
             // Kirişler: tonoz sıralarının arasındaki 2 çizgide, odayı enine geçen 4 m'lik kirişler

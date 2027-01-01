@@ -88,7 +88,7 @@ namespace Hexwrath.Enemies
         {
             Vector3 c = new Vector3(Mathf.Clamp(playerPos.x, -11.6f, 11.6f), 0.07f, Mathf.Clamp(playerPos.z, -11.6f, 11.6f));
             BurnCircle(c, AshRadius, AshDelay, AshDamage, AshTrail);
-            Sfx.PlayNamed("enemy_spit_1", 0.8f, 0.85f);
+            Sfx.PlayNamedAt("enemy_spit_1", c, 0.8f, 0.85f);
         }
 
         /// <summary>Gecikmeli yanma dairesi: uyarı halkası + kor dolgusu → patlama (14 hasar) → kısa alev izi.</summary>
@@ -128,7 +128,7 @@ namespace Hexwrath.Enemies
                 // Dalga 2: patlama flaşı (12 şiddet / 7 menzil) kaldırıldı — yakın zemini kırmızıya boğuyordu (kare %62 → ≤%20).
                 // Patlama yine okunur: genişleyen kor halkası + yanma izi diski kalıyor.
             }
-            Sfx.PlayNamed("enemy_explode_1", 0.6f, 1.15f);
+            Sfx.PlayNamedAt("enemy_explode_1", floor, 0.6f, 1.15f);
             if (boot.Player != null && boot.Combat != null)
             {
                 Vector3 d = boot.Player.transform.position - floor; d.y = 0f;
@@ -184,7 +184,7 @@ namespace Hexwrath.Enemies
         public static BossZone TimeZone(Vector3 pos)
         {
             var z = Zone(pos, 3f, 5f, 0f, TimeCol, BossZoneKind.Time, 0.65f, 1f);
-            if (z != null) Sfx.PlayNamed("boss_time_lord_cast_1", 0.85f);
+            if (z != null) Sfx.PlayNamedAt("boss_time_lord_cast_1", pos, 0.85f);
             return z;
         }
     }

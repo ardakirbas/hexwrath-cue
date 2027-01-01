@@ -987,12 +987,14 @@ namespace Hexwrath.Gameplay
             if (Visuals != null) Visuals.ApplyTheme(t);
             GeometryKit.WarmFloor = OpenSky;
             GeometryKit.ApplyTheme(t);
+            Hexwrath.Audio.Sfx.SetReverb(Hexwrath.Audio.Sfx.ReverbForRoom(t, OpenSky));   // B-09: oda yankısı — açık avlu kuru, mahzen yankılı
         }
 
         /// <summary>§18g: boss odası giydirmesi (zemin mührü + mimari kemer). themeIdx = CurrentTheme.</summary>
         public void SetBossArena(bool on, int themeIdx, string bossArch = null)
         {
             if (Visuals != null) Visuals.SetBossArena(on, themeIdx, bossArch);
+            Hexwrath.Audio.Sfx.SetReverb(on ? Hexwrath.Audio.SfxReverb.BossArena : Hexwrath.Audio.Sfx.ReverbForRoom(themeIdx, OpenSky));   // B-09: boss arenası en yankılı
         }
 
         void ApplyAtmosphere()

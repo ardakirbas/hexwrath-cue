@@ -24,6 +24,9 @@ namespace Hexwrath.Enemies
         public int CurrentAttack => bossAttack;
 
         EnemyBody body;
+        // B-09: düşman sesleri konumsal (3D) — gövde tepesinden yayılır, gövde yoksa kendi konumu
+        Vector3 SfxPos => body != null ? body.TorsoPosition : transform.position;
+        void WorldSfx(string name, float volume = 1f, float pitch = 1f) => Sfx.PlayNamedAt(name, SfxPos, volume, pitch);
         PlayerController player;
         PlayerCombat combat;
 
@@ -176,11 +179,11 @@ namespace Hexwrath.Enemies
                 if (!flySfxPlayed && body.StandHeight >= def.flightAlt - 0.01f)
                 {
                     flySfxPlayed = true;
-                    Sfx.PlayNamed("enemy_fly_1", 0.65f);
+                    WorldSfx("enemy_fly_1", 0.65f);
                 }
             }
             if (State == AiState.Windup && prevState != AiState.Windup && !string.IsNullOrEmpty(def.sfx) && !channeling)
-                Sfx.PlayNamed(def.sfx, 0.72f);
+                WorldSfx(def.sfx, 0.72f);
             if (State == AiState.Windup && prevState != AiState.Windup && body.IsBoss)
             {
                 // §18 telegraf sesleri: hamleye göre (boss_ash_guard_shield_1 / boss_colossus_windup_1 / boss_time_lord_cast_1 ...)
@@ -194,7 +197,7 @@ namespace Hexwrath.Enemies
                     case 5: bs = "boss_colossus_windup_1"; bp = 0.85f; break;
                     case 6: bs = "boss_time_lord_cast_1"; bp = 1.15f; break;
                 }
-                if (bs != null) Sfx.PlayNamed(bs, bv, bp);
+                if (bs != null) WorldSfx(bs, bv, bp);
             }
             prevState = State;
 
@@ -244,7 +247,7 @@ namespace Hexwrath.Enemies
                 // Bombacı fünye yanarken durmaz, koşmaya devam eder
                 if (body.Archetype == EnemyArchetype.Bomber)
                 {
-                    if (!fuseStarted) { fuseStarted = true; Sfx.PlayNamed("enemy_fuse_1", 0.7f); }
+                    if (!fuseStarted) { fuseStarted = true; WorldSfx("enemy_fuse_1", 0.7f); }
                     body.DesiredVelocity = dirToPlayer * (5.4f * body.SlowMult * RunMods.EnemySpeedMult);
                     fuseTickTimer -= dt;
                     if (fuseTickTimer <= 0f)
@@ -376,7 +379,7 @@ namespace Hexwrath.Enemies
                     windupTimer = windupTime;
                     body.Channeling = true;
                     body.DesiredVelocity = Vector3.zero;
-                    Sfx.PlayNamed("enemy_bone_caller_1", 0.85f);
+                    WorldSfx("enemy_bone_caller_1", 0.85f);
                     var bp = Phase1Bootstrap.Instance != null ? Phase1Bootstrap.Instance.Palette : null;
                     if (bp != null) TelegraphRing.Spawn(bp.FxGlow, new Vector3(torsoPos.x, 0.07f, torsoPos.z), new Color(0.83f, 0.8f, 0.72f), 1.8f, windupTime, 0.22f);
                     return;
@@ -419,7 +422,7 @@ namespace Hexwrath.Enemies
                     behind.z = Mathf.Clamp(behind.z, -11.5f, 11.5f);
                     behind.y = body.StandHeight;
                     body.TeleportTo(behind);
-                    Sfx.PlayNamed("enemy_silent_assassin_1", 0.8f);
+                    WorldSfx("enemy_silent_assassin_1", 0.8f);
                     var vp = Phase1Bootstrap.Instance != null ? Phase1Bootstrap.Instance.Palette : null;
                     if (vp != null)
                     {
@@ -475,7 +478,7 @@ namespace Hexwrath.Enemies
                     Vector3 from = new Vector3(body.TorsoPosition.x, 0f, body.TorsoPosition.z);
                     Vector3 to = new Vector3(player.transform.position.x, 0f, player.transform.position.z);
                     KindFx.AimLine(from, to, 0.55f, def.windup, new Color(0.369f, 0.949f, 1f, 0.95f));   // Parse #4: frost #5ef2ff tonu
-                    Sfx.PlayNamed("arbalest_aim_1", 0.8f);
+                    WorldSfx("arbalest_aim_1", 0.8f);
                 }
             }
         }
@@ -486,8 +489,8 @@ namespace Hexwrath.Enemies
             if (!waveDone && body.Hp < body.MaxHp * 0.6f)
             {
                 waveDone = true;
-                Sfx.PlayNamed("elite_roar_1", 0.85f);
-                Sfx.PlayNamed("enemy_summon_1", 0.8f);
+                WorldSfx("elite_roar_1", 0.85f);
+                WorldSfx("enemy_summon_1", 0.8f);
                 var hud = Phase1Bootstrap.Instance != null ? Phase1Bootstrap.Instance.Hud : null;
                 hud?.ShowBanner("KÜF ANASI SPOR SAÇIYOR!", 1.1f);
                 for (int i = 0; i < 3; i++) KindFx.SummonMinion(EnemyKind.Mushnub, torsoPos, 90f + i * 120f, 2.2f);
@@ -502,7 +505,7 @@ namespace Hexwrath.Enemies
                 windupTimer = windupTime;
                 Vector3 target = player.transform.position;
                 KindFx.SporeRing(target, 4f, 0.9f, 14f);
-                Sfx.PlayNamed("enemy_mold_mother_1", 0.8f);
+                WorldSfx("enemy_mold_mother_1", 0.8f);
                 return;
             }
             MeleeChase(torsoPos, dirToPlayer, dist, attackRange);
@@ -530,7 +533,7 @@ namespace Hexwrath.Enemies
                 // T7 Kesilen Kanal: kanal kesilirse çağıracağı 2 iskelet patlar, Çağırıcı 2 sn sersem
                 summonTimer = 9f;
                 body.ExtendStun(2f);
-                Sfx.PlayNamed("enemy_bone_ticks_1", 0.8f, 0.8f);
+                WorldSfx("enemy_bone_ticks_1", 0.8f, 0.8f);
                 var boot = Phase1Bootstrap.Instance;
                 Vector3 c = body.TorsoPosition;
                 if (boot != null && boot.Palette != null) RingVfx.Spawn(boot.Palette.FxGlow, new Vector3(c.x, 0.1f, c.z), new Color(0.83f, 0.8f, 0.72f), 0.4f, 2.6f, 0.3f, Vector3.up, 0.14f);
@@ -597,8 +600,8 @@ namespace Hexwrath.Enemies
                 from.z = Mathf.Clamp(from.z, -11f, 11f);
                 from.y = body.StandHeight;
                 body.TeleportTo(from);
-                Sfx.PlayNamed("boss_time_lord_blink_1", 0.85f);
-                KindFx.RunDelayed(0.09f, () => { if (body != null && !body.Dead) Sfx.PlayNamed("boss_time_lord_blink_1", 0.6f, 1.1f); });
+                WorldSfx("boss_time_lord_blink_1", 0.85f);
+                KindFx.RunDelayed(0.09f, () => { if (body != null && !body.Dead) WorldSfx("boss_time_lord_blink_1", 0.6f, 1.1f); });
                 Sfx.PlayAt(SfxId.TimeSlow, from, 0.8f);
                 Phase1Bootstrap.Shake(0.3f);
                 if (boot != null && boot.Palette != null) RingVfx.Spawn(boot.Palette.FxGlow, new Vector3(from.x, 0.2f, from.z), new Color(0.7f, 0.5f, 1f), 0.4f, 3.2f, 0.35f, Vector3.up, 0.14f);
@@ -746,8 +749,8 @@ namespace Hexwrath.Enemies
                 // §18b Kül Halkası: ayağından dışa 0,6 → 6 m, 0,5 sn'de genişler; 18 hasar, parry → 1,5 sn sersem.
                 AttackCount++;
                 BossFx.RingWave(body, torsoPos, 0.6f, 6f, 0.5f, 18f * dmgScale);
-                Sfx.PlayNamed("boss_ash_ring_1", 0.9f);
-                Sfx.PlayNamed("elite_roar_1", 0.6f);
+                WorldSfx("boss_ash_ring_1", 0.9f);
+                WorldSfx("elite_roar_1", 0.6f);
                 attackCooldown = body.Enraged ? 1.15f : 1.35f;
                 return;
             }
@@ -791,7 +794,7 @@ namespace Hexwrath.Enemies
                         EnemyProjectile.Spawn(p, dir, 12f, 0.36f, 14f, BossFx.TimeCol, 5f);
                     });
                 }
-                Sfx.PlayNamed("boss_time_lord_cast_1", 0.9f, 1.15f);
+                WorldSfx("boss_time_lord_cast_1", 0.9f, 1.15f);
                 KindFx.RunDelayed(1.05f, () =>
                 {
                     if (body == null || body.Dead) return;
@@ -869,7 +872,7 @@ namespace Hexwrath.Enemies
                     FlashLightVfx.Spawn(p + Vector3.up * 0.8f, BossFx.BossHigh, 16f, 10f, 0.35f);
                 }
             }
-            Sfx.PlayNamed("boss_phase2_1", 0.95f);
+            WorldSfx("boss_phase2_1", 0.95f);
             Sfx.SyncBossMusic(true, true);
         }
 
@@ -917,8 +920,8 @@ namespace Hexwrath.Enemies
             Vector3 pos = hPos[bi];
             body.TeleportTo(pos);
             body.RestoreHp(hp);
-            Sfx.PlayNamed("corruption_rise_1", 0.9f);
-            Sfx.PlayNamed("boss_rewind_1", 0.9f);
+            WorldSfx("corruption_rise_1", 0.9f);
+            WorldSfx("boss_rewind_1", 0.9f);
             var boot = Phase1Bootstrap.Instance;
             if (boot != null)
             {
@@ -982,7 +985,7 @@ namespace Hexwrath.Enemies
                     int group = (int)(Time.time * 1000f) % 100000 + 1;
                     KindFx.SummonMinion(EnemyKind.BoneSwarm, torsoPos, 210f, 1.9f, group);
                     KindFx.SummonMinion(EnemyKind.BoneSwarm, torsoPos, 330f, 1.9f, group);
-                    Sfx.PlayNamed("enemy_summon_1", 0.85f);
+                    WorldSfx("enemy_summon_1", 0.85f);
                     summonTimer = 9f;
                 }
                 return;
@@ -1019,7 +1022,7 @@ namespace Hexwrath.Enemies
                         Vector3 d = Quaternion.Euler(0f, i * 14f, 0f) * aim;
                         EnemyProjectile.Spawn(origin, d, 11.5f, 0.26f, attackDamage, new Color(0.37f, 0.95f, 1f), 4f);
                     }
-                    Sfx.PlayNamed("enemy_spit_1", 0.75f, 0.9f);
+                    WorldSfx("enemy_spit_1", 0.75f, 0.9f);
                     float hpBefore = combat.Hp;
                     KindFx.RunDelayed(1.1f, () =>
                     {
@@ -1029,7 +1032,7 @@ namespace Hexwrath.Enemies
                         {
                             missStreak = 0;
                             body.ExtendStun(1.5f);
-                            Sfx.PlayNamed("enemy_seer_1", 0.8f, 0.85f);
+                            WorldSfx("enemy_seer_1", 0.8f, 0.85f);
                             Phase1Bootstrap.Instance?.Hud?.ShowBanner("ÜÇ OK BİR RÜN!", 0.9f);
                         }
                     });
@@ -1038,7 +1041,7 @@ namespace Hexwrath.Enemies
                 if (kind == EnemyKind.Arbalest)
                 {
                     EnemyProjectile.Spawn(origin, aim, 11.5f, 0.24f, attackDamage, new Color(0.66f, 0.94f, 0.78f), 4f, body, 20f, 1f);
-                    Sfx.PlayNamed("enemy_spit_1", 0.6f, 1.15f);
+                    WorldSfx("enemy_spit_1", 0.6f, 1.15f);
                     return;
                 }
                 Color col = kind == EnemyKind.BoneCaller ? new Color(0.83f, 0.8f, 0.72f) : new Color(0.7f, 0.45f, 1f);
@@ -1059,7 +1062,7 @@ namespace Hexwrath.Enemies
                     Vector3 p = trail - dirToPlayer * (0.9f + i * 0.8f);
                     KindFx.EmberSpark(p, 0.4f, 6f);
                 }
-                Sfx.PlayNamed("enemy_fly_dive_1", 0.8f);
+                WorldSfx("enemy_fly_dive_1", 0.8f);
                 if (dist <= 3.0f)
                 {
                     Phase1Bootstrap.Shake(0.18f);

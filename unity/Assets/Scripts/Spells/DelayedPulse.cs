@@ -172,7 +172,7 @@ namespace Hexwrath.Spells
             }
             GameFeel.HitStop(0.06f);
             Phase1Bootstrap.Shake(0.4f);
-            Sfx.Play(SfxId.EchoPulse, 0.9f);
+            Sfx.PlayAt(SfxId.EchoPulse, pos, 0.9f);
             if (owner != null && hits > 0) owner.HitCounter += hits;
         }
     }

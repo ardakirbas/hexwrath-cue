@@ -212,7 +212,7 @@ namespace Hexwrath.Spells
                         // Islak hedefe Buz: sayaç beklemeden dolar
                         t.FrozenUntil = Time.time + 1.5f;
                         t.FreezeCount = 0;
-                        Sfx.PlayNamed("hit_spark_1", 0.5f, 1.5f);
+                        Sfx.PlayNamedAt("hit_spark_1", t.TorsoPosition, 0.5f, 1.5f);
                         break;
                     }
                     if (t.FreezeCountUntil <= Time.time) t.FreezeCount = 0;
@@ -222,7 +222,7 @@ namespace Hexwrath.Spells
                     {
                         t.FreezeCount = 0;
                         t.FrozenUntil = Time.time + 1.5f;
-                        Sfx.PlayNamed("hit_spark_1", 0.6f, 1.5f);
+                        Sfx.PlayNamedAt("hit_spark_1", t.TorsoPosition, 0.6f, 1.5f);
                         if (boot != null && boot.Palette != null)
                             RingVfx.Spawn(boot.Palette.FxGlow, t.TorsoPosition + Vector3.down * 0.6f, new Color(0.37f, 0.95f, 1f), 0.4f, 1.1f, 0.3f, Vector3.up, 0.2f);
                     }

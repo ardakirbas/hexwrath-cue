@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Hexwrath.Core;
+using Hexwrath.Enemies;
 using Hexwrath.Gameplay;
 using Hexwrath.Magic;
 using Hexwrath.Rendering;
@@ -68,6 +69,33 @@ namespace Hexwrath.UI
         RectTransform hpFillRect;
         Image hpShine;
         Image hpEdge;
+        // C-02: can göstergeleri ailesi — kızıl-kor dolgu, kül hayaleti, düşük can nabzı
+        const float HpShineAlpha = 0.10f;       // üst ince parlama (eskiden 0,24 → pembe-şeftali görünüm veriyordu)
+        const float HpGhostHold = 0.35f;        // hasar sonrası kül diliminin yerinde bekleme süresi
+        const float HpGhostDrain = 1.6f;        // sonra saniyede bu oran kadar geri çekilir (dolgu hızıyla aynı)
+        const float HpLowThreshold = 0.30f;     // vinyetle aynı düşük can eşiği
+        const float HpLowPulseHz = 1.1f;        // düşük can nabız frekansı
+        static readonly Color HpFillHigh = UiTheme.Hex("#C8462F");
+        static readonly Color HpFillLow = UiTheme.Hex("#8E1F1A");
+        static readonly Color HpGhostColor = UiTheme.Hex("#4A3B35");
+        static readonly Color HpPulseColor = UiTheme.Hex("#E05A3C");
+        Image hpGhost;
+        float hpGhostRatio = 1f, hpGhostHold, hpPrevRatio = 1f;
+        float bannerBaseY;
+
+        // C-02 boss barı (üst-orta HUD): dünya-uzayı barı/adı kapalı (WorldHealthBar boss modunda çizmez).
+        const float BossBarW = 620f, BossBarH = 20f, BossNameH = 30f, BossBlockH = 78f;
+        const float BossDiaY = 62f;
+        static readonly Color BossFillHigh = UiTheme.Hex("#D14B31");
+        static readonly Color BossFillLow = UiTheme.Hex("#96221B");
+        RectTransform bossRoot;
+        Image bossFill, bossGhost, bossEdge;
+        Text bossName, bossNameShadow;
+        Image[] bossPhaseDia;
+        EnemyBody bossRef;
+        string bossShownName;
+        float bossShownRatio = 1f, bossGhostRatio = 1f, bossGhostHold, bossPrevRatio = 1f, bossPhasePulse;
+        int bossShownPhase;
         float bannerTimer;
         float bannerDuration;
         string queuedBanner;
@@ -176,27 +204,48 @@ namespace Hexwrath.UI
             damageArrow = UiFactory.MakeImage("DamageArrow", damageDirRoot, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 0.5f),
                 new Vector2(0f, -34f), new Vector2(430f, 108f), new Color(1f, 1f, 1f, 0f), arrowSprite, false);
             if (damageArrow != null) damageArrow.enabled = false;
+            // C-01: HUD artık SafeRoot'un içinde; vinyet ve hasar oku HUD'un ALTINDA kalsın diye SafeRoot'un hemen önüne alınır
+            // (eski çizim sırası: kontroller → vinyet/ok → HUD → yüzen yazılar → run sonu).
+            if (controls != null && controls.SafeRoot != null && controls.SafeRoot != root)
+            {
+                int sIdx = controls.SafeRoot.GetSiblingIndex();
+                vignette.rectTransform.SetSiblingIndex(sIdx);
+                damageDirRoot.SetSiblingIndex(sIdx + 1);
+            }
+
+            // C-01: güvenli alan kökleri (TouchControls üretir). Sol-üst blok + sağ-üst küme SafeRoot'ta (dört kenar paylı),
+            // üst-orta başlık/duyuru/boss barı SafeTop'ta (tam genişlik → yatayda ekranın gerçek merkezi), alt-orta ipucu SafeBottom'da.
+            Transform safe = controls != null && controls.SafeRoot != null ? controls.SafeRoot : root;
+            Transform topBand = controls != null && controls.SafeTop != null ? controls.SafeTop : root;
+            Transform botBand = controls != null && controls.SafeBottom != null ? controls.SafeBottom : root;
 
             // ── Yeniden tasarım HUD (docs/ui-mockups/redesign/combat_hud_1280x800.png) ──
             // Kural (1)(3): kutu yok — ince bronz çizgi, kesik şerit, elmas düğüm; marka yazısı yok, sol üstte yalnız CAN.
-            UiKit.Ornament(root, 18f, 16f, 30f, UiTheme.A(UiTheme.BronzeLight, 0.5f));
-            UiKit.Label(root, "CanLabel", 56f, 20f, 160f * UiKit.NF, 26f * UiKit.NF, "CAN", Mathf.RoundToInt(18f * UiKit.NF), UiTheme.BronzeLight, true, TextAlignmentOptions.TopLeft, 7f);
-            HpText = UiKit.Head(root, "HpText", 48f, 42f, 240f * UiKit.NF, 64f * UiKit.NF, "100", Mathf.RoundToInt(54f * UiKit.NF), UiTheme.Ink, TextAlignmentOptions.TopLeft);
-            HpMaxText = UiKit.Label(root, "HpMaxText", 48f + 106f * UiKit.NF, 42f + 28f * UiKit.NF, 140f * UiKit.NF, 30f * UiKit.NF, "/ 100", Mathf.RoundToInt(24f * UiKit.NF), UiTheme.Muted, false, TextAlignmentOptions.TopLeft);
-            // CAN şeridi: sağ ucu 45° kesik, bronz çizgi çerçeve, koyu taş oluk, kor kırmızısı dolgu, 4 dilim çentiği, üstte ince parlama.
-            var hpOuter = UiTheme.TL(root, "HpStrip", HpStripX, HpStripY, HpStripW, HpStripH, UiTheme.A(UiTheme.Bronze, 0.85f), UiKit.Cut(10, false, true, true, false));
+            UiKit.Ornament(safe, 18f, 16f, 30f, UiTheme.A(UiTheme.BronzeLight, 0.5f));
+            UiKit.Label(safe, "CanLabel", 56f, 20f, 160f * UiKit.NF, 26f * UiKit.NF, "CAN", Mathf.RoundToInt(18f * UiKit.NF), UiTheme.BronzeLight, true, TextAlignmentOptions.TopLeft, 7f);
+            HpText = UiKit.Head(safe, "HpText", 48f, 42f, 240f * UiKit.NF, 64f * UiKit.NF, "100", Mathf.RoundToInt(54f * UiKit.NF), UiTheme.Ink, TextAlignmentOptions.TopLeft);
+            HpMaxText = UiKit.Label(safe, "HpMaxText", 48f + 106f * UiKit.NF, 42f + 28f * UiKit.NF, 140f * UiKit.NF, 30f * UiKit.NF, "/ 100", Mathf.RoundToInt(24f * UiKit.NF), UiTheme.Muted, false, TextAlignmentOptions.TopLeft);
+            // CAN şeridi: sağ ucu 45° kesik, bronz çizgi çerçeve, koyu taş oluk, kızıl-kor dolgu, kül hayaleti, 4 dilim çentiği, ince parlama.
+            var hpOuter = UiTheme.TL(safe, "HpStrip", HpStripX, HpStripY, HpStripW, HpStripH, UiTheme.A(UiTheme.Bronze, 0.85f), UiKit.Cut(10, false, true, true, false));
             var hpInset = UiFactory.MakeImage("HpInset", hpOuter.transform, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero, UiTheme.A(UiTheme.BgDeep, 0.95f), UiKit.Cut(9, false, true, true, false), false);
             hpInset.rectTransform.offsetMin = new Vector2(2f, 2f);
             hpInset.rectTransform.offsetMax = new Vector2(-2f, -2f);
+            // C-02: kül hayaleti — hasar sonrası ~0,35 sn yerinde bekleyip sonra dolguyu geriden izleyen koyu kül dilimi (dolgunun altında çizilir).
+            hpGhost = UiFactory.MakeImage("HpGhost", hpOuter.transform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(3f, -3f), new Vector2(HpFillW, HpFillH),
+                HpGhostColor, UiKit.Cut(8, false, true, true, false), false);
+            hpGhost.type = Image.Type.Filled;
+            hpGhost.fillMethod = Image.FillMethod.Horizontal;
+            hpGhost.fillOrigin = (int)Image.OriginHorizontal.Left;
+            hpGhost.fillAmount = 1f;
             hpFill = UiFactory.MakeImage("HpFill", hpOuter.transform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(3f, -3f), new Vector2(HpFillW, HpFillH),
-                UiTheme.Hex("#e04945"), UiKit.Cut(8, false, true, true, false), false);
+                HpFillHigh, UiKit.Cut(8, false, true, true, false), false);
             hpFill.type = Image.Type.Filled;
             hpFill.fillMethod = Image.FillMethod.Horizontal;
             hpFill.fillOrigin = (int)Image.OriginHorizontal.Left;
             hpFill.fillAmount = 1f;
             hpFillRect = hpFill.rectTransform;
             hpShine = UiFactory.MakeImage("HpShine", hpOuter.transform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(6f, -4f), new Vector2(HpFillW - 14f, 3f),
-                new Color(1f, 0.80f, 0.70f, 0.24f), null, false);
+                new Color(1f, 0.80f, 0.70f, HpShineAlpha), null, false);
             hpShine.type = Image.Type.Filled;
             hpShine.fillMethod = Image.FillMethod.Horizontal;
             hpShine.fillOrigin = (int)Image.OriginHorizontal.Left;
@@ -205,23 +254,26 @@ namespace Hexwrath.UI
                 UiTheme.TL(hpOuter.transform, "HpTick" + i, 3f + HpFillW * i / 4f - 1f, 3f, 2f, HpFillH, UiTheme.A(UiTheme.BgDeep, 0.78f));
             hpEdge = UiTheme.TL(hpOuter.transform, "HpEdge", 3f, 3f, 3f, HpFillH, UiTheme.A(UiTheme.Gold, 0.9f));
 
-            // KOR / ESER: ikon + etiket + sayı — hap yok.
-            UiKit.Icon(root, "essence_fire", 60f, HpStripY + 70f, Mathf.RoundToInt(32f * UiKit.NF), UiTheme.Orange);
-            UiKit.Label(root, "KorLabel", 84f * UiKit.NF, HpStripY + 56f, 70f * UiKit.NF, 28f * UiKit.NF, "KOR", Mathf.RoundToInt(19f * UiKit.NF), UiTheme.BronzeLight, true, TextAlignmentOptions.TopLeft, 6f);
-            KorText = UiKit.Label(root, "KorValue", 146f * UiKit.NF, HpStripY + 51f, 70f * UiKit.NF, 36f * UiKit.NF, "0", Mathf.RoundToInt(30f * UiKit.NF), UiTheme.Ink, true, TextAlignmentOptions.TopLeft);
-            UiKit.Diamond(root, "KorDia", 226f * UiKit.NF, HpStripY + 71f, Mathf.RoundToInt(12f * UiKit.NF), UiTheme.Gold);
-            UiKit.Label(root, "EserLabel", 244f * UiKit.NF, HpStripY + 56f, 80f * UiKit.NF, 28f * UiKit.NF, "ESER", Mathf.RoundToInt(19f * UiKit.NF), UiTheme.BronzeLight, true, TextAlignmentOptions.TopLeft, 6f);
-            EserText = UiKit.Label(root, "EserValue", 308f * UiKit.NF, HpStripY + 51f, 70f * UiKit.NF, 36f * UiKit.NF, "0", Mathf.RoundToInt(30f * UiKit.NF), UiTheme.Ink, true, TextAlignmentOptions.TopLeft);
-            BrokenText = UiKit.Label(root, "BrokenText", 372f * UiKit.NF, HpStripY + 58f, 260f * UiKit.NF, 26f * UiKit.NF, "DAİRE KIRIK", Mathf.RoundToInt(19f * UiKit.NF), UiTheme.Red, true, TextAlignmentOptions.TopLeft, 3f);
+            // KOR / ESER: ikon + etiket + sayı — hap yok. Satır HP şeridinin altına akışla yerleşir (sabit +56 değil):
+            // dar (20:9) düzende satır yüksekliği NF ile büyüdüğü için taşma/sıkışma olmaz, mini harita satırın altından başlar.
+            float korTop = HpStripY + HpStripH + 16f;
+            float korCy = korTop + 24f * UiKit.NF;
+            UiKit.Icon(safe, "essence_fire", 60f, korCy, Mathf.RoundToInt(32f * UiKit.NF), UiTheme.Orange);
+            UiKit.Label(safe, "KorLabel", 84f * UiKit.NF, korTop + 10f * UiKit.NF, 70f * UiKit.NF, 28f * UiKit.NF, "KOR", Mathf.RoundToInt(19f * UiKit.NF), UiTheme.BronzeLight, true, TextAlignmentOptions.TopLeft, 6f);
+            KorText = UiKit.Label(safe, "KorValue", 146f * UiKit.NF, korTop + 5f * UiKit.NF, 70f * UiKit.NF, 36f * UiKit.NF, "0", Mathf.RoundToInt(30f * UiKit.NF), UiTheme.Ink, true, TextAlignmentOptions.TopLeft);
+            UiKit.Diamond(safe, "KorDia", 226f * UiKit.NF, korCy + 1f * UiKit.NF, Mathf.RoundToInt(12f * UiKit.NF), UiTheme.Gold);
+            UiKit.Label(safe, "EserLabel", 244f * UiKit.NF, korTop + 10f * UiKit.NF, 80f * UiKit.NF, 28f * UiKit.NF, "ESER", Mathf.RoundToInt(19f * UiKit.NF), UiTheme.BronzeLight, true, TextAlignmentOptions.TopLeft, 6f);
+            EserText = UiKit.Label(safe, "EserValue", 308f * UiKit.NF, korTop + 5f * UiKit.NF, 70f * UiKit.NF, 36f * UiKit.NF, "0", Mathf.RoundToInt(30f * UiKit.NF), UiTheme.Ink, true, TextAlignmentOptions.TopLeft);
+            BrokenText = UiKit.Label(safe, "BrokenText", 372f * UiKit.NF, korTop + 12f * UiKit.NF, 260f * UiKit.NF, 26f * UiKit.NF, "DAİRE KIRIK", Mathf.RoundToInt(19f * UiKit.NF), UiTheme.Red, true, TextAlignmentOptions.TopLeft, 3f);
             BrokenText.gameObject.SetActive(false);
 
             // Üst orta: biyom adı (Metamorphous, mürekkep) + harf aralıklı kat/oda satırı + çizgi/elmas/3 çentik
             float nt = UiKit.Narrow ? 1.22f : 1f; // başlık: tuş sırasıyla çakışmayacak punto
             float subY = 20f + 46f * nt + 6f, decY = subY + 40f * nt;
-            BiomeText = UiFactory.MakeText("BiomeName", root, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -20f), new Vector2(1400f, 56f * nt), "", Mathf.RoundToInt(42 * nt), UiTheme.Ink, TextAlignmentOptions.Top, false);
+            BiomeText = UiFactory.MakeText("BiomeName", topBand, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -20f), new Vector2(1400f, 56f * nt), "", Mathf.RoundToInt(42 * nt), UiTheme.Ink, TextAlignmentOptions.Top, false);
             BiomeText.font = UiFactory.DisplayFont;
-            FloorLabel = UiFactory.MakeText("FloorLabel", root, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -subY), new Vector2(1400f, 30f * nt), "KAT 1 · ODA 1/4 · SAVAŞ", Mathf.RoundToInt(20 * nt), UiTheme.BronzeLight, TextAlignmentOptions.Top, false);
-            var tdecor = UiFactory.Rect("TitleDecor", root, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -decY), new Vector2(520f, 26f));
+            FloorLabel = UiFactory.MakeText("FloorLabel", topBand, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -subY), new Vector2(1400f, 30f * nt), "KAT 1 · ODA 1/4 · SAVAŞ", Mathf.RoundToInt(20 * nt), UiTheme.BronzeLight, TextAlignmentOptions.Top, false);
+            var tdecor = UiFactory.Rect("TitleDecor", topBand, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -decY), new Vector2(520f, 26f));
             UiKit.Divider(tdecor, 260f, 8f, 420f, UiTheme.A(UiTheme.Bronze, 0.8f), 9f);
             for (int i = -1; i <= 1; i++) UiTheme.TL(tdecor, "Tick" + i, 260f + i * 10f - 1f, 20f, 2f, 7f, UiTheme.A(UiTheme.Bronze, 0.6f));
 
@@ -235,7 +287,7 @@ namespace Hexwrath.UI
             // form rozeti, mühür rozeti) okunuyor; ayrıntılar Büyü Çemberi'nde.
 
             // Bağlamsal ipucu: kesik köşe koyu taş + ince bronz çizgi (yazı boşken gizlenir)
-            var promptRootRt = UiFactory.Rect("PromptRoot", root, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 104f), new Vector2(700f, 46f));
+            var promptRootRt = UiFactory.Rect("PromptRoot", botBand, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 104f), new Vector2(700f, 46f));
             promptRoot = promptRootRt.gameObject;
             var promptPill = UiKit.Panel(promptRootRt, "PromptPill", 0f, 0f, 700f, 46f, 10, UiTheme.A(UiTheme.Panel, 0.93f), UiTheme.A(UiTheme.Bronze, 0.8f), false, 2, true, false, true, false);
             PromptText = UiFactory.MakeText("Prompt", promptPill, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(680f, 40f),
@@ -244,7 +296,8 @@ namespace Hexwrath.UI
 
             // Duyuru yazısı
             // U6: 56 px dev altın şerit başlık süsünü ve düşmanı örtüyordu → 30 px Metamorphous, başlığın altında (y −108).
-            BannerText = UiFactory.MakeText("Banner", root, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 0.5f), new Vector2(0f, -(decY + 112f)), new Vector2(1100f, 60f),   // Dalga 17: oda türü satırıyla çakışmıyor (ayırıcının altında)
+            bannerBaseY = decY + 112f;
+            BannerText = UiFactory.MakeText("Banner", topBand, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 0.5f), new Vector2(0f, -bannerBaseY), new Vector2(1100f, 60f),   // Dalga 17: oda türü satırıyla çakışmıyor (ayırıcının altında)
                 "", 30, new Color(1f, 0.85f, 0.49f, 0f), TextAlignmentOptions.Center, true);
             BannerText.font = UiFactory.DisplayFont;
 
@@ -261,22 +314,164 @@ namespace Hexwrath.UI
                 floating.Add(new FloatingEntry { text = t, shadow = sh, shadowRect = sh.rectTransform, rect = t.rectTransform, life = 0f, maxLife = 1f });
             }
 
-            BuildMinimap(root);
+            BuildMinimap(safe, korTop + 50f * UiKit.NF);
+            BuildBossBar(topBand, decY);
             BuildRunEnd(root);
-            BuildTip(root);
+            BuildTip(topBand);
+        }
+
+        // ── Boss barı (üst-orta HUD) ────────────────────────────────────────────────
+
+        /// <summary>
+        /// C-02: boss barı üst-orta HUD'a taşındı (dünya-uzayı barı/adı kapalı). Ad Metamorphous, ince oyma bronz çerçeve
+        /// içinde kızıl-kor dolgu + kül hayaleti, altında 3 faz elması (1 savaş · 2. faz · öfke). Duyuru yazısı boss
+        /// açıkken bu bloğun altına kaydırılır; başlık süsüyle çakışmaz.
+        /// </summary>
+        void BuildBossBar(Transform parent, float decY)
+        {
+            float y = decY + 30f;   // başlık ayırıcısının hemen altı (başlık süsü decY+26'da biter)
+            bossRoot = UiFactory.Rect("BossBarRoot", parent, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -y), new Vector2(800f, BossBlockH));
+            const float cx = 400f;
+            // Ad: Metamorphous, mürekkep + 2 px koyu gölge (parlak zeminde okunur kalsın)
+            bossNameShadow = UiFactory.MakeText("BossNameShadow", bossRoot, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(2f, -2f), new Vector2(780f, BossNameH), "", 26, new Color(0.02f, 0.015f, 0.02f, 0.85f), TextAlignmentOptions.Center, false);
+            bossNameShadow.font = UiFactory.DisplayFont;
+            bossName = UiFactory.MakeText("BossName", bossRoot, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, 0f), new Vector2(780f, BossNameH), "", 26, UiTheme.Ink, TextAlignmentOptions.Center, false);
+            bossName.font = UiFactory.DisplayFont;
+            bossName.characterSpacing = 4f;
+            bossNameShadow.characterSpacing = 4f;
+            // Bar: kesik köşe taş + bronz çerçeve, iç oyuk, kızıl-kor dolgu, kül hayaleti, altın ön kenar
+            float barX = cx - BossBarW * 0.5f, barY = BossNameH + 4f;
+            var frame = UiKit.Panel(bossRoot, "BossBar", barX, barY, BossBarW, BossBarH, 8, UiTheme.A(UiTheme.Panel, 0.96f), UiTheme.A(UiTheme.Bronze, 0.9f), false, 2, true, false, true, false);
+            var inner = UiFactory.MakeImage("BossInset", frame, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero, UiTheme.A(UiTheme.BgDeep, 0.96f), UiKit.Cut(7, true, false, true, false), false);
+            inner.rectTransform.offsetMin = new Vector2(2f, 2f);
+            inner.rectTransform.offsetMax = new Vector2(-2f, -2f);
+            float fillW = BossBarW - 6f, fillH = BossBarH - 6f;
+            bossGhost = UiFactory.MakeImage("BossGhost", frame, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(3f, -3f), new Vector2(fillW, fillH), HpGhostColor, UiKit.Cut(6, true, false, true, false), false);
+            bossGhost.type = Image.Type.Filled;
+            bossGhost.fillMethod = Image.FillMethod.Horizontal;
+            bossGhost.fillOrigin = (int)Image.OriginHorizontal.Left;
+            bossGhost.fillAmount = 1f;
+            bossFill = UiFactory.MakeImage("BossFill", frame, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(3f, -3f), new Vector2(fillW, fillH), BossFillHigh, UiKit.Cut(6, true, false, true, false), false);
+            bossFill.type = Image.Type.Filled;
+            bossFill.fillMethod = Image.FillMethod.Horizontal;
+            bossFill.fillOrigin = (int)Image.OriginHorizontal.Left;
+            bossFill.fillAmount = 1f;
+            bossEdge = UiTheme.TL(frame, "BossEdge", 3f, 3f, 3f, fillH, UiTheme.A(UiTheme.Gold, 0.9f));
+            // 3 faz elması: barın altında ortalı; ulaşılan faz altın (öfke turuncu), kalanı oyuk bronz çerçeve
+            bossPhaseDia = new Image[3];
+            for (int i = 0; i < 3; i++)
+            {
+                float x = cx + (i - 1) * 24f;
+                UiTheme.C(bossRoot, "BossPhaseRing" + i, x, BossDiaY, 15f, 15f, UiTheme.A(UiTheme.Bronze, 0.7f), UiTheme.DiamondSprite);
+                bossPhaseDia[i] = UiKit.Diamond(bossRoot, "BossPhase" + i, x, BossDiaY, 9f, UiTheme.Gold);
+                bossPhaseDia[i].enabled = false;
+            }
+            bossRoot.gameObject.SetActive(false);
+        }
+
+        void UpdateBossBar(float udt)
+        {
+            if (bossRoot == null) return;
+            // Canlı boss: Phase1Bootstrap.Enemies içindeki ilk IsBoss && !Dead (AutoShot boss aramasıyla aynı desen)
+            EnemyBody boss = null;
+            var boot = Phase1Bootstrap.Instance;
+            if (boot != null && boot.Enemies != null)
+            {
+                for (int i = 0; i < boot.Enemies.Count; i++)
+                {
+                    var e = boot.Enemies[i];
+                    if (e != null && e.IsBoss && !e.Dead) { boss = e; break; }
+                }
+            }
+            bool show = boss != null;
+            if (bossRoot.gameObject.activeSelf != show) bossRoot.gameObject.SetActive(show);
+            // Duyuru yazısı boss barı açıkken bloğun altına kayar (ikisi aynı anda görünür: "İKİNCİ FAZA GEÇTİ" vb.)
+            if (BannerText != null)
+            {
+                float by = bannerBaseY + (show ? BossBlockH + 8f : 0f);
+                var bp = BannerText.rectTransform.anchoredPosition;
+                if (Mathf.Abs(bp.y + by) > 0.01f) BannerText.rectTransform.anchoredPosition = new Vector2(0f, -by);
+            }
+            if (!show) { bossRef = null; bossShownName = null; return; }
+
+            string nm = !string.IsNullOrEmpty(boss.DisplayName) ? boss.DisplayName : RunManager.BossName(boss.Boss);
+            if (nm != bossShownName)
+            {
+                bossShownName = nm;
+                if (bossName != null) bossName.text = nm;
+                if (bossNameShadow != null) bossNameShadow.text = nm;
+            }
+            float ratio = boss.MaxHp > 0f ? Mathf.Clamp01(boss.Hp / boss.MaxHp) : 0f;
+            if (boss != bossRef)
+            {
+                // yeni boss: bar anında dolu başlar (önceki bossun değeri taşınmaz)
+                bossRef = boss;
+                bossShownRatio = ratio; bossGhostRatio = ratio; bossPrevRatio = ratio;
+                bossGhostHold = 0f; bossShownPhase = 0; bossPhasePulse = 0f;
+            }
+            bossShownRatio = Mathf.MoveTowards(bossShownRatio, ratio, udt * 1.6f);
+            if (bossFill != null)
+            {
+                bossFill.fillAmount = bossShownRatio;
+                bossFill.color = Color.Lerp(BossFillLow, BossFillHigh, Mathf.Clamp01(ratio));
+            }
+            if (ratio < bossPrevRatio - 0.0005f) bossGhostHold = HpGhostHold;
+            bossPrevRatio = ratio;
+            if (ratio >= bossGhostRatio) { bossGhostRatio = ratio; bossGhostHold = 0f; }
+            else if (bossGhostHold > 0f) bossGhostHold = Mathf.Max(0f, bossGhostHold - udt);
+            else bossGhostRatio = Mathf.MoveTowards(bossGhostRatio, ratio, udt * HpGhostDrain);
+            if (bossGhost != null) bossGhost.fillAmount = bossGhostRatio;
+            if (bossEdge != null)
+            {
+                bossEdge.rectTransform.anchoredPosition = new Vector2(3f + Mathf.Clamp((BossBarW - 6f) * bossShownRatio - 1.5f, 0f, BossBarW - 9f), -3f);
+                var ec = bossEdge.color;
+                ec.a = bossShownRatio > 0.02f ? 0.9f : 0f;
+                bossEdge.color = ec;
+            }
+            // Faz: 1 savaş, 2 ikinci faz, 3 öfke (Enraged). Yeni açılan elmas kısa süre büyür (parlar).
+            int phase = 1 + (boss.Phase2 ? 1 : 0) + (boss.Enraged ? 1 : 0);
+            if (phase != bossShownPhase)
+            {
+                if (bossShownPhase > 0 && phase > bossShownPhase) bossPhasePulse = 1f;
+                bossShownPhase = phase;
+            }
+            bossPhasePulse = Mathf.Max(0f, bossPhasePulse - udt * 2.5f);
+            if (bossPhaseDia != null)
+            {
+                for (int i = 0; i < bossPhaseDia.Length; i++)
+                {
+                    var d = bossPhaseDia[i];
+                    if (d == null) continue;
+                    bool on = i < phase;
+                    if (d.enabled != on) d.enabled = on;
+                    if (!on) continue;
+                    bool newest = i == phase - 1;
+                    Color c = i == 2 ? UiTheme.Orange : UiTheme.Gold;
+                    float s = 9f, a = 0.95f;
+                    if (newest && bossPhasePulse > 0f) { s = 9f + 5f * bossPhasePulse; a = 0.7f + 0.3f * (1f - bossPhasePulse); }
+                    d.color = UiTheme.A(c, a);
+                    d.rectTransform.sizeDelta = new Vector2(s, s);
+                }
+            }
         }
 
         // ── Mini harita ─────────────────────────────────────────────────────────────
 
         const float MapPanelW = 360f, MapPanelH = 232f, MapInnerW = 336f, MapInnerH = 204f, MapMargin = 22f;
+        // C-01: dar (20:9) düzende panel 300×196; içerik (düğüm, yazı, boşluk) aynı oranda küçülür → taşma/sıkışma yok.
+        const float MapPanelWNarrow = 300f, MapPanelHNarrow = 196f;
 
-        void BuildMinimap(Transform root)
+        void BuildMinimap(Transform root, float topY)
         {
+            bool nar = UiKit.Narrow;
+            float pw = nar ? MapPanelWNarrow : MapPanelW, ph = nar ? MapPanelHNarrow : MapPanelH;
+            float k = pw / MapPanelW;   // 0,833 dar; 1 normal
             // Yeniden tasarım: kesik köşe koyu taş + ince bronz çizgi + sağ üst köşe süsü (kutu değil)
-            var panel = UiKit.Panel(root, "Minimap", 46f, HpStripY + 56f + 44f * UiKit.NF, MapPanelW, MapPanelH, 12, UiTheme.A(UiTheme.Panel, 0.96f), UiTheme.A(UiTheme.Bronze, 0.75f));
+            var panel = UiKit.Panel(root, "Minimap", 46f, topY, pw, ph, 12, UiTheme.A(UiTheme.Panel, 0.96f), UiTheme.A(UiTheme.Bronze, 0.75f));
             MinimapRoot = panel.gameObject;
-            UiKit.Ornament(panel, MapPanelW - 4f, 4f, 30f, UiTheme.A(UiTheme.BronzeLight, 0.6f), true, false);
-            minimapContent = UiFactory.Rect("MapContent", panel, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2((MapPanelW - MapInnerW) * 0.5f, -(MapPanelH - MapInnerH) * 0.5f), new Vector2(MapInnerW, MapInnerH));
+            UiKit.Ornament(panel, pw - 4f, 4f, 30f * k, UiTheme.A(UiTheme.BronzeLight, 0.6f), true, false);
+            minimapContent = UiFactory.Rect("MapContent", panel, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2((pw - MapInnerW * k) * 0.5f, -(ph - MapInnerH * k) * 0.5f), new Vector2(MapInnerW, MapInnerH));
+            minimapContent.localScale = new Vector3(k, k, 1f);
         }
 
         /// <summary>Harita türüne göre ikon kimliği (Byte'ın room_*.png ikonları; yoksa şekil çizilir).</summary>
@@ -860,16 +1055,32 @@ namespace Hexwrath.UI
             UpdateFloating(udt);
             UpdateTip(udt);
             UpdateDamageArrow(udt);
+            UpdateBossBar(udt);
             if (combat == null || controls == null) return;
 
             // HP
             float ratio = combat.MaxHp > 0f ? Mathf.Clamp01(combat.Hp / combat.MaxHp) : 0f;
             shownHpRatio = Mathf.MoveTowards(shownHpRatio, ratio, udt * 1.6f);
+            // C-02 kül hayaleti: yeni hasarda ~0,35 sn yerinde bekler, sonra dolguyu geriden izleyerek çekilir.
+            if (ratio < hpPrevRatio - 0.0005f) hpGhostHold = HpGhostHold;
+            hpPrevRatio = ratio;
+            if (ratio >= hpGhostRatio) { hpGhostRatio = ratio; hpGhostHold = 0f; }
+            else if (hpGhostHold > 0f) hpGhostHold = Mathf.Max(0f, hpGhostHold - udt);
+            else hpGhostRatio = Mathf.MoveTowards(hpGhostRatio, ratio, udt * HpGhostDrain);
+            if (hpGhost != null) hpGhost.fillAmount = hpGhostRatio;
             if (hpFill != null)
             {
                 hpFill.fillAmount = shownHpRatio;
-                // Parse SS 79 #1: düşman barıyla aynı kalibre (hpLow #8c1f2b → hpHigh #e04945); düşük canda koyulaşır
-                hpFill.color = Color.Lerp(UiTheme.Hex("#8c1f2b"), UiTheme.Hex("#e04945"), Mathf.Clamp01(ratio));
+                // C-02: pembe-şeftali #e04945 yerine kızıl-kor: #8E1F1A (düşük) → #C8462F (yüksek)
+                Color fc = Color.Lerp(HpFillLow, HpFillHigh, Mathf.Clamp01(ratio));
+                // Düşük canda (vinyetle aynı eşik) 1,1 Hz hafif nabız: kor tonu kısa süre parlar
+                float low = Mathf.Clamp01((HpLowThreshold - ratio) / HpLowThreshold);
+                if (low > 0f)
+                {
+                    float pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * (2f * Mathf.PI * HpLowPulseHz));
+                    fc = Color.Lerp(fc, HpPulseColor, 0.18f * low * pulse);
+                }
+                hpFill.color = fc;
             }
             if (hpShine != null) hpShine.fillAmount = shownHpRatio;
             if (hpEdge != null)

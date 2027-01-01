@@ -934,7 +934,7 @@ namespace Hexwrath.Gameplay
             {
                 var sl = slots[i];
                 // §6c: Kemik Sürüsü yuvası doğarken sürü sesi (grup başına bir kez)
-                if (sl.kind == EnemyKind.BoneSwarm && sl.group != 0 && sl.group != lastSwarmGroup) { lastSwarmGroup = sl.group; Sfx.PlayNamed("enemy_swarm_1", 0.7f); }
+                if (sl.kind == EnemyKind.BoneSwarm && sl.group != 0 && sl.group != lastSwarmGroup) { lastSwarmGroup = sl.group; Sfx.PlayNamedAt("enemy_swarm_1", sl.pos, 0.7f); }
                 var e = Boot.SpawnEnemyKind(sl.kind, sl.pos, sl.elite, sl.affix, sl.group);
                 if (e != null)
                 {
@@ -1025,7 +1025,7 @@ namespace Hexwrath.Gameplay
                     FlashLightVfx.Spawn(pos + Vector3.up * 1.5f, new Color(1f, 0.3f, 0.35f), 16f, 10f, 0.35f);
                 }
             }
-            Sfx.Play(SfxId.BossRoar, 0.9f);
+            Sfx.PlayAt(SfxId.BossRoar, pos, 0.9f);
             Boot.DoShake(0.4f);
             Boot.Hud?.ShowBanner(BossName(kind) + " UYANDI", 1.8f);
         }

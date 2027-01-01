@@ -140,7 +140,7 @@ namespace Hexwrath.Enemies
                         if (!e.IsBoss) e.ExtendStun(returned ? Mathf.Max(0.1f, ReturnStun) : 1.5f);
                         if (returned)
                         {
-                            Sfx.PlayNamed("weapon_pierce_hit_1", 0.85f);
+                            Sfx.PlayNamedAt("weapon_pierce_hit_1", pos, 0.85f);
                             Phase1Bootstrap.Instance?.Hud?.ShowBanner("OK GERİ DÖNDÜ!", 0.9f);
                         }
                         e.ApplyKnockback(Velocity.normalized, 10f, 3f, 1.2f);
