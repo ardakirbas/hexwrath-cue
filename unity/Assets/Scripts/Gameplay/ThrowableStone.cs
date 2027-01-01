@@ -25,7 +25,9 @@ namespace Hexwrath.Gameplay
         public const float ThrowForce = 16.5f;
 
         /// <summary>Kaya albedosu: sıcak-koyu gri (doku ortalaması 0,815 ile çarpılıp ~0,29 sRGB okunur).</summary>
-        static readonly Color StoneTint = new Color(0.36f, 0.33f, 0.30f, 1f);
+        static readonly Color StoneTint = new Color(0.50f, 0.46f, 0.42f, 1f);   // D38: 0,36/0,33/0,30 → 0,50/0,46/0,42 (kaya açık gri-kahve okunur)
+        /// <summary>Kendi kendine ışıma tabanı (D38): kameraya bakan, ışık almayan yüz ambient tabanı sıfıra kırpılınca zifiri siyah kalıyordu. Çok düşük sıcak dolgu ışıması taşı zeminden ayırır.</summary>
+        static readonly Color StoneFillEmission = new Color(0.060f, 0.050f, 0.042f, 1f);
         const float StoneSmoothness = 0.15f;          // pürüzlülük 0,85 — taş mat, ıslak leke yapmaz
         const float RockNormalScale = 0.9f;           // _BumpScale
         /// <summary>Işık normalini yukarı bükme katsayısı (bent normal): 0 = düz faset, 1,0 = alt yarı yüzeyler de ana ışıktan pay alır.</summary>
@@ -116,8 +118,11 @@ namespace Hexwrath.Gameplay
             }
             if (m.HasProperty("_EmissionColor"))
             {
-                m.SetColor("_EmissionColor", Color.black);
-                m.DisableKeyword("_EMISSION");                                        // is → taş kendi ışımaz
+                // D38: siyah emission → düşük sıcak dolgu (taş ışık almayan yüzde de okunur, parlamaz)
+                m.SetColor("_EmissionColor", StoneFillEmission);
+                m.EnableKeyword("_EMISSION");
+                if (m.HasProperty("_EmissionMap") && m.GetTexture("_EmissionMap") == null)
+                    m.SetTexture("_EmissionMap", Texture2D.whiteTexture);
             }
             return m;
         }
