@@ -1,0 +1,104 @@
+name: Unity Linux Build + AutoShot Screenshots
+# Bulutta Linux player derler, xvfb + yazilim GL ile AutoShot modlarini calistirir,
+# kareleri ve log'u artifact olarak yukler. Yerelde Unity olmadiginda gorsel dogrulama yolu.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "AutoShot modu (rooms, hands, combat, boss, hud, kinds, start, pause, craft, hub, weapon, biomes, basic, tut, parry, end, floors, essences, spells)"
+        required: false
+        default: "rooms"
+      args:
+        description: "Ek AutoShot argumanlari (ornek: -hexquick -hexroom nave)"
+        required: false
+        default: ""
+      size:
+        description: "Ekran cozunurlugu (GxY)"
+        required: false
+        default: "1280x720"
+permissions:
+  contents: read
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL \
+            /usr/local/share/boost /usr/local/share/chromium /usr/share/swift /usr/local/.ghcup 2>/dev/null || true
+          df -h /
+      - name: Cache Unity Library
+        uses: actions/cache@v4
+        with:
+          path: unity/Library
+          key: Library-Linux-${{ hashFiles('unity/Assets/**', 'unity/Packages/**', 'unity/ProjectSettings/**') }}
+          restore-keys: |
+            Library-Linux-
+            Library-WebGL-
+      - name: Build Unity Linux player
+        uses: game-ci/unity-builder@v6
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: unity
+          unityVersion: 6000.7.1f1
+          targetPlatform: StandaloneLinux64
+          buildMethod: Hexwrath.EditorTools.Phase1SceneBuilder.BuildLinuxRelease
+          buildName: Hexwrath
+          buildsPath: unity/Builds
+          customImage: unityci/editor:ubuntu-6000.7.1f1-linux-il2cpp-4.0.0
+          enableGpu: "false"
+      - name: Install Xvfb
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb libgl1 libgl1-mesa-dri libglu1-mesa libvulkan1 mesa-vulkan-drivers libasound2t64 || \
+          sudo apt-get install -y -qq xvfb libgl1 libgl1-mesa-dri libglu1-mesa libvulkan1 mesa-vulkan-drivers libasound2
+      - name: Locate player
+        id: find
+        run: |
+          echo "== build tree =="
+          ls -la unity/Builds 2>/dev/null || true
+          ls -la unity/Builds/Linux 2>/dev/null || true
+          find build -maxdepth 4 2>/dev/null | head -20 || true
+          exe=$(find unity/Builds build -maxdepth 4 -type f -name "*.x86_64" 2>/dev/null | head -1)
+          if [ -z "$exe" ]; then echo "player bulunamadi"; exit 1; fi
+          echo "exe=$exe" >> "$GITHUB_OUTPUT"
+          dir=$(dirname "$exe")
+          echo "dir=$dir" >> "$GITHUB_OUTPUT"
+          ls -la "$dir"
+      - name: Run AutoShot
+        id: shot
+        continue-on-error: true
+        run: |
+          MODE="${{ inputs.mode }}"
+          SIZE="${{ inputs.size }}"
+          W="${SIZE%x*}"; H="${SIZE#*x}"
+          DIR="${{ steps.find.outputs.dir }}"
+          mkdir -p "$GITHUB_WORKSPACE/shots" "$GITHUB_WORKSPACE/hexcfg"
+          cd "$DIR"
+          chmod +x ./Hexwrath.x86_64
+          export XDG_CONFIG_HOME="$GITHUB_WORKSPACE/hexcfg"
+          timeout 1500 xvfb-run -a -s "-screen 0 ${W}x${H}x24" ./Hexwrath.x86_64 \
+            -screen-fullscreen 0 -screen-width "$W" -screen-height "$H" \
+            -hexshot "$GITHUB_WORKSPACE/shots" -hexmode "$MODE" ${{ inputs.args }} \
+            -logFile "$GITHUB_WORKSPACE/shots/player.log" || echo "player exit=$?"
+          echo "== shots =="
+          ls -la "$GITHUB_WORKSPACE/shots" | head -60
+          echo "== log tail =="
+          grep "\[Hexwrath\]" "$GITHUB_WORKSPACE/shots/player.log" | tail -25 || true
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hexwrath-shots-${{ inputs.mode }}
+          path: |
+            shots
+            unity/Builds/Linux/*.log
+          if-no-files-found: warn
