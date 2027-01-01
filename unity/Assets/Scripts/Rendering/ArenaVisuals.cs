@@ -1962,6 +1962,22 @@ namespace Hexwrath.Rendering
                 theme.bloomIntensity *= 0.40f;   // D15: boss >220 bütçesi (D14: %0,8–1,6) → bloom 0,86→0,40, eşik 1,22→1,35
                 theme.bloomThreshold = Mathf.Max(theme.bloomThreshold, 1.35f);
             }
+            if (bossLit && themeIndex == 4)
+            {
+                // D37 (wave36 boss): Asit Kolosu arenası neon yeşile boğuluyordu (yeşil %38–39, S 0,65). Asit rengi
+                // yalnız rune/ember/patina'da kalsın; ana ışık, dolgu, sis, gök ve zemin nötralize edilir.
+                theme.key = Desat(theme.key, 0.30f);
+                theme.fill = Desat(theme.fill, 0.35f);
+                theme.sky = Desat(theme.sky, 0.22f);
+                theme.equator = Desat(theme.equator, 0.25f);
+                theme.ground = Desat(theme.ground, 0.28f);
+                theme.fog = Desat(theme.fog, 0.35f);
+                theme.brazier = Desat(theme.brazier, 0.60f);
+                theme.rune = Desat(theme.rune, 0.80f);
+                theme.saturation = 3f;
+                theme.bloomIntensity *= 0.55f;
+                theme.bloomThreshold = Mathf.Max(theme.bloomThreshold, 1.30f);
+            }
             if (bossLit && themeIndex == 5)
             {
                 theme.key = Desat(theme.key, 0.42f);
