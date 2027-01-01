@@ -24,19 +24,26 @@ namespace Hexwrath.Gameplay
         public const float ThrowSpeed = 24f;
         public const float ThrowForce = 16.5f;
 
-        /// <summary>Kaya albedosu: sıcak-koyu gri (doku ortalaması 0,815 ile çarpılıp ~0,29 sRGB okunur).</summary>
-        static readonly Color StoneTint = new Color(0.50f, 0.46f, 0.42f, 1f);   // D38: 0,36/0,33/0,30 → 0,50/0,46/0,42 (kaya açık gri-kahve okunur)
-        /// <summary>Kendi kendine ışıma tabanı (D38): kameraya bakan, ışık almayan yüz ambient tabanı sıfıra kırpılınca zifiri siyah kalıyordu. Çok düşük sıcak dolgu ışıması taşı zeminden ayırır.</summary>
-        static readonly Color StoneFillEmission = new Color(0.060f, 0.050f, 0.042f, 1f);
-        const float StoneSmoothness = 0.15f;          // pürüzlülük 0,85 — taş mat, ıslak leke yapmaz
-        const float RockNormalScale = 0.9f;           // _BumpScale
-        /// <summary>Işık normalini yukarı bükme katsayısı (bent normal): 0 = düz faset, 1,0 = alt yarı yüzeyler de ana ışıktan pay alır.</summary>
-        const float NormalBend = 1.0f;
+        /// <summary>D41-C: taş materyali artık Resources'taki hazır .mat varlığından gelir (bkz. StoneAssetPath).</summary>
+        const string StoneAssetPath = "Art/Env/Stones/StoneThrowable";
+        const string StoneAlbedoPath = "Art/Env/Stones/basalt_albedo";
+        const string StoneNormalPath = "Art/Env/Stones/basalt_normal";
+
+        // D41-C: soğuk-kömür/bazalt tint. Doku medyanı 0,42 sRGB (0,148 lineer) × tint ≈ 0,12–0,15 lineer albedo:
+        // zeminin (~0,20) bir tık altı, sıcak ocak ışığında turuncuya boğulmaz, soğuk dolgu ışığında gri okunur.
+        static readonly Color StoneTint = new Color(0.82f, 0.88f, 1.00f, 1f);
+        /// <summary>
+        /// D41-C dolgu ışıması. Ölçüm (ACES + lut_cathedral): 0,06 → ~100/255, 0,03 → ~60, 0,02 → ~43, 0,012 → siyah kırpma sınırı.
+        /// Bu yüzden brief'teki 0,10–0,12 çok parlak kalır (~130–140); seçilen değer karanlıkta ~45–55/255 okunur, kara delik olmaz.
+        /// </summary>
+        static readonly Color StoneFillEmission = new Color(0.022f, 0.023f, 0.026f, 1f);   // soğuk-nötr dolgu (turuncu değil)
+        const float StoneSmoothness = 0.17f;          // pürüzlülük 0,83 — taş mat, ıslak leke yapmaz
+        const float RockNormalScale = 1.0f;           // _BumpScale
         const int RockVariants = 4;
 
         static Material stoneMat;
         static Texture2D rockAlbedo, rockNormal;
-        static bool rockTexTried;
+        static bool stoneMatTried;
 
         public static ThrowableStone Create(GreyboxPalette palette, Vector3 pos, float scale = 1f)
         {
@@ -46,18 +53,15 @@ namespace Hexwrath.Gameplay
             go.transform.rotation = Random.rotation;
             go.transform.localScale = new Vector3(0.68f, 0.6f, 0.66f) * scale;
             var mr = go.GetComponent<MeshRenderer>();
-            // Dalga 15 (Byte D14): Greybox_Stone.mat içinde _Color değişmiş ama URP Lit _BaseColor {0,12, 0,10, 0,15}
-            // kalmış → taşlar kara küre gibiydi. Dalga 4 (A-07): taş materyali çalışma anında tamamen burada kurulur:
-            // kaya albedosu + normali bağlanır, sıcak-koyu gri tint, pürüzlülük 0,85, emission kapalı, gölge düşürür.
             if (mr != null)
             {
-                if (stoneMat == null) stoneMat = BuildStoneMaterial(palette);
+                if (!stoneMatTried) { stoneMatTried = true; stoneMat = LoadStoneMaterial(palette); }
                 if (stoneMat != null) mr.sharedMaterial = stoneMat;
                 else if (palette != null && palette.stone != null) mr.sharedMaterial = palette.stone;
                 mr.shadowCastingMode = ShadowCastingMode.On;
                 mr.receiveShadows = true;
             }
-            // Byte D11 #1: pürüzsüz küre → düzensiz kaya mesh'i (4 varyant, tek mesh paylaşılır)
+            // Byte D11 #1 / D41-C: pürüzsüz küre → düzensiz kaya mesh'i (4 varyant, tek mesh paylaşılır)
             var mf = go.GetComponent<MeshFilter>();
             if (mf != null) mf.sharedMesh = RockMesh(Random.Range(0, RockVariants));
             var col = go.GetComponent<SphereCollider>();
@@ -80,9 +84,21 @@ namespace Hexwrath.Gameplay
         }
 
         /// <summary>
-        /// Taş materyali: paletin taş materyalinden klonlanır (URP/Lit, sahnedeki varyantlar derlemede hazır),
-        /// sonra renk/doku/pürüzlülük burada garanti edilir. Palet yoksa URP/Lit ile sıfırdan kurulur.
+        /// D41-C: taş materyali Resources/Art/Env/Stones/StoneThrowable.mat varlığından yüklenir.
+        /// Neden varlık: _EMISSION ve _NORMALMAP shader_feature_local anahtar kelimeleridir (Lit.shader:117 ve 131);
+        /// ikisini birlikte açan bir materyal derlemeye girmezse Unity bu varyantı ayıklar ve çalışma anında
+        /// EnableKeyword("_EMISSION") hiçbir şey yapmaz (Emission.hlsl → UseEmission() false → emission siyah).
+        /// Resources altındaki varlık her derlemeye girer → {_NORMALMAP, _EMISSION} varyantı garanti.
+        /// Varlık yoksa eski yol (palet taşından klon) aynı değerlerle kurulur.
         /// </summary>
+        static Material LoadStoneMaterial(GreyboxPalette palette)
+        {
+            var asset = Resources.Load<Material>(StoneAssetPath);
+            if (asset != null) return asset;
+            return BuildStoneMaterial(palette);
+        }
+
+        /// <summary>Yedek yol: paletin taş materyalinden klon (URP/Lit), renk/doku/pürüzlülük burada kurulur.</summary>
         static Material BuildStoneMaterial(GreyboxPalette palette)
         {
             Material m;
@@ -96,14 +112,10 @@ namespace Hexwrath.Gameplay
                 if (sh == null) return null;
                 m = new Material(sh);
             }
-            m.name = "StoneThrowable";
+            m.name = "StoneThrowable_Runtime";
 
-            if (!rockTexTried)
-            {
-                rockTexTried = true;
-                rockAlbedo = Resources.Load<Texture2D>("Art/Env/Stones/rock_albedo");
-                rockNormal = Resources.Load<Texture2D>("Art/Env/Stones/rock_normal");
-            }
+            if (rockAlbedo == null) rockAlbedo = Resources.Load<Texture2D>(StoneAlbedoPath);
+            if (rockNormal == null) rockNormal = Resources.Load<Texture2D>(StoneNormalPath);
 
             if (rockAlbedo != null && m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", rockAlbedo);
             if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", StoneTint);
@@ -118,7 +130,6 @@ namespace Hexwrath.Gameplay
             }
             if (m.HasProperty("_EmissionColor"))
             {
-                // D38: siyah emission → düşük sıcak dolgu (taş ışık almayan yüzde de okunur, parlamaz)
                 m.SetColor("_EmissionColor", StoneFillEmission);
                 m.EnableKeyword("_EMISSION");
                 if (m.HasProperty("_EmissionMap") && m.GetTexture("_EmissionMap") == null)
@@ -129,12 +140,14 @@ namespace Hexwrath.Gameplay
 
         static Mesh[] rockMeshes;
         /// <summary>
-        /// Birim yarıçapı 0,5 olan düzensiz kaya mesh'i (4 varyant, düz fasetli 80 üçgen).
-        /// 1) İkosahedron (12 köşe / 20 yüz) bir kez alt bölünür → 42 tekil köşe, 80 üçgen.
-        /// 2) Köşeler deterministik gürültüyle içeri itilir (yarıçap 0,72–1,0 × 0,5) → collider küresinin içinde kalır.
-        /// 3) Faset normalleri düz (kaya keskin okunur) ama ışık normali yukarı bükülür (bent normal):
-        ///    ana ışık yukarıdan geliyor ve ortam ışığı neredeyse sıfır → bükülmeden yüzeylerin ~%38'i hiç ışık almıyor,
-        ///    post kontrastı karanlığı ezip taşları siyah deliğe çeviriyordu. Bükme yalnız gölgeleme: biçim/collider/fizik aynı.
+        /// Birim yarıçapı 0,5 olan düzensiz kaya mesh'i (4 varyant, 320 düz faset).
+        /// D41-C: ikosahedron İKİ kez alt bölünür (162 tekil köşe → 320 üçgen; eskisi 80 idi) → iri, kırıklı kaya silueti.
+        /// Normaller artık GERÇEK faset normali: eski bent normal (yukarı bükme 1,0) kaldırıldı. O bükme, gölge
+        /// düşürücü normal sapmasını (Shadows.hlsl ApplyShadowBias, invNdotL ~ 1) abartıp taşın kendi gölgesine
+        /// gömülmesine, SSAO'nun derinlik-normal kaynağının da bozulmasına yol açıyordu → ışık alan taş bile
+        /// (aynı materyal, aynı zemin) zifiri siyah çıkıyordu.
+        /// Her üçgen için kutu projeksiyonu UV + TANGENT yazılır: tangent olmadan URP'nin _NORMALMAP yolu
+        /// normalTS.z × N üretir, yani normal dokusu hiç işlemez (LitForwardPass.hlsl:101-106).
         /// </summary>
         static Mesh RockMesh(int variant)
         {
@@ -180,45 +193,50 @@ namespace Hexwrath.Gameplay
                     }
                 }
 
-            // ── 2) Bir kez alt bölme: her yüz 4 yüz (42 tekil köşe, 80 üçgen) ──
-            var verts = new List<Vector3>(42);
+            // ── 2) İki kez alt bölme: 20 → 80 → 320 üçgen (162 tekil köşe, küre yüzeyine izdüşürülür) ──
+            var verts = new List<Vector3>(162);
             for (int i = 0; i < 12; i++) verts.Add(v[i]);
-            var tris = new List<int>(240);
-            for (int f = 0; f < faces.Count; f += 3)
-            {
-                int a = faces[f], b = faces[f + 1], c = faces[f + 2];
-                int ab = Mid(verts, a, b), bc = Mid(verts, b, c), ca = Mid(verts, c, a);
-                tris.Add(a); tris.Add(ab); tris.Add(ca);
-                tris.Add(b); tris.Add(bc); tris.Add(ab);
-                tris.Add(c); tris.Add(ca); tris.Add(bc);
-                tris.Add(ab); tris.Add(bc); tris.Add(ca);
-            }
+            var tris = Subdivide(verts, faces);
+            tris = Subdivide(verts, tris);
 
-            // ── 3) Deformasyon: radyal gürültü + tangansal kıpırtı + hafif basıklık ──
+            // ── 3) Deformasyon: iki oktav radyal gürültü + taneli kıpırtı; varyant başına farklı ağırlık → 4 ayrı siluet ──
             float s1 = 0.7f + variant * 1.9f;
+            float w1, w2, w3, w4;
+            switch (variant)
+            {
+                case 0: w1 = 0.17f; w2 = 0.09f; w3 = 0.06f; w4 = 0.05f; break;   // köşeli blok
+                case 1: w1 = 0.10f; w2 = 0.15f; w3 = 0.09f; w4 = 0.07f; break;   // yassı-çıkıntılı
+                case 2: w1 = 0.14f; w2 = 0.11f; w3 = 0.11f; w4 = 0.05f; break;   // yuvarlak-çatlaklı
+                default: w1 = 0.19f; w2 = 0.07f; w3 = 0.05f; w4 = 0.08f; break;  // sivri kaya
+            }
             var p = new Vector3[verts.Count];
             for (int i = 0; i < verts.Count; i++)
             {
                 Vector3 d = verts[i].normalized;
                 float k = 1f
-                    - 0.14f * (0.5f + 0.5f * Mathf.Sin(d.x * 3.1f + s1) * Mathf.Cos(d.y * 2.7f + s1 * 1.3f))
-                    - 0.10f * (0.5f + 0.5f * Mathf.Sin(d.z * 4.3f + s1 * 2.1f))
-                    - 0.06f * (0.5f + 0.5f * Mathf.Sin((d.x + d.y + d.z) * 6.5f + s1 * 0.5f));
+                    - w1 * (0.5f + 0.5f * Mathf.Sin(d.x * 3.1f + s1) * Mathf.Cos(d.y * 2.7f + s1 * 1.3f))
+                    - w2 * (0.5f + 0.5f * Mathf.Sin(d.z * 4.3f + s1 * 2.1f))
+                    - w3 * (0.5f + 0.5f * Mathf.Sin((d.x + d.y + d.z) * 6.5f + s1 * 0.5f))
+                    - w4 * (0.5f + 0.5f * Mathf.Sin((d.x * 1.7f - d.z * 2.3f + d.y * 3.1f) * 5.2f + s1 * 3.3f));
                 Vector3 j = new Vector3(Hash(i, variant, 0), Hash(i, variant, 1), Hash(i, variant, 2)) - new Vector3(0.5f, 0.5f, 0.5f);
-                Vector3 q = d * (0.5f * k) + j * 0.07f;
+                Vector3 q = d * (0.5f * k) + j * 0.05f;
                 q = new Vector3(q.x, q.y * 0.88f, q.z * 0.96f);
                 float r = q.magnitude;
-                if (r > 0.5f) q *= 0.5f / r;                    // görsel collider'ın dışına taşmaz
+                if (r > 0.495f) q *= 0.495f / r;                // görsel collider'ın dışına taşmaz (collider r = 0,5)
                 p[i] = q;
             }
 
-            // ── 4) Düz faset + bent normal + kutu projeksiyonu UV ──
+            // ── 4) Düz faset normali + kutu projeksiyonu UV + tangent ──
             int triCount = tris.Count / 3;
             var mv = new Vector3[triCount * 3];
             var mn = new Vector3[triCount * 3];
+            var tg = new Vector4[triCount * 3];
             var uv = new Vector2[triCount * 3];
             var idx = new int[triCount * 3];
+            // varyant başına doku ölçeği/kayması/dönüşü: aynı doku her taşta aynı yerden okunmaz
+            float uvScale = 1.30f + variant * 0.16f;                  // 1,30 / 1,46 / 1,62 / 1,78
             float uo = variant * 0.37f, vo = variant * 0.61f;
+            int rot = variant & 3;                                     // 0/90/180/270° doku dönüşü
             for (int t = 0; t < triCount; t++)
             {
                 int ia = tris[t * 3], ib = tris[t * 3 + 1], ic = tris[t * 3 + 2];
@@ -226,21 +244,31 @@ namespace Hexwrath.Gameplay
                 Vector3 fn = Vector3.Cross(b - a, c - a);
                 if (fn.sqrMagnitude < 1e-12f) fn = a + b + c;
                 fn.Normalize();
-                // bent normal: aşağı bakan faset (n.y → -1) tamamen yukarı, yatay faset yarım yukarı döner
-                float w = Mathf.Clamp(1f - fn.y, 0f, 2f);
-                Vector3 sn = fn + Vector3.up * (NormalBend * w);
-                sn.Normalize();
                 Vector3 abs = new Vector3(Mathf.Abs(fn.x), Mathf.Abs(fn.y), Mathf.Abs(fn.z));
+                // kutu projeksiyonu ekseni → doku eksenleri (T = +u, B = +v dünya yönü)
+                Vector3 T, B;
+                if (abs.x >= abs.y && abs.x >= abs.z) { T = Vector3.forward; B = Vector3.up; }        // u = z, v = y
+                else if (abs.y >= abs.z) { T = Vector3.right; B = Vector3.forward; }                   // u = x, v = z
+                else { T = Vector3.right; B = Vector3.up; }                                            // u = x, v = y
+                float w = Vector3.Dot(Vector3.Cross(fn, T), B) < 0f ? -1f : 1f;
+                var tangent = new Vector4(T.x, T.y, T.z, w);
                 for (int q = 0; q < 3; q++)
                 {
                     Vector3 pos = q == 0 ? a : (q == 1 ? b : c);
                     mv[t * 3 + q] = pos;
-                    mn[t * 3 + q] = sn;
-                    float u, vv;
-                    if (abs.x >= abs.y && abs.x >= abs.z) { u = pos.z; vv = pos.y; }
-                    else if (abs.y >= abs.z) { u = pos.x; vv = pos.z; }
-                    else { u = pos.x; vv = pos.y; }
-                    uv[t * 3 + q] = new Vector2(u * 1.6f + uo, vv * 1.6f + vo);
+                    mn[t * 3 + q] = fn;
+                    tg[t * 3 + q] = tangent;
+                    float u = Vector3.Dot(pos, T);
+                    float vv = Vector3.Dot(pos, B);
+                    float uu, v2;
+                    switch (rot)
+                    {
+                        case 1: uu = -vv; v2 = u; break;
+                        case 2: uu = -u; v2 = -vv; break;
+                        case 3: uu = vv; v2 = -u; break;
+                        default: uu = u; v2 = vv; break;
+                    }
+                    uv[t * 3 + q] = new Vector2(uu * uvScale + uo, v2 * uvScale + vo);
                     idx[t * 3 + q] = t * 3 + q;
                 }
             }
@@ -249,11 +277,28 @@ namespace Hexwrath.Gameplay
             m.name = "RockV" + variant;
             m.SetVertices(mv);
             m.SetNormals(mn);
+            m.SetTangents(tg);
             m.SetUVs(0, uv);
             m.triangles = idx;
             m.RecalculateBounds();
             rockMeshes[variant] = m;
             return m;
+        }
+
+        /// <summary>Her üçgeni 4 üçgene böler (kenar orta noktaları küre yüzeyine izdüşürülür, köşeler paylaşılır).</summary>
+        static List<int> Subdivide(List<Vector3> verts, List<int> tris)
+        {
+            var outTris = new List<int>(tris.Count * 4);
+            for (int f = 0; f < tris.Count; f += 3)
+            {
+                int a = tris[f], b = tris[f + 1], c = tris[f + 2];
+                int ab = Mid(verts, a, b), bc = Mid(verts, b, c), ca = Mid(verts, c, a);
+                outTris.Add(a); outTris.Add(ab); outTris.Add(ca);
+                outTris.Add(b); outTris.Add(bc); outTris.Add(ab);
+                outTris.Add(c); outTris.Add(ca); outTris.Add(bc);
+                outTris.Add(ab); outTris.Add(bc); outTris.Add(ca);
+            }
+            return outTris;
         }
 
         /// <summary>İki birim köşenin orta noktası (küreye izdüşürülmüş); varsa mevcut köşeyi döndürür.</summary>
