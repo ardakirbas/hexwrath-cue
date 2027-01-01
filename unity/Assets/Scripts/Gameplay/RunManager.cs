@@ -76,11 +76,18 @@ namespace Hexwrath.Gameplay
         public int RunShardsTotal { get; private set; }
         bool runAwarded;
         /// <summary>§20d "Bir Oda Daha": dirilme bedeli (Kor Kırığı), run başına 1 kez.</summary>
-        public const int ReviveCost = 5;
+        public const int ReviveCost = 3;
         public bool ReviveUsed { get; private set; }
+        /// <summary>İlk run (hiç bitmemiş, hiç ölmemiş hesap) dirilmesi ücretsiz — yeni oyuncu ceza almadan öğrensin.</summary>
+        bool firstRunFreeRevive;
+        public int ReviveCostNow => firstRunFreeRevive ? 0 : ReviveCost;
+        /// <summary>Ocak odasında bu ziyarette kaç ÖFKE kaidesi alındı (en fazla 3 — tekrar sınırsız yığılmasın).</summary>
+        int forgeRageBought;
+        /// <summary>Bu run'da ödül olarak yazılmış en yüksek kırık (döngü farmında yalnız artan kısım yazılır).</summary>
+        int awardedShardBaseline;
         /// <summary>Run sonu ekranındaki kat: zaferde döngünün son katı (K6), ölümde mevcut kat (§19a #1).</summary>
         public int RunEndFloor => Victory ? Mathf.Min(Floor, SpellData.FloorsPerLoop * Mathf.Max(1, Loop)) : Floor;
-        public bool CanRevive => RunOver && !Victory && !ReviveUsed && RunShardsGained >= ReviveCost;
+        public bool CanRevive => RunOver && !Victory && !ReviveUsed && (firstRunFreeRevive || RunShardsGained >= ReviveCost);
         /// <summary>Katın dallanan oda haritası (başlangıç → savaş katmanları → boss).</summary>
         public FloorMap Map { get; private set; }
         public bool RoomCleared { get; private set; }
@@ -131,7 +138,7 @@ namespace Hexwrath.Gameplay
         EnemyBody tutFirstRunner;
         bool tutO2Done, tutO3Done;
         float tutO2Timer = -1f, tutO3Timer = -1f;
-        const float TutO1At = 0.8f, TutSpawnAAt = 1.6f, TutRunnerGap = 1.2f;
+        const float TutO1At = 0.3f, TutSpawnAAt = 1.4f, TutRunnerGap = 1.0f;
         // İlk run ipuçları (T1, T2, T4, T8)
         float roomClock;
         float tipT1At = -1f, tipT2At = -1f, tipT8At = -1f;
@@ -188,6 +195,9 @@ namespace Hexwrath.Gameplay
             RunMods.Reset();
             var meta = MetaProgress.Data;
             RunMods.WeaponLayers = meta.forgeLayers;   // Eldiven Ocağı: kalıcı açık katmanlar (Aşılama / Mühür Taşıma / Öz Yükü / Fırlatma)
+            firstRunFreeRevive = meta.runsFinished == 0 && meta.totalDeaths == 0;
+            forgeRageBought = 0;
+            awardedShardBaseline = 0;
             Boot?.Combat?.ResetRun();
             Floor = 1;
             Loop = 0;
@@ -764,7 +774,7 @@ namespace Hexwrath.Gameplay
             // §5: kapasite oda şeklinin yürünebilir alanından (clamp(walkArea/110, 4, 10)); büyük odada 10'a çıkar
             var shape = Boot.Arena != null ? Boot.Arena.Shape : RoomShapes.Get(RoomShape.Square);
             int capacity = shape != null ? shape.Capacity : 8;
-            int total = Mathf.Min(capacity, 3 + Mathf.FloorToInt((Floor - 1) * 0.55f + layer * 0.45f) + Loop);
+            int total = Mathf.Min(capacity, 3 + Mathf.FloorToInt((Floor - 1) * 0.60f + layer * 0.50f) + Loop);
             if (total < 1) total = 1;
             // Doğuş noktaları oda şeklinden gelir (eski yay dizilimi kalktı); konum zarı tür zarından bağımsız ve tohumlu
             var spawnRng = new System.Random(HashSeed(FloorSeed, Floor * 31 + (room != null ? room.id : 0) + 1, Loop, 77));
@@ -772,7 +782,9 @@ namespace Hexwrath.Gameplay
             var rng = new Mulberry32((uint)HashSeed(FloorSeed, Floor * 31 + (room != null ? room.id : 0) + 1, Loop, 5));
             int biome = ArenaBuilder.ThemeIndex(Floor);
             float[] w = ThemeWeights[Mathf.Clamp(biome, 0, ThemeWeights.Length - 1)];
-            float scale = 1f + 0.12f * (Floor - 1) + 0.12f * Loop;
+            // v2 zorluk: düşman canı kat başına +%15, döngü başına +%15 (loopHp) ; düşman hasarı kat başına +%6, döngü başına ×1,15
+            float scale = 1f + 0.15f * (Floor - 1) + 0.15f * Loop;
+            float dmgScale = (1f + 0.06f * (Floor - 1)) * SpellData.LoopDmgMult(Loop);
             float loopHp = 1f + 0.25f * Mathf.Max(0, Loop);
 
             // §17: bu kat/biyom için yeni türler; klasik arketiplerle karışık doğar
@@ -870,7 +882,30 @@ namespace Hexwrath.Gameplay
                 }
             }
 
-            // §2 elit zarı: K1 %0, K2–3 %10, K4–6 %18, K7–9 %25, her döngü +%10 (üst sınır %45)
+            // v2: K1 ilk savaş odasında bir Rün Fıçısı garantili (patlayıcı tehlikeyi erken öğretir)
+            if (Floor == 1 && Loop == 0 && layer <= 1 && slots.Count > 0)
+            {
+                bool hasBarrel = false;
+                for (int i = 0; i < slots.Count; i++) if (slots[i].kind == EnemyKind.RuneBarrel) { hasBarrel = true; break; }
+                if (!hasBarrel)
+                {
+                    var barrelCandidates = new List<int>();
+                    for (int i = 0; i < slots.Count; i++)
+                    {
+                        if (slots[i].group != 0) continue;
+                        if (EnemyKinds.Get(slots[i].kind).Has(KindFlags.EliteRole)) continue;
+                        barrelCandidates.Add(i);
+                    }
+                    if (barrelCandidates.Count > 0)
+                    {
+                        int idx = barrelCandidates[(int)(rng.NextFloat() * barrelCandidates.Count)];
+                        var bsl = slots[idx];
+                        bsl.kind = EnemyKind.RuneBarrel;
+                        slots[idx] = bsl;
+                    }
+                }
+            }
+            // §2 elit zarı (v2): K1 %0, K2–3 %12, K4–6 %22, K7–9 %30, her döngü +%10 (üst sınır %50)
             // Boss odası ve ilk savaş odası (layer 1) hariç; K7+ 2 elit
             bool canElite = layer >= 2 && rng.NextFloat() < EnemyKinds.EliteChance(Floor, Loop);
             if (canElite)
@@ -905,6 +940,7 @@ namespace Hexwrath.Gameplay
                 {
                     if (shape != null) e.FloorY = shape.GroundY(sl.pos.x, sl.pos.z);
                     e.ScaleHp(scale * loopHp);
+                    if (e.AI != null) e.AI.ScaleDamage(dmgScale);
                 }
             }
         }
@@ -981,6 +1017,8 @@ namespace Hexwrath.Gameplay
             if (e != null)
             {
                 Boot.Enemies.Add(e);
+                // v2: boss hasarı da kat/döngü ölçeğiyle artar (can formülü değişmedi; zırh ölçeği EnemyBody'de)
+                if (e.AI != null) e.AI.ScaleDamage((1f + 0.06f * (Floor - 1)) * SpellData.LoopDmgMult(Loop));
                 if (Boot.Palette != null)
                 {
                     RingVfx.Spawn(Boot.Palette.FxGlow, new Vector3(pos.x, 0.08f, pos.z), new Color(1f, 0.3f, 0.35f), 0.4f, 4.2f, 0.6f, Vector3.up, 0.16f);
@@ -999,7 +1037,7 @@ namespace Hexwrath.Gameplay
         {
             Kills++;
             if (enemy == null) return;
-            if (enemy.IsBoss) BossKills++;
+            if (enemy.IsBoss) { BossKills++; MetaProgress.RecordBossKill((int)enemy.Boss); }
             else if (enemy.IsElite) ElitesKilled++;
             var combat = Boot != null ? Boot.Combat : null;
             if (TutorialRoomActive)
@@ -1028,6 +1066,8 @@ namespace Hexwrath.Gameplay
             {
                 GainEmbers(Mathf.Round((25f + 2f * Floor) * (1f + 0.2f * Mathf.Max(0, Loop))));
             }
+            // Kan Yemini (BloodPact): her öldürme +3 can (metinle bağlandı)
+            if (RunMods.ActiveVow == StartVowId.BloodPact && combat != null) combat.Heal(3f);
 
             if (!AutoAdvance || RoomCleared) return;
             if (Boot.AliveEnemies > 0) return;
@@ -1052,6 +1092,8 @@ namespace Hexwrath.Gameplay
                 // §20a: öğretici bitti — kor yok, Öz Yükü yeniden açık, sonraki oda normal akış
                 TutorialRoomActive = false;
                 if (Boot != null && Boot.Combat != null) Boot.Combat.EssenceChargeSuppressed = false;
+                // Öğretici bitince oyuncu tam canla ilk savaşa girer (öğreticide alınan hasar cezalandırmaz)
+                if (Boot != null && Boot.Combat != null) Boot.Combat.ResetHealth();
                 OpenGateAndSave("ODA TEMİZLENDİ");
                 return;
             }
@@ -1192,15 +1234,24 @@ namespace Hexwrath.Gameplay
                 TutorialRoomActive = false;
                 if (Boot != null && Boot.Combat != null) Boot.Combat.EssenceChargeSuppressed = false;
             }
-            if (!runAwarded)
             {
                 // §7b: Kor Kırığı kalıcı ilerlemeye yazılır (ölümde yarısı, zaferde tam); hub'da O1 yağmuru için bekler.
-                runAwarded = true;
                 var cmb = Boot != null ? Boot.Combat : null;
                 if (cmb != null) MetaProgress.Data.lastEssence = (int)cmb.LeftSpell.essence;
                 if (!victory) MetaProgress.RecordDeathEcho(RunEndFloor, (int)CurrentKind);
-                RunShardsGained = MetaProgress.AwardRun(victory, RunEndFloor, ElitesKilled, BossKills, Loop);
-                RunShardsTotal = MetaProgress.Data.shards;
+                // v2: boss'a ölüm, boss intikam çarpanını (DeathEchoSystem.BossRevengeMult) büyütür
+                if (!victory && CurrentKind == RoomKind.Boss) MetaProgress.RecordBossDeath((int)BossKindForFloor(Floor));
+                // v2: döngü farmı — bu run'da daha önce yazılmış kırığın üstüne çıkan kısım (delta) yazılır
+                int full = MetaProgress.ComputeRunShards(victory, RunEndFloor, ElitesKilled, BossKills);
+                bool wantAward = !runAwarded || (victory && full > awardedShardBaseline);
+                if (wantAward)
+                {
+                    int delta = Mathf.Max(0, full - awardedShardBaseline);
+                    awardedShardBaseline = Mathf.Max(awardedShardBaseline, full);
+                    runAwarded = true;
+                    RunShardsGained = MetaProgress.AwardRun(victory, RunEndFloor, ElitesKilled, BossKills, Loop, delta);
+                    RunShardsTotal = MetaProgress.Data.shards;
+                }
             }
             if (!victory && AutoAdvance) RunSaveSystem.Clear();
             Sfx.Play(victory ? SfxId.RoomClear : SfxId.PlayerDeath, 0.9f);
@@ -1321,11 +1372,11 @@ namespace Hexwrath.Gameplay
                 Signature = sig,
                 WheelBroken = RunMods.WheelBroken,
                 Primary = "YENİ RUN",
-                Secondary = v ? "DÖNGÜYE DEVAM" : "DİRİL ◆" + ReviveCost,
+                Secondary = v ? "DÖNGÜYE DEVAM" : (firstRunFreeRevive ? "DİRİL ÜCRETSİZ" : "DİRİL ◆" + ReviveCost),
                 ShowSecondary = v || !ReviveUsed,
-                SecondaryLocked = !v && RunShardsGained < ReviveCost,
+                SecondaryLocked = !v && !firstRunFreeRevive && RunShardsGained < ReviveCost,
                 Hint = v ? "DÖNGÜYE DEVAM: " + (Mathf.Max(1, Loop) + 1) + ". döngü"
-                    : (ReviveUsed ? "" : (RunShardsGained >= ReviveCost ? "DİRİL: ◆" + ReviveCost + " · aynı oda, %50 can" : "DİRİL için en az ◆" + ReviveCost + " kırık gerek")),
+                    : (ReviveUsed ? "" : (firstRunFreeRevive ? "DİRİL: ücretsiz (ilk run) · aynı oda, %50 can" : (RunShardsGained >= ReviveCost ? "DİRİL: ◆" + ReviveCost + " · aynı oda, %50 can" : "DİRİL için en az ◆" + ReviveCost + " kırık gerek"))),
                 ShardLine = BuildShardLine(v),
             };
         }
@@ -1343,11 +1394,12 @@ namespace Hexwrath.Gameplay
         {
             if (!CanRevive) return false;
             ReviveUsed = true;
-            // Kırık hesabı: elde edilen kazançtan 5 düşülür; runAwarded sıfırlanmaz (ikinci ölümde mükerrer yazım yok)
-            MetaProgress.Data.shards = Mathf.Max(0, MetaProgress.Data.shards - ReviveCost);
-            MetaProgress.Data.pendingShards = Mathf.Max(0, MetaProgress.Data.pendingShards - ReviveCost);
+            int reviveCost = ReviveCostNow;   // ilk run ücretsiz, sonrakiler ◆3
+            // Kırık hesabı: elde edilen kazançtan bedel düşülür; runAwarded sıfırlanmaz (ikinci ölümde mükerrer yazım yok)
+            MetaProgress.Data.shards = Mathf.Max(0, MetaProgress.Data.shards - reviveCost);
+            MetaProgress.Data.pendingShards = Mathf.Max(0, MetaProgress.Data.pendingShards - reviveCost);
             MetaProgress.Save();
-            RunShardsGained = Mathf.Max(0, RunShardsGained - ReviveCost);
+            RunShardsGained = Mathf.Max(0, RunShardsGained - reviveCost);
             RunShardsTotal = MetaProgress.Data.shards;
             RunOver = false;
             RunEndTitle = "";
@@ -1388,7 +1440,6 @@ namespace Hexwrath.Gameplay
         {
             if (!RunOver || !Victory) return;
             RunOver = false;
-            runAwarded = false;
             Victory = false;
             RunEndTitle = "";
             RunEndSubtitle = "";
@@ -1509,6 +1560,25 @@ namespace Hexwrath.Gameplay
             }
             return null;
         }
+        // v2 Sunak: kilitli havuzdan RASTGELE seçim (her sunakta aynı öz/form/mühür sırası çıkmasın)
+        EssenceType? RandomLockedEssence(System.Random rng)
+        {
+            var pool = new List<EssenceType>();
+            for (int i = 0; i < LockedPool.Length; i++) if (!RunMods.IsUnlocked(LockedPool[i])) pool.Add(LockedPool[i]);
+            return pool.Count == 0 ? (EssenceType?)null : pool[rng.Next(pool.Count)];
+        }
+        SpellFormType? RandomLockedForm(System.Random rng)
+        {
+            var pool = new List<SpellFormType>();
+            for (int i = 0; i < SpellData.Forms.Length; i++) if (!RunMods.IsFormUnlocked(SpellData.Forms[i].type)) pool.Add(SpellData.Forms[i].type);
+            return pool.Count == 0 ? (SpellFormType?)null : pool[rng.Next(pool.Count)];
+        }
+        SpellSealType? RandomLockedSeal(System.Random rng)
+        {
+            var pool = new List<SpellSealType>();
+            for (int i = 0; i < SpellData.Seals.Length; i++) if (!RunMods.IsSealUnlocked(SpellData.Seals[i].type)) pool.Add(SpellData.Seals[i].type);
+            return pool.Count == 0 ? (SpellSealType?)null : pool[rng.Next(pool.Count)];
+        }
 
         void OpenAltar()
         {
@@ -1517,8 +1587,8 @@ namespace Hexwrath.Gameplay
             var combat = Boot.Combat;
             var rng = RoomRng(11);
             // Sunak: 3 kaide — biri öz, biri form, biri mühür. Run başında hepsi kilitli olduğu için
-            // oyuncu üçünden birini seçer (kilitli öz / form / mühür açılır).
-            var next = NextLockedEssence();
+            // oyuncu üçünden birini seçer (kilitli öz / form / mühür açılır). v2: kilitli havuzdan rastgele.
+            var next = RandomLockedEssence(rng);
             if (next.HasValue)
             {
                 var e = next.Value;
@@ -1544,7 +1614,7 @@ namespace Hexwrath.Gameplay
                     onPick = () => RunMods.DamageMult = RelicData.R2(RunMods.DamageMult + 0.15f)
                 });
             }
-            var nextForm = NextLockedForm();
+            var nextForm = RandomLockedForm(rng);
             if (nextForm.HasValue)
             {
                 var f = nextForm.Value;
@@ -1572,7 +1642,7 @@ namespace Hexwrath.Gameplay
                     onPick = () => combat.AddFormBoon(form)
                 });
             }
-            var nextSeal = NextLockedSeal();
+            var nextSeal = RandomLockedSeal(rng);
             if (nextSeal.HasValue)
             {
                 var sl = nextSeal.Value;
@@ -1599,6 +1669,54 @@ namespace Hexwrath.Gameplay
                     icon = Hexwrath.Rendering.GameArt.SealIconId(seal),
                     onPick = () => combat.AddSealBoon(seal)
                 });
+            }
+            // v2: K1 sunağında ek kaide — KURBAN (+40 can). Erken katta yeni oyuncuya nefes payı.
+            if (Floor == 1 && Loop == 0)
+            {
+                Options.Add(new RunOption
+                {
+                    title = "KURBAN",
+                    desc = "+40 can",
+                    icon = "pedestal_gift",
+                    onPick = () => combat.Heal(40f)
+                });
+            }
+            // GENİŞ SUNAK (ExtraChoice): +1 ekstra kaide — ÖZ AŞISI +%15 / FORM USTALIĞI / MÜHÜR USTALIĞI
+            if (MetaProgress.PerkLevel(MetaPerkId.ExtraChoice) > 0)
+            {
+                int extraKind = rng.Next(3);
+                if (extraKind == 0)
+                {
+                    Options.Add(new RunOption
+                    {
+                        title = "ÖZ AŞISI",
+                        desc = "+%15 tüm hasar",
+                        icon = "pedestal_gift",
+                        onPick = () => RunMods.DamageMult = RelicData.R2(RunMods.DamageMult + 0.15f)
+                    });
+                }
+                else if (extraKind == 1)
+                {
+                    var exForm = SpellData.Phase1Forms[rng.Next(SpellData.Phase1Forms.Length)];
+                    Options.Add(new RunOption
+                    {
+                        title = "FORM USTALIĞI · " + SpellData.GetForm(exForm).nameTr.ToUpper(new CultureInfo("tr-TR")),
+                        desc = "Hasar +%18 · bekleme −%10",
+                        icon = Hexwrath.Rendering.GameArt.FormIconId(exForm),
+                        onPick = () => combat.AddFormBoon(exForm)
+                    });
+                }
+                else
+                {
+                    var exSeal = (SpellSealType)rng.Next(SpellData.SealCount);
+                    Options.Add(new RunOption
+                    {
+                        title = "MÜHÜR USTALIĞI · " + SpellData.GetSeal(exSeal).nameTr.ToUpper(new CultureInfo("tr-TR")),
+                        desc = "Mühür gücü +%12",
+                        icon = Hexwrath.Rendering.GameArt.SealIconId(exSeal),
+                        onPick = () => combat.AddSealBoon(exSeal)
+                    });
+                }
             }
             onPanelPicked = FinishSpecialRoom;
             ShowPedestals(RoomKind.Altar, false);
@@ -1736,14 +1854,22 @@ namespace Hexwrath.Gameplay
                 cost = ForgePrice(8),
                 onPick = () => combat.Heal(35f)
             });
-            Options.Add(new RunOption
+            // v2: ÖFKE kaidesi run başına en fazla 3 kez (sınırsız hasar yığılmasını kapatır)
+            if (forgeRageBought < 3)
             {
-                title = "ÖFKE",
-                desc = "+%10 tüm hasar",
-                icon = "essence_fire",
-                cost = ForgePrice(15),
-                onPick = () => RunMods.DamageMult = RelicData.R2(RunMods.DamageMult + 0.10f)
-            });
+                Options.Add(new RunOption
+                {
+                    title = "ÖFKE",
+                    desc = "+%10 tüm hasar · bu run " + forgeRageBought + "/3",
+                    icon = "essence_fire",
+                    cost = ForgePrice(15),
+                    onPick = () =>
+                    {
+                        RunMods.DamageMult = RelicData.R2(RunMods.DamageMult + 0.10f);
+                        forgeRageBought++;
+                    }
+                });
+            }
             ShowPedestals(RoomKind.Forge, true);
         }
 
@@ -1864,8 +1990,13 @@ namespace Hexwrath.Gameplay
 
             if (CurrentKind == RoomKind.Forge)
             {
-                // Teklifler ve fiyatlar yenilenir, kaideler açık kalır; çıkış kaidesi odadan çıkarır.
-                OpenForge();
+                // v2: Ocak ziyareti tek alım — seçilen kaide dışındakiler söner, kaideler kapanır, kapı açılır.
+                Pedestals.SpendAllExcept(null);
+                chosen.Spend();
+                ClosePedestals();
+                MarkRoomCleared();
+                RoomCleared = true;
+                OpenGateAndSave(null);
                 return;
             }
             if (CurrentKind == RoomKind.Boss)
@@ -1967,6 +2098,7 @@ namespace Hexwrath.Gameplay
             MapVersion++;
             Kills = Mathf.Max(0, d.kills);
             Embers = Mathf.Max(0, d.currency);
+            firstRunFreeRevive = MetaProgress.Data.runsFinished == 0 && MetaProgress.Data.totalDeaths == 0;
 
             RunMods.Reset();
             RunMods.Embers = Embers;

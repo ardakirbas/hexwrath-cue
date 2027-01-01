@@ -34,13 +34,13 @@ namespace Hexwrath.Tests
         public void EliteChance_FollowsSpecTable()
         {
             Assert.AreEqual(0f, EnemyKinds.EliteChance(1, 1), 0.0001f, "K1 %0");
-            Assert.AreEqual(0.10f, EnemyKinds.EliteChance(2, 1), 0.0001f, "K2 %10");
-            Assert.AreEqual(0.10f, EnemyKinds.EliteChance(3, 1), 0.0001f, "K3 %10");
-            Assert.AreEqual(0.18f, EnemyKinds.EliteChance(4, 1), 0.0001f, "K4 %18");
-            Assert.AreEqual(0.18f, EnemyKinds.EliteChance(6, 1), 0.0001f, "K6 %18");
-            Assert.AreEqual(0.25f, EnemyKinds.EliteChance(7, 1), 0.0001f, "K7 %25");
-            Assert.AreEqual(0.35f, EnemyKinds.EliteChance(7, 2), 0.0001f, "döngü +%10");
-            Assert.AreEqual(0.45f, EnemyKinds.EliteChance(9, 5), 0.0001f, "üst sınır %45");
+            Assert.AreEqual(0.12f, EnemyKinds.EliteChance(2, 1), 0.0001f, "K2 %12 (v2)");
+            Assert.AreEqual(0.12f, EnemyKinds.EliteChance(3, 1), 0.0001f, "K3 %12 (v2)");
+            Assert.AreEqual(0.22f, EnemyKinds.EliteChance(4, 1), 0.0001f, "K4 %22 (v2)");
+            Assert.AreEqual(0.22f, EnemyKinds.EliteChance(6, 1), 0.0001f, "K6 %22 (v2)");
+            Assert.AreEqual(0.30f, EnemyKinds.EliteChance(7, 1), 0.0001f, "K7 %30 (v2)");
+            Assert.AreEqual(0.40f, EnemyKinds.EliteChance(7, 2), 0.0001f, "döngü +%10 (v2: ilk döngüden itibaren)");
+            Assert.AreEqual(0.50f, EnemyKinds.EliteChance(9, 5), 0.0001f, "üst sınır %50 (v2)");
         }
         [Test]
         public void RollEliteAffix_RestrictionsHold()
@@ -70,13 +70,19 @@ namespace Hexwrath.Tests
             CollectionAssert.Contains(kinds, EnemyKind.AshBat, "K1: Yarasası");
             CollectionAssert.Contains(kinds, EnemyKind.RuneBarrel, "K1: Rün Fıçısı");
             CollectionAssert.Contains(kinds, EnemyKind.Arbalest, "K1: Arbaletçi");
-            CollectionAssert.DoesNotContain(kinds, EnemyKind.FrostCrystal, "K1'de kristal yok (min kat 4)");
+            CollectionAssert.DoesNotContain(kinds, EnemyKind.FrostCrystal, "K1'de kristal yok (min kat 3, ama Kül Katedrali'nde doğmaz)");
             CollectionAssert.DoesNotContain(kinds, EnemyKind.MoldMother, "elit-rol K1'de yok");
             CollectionAssert.DoesNotContain(kinds, EnemyKind.BoneSwarm, "Kül Katedrali sürüsü için döngü ≥ 2 gerekir");
             Assert.AreEqual(kinds.Count, w.Count, "ağırlık listesi eşleşmeli");
             for (int i = 0; i < w.Count; i++) Assert.Greater(w[i], 0f, "ağırlıklar pozitif");
             EnemyKinds.RollTable(1, 2, kinds, w);
             CollectionAssert.Contains(kinds, EnemyKind.BoneSwarm, "döngü 2'de Kül Katedrali sürüsü açılır");
+            // v2: Kırağı Kristali min kat 4 → 3 (K3 = biyom 2, DCK)
+            EnemyKinds.RollTable(3, 1, kinds, w);
+            CollectionAssert.Contains(kinds, EnemyKind.FrostCrystal, "K3 (DCK): Kırağı Kristali artık 3. katta");
+            // v2: Kemik Çağırıcı min kat 4 → 3 (K3 konuk havuzunda görünür; biyomu K3'te yok)
+            EnemyKinds.RollGuests(3, 1, kinds, w);
+            CollectionAssert.Contains(kinds, EnemyKind.BoneCaller, "K3 konuk havuzu: Kemik Çağırıcı (min kat 3)");
             // K4 = Yükselen Kemik Kalesi (biyom 3)
             EnemyKinds.RollTable(4, 1, kinds, w);
             CollectionAssert.Contains(kinds, EnemyKind.Seer, "K4: Kâhin");

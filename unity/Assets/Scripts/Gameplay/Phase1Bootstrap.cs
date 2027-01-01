@@ -57,6 +57,9 @@ namespace Hexwrath.Gameplay
         void Awake()
         {
             Instance = this;
+            // P2 (Faz 1 incelemesi): mobilde ısınma/pil için 60 FPS hedefi; VSync kapalı ki hedef gerçekten uygulansın.
+            Application.targetFrameRate = 60;
+            QualitySettings.vSyncCount = 0;
             BuildAll();
         }
 

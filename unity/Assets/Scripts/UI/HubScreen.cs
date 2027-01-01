@@ -14,7 +14,7 @@ using Text = TMPro.TextMeshProUGUI;
 namespace Hexwrath.UI
 {
     /// <summary>
-    /// ÇEMBER (hub) ekranı — Daireyi Sen Çiz: 12 dilim × 3 oyma (2/4/7), Eldiven Ocağı (3/5/8/12), Silah Rafı (satın alma = kuşanma).
+    /// ÇEMBER (hub) ekranı — Daireyi Sen Çiz: 12 dilim × 3 oyma (2/3/5), Eldiven Ocağı (3/5/8/12), Silah Rafı (satın alma = kuşanma).
     /// Referans: docs/ui-mockups/hub-layout-spec.md §1–§11, expansion-spec §7c/§12/§14/§14b/§14c/§15.
     /// 1920x1080 tuvale 1600x900 mockup ölçüleri ×1.2 uygulanır.
     /// </summary>
@@ -328,7 +328,7 @@ namespace Hexwrath.UI
             o7Arc.fillAmount = 0f;
             o7Lock = UiFactory.MakeImage("Loop2Lock", panel, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0.5f, 0.5f), new Vector2(ox, -oy), new Vector2(30f, 30f), Locked, GameArt.Icon("mark_lock"), false);
             o7Lock.preserveAspect = true;
-            o7Label = UiFactory.MakeText("Loop2Label", panel, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0.5f, 0.5f), new Vector2(ox, -(oy + 56f)), new Vector2(180f, 20f), "0/36 oyma · ◆84", 11, UiTheme.Muted, TextAlignmentOptions.Center, false);
+            o7Label = UiFactory.MakeText("Loop2Label", panel, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0.5f, 0.5f), new Vector2(ox, -(oy + 56f)), new Vector2(180f, 20f), "0/36 oyma · ◆" + MetaProgress.TotalCarveCost(), 11, UiTheme.Muted, TextAlignmentOptions.Center, false);
             var o7Hit = UiFactory.MakeImage("Loop2Hit", panel, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0.5f, 0.5f), new Vector2(ox, -oy), new Vector2(120f, 120f), new Color(0f, 0f, 0f, 0f), null, true);
             var o7Tap = o7Hit.gameObject.AddComponent<TapButtonWidget>();
             o7Tap.onClick = () => Notify("12 dilimi tamamla, döngü başlar", 2.2f);
@@ -988,7 +988,7 @@ namespace Hexwrath.UI
             o7Arc.color = all ? UiTheme.Gold : UiTheme.A(UiTheme.Muted, 0.55f);
             o7Ring.color = all ? UiTheme.A(UiTheme.Gold, 0.85f) : UiTheme.A(Locked, 0.9f);
             o7Lock.color = all ? UiTheme.Gold : Locked;
-            o7Label.text = total + "/36 oyma · ◆84";
+            o7Label.text = total + "/36 oyma · ◆" + MetaProgress.TotalCarveCost();
         }
 
         static Color Mix(Color a, Color b, float t) => new Color(Mathf.Lerp(a.r, b.r, t), Mathf.Lerp(a.g, b.g, t), Mathf.Lerp(a.b, b.b, t), 1f);
@@ -1035,12 +1035,13 @@ namespace Hexwrath.UI
             sliceSub.text = "Oyma " + c + "/3 · " + (c == 0 ? "Kilitli taş · oyma 1 ile açılır" : (c >= 3 ? "Canlı dilim · kural değişti" : "Oyuldu · " + (c == 1 ? "oyma 2 başlangıç havuzuna sabitler" : "oyma 3 kuralı değiştirir")));
 
             string nm = def.nameTr;
-            string[] titles = { "Havuza yeni seçenek", "Başlangıç havuzuna sabit", "Kuralı değiştir" };
+            // v2: oyma 1'in koddaki gerçek işlevi dilimi açmak (2 ve 3'ün ön koşulu); "havuza yeni seçenek" vaadi kaldırıldı
+            string[] titles = { "Dilimi aç", "Başlangıç havuzuna sabit", "Kuralı değiştir" };
             string[] descs =
             {
-                nm + " özüne ait bir form ya da eser havuza girer. · Uyandırır: " + MetaProgress.AwakenName(e, 1),
+                nm + " dilimi oyulur; oyma 2 ve 3 bu dilimin üstüne gelir. · Uyandırır: " + MetaProgress.AwakenName(e, 1),
                 nm + " başlangıç havuzuna sabitlenir; run'a bu özle açmayı seçersin. · Uyandırır: " + MetaProgress.AwakenName(e, 2),
-                nm + ": Seni de yakar; hasarı ×2. · Uyandırır: " + MetaProgress.AwakenName(e, 3)
+                nm + ": her vuruş düşmanı yakar; hasarı ×2. · Uyandırır: " + MetaProgress.AwakenName(e, 3)
             };
             for (int i = 0; i < 3; i++)
             {
@@ -1141,7 +1142,7 @@ namespace Hexwrath.UI
                     int k = holdRow + 1;
                     int cost = MetaProgress.CarveCosts[holdRow];
                     string nm = MetaProgress.EssenceName(e);
-                    string shortDesc = holdRow == 0 ? "Havuza yeni seçenek" : (holdRow == 1 ? "Başlangıç havuzuna sabit" : "Kuralı değiştir: hasar ×2");
+                    string shortDesc = holdRow == 0 ? "Dilimi aç (2 ve 3'ün ön koşulu)" : (holdRow == 1 ? "Başlangıç havuzuna sabit" : "Kuralı değiştir: hasar ×2");
                     awakenLine.text = "SONRAKİ OYMA " + k + " · ◆" + cost + " · " + shortDesc + " · Uyandırır: " + MetaProgress.AwakenName(e, k);
                     awakenLine.color = UiTheme.Gold;
                 }

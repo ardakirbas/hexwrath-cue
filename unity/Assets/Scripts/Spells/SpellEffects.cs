@@ -256,14 +256,14 @@ namespace Hexwrath.Spells
             {
                 if (isOrb)
                 {
-                    RingVfx.Spawn(palette.FxGlow, center, col, 0.35f, radius, 0.28f, Vector3.up, 0.20f);
+                    RingVfx.Spawn(SpellFxLibrary.ArcMaterial(palette, spell.essence), center, col, 0.35f, radius, 0.28f, Vector3.up, 0.20f);
                     SpellFxLibrary.SpawnBurst(palette, center, spell.essence, radius * 2.0f, 0.18f);
                     FlashLightVfx.Spawn(center, em, 14f, radius * 2.0f, 0.16f);
                     SpawnDebris(palette, center, heavy ? 7 : 4, 4.5f, 0.07f, 0.18f);
                 }
                 else
                 {
-                    RingVfx.Spawn(palette.FxGlow, center, col, 0.15f, 0.9f, 0.16f, Vector3.up, 0.12f);
+                    RingVfx.Spawn(SpellFxLibrary.ArcMaterial(palette, spell.essence), center, col, 0.15f, 0.9f, 0.16f, Vector3.up, 0.12f);
                     SpellFxLibrary.SpawnBurst(palette, center, spell.essence, 0.6f, 0.16f);
                     FlashLightVfx.Spawn(center, em, 7f, 4f, 0.10f);
                 }
@@ -329,8 +329,8 @@ namespace Hexwrath.Spells
 
             if (palette != null)
             {
-                RingVfx.Spawn(palette.FxGlow, playerPos + Vector3.up * 0.15f, col, 0.5f, radius, 0.3f, Vector3.up, 0.18f);
-                RingVfx.Spawn(palette.FxGlow, playerPos + Vector3.up * 0.9f, col, 0.3f, radius * 0.75f, 0.22f, Vector3.up, 0.1f);
+                RingVfx.Spawn(SpellFxLibrary.ArcMaterial(palette, spell.essence), playerPos + Vector3.up * 0.15f, col, 0.5f, radius, 0.3f, Vector3.up, 0.18f);
+                RingVfx.Spawn(SpellFxLibrary.ArcMaterial(palette, spell.essence), playerPos + Vector3.up * 0.9f, col, 0.3f, radius * 0.75f, 0.22f, Vector3.up, 0.1f);
                 SpellFxLibrary.SpawnBurst(palette, playerPos + Vector3.up * 0.12f, spell.essence, radius * 1.6f, 0.25f, true, 0.35f);
                 FlashLightVfx.Spawn(center + Vector3.up * 0.8f, em, 12f, radius * 1.8f, 0.16f);
                 SpawnDebris(palette, playerPos + fwd * 1.2f + Vector3.up * 0.1f, 4, 3.5f, 0.06f, 0.15f);
@@ -391,7 +391,7 @@ namespace Hexwrath.Spells
 
             if (palette != null)
             {
-                ArcVfx.Spawn(palette.FxGlow, origin, fwd, range * 0.85f, halfAngle, col, scythe ? 0.26f : 0.2f, scythe ? 0.085f : 0.12f, 1f, scythe ? SpellFxLibrary.TrailMaterial(palette, spell.essence) : null);
+                ArcVfx.Spawn(SpellFxLibrary.ArcMaterial(palette, spell.essence), origin, fwd, range * 0.85f, halfAngle, col, scythe ? 0.26f : 0.2f, scythe ? 0.085f : 0.12f, 1f, scythe ? SpellFxLibrary.TrailMaterial(palette, spell.essence) : null);
                 SpellFxLibrary.SpawnBurst(palette, origin + fwd * 1.1f, spell.essence, 1.2f, 0.18f);
                 FlashLightVfx.Spawn(origin + fwd * 1.1f, em, 8f, 5f, 0.12f);
             }
@@ -441,8 +441,8 @@ namespace Hexwrath.Spells
 
             if (palette != null)
             {
-                RingVfx.Spawn(palette.FxGlow, center, col, 0.5f, radius, 0.34f, Vector3.up, 0.22f);
-                RingVfx.Spawn(palette.FxGlow, center + Vector3.up * 0.5f, col, 0.3f, radius * 0.6f, 0.26f, Vector3.up, 0.12f);
+                RingVfx.Spawn(SpellFxLibrary.ArcMaterial(palette, spell.essence), center, col, 0.5f, radius, 0.34f, Vector3.up, 0.22f);
+                RingVfx.Spawn(SpellFxLibrary.ArcMaterial(palette, spell.essence), center + Vector3.up * 0.5f, col, 0.3f, radius * 0.6f, 0.26f, Vector3.up, 0.12f);
                 SpellFxLibrary.SpawnBurst(palette, center + Vector3.up * 0.7f, spell.essence, 1.4f, 0.20f);
                 SpellFxLibrary.SpawnBurst(palette, center + Vector3.up * 0.1f, spell.essence, radius * 1.4f, 0.22f, true, 0.6f);
                 FlashLightVfx.Spawn(center + Vector3.up * 0.6f, em, 14f, radius * 1.8f, 0.18f);
@@ -529,8 +529,8 @@ namespace Hexwrath.Spells
 
             if (palette != null)
             {
-                ArcVfx.Spawn(palette.FxGlow, origin, fwd, radius * 0.9f, 150f, col, 0.24f);
-                RingVfx.Spawn(palette.FxGlow, new Vector3(playerPos.x, 0.15f, playerPos.z), col, 0.4f, radius, 0.26f, Vector3.up, 0.14f);
+                ArcVfx.Spawn(SpellFxLibrary.ArcMaterial(palette, spell.essence), origin, fwd, radius * 0.9f, 150f, col, 0.24f);
+                RingVfx.Spawn(SpellFxLibrary.ArcMaterial(palette, spell.essence), new Vector3(playerPos.x, 0.15f, playerPos.z), col, 0.4f, radius, 0.26f, Vector3.up, 0.14f);
                 SpellFxLibrary.SpawnBurst(palette, origin + fwd * 1.4f, spell.essence, 0.9f, 0.18f);
                 FlashLightVfx.Spawn(origin + fwd * 1.4f, em, 9f, 5f, 0.12f);
             }

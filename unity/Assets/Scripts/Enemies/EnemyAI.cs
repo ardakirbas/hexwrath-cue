@@ -118,6 +118,16 @@ namespace Hexwrath.Enemies
         /// <summary>§20a öğretici koşucusu: hız %85 (4,25 m/s), hasar %60 (3).</summary>
         public void ApplyTutorialWeakness() { moveSpeed = 4.25f; attackDamage = 3f; }
 
+        /// <summary>Faz 1 denge: kat/döngü hasar ölçeği (RunManager.SpawnCombatRoom / SpawnBoss çağırır).
+        /// attackDamage dışında sabit yazılmış boss hasarlarını (slam, hücum) da çarpar.</summary>
+        public void ScaleDamage(float mult)
+        {
+            if (mult <= 0f) return;
+            attackDamage *= mult;
+            dmgScale = mult;
+        }
+        float dmgScale = 1f;
+
         void Update()
         {
             if (body == null || body.Dead) return;
@@ -670,7 +680,7 @@ namespace Hexwrath.Enemies
         {
             // §18b: Kül Muhafızı faz 2'de hücum 16 → 20; Kolos 20; Hükümdar 16; öfke ×1,3
             float d = body.Boss == BossKind.Colossus ? 20f : body.Boss == BossKind.Sovereign ? 16f : (body.Phase2 ? 20f : 16f);
-            return body.Enraged ? d * 1.3f : d;
+            return (body.Enraged ? d * 1.3f : d) * dmgScale;
         }
 
         void ResolveBoss(Vector3 dirToPlayer, float dist)
@@ -685,6 +695,7 @@ namespace Hexwrath.Enemies
                 float radius = body.Boss == BossKind.Colossus ? 6.8f : body.Boss == BossKind.Sovereign ? 5.6f : 5.4f;
                 float slamDmg = body.Boss == BossKind.Colossus ? 24f : 20f;
                 if (body.Enraged) { radius += 0.8f; slamDmg *= 1.3f; }
+                slamDmg *= dmgScale;
                 AttackCount++;
                 Vector3 slamPoint = torsoPos + dirToPlayer * 1.6f;
                 slamPoint.y = 0.15f;
@@ -734,7 +745,7 @@ namespace Hexwrath.Enemies
             {
                 // §18b Kül Halkası: ayağından dışa 0,6 → 6 m, 0,5 sn'de genişler; 18 hasar, parry → 1,5 sn sersem.
                 AttackCount++;
-                BossFx.RingWave(body, torsoPos, 0.6f, 6f, 0.5f, 18f);
+                BossFx.RingWave(body, torsoPos, 0.6f, 6f, 0.5f, 18f * dmgScale);
                 Sfx.PlayNamed("boss_ash_ring_1", 0.9f);
                 Sfx.PlayNamed("elite_roar_1", 0.6f);
                 attackCooldown = body.Enraged ? 1.15f : 1.35f;
@@ -753,7 +764,7 @@ namespace Hexwrath.Enemies
                 }
                 Phase1Bootstrap.Shake(0.65f);
                 Sfx.PlayAt(SfxId.BossSlam, torsoPos, 0.95f, 0.9f);
-                if (sameLevel && dist < 7.9f) combat?.ReceiveEnemyAttack(32f, torsoPos, body, 11f, false);
+                if (sameLevel && dist < 7.9f) combat?.ReceiveEnemyAttack(32f * dmgScale, torsoPos, body, 11f, false);
                 attackCooldown = body.Enraged ? 1.15f : 1.6f;
                 if (!body.Dead)
                 {

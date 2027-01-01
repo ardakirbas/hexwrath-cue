@@ -4,7 +4,7 @@ using Hexwrath.Magic;
 using NUnit.Framework;
 namespace Hexwrath.Tests
 {
-    /// <summary>Kor Kırığı ve Çember (Daireyi Sen Çiz) kuralları: kırık hesabı, oyma 2/4/7, Eldiven Ocağı 3/5/8/12, Silah Rafı (al = kuşan).</summary>
+    /// <summary>Kor Kırığı ve Çember (Daireyi Sen Çiz) kuralları: kırık hesabı, oyma 2/3/5 (v2), Eldiven Ocağı 3/5/8/12, Silah Rafı (al = kuşan).</summary>
     public class MetaProgressTests
     {
         [SetUp]
@@ -16,7 +16,8 @@ namespace Hexwrath.Tests
         [Test]
         public void Costs_MatchSpec()
         {
-            CollectionAssert.AreEqual(new[] { 2, 4, 7 }, MetaProgress.CarveCosts, "oyma bedelleri 2/4/7");
+            CollectionAssert.AreEqual(new[] { 2, 3, 5 }, MetaProgress.CarveCosts, "oyma bedelleri 2/3/5 (v2)");
+            Assert.AreEqual(120, MetaProgress.TotalCarveCost(), "12 dilim × (2+3+5) = 120 kırık");
             CollectionAssert.AreEqual(new[] { 3, 5, 8, 12 }, MetaProgress.ForgeCosts, "ocak katmanları 3/5/8/12");
             Assert.AreEqual(28, MetaProgress.ForgeCosts[0] + MetaProgress.ForgeCosts[1] + MetaProgress.ForgeCosts[2] + MetaProgress.ForgeCosts[3], "ocak toplamı 28 kırık");
             Assert.AreEqual(36, MetaProgress.TotalCarvings, "12 dilim × 3 oyma");
@@ -25,35 +26,35 @@ namespace Hexwrath.Tests
         [Test]
         public void ComputeRunShards_FloorEliteBoss_AndDeathHalf()
         {
-            // §7b: kat ×2 + elit ×1 + boss ×3; zafer tam, ölümde yarısı (yukarı yuvarlanır, en az 1)
-            Assert.AreEqual(6, MetaProgress.ComputeRunShards(true, 3, 0, 0), "K3 zafer = 6");
-            Assert.AreEqual(3, MetaProgress.ComputeRunShards(false, 3, 0, 0), "K3 ölüm = 3");
-            Assert.AreEqual(4, MetaProgress.ComputeRunShards(false, 3, 1, 0), "K3 + 1 elit → 7 → ölümde 4 (yukarı yuvarlanır)");
-            Assert.AreEqual(7, MetaProgress.ComputeRunShards(true, 3, 1, 0), "K3 + 1 elit zafer = 7");
-            Assert.AreEqual(13, MetaProgress.ComputeRunShards(true, 4, 2, 1), "K4 + 2 elit + 1 boss = 8+2+3 = 13");
-            Assert.AreEqual(7, MetaProgress.ComputeRunShards(false, 4, 2, 1), "13 → ölümde 7");
-            Assert.AreEqual(24, MetaProgress.ComputeRunShards(true, 9, 3, 1), "K9 + 3 elit + 1 boss = 18+3+3 = 24");
-            Assert.AreEqual(12, MetaProgress.ComputeRunShards(false, 9, 3, 1), "24 → ölümde 12");
-            Assert.AreEqual(2, MetaProgress.ComputeRunShards(true, 0, 0, 0), "kat 0 → en az 1 kat sayılır → zaferde 2");
-            Assert.AreEqual(1, MetaProgress.ComputeRunShards(false, 1, 0, 0), "ölümde en az 1 kırık");
-            Assert.AreEqual(1, MetaProgress.ComputeRunShards(false, 0, 0, 0), "kat 0 ölümde 1");
+            // §7b (v2): kat ×3 + elit ×2 + boss ×4; zafer tam, ölümde yarısı (yukarı yuvarlanır, en az 1)
+            Assert.AreEqual(9, MetaProgress.ComputeRunShards(true, 3, 0, 0), "K3 zafer = 9");
+            Assert.AreEqual(5, MetaProgress.ComputeRunShards(false, 3, 0, 0), "K3 ölüm = 5 (4,5 → 5)");
+            Assert.AreEqual(6, MetaProgress.ComputeRunShards(false, 3, 1, 0), "K3 + 1 elit → 11 → ölümde 6 (yukarı yuvarlanır)");
+            Assert.AreEqual(11, MetaProgress.ComputeRunShards(true, 3, 1, 0), "K3 + 1 elit zafer = 11");
+            Assert.AreEqual(20, MetaProgress.ComputeRunShards(true, 4, 2, 1), "K4 + 2 elit + 1 boss = 12+4+4 = 20");
+            Assert.AreEqual(10, MetaProgress.ComputeRunShards(false, 4, 2, 1), "20 → ölümde 10");
+            Assert.AreEqual(37, MetaProgress.ComputeRunShards(true, 9, 3, 1), "K9 + 3 elit + 1 boss = 27+6+4 = 37");
+            Assert.AreEqual(19, MetaProgress.ComputeRunShards(false, 9, 3, 1), "37 → ölümde 19 (18,5 → 19)");
+            Assert.AreEqual(3, MetaProgress.ComputeRunShards(true, 0, 0, 0), "kat 0 → en az 1 kat sayılır → zaferde 3");
+            Assert.AreEqual(2, MetaProgress.ComputeRunShards(false, 1, 0, 0), "ölümde en az 1 kat → 3 → yarısı 2");
+            Assert.AreEqual(2, MetaProgress.ComputeRunShards(false, 0, 0, 0), "kat 0 ölümde 2");
         }
 
         [Test]
         public void AwardRun_AddsShards_PendingRain_AndBestFloor()
         {
             int g1 = MetaProgress.AwardRun(false, 3, 1, 0);
-            Assert.AreEqual(4, g1, "ilk ölüm K3 + 1 elit → 4 kırık");
-            Assert.AreEqual(4, MetaProgress.Data.shards, "kalıcı sayaç");
-            Assert.AreEqual(4, MetaProgress.Data.lastRunShards, "M5: bu koşu +4");
-            Assert.AreEqual(4, MetaProgress.Data.pendingShards, "O1: hub yağmuru bekliyor");
+            Assert.AreEqual(6, g1, "ilk ölüm K3 + 1 elit → 6 kırık");
+            Assert.AreEqual(6, MetaProgress.Data.shards, "kalıcı sayaç");
+            Assert.AreEqual(6, MetaProgress.Data.lastRunShards, "M5: bu koşu +6");
+            Assert.AreEqual(6, MetaProgress.Data.pendingShards, "O1: hub yağmuru bekliyor");
             Assert.AreEqual(1, MetaProgress.Data.runsFinished);
             Assert.AreEqual(3, MetaProgress.Data.bestFloor);
 
             int g2 = MetaProgress.AwardRun(true, 4, 2, 1);
-            Assert.AreEqual(13, g2, "zafer K4 + 2 elit + 1 boss → 13");
-            Assert.AreEqual(17, MetaProgress.Data.shards, "toplam 4 + 13");
-            Assert.AreEqual(17, MetaProgress.Data.pendingShards, "yağmur birikmeli");
+            Assert.AreEqual(20, g2, "zafer K4 + 2 elit + 1 boss → 20");
+            Assert.AreEqual(26, MetaProgress.Data.shards, "toplam 6 + 20");
+            Assert.AreEqual(26, MetaProgress.Data.pendingShards, "yağmur birikmeli");
             Assert.AreEqual(2, MetaProgress.Data.runsFinished);
             Assert.AreEqual(4, MetaProgress.Data.bestFloor);
             Assert.IsTrue(MetaProgress.Data.lastRunVictory);
@@ -70,20 +71,20 @@ namespace Hexwrath.Tests
             Assert.AreEqual(0, MetaProgress.Data.shards, "2 kırık düştü");
             Assert.IsFalse(MetaProgress.CanCarve(EssenceType.Fire), "kırık yok");
             Assert.IsFalse(MetaProgress.Carve(EssenceType.Fire), "yetersiz kırıkta oyma yok");
-            Assert.AreEqual(4, MetaProgress.NextCarveCost(EssenceType.Fire), "sıradaki 4");
+            Assert.AreEqual(3, MetaProgress.NextCarveCost(EssenceType.Fire), "sıradaki 3");
             Assert.AreEqual(1f, MetaProgress.CarvedRuleDamageMult(EssenceType.Fire), "1 oyma kural değiştirmez");
 
-            MetaProgress.Data.shards = 4;
+            MetaProgress.Data.shards = 3;
             Assert.IsTrue(MetaProgress.Carve(EssenceType.Fire));
             Assert.AreEqual(2, MetaProgress.Carvings(EssenceType.Fire));
             Assert.AreEqual(0, MetaProgress.Data.shards);
-            Assert.AreEqual(7, MetaProgress.NextCarveCost(EssenceType.Fire), "sıradaki 7");
+            Assert.AreEqual(5, MetaProgress.NextCarveCost(EssenceType.Fire), "sıradaki 5");
             Assert.AreEqual(1f, MetaProgress.CarvedRuleDamageMult(EssenceType.Fire), "2 oyma kural değiştirmez");
 
-            MetaProgress.Data.shards = 7;
+            MetaProgress.Data.shards = 5;
             Assert.IsTrue(MetaProgress.Carve(EssenceType.Fire));
             Assert.AreEqual(3, MetaProgress.Carvings(EssenceType.Fire));
-            Assert.AreEqual(0, MetaProgress.Data.shards, "toplam 2+4+7 = 13 kırık");
+            Assert.AreEqual(0, MetaProgress.Data.shards, "toplam 2+3+5 = 10 kırık");
             Assert.AreEqual(0, MetaProgress.NextCarveCost(EssenceType.Fire), "dilim tamam");
             Assert.IsFalse(MetaProgress.CanCarve(EssenceType.Fire), "3/3'te oyma yok");
             Assert.AreEqual(2f, MetaProgress.CarvedRuleDamageMult(EssenceType.Fire), "3. oyma hasarı ×2");

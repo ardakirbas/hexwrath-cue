@@ -50,6 +50,17 @@ namespace Hexwrath.Spells
         float vortexTick;
         float vortexPullRadius;
 
+        // Dalga 22: mermi animasyonu — yalnız ayrı "Body" çocuğu oynar (kök ölçeği ApplyScale'de kalır, Update'te allocation yok)
+        const float VortexSpinDeg = 320f;      // burgaç kök dönüşü (derece/sn); ikincil halka bunun tersini alır
+        const float OrbPulseHz = 1.6f;         // küre nabız frekansı
+        const float OrbPulseAmp = 0.07f;       // küre nabız genliği (ölçek ±%7)
+        const float EchoScale = 0.72f;         // burgaç ikincil halka ölçeği
+        const float EchoTiltX = 16f, EchoTiltZ = 8f;   // ikincil halkanın yatay gövdeye eğimi (yandan da okunur)
+        Transform body;
+        Transform echo;
+        float animT;
+        float spin;
+
         // Zincir
         const int ChainMaxHits = 3;
         const float ChainHopRange = 8.5f;
@@ -85,9 +96,12 @@ namespace Hexwrath.Spells
             // (SpellFxLibrary.BodyMaterial(palette, es, kind)) — 48 gövde: küre, mızrak, girdap, zincir başı her özde ayrı.
             var go = new GameObject(kind == ProjectileKind.Vortex ? "Vortex" : (kind == ProjectileKind.Chain ? "ChainHead" : (isOrb ? "HeavyOrb" : "ThinSpear")));
             go.transform.position = pos;
-            SpellBodyVisuals.AttachBody(go, owner.Palette, spell.essence, kind);
+            var bodyMr = SpellBodyVisuals.AttachBody(go, owner.Palette, spell.essence, kind);
             SpellBodyVisuals.ApplyScale(go, kind, radius, velocity);
             var p = go.AddComponent<SpellProjectile>();
+            p.body = bodyMr.transform;
+            // Dalga 22: burgaçta ters yönde dönen ikincil halka (aynı mesh + materyal, gövdenin çocuğu)
+            if (kind == ProjectileKind.Vortex && owner.Palette != null) p.echo = SpellBodyVisuals.AttachEcho(bodyMr, EchoScale);
             p.owner = owner;
             p.spell = spell;
             p.velocity = velocity;
@@ -162,9 +176,34 @@ namespace Hexwrath.Spells
             if (exploded) return;
             float dt = Time.deltaTime;
             if (dt <= 0f) return;
+            Animate(dt);
             if (kind == ProjectileKind.Vortex) UpdateVortex(dt);
             else if (kind == ProjectileKind.Chain) UpdateChain(dt);
             else UpdateBallistic(dt);
+        }
+
+        /// <summary>
+        /// Dalga 22: mermi gövde animasyonu. Yalnız "Body" çocuğunun yerel ölçek/dönüşünü oynatır; kökün ApplyScale ölçeği
+        /// ve uçuş yönelimi ezilmez. Kare başına allocation yok (struct Quaternion/Vector3), tek maliyet Mathf.Sin.
+        /// </summary>
+        void Animate(float dt)
+        {
+            animT += dt;
+            if (body == null) return;
+            if (kind == ProjectileKind.Orb)
+            {
+                float s = 1f + OrbPulseAmp * Mathf.Sin(animT * (2f * Mathf.PI) * OrbPulseHz);
+                body.localScale = new Vector3(s, s, s);
+            }
+            else if (kind == ProjectileKind.Vortex)
+            {
+                spin += VortexSpinDeg * dt;
+                if (echo != null) echo.localRotation = Quaternion.Euler(EchoTiltX, -2f * spin, EchoTiltZ);
+            }
+            else if (kind == ProjectileKind.Chain)
+            {
+                body.localRotation = Quaternion.Euler(Mathf.Sin(animT * 7f) * 9f, 0f, Mathf.Sin(animT * 5.3f) * 6f);
+            }
         }
 
         // ── Orb / Spear ────────────────────────────────────────────────────────────
@@ -271,7 +310,7 @@ namespace Hexwrath.Spells
             }
             if (owner.Palette != null)
             {
-                RingVfx.Spawn(owner.Palette.FxGlow, point, SpellData.GetEssence(spell.essence).color, 0.2f, 1.4f, 0.2f, Vector3.up, 0.1f);
+                RingVfx.Spawn(SpellFxLibrary.ArcMaterial(owner.Palette, spell.essence), point, SpellData.GetEssence(spell.essence).color, 0.2f, 1.4f, 0.2f, Vector3.up, 0.1f);
             }
             Sfx.Play(SfxId.CastSpear, 0.7f, 1.2f);
         }
@@ -308,7 +347,7 @@ namespace Hexwrath.Spells
             var palette = owner != null ? owner.Palette : null;
             if (palette != null)
             {
-                RingVfx.Spawn(palette.FxGlow, point, SpellData.GetEssence(spell.essence).color, 0.3f, 2.2f, 0.24f, Vector3.up, 0.12f);
+                RingVfx.Spawn(SpellFxLibrary.ArcMaterial(palette, spell.essence), point, SpellData.GetEssence(spell.essence).color, 0.3f, 2.2f, 0.24f, Vector3.up, 0.12f);
                 FlashLightVfx.Spawn(point, SpellData.GetEssence(spell.essence).emissive, 10f, 6f, 0.16f);
             }
             Sfx.Play(SfxId.Impact, 0.5f, 1.2f);
@@ -337,7 +376,7 @@ namespace Hexwrath.Spells
             transform.position = pos + velocity * dt;
 
             // Dalga 21: burgaç gövdesi kendi ekseninde hızlı döner (sarmal kollar, halka)
-            transform.Rotate(Vector3.up, 320f * dt, Space.World);
+            transform.Rotate(Vector3.up, VortexSpinDeg * dt, Space.World);
 
             var boot = owner != null ? owner.Bootstrap : null;
             if (boot != null)
@@ -388,7 +427,7 @@ namespace Hexwrath.Spells
                     SpellCombat.ApplyHit(owner, e, spell, 13f * (heavy ? 1.2f : 1f), inward, 2.2f, false);
                 }
             }
-            if (palette != null) RingVfx.Spawn(palette.FxGlow, transform.position, col, 0.3f, VortexInnerRadius * vortexSizeMult, 0.22f, Vector3.up, 0.1f);
+            if (palette != null) RingVfx.Spawn(SpellFxLibrary.ArcMaterial(palette, spell.essence), transform.position, col, 0.3f, VortexInnerRadius * vortexSizeMult, 0.22f, Vector3.up, 0.1f);
             Sfx.Play(SfxId.VortexTick, 0.5f);
         }
 
@@ -427,8 +466,8 @@ namespace Hexwrath.Spells
 
             if (palette != null)
             {
-                RingVfx.Spawn(palette.FxGlow, point, col, 0.4f, r, 0.32f, Vector3.up, 0.2f);
-                RingVfx.Spawn(palette.FxGlow, point + Vector3.up * 0.6f, col, 0.3f, r * 0.65f, 0.26f, Vector3.up, 0.12f);
+                RingVfx.Spawn(SpellFxLibrary.ArcMaterial(palette, spell.essence), point, col, 0.4f, r, 0.32f, Vector3.up, 0.2f);
+                RingVfx.Spawn(SpellFxLibrary.ArcMaterial(palette, spell.essence), point + Vector3.up * 0.6f, col, 0.3f, r * 0.65f, 0.26f, Vector3.up, 0.12f);
                 FlashLightVfx.Spawn(point + Vector3.up * 0.5f, em, 18f, r * 2f, 0.2f);
             }
             GameFeel.HitStop(0.06f);
@@ -557,7 +596,7 @@ namespace Hexwrath.Spells
             var palette = owner != null ? owner.Palette : null;
             if (palette != null)
             {
-                RingVfx.Spawn(palette.FxGlow, point, SpellData.GetEssence(spell.essence).color, 0.15f, 1.1f, 0.16f, Vector3.up, 0.08f);
+                RingVfx.Spawn(SpellFxLibrary.ArcMaterial(palette, spell.essence), point, SpellData.GetEssence(spell.essence).color, 0.15f, 1.1f, 0.16f, Vector3.up, 0.08f);
                 FlashLightVfx.Spawn(point, SpellData.GetEssence(spell.essence).emissive, 6f, 4f, 0.1f);
             }
             Sfx.Play(SfxId.ChainLink, 0.6f);

@@ -107,10 +107,10 @@ namespace Hexwrath.Gameplay
             SealBoons[i] = Mathf.Clamp(SealBoons[i] + amount, 0, 9);
         }
 
-        /// <summary>Form ustalığı hasar çarpanı (1 + 0.18 × seviye) × run hasar çarpanı.</summary>
+        /// <summary>Form ustalığı hasar çarpanı (1 + 0.18 × seviye) × form denge çarpanı (Burgaç ×1,38) × run hasar çarpanı.</summary>
         public float FormPower(CraftedSpell spell)
         {
-            return SpellData.FormBoonPower(FormBoons[(int)spell.form]) * RunMods.DamageMult;
+            return SpellData.FormBoonPower(FormBoons[(int)spell.form]) * SpellData.FormBalanceMult(spell.form) * RunMods.DamageMult;
         }
 
         /// <summary>Mühür ustalığı gücü (1 + 0.12 × seviye).</summary>

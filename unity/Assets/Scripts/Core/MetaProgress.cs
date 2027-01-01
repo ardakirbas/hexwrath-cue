@@ -52,10 +52,17 @@ namespace Hexwrath.Core
     public static class MetaProgress
     {
         public const string PrefKey = "hex_meta_v1";
-        public static readonly int[] CarveCosts = { 2, 4, 7 };
+        public static readonly int[] CarveCosts = { 2, 3, 5 };
         public static readonly int[] ForgeCosts = { 3, 5, 8, 12 };
         public const int CarvePerSlice = 3;
         public const int TotalCarvings = 36;
+        /// <summary>Bütün dilimleri (12 öz × 3 oyma) tamamen oymanın toplam kırık maliyeti.</summary>
+        public static int TotalCarveCost()
+        {
+            int sum = 0;
+            for (int i = 0; i < CarveCosts.Length; i++) sum += CarveCosts[i];
+            return sum * SpellData.EssenceCount;
+        }
 
         static MetaData data;
 
@@ -116,21 +123,21 @@ namespace Hexwrath.Core
         }
 
         // ── Kor Kırığı ─────────────────────────────────────────────────────────
-        /// <summary>§7b: kat ×2 + elit ×1 + boss ×3; ölümde yarısı (yukarı yuvarlanır, en az 1), zaferde tam.</summary>
+        /// <summary>§7b (v2): kat ×3 + elit ×2 + boss ×4; ölümde yarısı (yukarı yuvarlanır, en az 1), zaferde tam.</summary>
         public static int ComputeRunShards(bool victory, int floorReached, int elites, int bosses)
         {
-            int full = Mathf.Max(1, floorReached) * 2 + Mathf.Max(0, elites) + Mathf.Max(0, bosses) * 3;
+            int full = Mathf.Max(1, floorReached) * 3 + Mathf.Max(0, elites) * 2 + Mathf.Max(0, bosses) * 4;
             if (victory) return full;
             return Mathf.Max(1, Mathf.CeilToInt(full * 0.5f));
         }
 
         /// <summary>Run bitti: kırığı kalıcı toplama ekler (aktif Isı/Zorluk çarpanı dahil), hub yağmuru için bekleyen kırığa yazar.</summary>
-        public static int AwardRun(bool victory, int floorReached, int elites, int bosses, int loop = 0)
+        public static int AwardRun(bool victory, int floorReached, int elites, int bosses, int loop = 0, int shardOverride = -1)
         {
             var d = Data;
-            int baseGained = ComputeRunShards(victory, floorReached, elites, bosses);
+            int baseGained = shardOverride >= 0 ? shardOverride : ComputeRunShards(victory, floorReached, elites, bosses);
             float heatMult = DeathEchoSystem.HeatShardMultiplier((HeatFlags)d.heatFlags);
-            int gained = Mathf.Max(1, Mathf.RoundToInt(baseGained * heatMult));
+            int gained = shardOverride >= 0 ? Mathf.Max(0, Mathf.RoundToInt(baseGained * heatMult)) : Mathf.Max(1, Mathf.RoundToInt(baseGained * heatMult));
             d.shards += gained;
             d.lastRunShards = gained;
             d.pendingShards += gained;

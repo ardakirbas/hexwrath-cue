@@ -39,6 +39,13 @@ namespace Hexwrath.Spells
         static Mesh Build(EssenceType es, ProjectileKind kind)
         {
             var b = new MB();
+            Fill(b, es, kind);
+            return b.ToMesh("Spell_" + es + "_" + kind);
+        }
+
+        /// <summary>Gövde geometrisini MB'ye yazar (Mesh üretmeden) — hem Build hem üçgen sayacı kullanır.</summary>
+        static void Fill(MB b, EssenceType es, ProjectileKind kind)
+        {
             switch (es)
             {
                 case EssenceType.Light: Light(b, kind); break;
@@ -54,7 +61,14 @@ namespace Hexwrath.Spells
                 case EssenceType.Frost: Frost(b, kind); break;
                 default: Time(b, kind); break;
             }
-            return b.ToMesh("Spell_" + es + "_" + kind);
+        }
+
+        /// <summary>Dalga 22: gövde başına üçgen sayısı (mobil poligon bütçesi ölçümü; Mesh üretmez, önbelleğe yazmaz).</summary>
+        public static int TriangleCount(EssenceType es, ProjectileKind kind)
+        {
+            var b = new MB();
+            Fill(b, es, kind);
+            return b.TriangleCount;
         }
 
         // ── yön yardımcıları: yaw 0 = +z (ileri), 90 = +x, pitch 90 = +y ────────────
@@ -80,14 +94,14 @@ namespace Hexwrath.Spells
                 for (int i = 0; i < 6; i++) b.Cone(Dir(i * 60f) * 0.16f, Dir(i * 60f) * 0.5f, 0.07f, 0f, 5);
                 for (int i = 0; i < 8; i++) b.Cone(Dir(i * 45f + 22.5f, 52f) * 0.16f, Dir(i * 45f + 22.5f, 52f) * 0.44f, 0.045f, 0f, 4);
                 for (int i = 0; i < 8; i++) b.Cone(Dir(i * 45f, -52f) * 0.16f, Dir(i * 45f, -52f) * 0.44f, 0.045f, 0f, 4);
-                b.Ring(Vector3.zero, Dir(0f, 18f), 0.4f, 0.018f, 22, 5);
+                b.Ring(Vector3.zero, Dir(0f, 18f), 0.4f, 0.028f, 22, 5);
             }
             else if (k == ProjectileKind.Spear)
             {
                 b.Crystal(new Vector3(0f, 0f, -0.05f), 0.085f, 0.55f, 0.45f, 6, ForwardRot);
                 b.Blade(new Vector3(0f, 0.06f, -0.18f), new Vector3(0f, 0.42f, -0.9f).normalized, 0.34f, 0.1f, 0.02f, new Vector3(0f, 0.05f, 0f), 0f, Vector3.right);
                 b.Blade(new Vector3(0f, -0.06f, -0.18f), new Vector3(0f, -0.42f, -0.9f).normalized, 0.34f, 0.1f, 0.02f, new Vector3(0f, -0.05f, 0f), 0f, Vector3.right);
-                b.Ring(new Vector3(0f, 0f, -0.34f), Vector3.forward, 0.11f, 0.016f, 18, 5);
+                b.Ring(new Vector3(0f, 0f, -0.34f), Vector3.forward, 0.11f, 0.028f, 18, 5);
             }
             else if (k == ProjectileKind.Vortex)
             {
@@ -106,7 +120,7 @@ namespace Hexwrath.Spells
                 b.Crystal(Vector3.zero, 0.2f, 0.3f, 0.3f, 4, null, 0.3f);
                 for (int i = 0; i < 6; i++) b.Cone(Dir(i * 60f) * 0.14f, Dir(i * 60f) * 0.48f, 0.07f, 0f, 5);
                 for (int i = 0; i < 2; i++) b.Cone(Vector3.up * 0.1f, Dir(0f, i == 0 ? 90f : -90f) * 0.44f, 0.055f, 0f, 4);
-                b.Ring(Vector3.zero, Dir(0f, 62f), 0.34f, 0.02f, 20, 5);
+                b.Ring(Vector3.zero, Dir(0f, 62f), 0.34f, 0.03f, 20, 5);
             }
         }
 
@@ -172,18 +186,25 @@ namespace Hexwrath.Spells
                 b.Crystal(new Vector3(0f, 0f, -0.02f), 0.13f, 0.54f, 0.42f, 5, ForwardRot, 0.55f);
                 b.Rock(new Vector3(0.09f, 0.02f, -0.32f), new Vector3(0.07f, 0.06f, 0.1f), 51, 0.4f, 0);
                 b.Rock(new Vector3(-0.08f, -0.03f, -0.38f), new Vector3(0.06f, 0.05f, 0.09f), 52, 0.4f, 0);
+                // Dalga 22: 60 üçgenlik çıplak çubuk (yalnız kristal + 2 kaya) yandan görünmüyordu — taş yaka + iki yan kırıntı
+                b.Ring(new Vector3(0f, 0f, -0.22f), Vector3.forward, 0.15f, 0.045f, 16, 6);
+                b.Rock(new Vector3(0.15f, 0.02f, -0.1f), new Vector3(0.055f, 0.05f, 0.07f), 53, 0.4f, 0);
+                b.Rock(new Vector3(-0.14f, -0.03f, -0.14f), new Vector3(0.05f, 0.05f, 0.065f), 54, 0.4f, 0);
             }
             else if (k == ProjectileKind.Vortex)
             {
                 for (int i = 0; i < 3; i++) b.Rock(Dir(i * 120f) * 0.33f, new Vector3(0.2f, 0.17f, 0.19f), 61 + i, 0.34f, 1);
                 for (int i = 0; i < 5; i++) b.Rock(Dir(i * 72f + 36f) * 0.45f, new Vector3(0.07f, 0.06f, 0.07f), 71 + i, 0.4f, 0);
                 b.Rock(Vector3.zero, new Vector3(0.12f, 0.1f, 0.12f), 77, 0.35f, 0);
+                // Dalga 22: yalnız 3 kaya (360) yandan iki topak gibi okunuyordu — birbirine binen 3 kalın kırık yay + iç halka (480)
+                for (int i = 0; i < 3; i++) b.Ring(Vector3.zero, Vector3.up, 0.43f, 0.05f, 8, 6, 130f, i * 120f - 5f);
+                b.Ring(Vector3.zero, Vector3.up, 0.25f, 0.042f, 16, 6);
             }
             else
             {
                 b.Rock(Vector3.zero, new Vector3(0.3f, 0.3f, 0.31f), 81, 0.36f, 1);
                 for (int i = 0; i < 4; i++) b.Rock(Dir(i * 90f + 45f) * 0.3f, new Vector3(0.1f, 0.1f, 0.1f), 91 + i, 0.4f, 0);
-                b.Ring(new Vector3(0f, 0f, -0.28f), Vector3.forward, 0.19f, 0.035f, 18, 5);
+                b.Ring(new Vector3(0f, 0f, -0.28f), Vector3.forward, 0.19f, 0.045f, 18, 5);
             }
         }
 
@@ -203,6 +224,7 @@ namespace Hexwrath.Spells
                     b.Cone(s, s + d * 0.16f + side * 0.09f, 0.05f, 0.035f, 4);
                     b.Cone(s + d * 0.16f + side * 0.09f, s + d * 0.36f - side * 0.06f, 0.035f, 0f, 4);
                 }
+                b.Ring(Vector3.zero, Dir(0f, 28f), 0.3f, 0.032f, 20, 5);   // Dalga 22: çıplak kristal + 3 kıvılcım (160) seyrek kalıyordu — şarj halkası (200)
             }
             else if (k == ProjectileKind.Spear)
             {
@@ -215,13 +237,13 @@ namespace Hexwrath.Spells
                     b.Cone(p, q, Mathf.Lerp(0.055f, 0.02f, i / 4f), Mathf.Lerp(0.05f, 0f, (i + 1) / 4f), 5);
                     p = q;
                 }
-                b.Ring(new Vector3(0f, 0f, -0.34f), Vector3.forward, 0.12f, 0.016f, 16, 5);
+                b.Ring(new Vector3(0f, 0f, -0.34f), Vector3.forward, 0.12f, 0.028f, 16, 5);
                 b.Cone(new Vector3(0f, 0f, 0.06f), new Vector3(0.2f, 0.12f, 0.34f), 0.035f, 0f, 4);
                 b.Cone(new Vector3(0f, 0f, 0.06f), new Vector3(-0.18f, -0.12f, 0.3f), 0.035f, 0f, 4);
             }
             else if (k == ProjectileKind.Vortex)
             {
-                for (int i = 0; i < 5; i++) b.Ring(Vector3.zero, Vector3.up, 0.4f, 0.028f, 5, 5, 52f, i * 72f);
+                for (int i = 0; i < 5; i++) b.Ring(Vector3.zero, Vector3.up, 0.4f, 0.045f, 5, 5, 52f, i * 72f);
                 b.Sphere(Vector3.zero, 0.14f, 10, 6, 0.1f, 5);
                 for (int i = 0; i < 6; i++)
                 {
@@ -240,7 +262,7 @@ namespace Hexwrath.Spells
                     b.Cone(d * 0.1f, d * 0.3f, 0.045f, 0.03f, 4);
                     b.Cone(d * 0.3f, d * 0.46f + Vector3.Cross(d, Vector3.up).normalized * 0.06f, 0.03f, 0f, 4);
                 }
-                b.Ring(Vector3.zero, Dir(0f, 70f), 0.32f, 0.02f, 20, 5);
+                b.Ring(Vector3.zero, Dir(0f, 70f), 0.32f, 0.03f, 20, 5);
             }
         }
 
@@ -258,20 +280,20 @@ namespace Hexwrath.Spells
             }
             else if (k == ProjectileKind.Spear)
             {
-                b.Cone(new Vector3(0f, 0f, -0.5f), new Vector3(0f, 0f, 0.5f), 0.045f, 0f, 6);
+                b.Cone(new Vector3(0f, 0f, -0.5f), new Vector3(0f, 0f, 0.5f), 0.06f, 0f, 6);
                 for (int i = 0; i < 3; i++)
                 {
                     Vector3 d = Dir(i * 120f);
-                    b.Blade(d * 0.03f + new Vector3(0f, 0f, -0.1f), (d * 0.7f + Vector3.back * 0.7f).normalized, 0.38f, 0.11f, 0.025f, d * 0.04f, 0f, Vector3.Cross(d, Vector3.forward));
+                    b.Blade(d * 0.03f + new Vector3(0f, 0f, -0.1f), (d * 0.7f + Vector3.back * 0.7f).normalized, 0.38f, 0.11f, 0.035f, d * 0.04f, 0f, Vector3.Cross(d, Vector3.forward));
                 }
-                b.Ring(new Vector3(0f, 0f, -0.3f), Vector3.forward, 0.1f, 0.015f, 16, 5);
+                b.Ring(new Vector3(0f, 0f, -0.3f), Vector3.forward, 0.1f, 0.028f, 16, 5);
             }
             else if (k == ProjectileKind.Vortex)
             {
                 for (int i = 0; i < 5; i++)
                 {
                     float tt = i / 4f;
-                    b.Ring(new Vector3(0f, Mathf.Lerp(-0.3f, 0.36f, tt), 0f), Dir(i * 25f, 78f - tt * 10f), Mathf.Lerp(0.45f, 0.15f, tt), 0.022f, 22, 5);
+                    b.Ring(new Vector3(0f, Mathf.Lerp(-0.3f, 0.36f, tt), 0f), Dir(i * 25f, 78f - tt * 10f), Mathf.Lerp(0.45f, 0.15f, tt), 0.036f, 22, 5);
                 }
                 b.Sphere(Vector3.zero, 0.1f, 8, 5, 0.1f, 6);
                 b.Blade(new Vector3(0.2f, 0.1f, 0f), Dir(80f, 30f), 0.3f, 0.13f, 0.03f, Dir(140f, -20f) * 0.08f, 0f, Vector3.up);
@@ -284,7 +306,7 @@ namespace Hexwrath.Spells
                     b.Blade(Dir(yaw) * 0.04f, Dir(yaw, 15f), 0.44f, 0.18f, 0.03f, Dir(yaw + 70f, -10f) * 0.1f, 0.06f, Vector3.up);
                 }
                 b.Sphere(Vector3.zero, 0.12f, 8, 5, 0.1f, 8);
-                b.Ring(Vector3.zero, Dir(0f, 35f), 0.26f, 0.02f, 18, 5);
+                b.Ring(Vector3.zero, Dir(0f, 35f), 0.26f, 0.03f, 18, 5);
             }
         }
 
@@ -320,7 +342,7 @@ namespace Hexwrath.Spells
                 b.Sphere(Vector3.zero, 0.2f, 10, 7, 0.05f, 3);
                 b.Cone(new Vector3(0f, 0f, -0.14f), new Vector3(0f, 0f, -0.46f), 0.14f, 0f, 8, 2);
                 for (int i = 0; i < 4; i++) b.Sphere(Dir(i * 90f + 45f) * 0.3f + Vector3.up * 0.04f, 0.08f, 8, 5);
-                b.Ring(new Vector3(0f, 0f, 0.2f), Vector3.forward, 0.2f, 0.025f, 18, 5);
+                b.Ring(new Vector3(0f, 0f, 0.2f), Vector3.forward, 0.2f, 0.036f, 18, 5);
             }
         }
 
@@ -351,7 +373,7 @@ namespace Hexwrath.Spells
             else if (k == ProjectileKind.Vortex)
             {
                 b.Ring(Vector3.zero, Vector3.up, 0.4f, 0.05f, 26, 6);
-                b.Ring(Vector3.zero, Vector3.up, 0.22f, 0.03f, 20, 5);
+                b.Ring(Vector3.zero, Vector3.up, 0.22f, 0.04f, 20, 5);
                 for (int i = 0; i < 8; i++)
                 {
                     float a0 = i * 45f;
@@ -367,7 +389,7 @@ namespace Hexwrath.Spells
                     Vector3 d = Dir(i * 90f + 45f);
                     b.Cone(d * 0.12f, d * 0.2f + new Vector3(0f, 0f, 0.42f), 0.06f, 0f, 5, 4, -d * 0.08f);
                 }
-                b.Ring(new Vector3(0f, 0f, -0.24f), Vector3.forward, 0.19f, 0.03f, 18, 5);
+                b.Ring(new Vector3(0f, 0f, -0.24f), Vector3.forward, 0.19f, 0.042f, 18, 5);
             }
         }
 
@@ -402,7 +424,7 @@ namespace Hexwrath.Spells
                 b.Sphere(Vector3.zero, 0.2f, 10, 7, 0.06f, 12);
                 b.Sphere(new Vector3(0.18f, 0.12f, 0.1f), 0.12f, 8, 5);
                 b.Sphere(new Vector3(-0.16f, -0.1f, 0.12f), 0.1f, 8, 5);
-                b.Ring(new Vector3(0f, 0f, -0.24f), Vector3.forward, 0.2f, 0.03f, 18, 5);
+                b.Ring(new Vector3(0f, 0f, -0.24f), Vector3.forward, 0.2f, 0.042f, 18, 5);
             }
         }
 
@@ -459,8 +481,8 @@ namespace Hexwrath.Spells
             if (k == ProjectileKind.Orb)
             {
                 b.Sphere(Vector3.zero, 0.17f, 12, 8, 0.08f, 4);
-                b.Ring(Vector3.zero, Vector3.up, 0.4f, 0.026f, 26, 6);
-                b.Ring(Vector3.zero, Dir(0f, 62f), 0.3f, 0.02f, 22, 5);
+                b.Ring(Vector3.zero, Vector3.up, 0.4f, 0.04f, 26, 6);
+                b.Ring(Vector3.zero, Dir(0f, 62f), 0.3f, 0.032f, 22, 5);
                 for (int i = 0; i < 6; i++)
                 {
                     Vector3 d = Dir(i * 60f);
@@ -469,34 +491,42 @@ namespace Hexwrath.Spells
             }
             else if (k == ProjectileKind.Spear)
             {
-                b.Cone(new Vector3(0f, 0f, -0.5f), new Vector3(0f, 0f, 0.5f), 0.035f, 0f, 6);
-                b.Ring(new Vector3(0f, 0f, -0.16f), Vector3.forward, 0.17f, 0.022f, 20, 5);
-                b.Ring(new Vector3(0f, 0f, 0.14f), Vector3.forward, 0.11f, 0.018f, 18, 5);
+                // Dalga 22: tel gibi ince iğne (446) yerine kalın kristal başlık + arka sap + iki kalın halka + 4 geriye kıvrık diken
+                b.Crystal(Vector3.zero, 0.105f, 0.5f, 0.5f, 6, ForwardRot, 0.36f);                          // uçlar z ±0,5, bel ±0,18 (24)
+                b.Cone(new Vector3(0f, 0f, -0.5f), new Vector3(0f, 0f, -0.16f), 0.035f, 0.075f, 7);           // arka sap (21)
+                b.Ring(new Vector3(0f, 0f, -0.16f), Vector3.forward, 0.22f, 0.046f, 20, 6);                   // büyük halka (240)
+                b.Ring(new Vector3(0f, 0f, 0.12f), Vector3.forward, 0.14f, 0.038f, 18, 6);                    // ön halka (216)
                 for (int i = 0; i < 4; i++)
                 {
-                    Vector3 d = Dir(i * 90f);
-                    b.Cone(d * 0.19f + new Vector3(0f, 0f, -0.16f), d * 0.1f + new Vector3(0f, 0f, -0.16f), 0.03f, 0f, 4);
+                    // mızrak ekseni +z olduğu için dikenler XY düzleminde: +x, +y, -x, -y (Dir() yatay yaw verir, eksene dik değil)
+                    Vector3 d = i == 0 ? Vector3.right : (i == 1 ? Vector3.up : (i == 2 ? Vector3.left : Vector3.down));
+                    Vector3 root = d * 0.19f + new Vector3(0f, 0f, -0.16f);
+                    b.Blade(root, (d * 0.55f + Vector3.back * 0.85f).normalized, 0.36f, 0.14f, 0.045f, d * 0.03f, 0f, Vector3.Cross(d, Vector3.forward));   // geriye kıvrık diken (48)
+                    b.Cone(root, d * 0.07f + new Vector3(0f, 0f, -0.16f), 0.035f, 0.02f, 5);                                                               // halkaya bağlantı kolu (15)
                 }
             }
             else if (k == ProjectileKind.Vortex)
             {
-                b.Ring(Vector3.zero, Vector3.up, 0.46f, 0.03f, 28, 6);
-                b.Ring(Vector3.zero, Vector3.up, 0.33f, 0.025f, 24, 5);
-                b.Ring(Vector3.zero, Vector3.up, 0.2f, 0.02f, 20, 5);
+                // Dalga 22: yandan bakınca üç tel gibi görünen halkalar (1068) yerine kalın üç halka + çift kademe içe tırnak + dikenli çekirdek
+                b.Ring(Vector3.zero, Vector3.up, 0.44f, 0.055f, 28, 7);    // dış halka (392)
+                b.Ring(Vector3.zero, Vector3.up, 0.32f, 0.048f, 24, 7);    // orta halka (336)
+                b.Ring(Vector3.zero, Vector3.up, 0.21f, 0.042f, 20, 6);    // iç halka (240)
                 for (int i = 0; i < 8; i++)
                 {
                     Vector3 d = Dir(i * 45f);
-                    b.Cone(d * 0.45f, d * 0.34f, 0.04f, 0f, 4);
-                    b.Cone(d * 0.32f, d * 0.22f, 0.03f, 0f, 4);
+                    b.Cone(d * 0.44f, d * 0.32f, 0.055f, 0.03f, 5);        // içe tırnak üst kademe (15)
+                    b.Cone(d * 0.32f, d * 0.2f, 0.04f, 0f, 4);             // alt kademe (12)
                 }
-                b.Sphere(Vector3.zero, 0.1f, 10, 6);
+                b.Sphere(Vector3.zero, 0.1f, 10, 6);                       // kara çekirdek (100)
+                b.Cone(Vector3.zero, Vector3.up * 0.26f, 0.07f, 0f, 5);    // yandan okunurluk için üst/alt diken (15 + 15)
+                b.Cone(Vector3.zero, Vector3.down * 0.26f, 0.07f, 0f, 5);
             }
             else
             {
                 b.Sphere(Vector3.zero, 0.16f, 10, 6, 0.08f, 5);
-                b.Ring(Vector3.zero, Dir(0f, 20f), 0.34f, 0.026f, 22, 6);
-                b.Ring(Vector3.zero, Dir(90f, 20f), 0.3f, 0.024f, 22, 5);
-                b.Ring(Vector3.zero, Dir(0f, 80f), 0.26f, 0.022f, 20, 5);
+                b.Ring(Vector3.zero, Dir(0f, 20f), 0.34f, 0.04f, 22, 6);
+                b.Ring(Vector3.zero, Dir(90f, 20f), 0.3f, 0.036f, 22, 5);
+                b.Ring(Vector3.zero, Dir(0f, 80f), 0.26f, 0.032f, 20, 5);
             }
         }
 
@@ -521,17 +551,19 @@ namespace Hexwrath.Spells
                     Vector3 d = i == 0 ? Vector3.right : Vector3.left;
                     b.Crystal(new Vector3(0f, 0f, -0.28f) + d * 0.08f, 0.07f, 0.26f, 0.12f, 5, Quaternion.FromToRotation(Vector3.up, (Vector3.forward * 0.7f + d * 0.7f).normalized), 0.4f);
                 }
-                b.Ring(new Vector3(0f, 0f, -0.32f), Vector3.forward, 0.12f, 0.015f, 16, 5);
+                b.Ring(new Vector3(0f, 0f, -0.32f), Vector3.forward, 0.12f, 0.028f, 16, 5);
             }
             else if (k == ProjectileKind.Vortex)
             {
-                b.Ring(Vector3.zero, Vector3.up, 0.28f, 0.03f, 24, 5);
+                // Dalga 22: tek ince halka + küçük kristaller (384) yandan kayboluyordu — çift kalın halka + 6 ışın kristali + uzun merkez dikeni
+                b.Ring(Vector3.zero, Vector3.up, 0.42f, 0.05f, 24, 6);    // dış halka (288)
+                b.Ring(Vector3.zero, Vector3.up, 0.26f, 0.038f, 20, 6);   // iç halka (240)
                 for (int i = 0; i < 6; i++)
                 {
                     Vector3 d = Dir(i * 60f);
-                    b.Crystal(d * 0.24f, 0.095f, 0.24f, 0.1f, 5, Quaternion.FromToRotation(Vector3.up, d), 0.4f);
+                    b.Crystal(d * 0.3f, 0.11f, 0.2f, 0.18f, 5, Quaternion.FromToRotation(Vector3.up, d), 0.4f);   // dışa uzanan buz ışını, uç 0,5 (20)
                 }
-                b.Crystal(Vector3.zero, 0.12f, 0.22f, 0.22f, 6, null, 0.3f);
+                b.Crystal(Vector3.zero, 0.13f, 0.36f, 0.32f, 6, null, 0.3f);   // merkez buz dikeni, ±0,36 dikey (24)
             }
             else
             {
@@ -541,7 +573,7 @@ namespace Hexwrath.Spells
                     Vector3 d = Dir(i * 120f + 40f);
                     b.Crystal(d * 0.16f, 0.08f, 0.26f, 0.14f, 5, Quaternion.FromToRotation(Vector3.up, (d * 0.8f + Vector3.forward * 0.5f).normalized), 0.4f);
                 }
-                b.Ring(new Vector3(0f, 0f, -0.2f), Vector3.forward, 0.17f, 0.02f, 18, 5);
+                b.Ring(new Vector3(0f, 0f, -0.2f), Vector3.forward, 0.17f, 0.03f, 18, 5);
             }
         }
 
@@ -554,11 +586,11 @@ namespace Hexwrath.Spells
                 Hand(b, new Vector3(0f, 0f, 0.03f), Dir(60f), 0.28f, 0.022f);
                 Hand(b, new Vector3(0f, 0f, 0.05f), Dir(200f), 0.2f, 0.018f);
                 b.Sphere(new Vector3(0f, 0f, 0.04f), 0.08f, 8, 5);
-                b.Ring(Vector3.zero, Vector3.forward, 0.2f, 0.016f, 20, 5);
+                b.Ring(Vector3.zero, Vector3.forward, 0.2f, 0.028f, 20, 5);
             }
             else if (k == ProjectileKind.Spear)
             {
-                b.Cone(new Vector3(0f, 0f, -0.5f), new Vector3(0f, 0f, 0.5f), 0.045f, 0f, 6);
+                b.Cone(new Vector3(0f, 0f, -0.5f), new Vector3(0f, 0f, 0.5f), 0.06f, 0f, 6);
                 b.Gear(new Vector3(0f, 0f, -0.18f), Vector3.forward, 0.15f, 0.055f, 10, 0.07f);
                 b.Sphere(new Vector3(0f, 0f, -0.16f), 0.07f, 8, 5);
                 Hand(b, new Vector3(0f, 0f, -0.1f), Dir(45f), 0.15f, 0.016f);
@@ -566,8 +598,8 @@ namespace Hexwrath.Spells
             }
             else if (k == ProjectileKind.Vortex)
             {
-                b.Ring(Vector3.zero, Vector3.up, 0.44f, 0.03f, 28, 6);
-                b.Ring(Vector3.zero, Vector3.up, 0.22f, 0.02f, 22, 5);
+                b.Ring(Vector3.zero, Vector3.up, 0.44f, 0.042f, 28, 6);
+                b.Ring(Vector3.zero, Vector3.up, 0.22f, 0.032f, 22, 5);
                 for (int i = 0; i < 12; i++)
                 {
                     Vector3 d = Dir(i * 30f);
@@ -583,7 +615,7 @@ namespace Hexwrath.Spells
                 Hand(b, new Vector3(0f, 0f, 0.03f), Dir(40f), 0.22f, 0.02f);
                 Hand(b, new Vector3(0f, 0f, 0.05f), Dir(190f), 0.16f, 0.016f);
                 b.Sphere(new Vector3(0f, 0f, 0.04f), 0.075f, 8, 5);
-                b.Ring(new Vector3(0f, 0f, -0.2f), Vector3.forward, 0.2f, 0.024f, 18, 5);
+                b.Ring(new Vector3(0f, 0f, -0.2f), Vector3.forward, 0.2f, 0.034f, 18, 5);
             }
         }
 
@@ -594,6 +626,8 @@ namespace Hexwrath.Spells
             readonly List<Vector3> n = new List<Vector3>();
             readonly List<Vector2> uv = new List<Vector2>();
             readonly List<int> t = new List<int>();
+
+            public int TriangleCount { get { return t.Count / 3; } }
 
             static Vector2 Proj(Vector3 p, Vector3 nrm)
             {
@@ -939,16 +973,38 @@ namespace Hexwrath.Spells
     /// </summary>
     public static class SpellBodyVisuals
     {
-        /// <summary>Öz × forma özel mesh + materyal (gölge düşürmez).</summary>
+        /// <summary>
+        /// Öz × forma özel mesh + materyal (gölge düşürmez). Dalga 22: mesh kökün üstünde değil, ayrı "Body" çocuğunda —
+        /// mermi animasyonu (nabız / salınım / ikincil halka) yalnız bu çocuğu oynatır, kökün ApplyScale ölçeğine dokunmaz.
+        /// </summary>
         public static MeshRenderer AttachBody(GameObject go, GreyboxPalette palette, EssenceType es, ProjectileKind kind)
         {
-            var mf = go.AddComponent<MeshFilter>();
+            var body = new GameObject("Body");
+            body.transform.SetParent(go.transform, false);
+            var mf = body.AddComponent<MeshFilter>();
             mf.sharedMesh = SpellBodyModels.Get(es, kind);
-            var mr = go.AddComponent<MeshRenderer>();
+            var mr = body.AddComponent<MeshRenderer>();
             if (palette != null) mr.sharedMaterial = SpellFxLibrary.BodyMaterial(palette, es, kind);
             mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             mr.receiveShadows = false;
             return mr;
+        }
+
+        /// <summary>Dalga 22: burgaç ikincil halkası — gövdeyle aynı mesh + materyalin, gövdenin çocuğu olarak hafif eğik ve küçük kopyası (ters yönde döner).</summary>
+        public static Transform AttachEcho(MeshRenderer source, float scale)
+        {
+            if (source == null) return null;
+            var srcFilter = source.GetComponent<MeshFilter>();
+            if (srcFilter == null) return null;
+            var e = new GameObject("VortexEcho");
+            e.transform.SetParent(source.transform, false);
+            e.transform.localScale = new Vector3(scale, scale, scale);
+            e.AddComponent<MeshFilter>().sharedMesh = srcFilter.sharedMesh;
+            var er = e.AddComponent<MeshRenderer>();
+            er.sharedMaterial = source.sharedMaterial;
+            er.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            er.receiveShadows = false;
+            return e.transform;
         }
 
         /// <summary>Form ölçeği: küre 2r, burgaç 2r, zincir başı 2,4r, mızrak 2r × 2r × 9r (uç +z).</summary>

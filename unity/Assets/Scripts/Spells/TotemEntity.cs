@@ -7,15 +7,16 @@ using UnityEngine;
 namespace Hexwrath.Spells
 {
     /// <summary>
-    /// Rün Totemi: yere dikilen sütun 5.8 sn yaşar; ilk nabız 0.25 sn sonra, sonra her 0.95 sn'de
-    /// 6.2 m içindeki düşmanlara ışın atarak 16 taban hasar verir (Çekim mühründe içe çeker).
+    /// Rün Totemi: yere dikilen sütun 5.8 sn yaşar; ilk nabız 0.25 sn sonra, sonra her 0.85 sn'de
+    /// 6.2 m içindeki düşmanlara ışın atarak 24 taban hasar verir (Çekim mühründe içe çeker).
+    /// Faz 1 denge: 16 hasar / 0.95 sn (16,8 DPS) → 24 hasar / 0.85 sn (28,2 DPS); atış başına ~7 nabız.
     /// </summary>
     public class TotemEntity : MonoBehaviour
     {
         public const float Life = 5.8f;
-        public const float PulseInterval = 0.95f;
+        public const float PulseInterval = 0.85f;
         public const float PulseRange = 6.2f;
-        public const float PulseDamage = 16f;
+        public const float PulseDamage = 24f;
         public const float PulseForce = 8.5f;
 
         PlayerCombat owner;
@@ -84,7 +85,7 @@ namespace Hexwrath.Spells
             l.shadows = LightShadows.None;
 
             Active = t;
-            if (palette != null) RingVfx.Spawn(palette.FxGlow, new Vector3(pos.x, 0.12f, pos.z), t.color, 0.4f, 4.0f, 0.32f, Vector3.up, 0.20f);
+            if (palette != null) RingVfx.Spawn(SpellFxLibrary.ArcMaterial(palette, spell.essence), new Vector3(pos.x, 0.12f, pos.z), t.color, 0.4f, 4.0f, 0.32f, Vector3.up, 0.20f);
             return t;
         }
 
@@ -114,7 +115,7 @@ namespace Hexwrath.Spells
             bool pull = spell.seal == SpellSealType.GravityPull;
             Vector3 top = transform.position + Vector3.up * 2.5f;
 
-            if (palette != null) RingVfx.Spawn(palette.FxGlow, transform.position + Vector3.up * 0.2f, color, 0.6f, PulseRange, 0.34f, Vector3.up, 0.18f);
+            if (palette != null) RingVfx.Spawn(SpellFxLibrary.ArcMaterial(palette, spell.essence), transform.position + Vector3.up * 0.2f, color, 0.6f, PulseRange, 0.34f, Vector3.up, 0.18f);
 
             if (boot != null)
             {

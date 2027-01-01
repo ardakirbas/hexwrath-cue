@@ -1055,6 +1055,9 @@ namespace Hexwrath.Enemies
             }
 
             float dmg = damage * EffectiveArmor(armorPierce);
+            // Faz 1 denge (P0): parry zayıflığı artık normal düşmanda da hasar çarpanı verir (önceden yalnız
+            // ApplyRawDamage/TakeBossHit okuyordu; normal düşmanda tek etki yavaşlamaydı). Zırh delmeden bağımsız.
+            if (WeakTimer > 0f) dmg *= WeakMult;
             // §21 Buz: donmuş hedef hasar ×1,1 alır; ağır vuruş ×1,5 verir ve donmayı kırar
             if (FrozenUntil > Time.time)
             {
@@ -1362,6 +1365,8 @@ namespace Hexwrath.Enemies
             m.name = "BossArmorMat";
             return m;
         }
+        /// <summary>Boss zırh/can tabanı (Warden 360, Colossus 480, Sovereign 430) — zırh ölçeklemesinin referansı.</summary>
+        public static float BossBaseHp(BossKind kind) => kind == BossKind.Colossus ? 480f : kind == BossKind.Sovereign ? 430f : 360f;
         /// <summary>§18: boss yarat — tür tablosundan gövde + model + zırh parçaları.</summary>
         public static EnemyBody CreateBoss(GreyboxPalette palette, BossKind boss, Vector3 pos, float hp)
         {
@@ -1379,7 +1384,11 @@ namespace Hexwrath.Enemies
         {
             ArmorParts.Clear();
             if (!IsBoss || Def == null) return;
-            float[] hps = BossArmorTable.Hp(Boss);
+            // Faz 1 denge (P1): zırh parçaları da boss canıyla ölçeklenir (önceden sabit tablo: K6'da 225 zırh / 645 can).
+            float[] baseHps = BossArmorTable.Hp(Boss);
+            float armorScale = BossBaseHp(Boss) > 0f ? Mathf.Max(1f, MaxHp / BossBaseHp(Boss)) : 1f;
+            float[] hps = new float[baseHps.Length];
+            for (int i = 0; i < hps.Length; i++) hps[i] = baseHps[i] * armorScale;
             string[] names = BossArmorTable.Names(Boss);
             float[][] offs, sizes;
             if (Boss == BossKind.Colossus)
@@ -1518,7 +1527,9 @@ namespace Hexwrath.Enemies
         void TakeBossHit(float damage, Vector3 dir, float forceSpeed, Vector3 hitPoint)
         {
             float mult = WeakTimer > 0f ? WeakMult : 1f;
-            float dmg = damage * EffectiveArmor() * mult;
+            // Faz 1: "Tanıdık Düşman" — aynı boss'a her ölüm +%10 (maks +%20) hasar; metin artık gerçek.
+            float revenge = Hexwrath.Core.DeathEchoSystem.BossRevengeMult(Hexwrath.Core.MetaProgress.Data.bossDeaths[(int)Boss]);
+            float dmg = damage * EffectiveArmor() * mult * revenge;
             LastHitDamage = dmg;
             HitCount++;
             if (WeakTimer > 0f && WeakNoArmor)

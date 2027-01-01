@@ -325,6 +325,9 @@ namespace Hexwrath.UI
     {
         public static TouchControls Instance { get; private set; }
 
+        /// <summary>Masaüstü R (yeni run) için ilk basış zamanı: yanlışlıkla run'ı silmemek için 1,5 sn içinde ikinci basış istenir.</summary>
+        float rKeyArmAt = -1f;
+
         public Canvas Canvas;
         public bool StickActive;
         public Image DefenseImage;
@@ -1138,8 +1141,17 @@ namespace Hexwrath.UI
                 if (kb.digit6Key.wasPressedThisFrame) { combat.CycleSeal(HandSide.Right); RefreshEssenceLabels(); }
                 if (kb.rKey.wasPressedThisFrame && Phase1Bootstrap.Instance != null && Phase1Bootstrap.Instance.Rooms != null)
                 {
-                    Phase1Bootstrap.Instance.Rooms.StartNewRun();
-                    RefreshAllLabels();
+                    if (rKeyArmAt >= 0f && Time.unscaledTime - rKeyArmAt <= 1.5f)
+                    {
+                        rKeyArmAt = -1f;
+                        Phase1Bootstrap.Instance.Rooms.StartNewRun();
+                        RefreshAllLabels();
+                    }
+                    else
+                    {
+                        rKeyArmAt = Time.unscaledTime;
+                        Phase1Bootstrap.Instance.Hud?.ShowBanner("YENİ RUN: R'YE TEKRAR BAS", 1.2f);
+                    }
                 }
                 if (kb.mKey.wasPressedThisFrame)
                 {

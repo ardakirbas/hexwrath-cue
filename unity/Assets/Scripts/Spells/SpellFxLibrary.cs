@@ -48,6 +48,7 @@ namespace Hexwrath.Spells
         static readonly Dictionary<(GreyboxPalette, EssenceType), Material> trailCache = new Dictionary<(GreyboxPalette, EssenceType), Material>();
         static readonly Dictionary<(GreyboxPalette, EssenceType), Material> burstCache = new Dictionary<(GreyboxPalette, EssenceType), Material>();
         static readonly Dictionary<(GreyboxPalette, EssenceType), Material> moteCache = new Dictionary<(GreyboxPalette, EssenceType), Material>();
+        static readonly Dictionary<(GreyboxPalette, EssenceType), Material> arcCache = new Dictionary<(GreyboxPalette, EssenceType), Material>();
 
         /// <summary>Dalga 21: öz × form gövde dokusu — Resources/Art/Vfx/spell_&lt;öz&gt;_&lt;form&gt;.png (yoksa eski öz desenine düşer).</summary>
         public static Texture2D BodyTexture(EssenceType es, ProjectileKind kind)
@@ -169,6 +170,27 @@ namespace Hexwrath.Spells
         public static Material TrailMaterial(GreyboxPalette palette, EssenceType es) { return FxMaterial(palette, es, "trail"); }
         public static Material BurstMaterial(GreyboxPalette palette, EssenceType es) { return FxMaterial(palette, es, "burst"); }
         public static Material MoteMaterial(GreyboxPalette palette, EssenceType es) { return FxMaterial(palette, es, "mote"); }
+
+        /// <summary>
+        /// Dalga 22: yakın dövüş yayı / büyü halkası materyali. Paletin eklemeli VFX materyalinin (FxGlow) kopyası +
+        /// öz iz dokusu (ess_&lt;öz&gt;_trail; yoksa kıvılcım). Ton _BaseColor'dan değil çağrının vertex renginden (col) gelir;
+        /// _BaseColor beyaz bırakılır ki halka/yay rengi çağrıldığı tonla aynı kalsın. Palet × öz başına önbellekte — çağrı başına materyal yok.
+        /// </summary>
+        public static Material ArcMaterial(GreyboxPalette palette, EssenceType es)
+        {
+            if (palette == null) return null;
+            var key = (palette, es);
+            if (arcCache.TryGetValue(key, out var cached) && cached != null) return cached;
+            Material src = palette.FxGlow;
+            if (src == null) return null;
+            var m = new Material(src);
+            m.name = "SpellArc_" + es;
+            Texture2D tex = GameArt.VfxTexture("ess_" + es.ToString().ToLowerInvariant() + "_trail");
+            if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", tex != null ? tex : ProceduralTextures.Spark());
+            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", Color.white);
+            arcCache[key] = m;
+            return m;
+        }
 
         /// <summary>Mermi halesi: gövdeyi saran, kameraya dönen eklemeli quad (burst dokusu, mid ton).</summary>
         public static FxBillboard AttachHalo(Transform follow, GreyboxPalette palette, EssenceType es, float size, float alpha = 0.55f, float spinDeg = 30f)

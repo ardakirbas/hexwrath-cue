@@ -374,6 +374,7 @@ namespace Hexwrath.Gameplay
             if (!built) return;
             left.bashT = 0f;
             right.bashT = 0.05f;
+            if (useModel && model != null) model.PlayBash();   // Dalga 33: model yolunda iki elli itiş (klip değişmeden)
         }
 
         /// <summary>Sağ el silah savurması: hafif/hızlı kesik ya da ağır çökertme.</summary>
@@ -409,6 +410,7 @@ namespace Hexwrath.Gameplay
                 h.castT = -1f; h.bashT = -1f; h.recoil = 0f; h.jolt = 0f; h.block = 0f; h.spread = 0f;
                 h.swingT = -1f;
             }
+            if (useModel && model != null) model.ResetProcedural();   // Dalga 33: sönümlü katman durumu da sıfırlanır
         }
 
         // ── Animasyon ─────────────────────────────────────────────────────────────
@@ -450,7 +452,8 @@ namespace Hexwrath.Gameplay
                 float swing01 = right.swingT >= 0f ? Mathf.Clamp01(right.swingT / Mathf.Max(0.05f, right.swingDur)) : -1f;
                 // Dalga 25: sol avuç büyü küresi öz rengini alır
                 if (combat != null) model.leftCastColor = SpellData.GetEssence(combat.GetSpell(HandSide.Left).essence).color;
-                model.Tick(weapon, blocking, speed01, left.castT, left.castDur, swing01, right.swingDur, right.swingHeavy, swayX, swayY, breath);
+                // Dalga 33: swingSign son parametre — prosedürel savurma vurguları kesik yönüne göre aynalanır
+                model.Tick(weapon, blocking, speed01, left.castT, left.castDur, swing01, right.swingDur, right.swingHeavy, swayX, swayY, breath, right.swingSign);
                 // Dalga 14: blok / savur / büyü anında viewmodel ışığı ×1,25–1,45 (hands_3_heavy, hands_block karanlıktı)
                 float lt = 1f;
                 if (blocking) lt = 1.45f;

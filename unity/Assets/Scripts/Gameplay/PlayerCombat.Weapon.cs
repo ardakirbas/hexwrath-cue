@@ -48,6 +48,7 @@ namespace Hexwrath.Gameplay
         float weaponGap;        // sonraki vuruşa kadar
         int weaponComboStep;    // 0,1,2
         float weaponComboTimer; // kombo penceresi
+        int weaponStreak;       // art arda isabet eden hafif vuruş sayısı (0..2) — hafif vuruşlara ve bitiriciye hasar bonusu
         public float WeaponSwing01 => weaponSwinging ? Mathf.Clamp01(weaponSwingT / Mathf.Max(0.01f, weaponSwingDur)) : -1f;
         public bool WeaponSwingHeavy => weaponSwingHeavy;
         public int WeaponSwingStep => weaponSwingStep;
@@ -64,6 +65,10 @@ namespace Hexwrath.Gameplay
         readonly List<PendingCut> pendingCuts = new List<PendingCut>();
 
         public WeaponDef WeaponDef => WeaponData.Get(Weapon);
+
+        /// <summary>Uyumlu öz (v2): sol eldeki öz silahın uyum özüyle dairede eşleşiyorsa (aynı/komşu) silah hasarı +%15.</summary>
+        public const float WeaponAffinityBonus = 0.15f;
+        public bool WeaponAffinityActive => WeaponEquipped && EssenceWheel.CanPair(WeaponData.Affinity(Weapon), LeftSpell.essence, false);
 
         /// <summary>Silah çarpanı: taban hasar × (ağır ? heavyMult : 1) × aşılama bonusu (+%15 / seviye).</summary>
         public float WeaponHitDamage(bool heavy)
@@ -89,6 +94,7 @@ namespace Hexwrath.Gameplay
             weaponHeavyBuffer = 0f;
             weaponComboStep = 0;
             weaponComboTimer = 0f;
+            weaponStreak = 0;
             chargeAccum = 0f;
             pendingCuts.Clear();
             CancelWeaponFlight();
@@ -105,6 +111,7 @@ namespace Hexwrath.Gameplay
             EssenceCharges = 0;
             weaponComboStep = 0;
             weaponComboTimer = 0f;
+            weaponStreak = 0;
             weaponGap = 0f;
         }
 
@@ -115,6 +122,7 @@ namespace Hexwrath.Gameplay
             WeaponEquipped = true;
             weaponComboStep = 0;
             weaponComboTimer = 0f;
+            weaponStreak = 0;
             weaponGap = 0f;
         }
 
@@ -206,6 +214,7 @@ namespace Hexwrath.Gameplay
             StartWeaponSwing(true, -1);
             weaponComboStep = 0;
             weaponComboTimer = 0f;
+            weaponStreak = 0;
             return true;
         }
 
@@ -235,7 +244,11 @@ namespace Hexwrath.Gameplay
         {
             chargeFlash = Mathf.Max(0f, chargeFlash - Time.unscaledDeltaTime * 2.4f);
             if (weaponGap > 0f) weaponGap = Mathf.Max(0f, weaponGap - dt);
-            if (weaponComboTimer > 0f) weaponComboTimer = Mathf.Max(0f, weaponComboTimer - dt);
+            if (weaponComboTimer > 0f)
+            {
+                weaponComboTimer = Mathf.Max(0f, weaponComboTimer - dt);
+                if (weaponComboTimer <= 0f) weaponStreak = 0;
+            }
             if (weaponTapBuffer > 0f) weaponTapBuffer = Mathf.Max(0f, weaponTapBuffer - dt);
             if (weaponHeavyBuffer > 0f) weaponHeavyBuffer = Mathf.Max(0f, weaponHeavyBuffer - dt);
             if (weaponSwinging)
@@ -291,14 +304,17 @@ namespace Hexwrath.Gameplay
 
             bool sealCarry = heavy && RunMods.HasLayer(WeaponData.LayerSealCarry) && SpellData.IsRealSeal(LeftSpell.seal);
             CraftedSpell hitSpell = new CraftedSpell(LeftSpell.essence, LeftSpell.form, sealCarry ? LeftSpell.seal : SpellSealType.None);
+            // Seri bonusu: art arda isabet eden hafif vuruşlar (+%8 / +%16) ve bitirici çarpanı (×1,70)
+            float streak = 1f + WeaponData.LightStreakBonus * Mathf.Clamp(weaponStreak, 0, 2);
             float baseDmg = WeaponHitDamage(heavy);
+            if (WeaponAffinityActive) baseDmg *= 1f + WeaponAffinityBonus;   // uyumlu öz: sol el özü silahın uyum özüne komşu/aynı
             float force = (heavy ? def.heavyForce : def.force) * RunMods.ForceMult;
-            // §15a Kör Pala: serinin 3. vuruşu → hasar ×1,0, savurma +%20; diğer silahlarda bitirici +%15 savurma
+            // §15a Kör Pala: serinin 3. vuruşu → bitirici hasar, savurma +%20; diğer silahlarda bitirici +%15 savurma
             if (weaponSwingFinisher)
             {
+                baseDmg = WeaponHitDamage(false) * WeaponData.FinisherMult * streak;
                 if (def.id == WeaponId.KorPala)
                 {
-                    baseDmg = WeaponHitDamage(false);
                     force = def.force * 1.2f * RunMods.ForceMult;
                 }
                 else
@@ -306,6 +322,7 @@ namespace Hexwrath.Gameplay
                     force *= 1.15f;
                 }
             }
+            else if (!heavy) baseDmg *= streak;
             if (sealCarry && LeftSpell.seal == SpellSealType.HeavyMass) force *= 1.4f;
 
             bool anyHit = false;
@@ -459,6 +476,8 @@ namespace Hexwrath.Gameplay
 
             if (anyHit)
             {
+                if (heavy) weaponStreak = 0;
+                else weaponStreak = Mathf.Min(2, weaponStreak + 1);
                 GameFeel.HitStop(heavy ? 0.09f : 0.035f);
                 Phase1Bootstrap.HitShake(heavy);   // H4
                 PlayWeaponSfx(true, heavy);
@@ -528,21 +547,24 @@ namespace Hexwrath.Gameplay
         {
             bool resonance = (heavy || weaponSwingFinisher) && HasAnyStatusMark(e);
             float effectiveDmg = resonance ? baseDmg * 1.15f : baseDmg;
+            // Ağır vuruş zırhın %30'unu deler ve isabet eden düşmanı 0,4 sn daha sersemletir (boss hariç)
+            float pierce = heavy ? WeaponData.HeavyArmorPierce : 0f;
             if (WeaponInfusion > 0)
             {
                 // Aşılama: sol öz hasar türü (yanma/buz/zincir/kan/...) SpellCombat.ApplyHit üzerinden işlenir.
-                SpellCombat.ApplyHit(this, e, hitSpell, effectiveDmg, dir, force, sealCarry, false, 1f, false);   // §21: silah aşılaması kendi kurallarını kullanır, form imzası yok
+                SpellCombat.ApplyHit(this, e, hitSpell, effectiveDmg, dir, force, sealCarry, false, 1f, false, pierce);   // §21: silah aşılaması kendi kurallarını kullanır, form imzası yok
             }
             else
             {
                 float dmg = effectiveDmg * RunMods.DamageMult;
-                e.TakeHit(dmg, dir, force, e.AimPoint, 1f);
+                e.TakeHit(dmg, dir, force, e.AimPoint, 1f, pierce);
                 HitCounter++;
                 PulseHitmarker();
                 // H3: normal ink #f0e9dd, ağır vuruş gold #ffd97d (aşılanmış vuruş rengi SpellCombat'ten öz rengiyle gelir)
                 Color col = (heavy || resonance) ? HitFeedback.Gold : HitFeedback.Ink;
                 Bootstrap?.DoFloatText(e.TorsoPosition + Vector3.up * 0.75f, Mathf.RoundToInt(dmg).ToString(), col);   // H3: düşmanın 0,45 m üstü
             }
+            if (heavy && !e.Dead && !e.IsBoss) e.ExtendStun(Mathf.Min(e.StunTimer + WeaponData.HeavyStunBonus, 2.6f));
             if (resonance)
             {
                 Bootstrap?.DoFloatText(e.TorsoPosition + Vector3.up * 1.05f, "REZONANS!", HitFeedback.Gold);
@@ -723,6 +745,7 @@ namespace Hexwrath.Gameplay
         {
             string s = "AŞILAMA " + WeaponInfusion + "/3";
             if (WeaponInfusion > 0) s += " · " + SpellData.GetEssence(LeftSpell.essence).nameTr + " aşılı";
+            s += " · UYUM ÖZÜ " + SpellData.GetEssence(WeaponData.Affinity(Weapon)).nameTr.ToUpper(new System.Globalization.CultureInfo("tr-TR")) + (WeaponAffinityActive ? " ✓ (+%15)" : "");
             s += " · " + WeaponData.LayerSummary(RunMods.WeaponLayers).ToUpper(new System.Globalization.CultureInfo("tr-TR"));
             return s;
         }

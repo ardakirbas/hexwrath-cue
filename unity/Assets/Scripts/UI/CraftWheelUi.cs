@@ -648,7 +648,7 @@ namespace Hexwrath.UI
             string sealName = SpellData.IsRealSeal(active.seal) ? seal.nameTr : "—";
             TLText(summaryRoot, "Formula", 16f, 10f, 740f, 30f, "[ÖZ] " + ess.nameTr + "  +  [FORM] " + form.nameTr + "  +  [MÜHÜR] " + sealName, 20, Ink, true);
             float cd = form.cooldown * SpellData.FormBoonCooldownMult(combat.FormBoons[(int)active.form]) * RunMods.CooldownMult;
-            float dmg = form.baseDamage * SpellData.FormBoonPower(combat.FormBoons[(int)active.form]) * RunMods.DamageMult;
+            float dmg = form.baseDamage * SpellData.FormBoonPower(combat.FormBoons[(int)active.form]) * SpellData.FormBalanceMult(active.form) * RunMods.DamageMult;
             TLText(summaryRoot, "Stats", 16f, 46f, 740f, 26f,
                 "BEKLEME " + cd.ToString("0.00", TrTr) + " sn    HASAR " + Mathf.RoundToInt(dmg) + "    SAVURMA " + form.baseForce.ToString("0.0", TrTr)
                 + "    USTALIK F" + combat.FormBoons[(int)active.form] + "/M" + combat.SealBoons[(int)active.seal]
@@ -696,7 +696,7 @@ namespace Hexwrath.UI
             TLText(previewRoot, "Desc", 184f, 82f, 730f, 24f, DescribePreview(active, ess, form, seal), 16, Muted);
 
             float cd = form.cooldown * SpellData.FormBoonCooldownMult(combat.FormBoons[(int)active.form]) * RunMods.CooldownMult;
-            float dmg = form.baseDamage * SpellData.FormBoonPower(combat.FormBoons[(int)active.form]) * RunMods.DamageMult;
+            float dmg = form.baseDamage * SpellData.FormBoonPower(combat.FormBoons[(int)active.form]) * SpellData.FormBalanceMult(active.form) * RunMods.DamageMult;
             MakeStatBar(112f, "HASAR", Mathf.Clamp01(dmg / 70f), Mathf.RoundToInt(dmg).ToString());
             MakeStatBar(142f, "SAVURMA", Mathf.Clamp01(form.baseForce / 30f), form.baseForce.ToString("0.0", TrTr));
             MakeStatBar(172f, "BEKLEME", Mathf.Clamp01(cd / 1.4f), cd.ToString("0.00", TrTr) + " sn");

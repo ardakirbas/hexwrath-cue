@@ -52,6 +52,47 @@ namespace Hexwrath.Gameplay
         string handVariant = "D27";
         string swordVariant = "D27";
 
+        // ── Dalga 33: prosedürel viewmodel katmanı ────────────────────────────────
+        // Legacy klipler taban pozu verir; bu katman onların üstüne sönümlü vurgular ekler
+        // (yürüme salınımı, nefes, sol el büyü pozu + küre parlaması, savurma kurulma/kesiş/artçı,
+        // blok kaldırma + darbe emme, hasar sarsıntısı). Kemik eksenleri kemik yereline göre
+        // değil, idle pozdaki eklem geometrisinden ölçülür (ProbeHandRig).
+        class BoneAxis
+        {
+            public Transform bone;
+            public Vector3 axis;        // kemiğin yerel uzayında birincil menteşe (kıvrım / kaldırma)
+            public Vector3 axis2;       // ikincil eksen (parmak yayılması / ön kol itişi)
+            public Quaternion lastBase, lastWritten;
+        }
+        class HandRig
+        {
+            public BoneAxis[] finger = new BoneAxis[12];   // parmak*3 + segment (01, 02, 03)
+            public BoneAxis[] thumb = new BoneAxis[3];
+            public BoneAxis hand, upper;                   // hand: axis = bilek itişi · upper: axis = omuz kaldırma, axis2 = omuz içe itiş
+        }
+        readonly HandRig[] handRig = new HandRig[2];        // 0 = sol, 1 = sağ
+        bool layerReady;
+        static readonly string[] FingerNames = { "index", "middle", "ring", "pinky" };
+        // Açılma (0..1) birim açı: eklem 01/02/03. Yumruk (jab.L/guard) kıvrımı 88/55/52° →
+        // açılınca 30/5/12° kalır (ölçüldü: FBX eklem kıvrımları), yani avuç "yarım açık" değil gerçekten açık.
+        static readonly float[] OpenCurl = { 58f, 50f, 40f };
+        static readonly float[] ThumbOpen = { 20f, 16f, 10f };
+        // Kavrama sıralaması: işaret az, serçe çok kıvrık → yumrukta parmaklar "mitten" gibi kaynaşmaz.
+        static readonly float[] FingerStagger = { -3.0f, -0.6f, 1.6f, 4.2f };
+        static readonly float[] FingerMul = { 0.94f, 1f, 1.03f, 1.06f };
+
+        // Yalnız canlı oyun: sönümlü durumlar
+        float prevCast = -1f, prevSwing = -1f;
+        float castSettleT = -1f;
+        const float CastSettleDur = 0.30f;
+        float swingSettleT = -1f, swingSettleDur = 0.22f, swingSettleSign = 1f;
+        bool swingSettleHeavy;
+        float blockSpring, blockVel;
+        float joltT = -1f, joltDur = 0.24f;
+        float blockHitT = -1f;
+        float bashT = -1f, bashDur = 0.26f;
+        bool lastBlocking;
+
         /// <summary>Attach signature is stable for ViewmodelRig; missing content never invokes the procedural hand fallback.</summary>
         public static HandsModel Attach(Transform parent, GreyboxPalette palette)
         {
@@ -97,6 +138,7 @@ namespace Hexwrath.Gameplay
                 BuildOrb(MakeMeterAnchor(leftHand, "LeftHandMeters"), palette);
                 AlignCameraAnchor();
                 OrientSwordForIdle();
+                ProbeHandRig(instance.transform);
                 foreach (Transform t in instance.GetComponentsInChildren<Transform>(true))
                     t.gameObject.layer = ViewLayer;
                 ready = true;
@@ -707,7 +749,33 @@ namespace Hexwrath.Gameplay
         {
             if (!ready) return;
             debugHeavy = false;
-            PlayOneShot("Hands_Jolt", Mathf.Max(0.12f, duration));
+            // Dalga 33: blokta gelen darbe (TakeDamage → HurtFeedback blokta da Jolt çağırıyor)
+            // jab.R klibini oynatmak yerine kalkan kolunun darbeyi emmesiyle karşılanır.
+            if (lastBlocking && !debugHold)
+            {
+                blockHitT = 0f;
+                return;
+            }
+            joltT = 0f;
+            joltDur = Mathf.Max(0.12f, duration);
+            PlayOneShot("Hands_Jolt", joltDur);
+        }
+
+        /// <summary>Dalga 33: iki elli öne itiş (ViewmodelRig.Bash). Klip değiştirmez, kısa kurulma + itiş + sönüm.</summary>
+        public void PlayBash(float duration = 0.26f)
+        {
+            if (!ready) return;
+            bashT = 0f;
+            bashDur = Mathf.Max(0.14f, duration);
+        }
+
+        /// <summary>Dalga 33: ViewmodelRig.ResetPose → sönümlü prosedürel durumları sıfırla.</summary>
+        public void ResetProcedural()
+        {
+            prevCast = prevSwing = -1f;
+            castSettleT = swingSettleT = joltT = blockHitT = bashT = -1f;
+            blockSpring = blockVel = 0f;
+            lastBlocking = false;
         }
 
         public string PoseInfo()
@@ -716,7 +784,7 @@ namespace Hexwrath.Gameplay
                 + " playing=" + (debugHold ? "" : currentClip) + " rig=DrillimpactLegacy hands=" + handVariant + " sword=" + swordVariant;
         }
 
-        public void Tick(bool weapon, bool blocking, float speed01, float castLeft01, float castDur, float swing01, float swingDur, bool swingHeavy, float swayX, float swayY, float breath)
+        public void Tick(bool weapon, bool blocking, float speed01, float castLeft01, float castDur, float swing01, float swingDur, bool swingHeavy, float swayX, float swayY, float breath, float swingSign = 1f)
         {
             if (!ready) return;
             if (!debugHold)
@@ -751,9 +819,10 @@ namespace Hexwrath.Gameplay
                 float bob = speed > 0.05f ? Mathf.Abs(Mathf.Sin(walkPhase)) * 0.004f : 0f;
                 // Sol büyü klibi kolları hafif aşağı iter; küreyi ve avucu kadrajda tutmak
                 // için modeli büyü süresince çok az yukarı/sağa alıyoruz.
+                // Dalga 33: itiş vurgusu artık katmanda; toplam yükseklik eski kadrajla aynı kalsın diye kaldırma 0,65×.
                 float castLift = castLeft01 >= 0f ? Mathf.Sin(Mathf.Clamp01(castLeft01) * Mathf.PI) : 0f;
                 modelRoot.localPosition = anchorPosition
-                    + new Vector3(swayX * 0.006f + castLift * 0.03f, -swayY * 0.005f + breath * 0.3f + bob + castLift * 0.04f, 0f);
+                    + new Vector3(swayX * 0.006f + castLift * 0.02f, -swayY * 0.005f + breath * 0.3f + bob + castLift * 0.026f, 0f);
                 modelRoot.localRotation = anchorRotation * Quaternion.Euler(swayY * 1.4f, swayX * 1.4f, 0f);
             }
             if (swordRoot != null && swordRoot.gameObject.activeSelf != visibleWeapon)
@@ -761,8 +830,6 @@ namespace Hexwrath.Gameplay
                 weaponVisible = visibleWeapon;
                 swordRoot.gameObject.SetActive(visibleWeapon);
             }
-            if (trail != null) trail.emitting = visibleWeapon && swingP >= 0f && swingP < 0.82f;
-            UpdateOrb(castLeft01);
 
             if (debugHold && legacyAnimation != null)
             {
@@ -823,6 +890,10 @@ namespace Hexwrath.Gameplay
                 bool relaxed = !followHand && !blockPose && (currentClip == "Sword_Idle" || currentClip == "Sword_Walk");
                 swordRoot.localScale = Vector3.one * (relaxed ? 0.70f : 0.60f);
             }
+            // Dalga 33: prosedürel katman Sample'dan SONRA uygulanır (kemik eklentileri taban pozu ezer değil, üstüne biner).
+            float castP = debugHold ? (currentClip == "Lefthand_Spell1" ? debugProgress : -1f) : castLeft01;
+            ApplyProceduralLayer(visibleWeapon, debugHold ? debugBlocking : blocking, speed, castP, swingP,
+                debugHold ? debugHeavy : swingHeavy, breath, swayX, swayY, swingSign, !debugHold);
             debugProgress = debugHold ? debugProgress : (swing01 >= 0f ? Mathf.Clamp01(swing01) : castLeft01 >= 0f ? Mathf.Clamp01(castLeft01) : 0f);
         }
 
@@ -837,20 +908,438 @@ namespace Hexwrath.Gameplay
             return debugWeapon ? "Sword_Idle" : "Fists_Idle";
         }
 
-        void UpdateOrb(float castP)
+        // ════════════════════════════════════════════════════════════════════════
+        //  Dalga 33 — prosedürel viewmodel katmanı
+        // ════════════════════════════════════════════════════════════════════════
+
+        static float Smooth(float a, float b, float x)
+        {
+            return Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(a, b, x));
+        }
+
+        /// <summary>a→b'de yükselip b→c'de sönümlenen tepe zarfı (0..1).</summary>
+        static float Bump(float x, float a, float b, float c)
+        {
+            return Smooth(a, b, x) * (1f - Smooth(b, c, x));
+        }
+
+        static Transform LookupBone(Dictionary<string, Transform> map, string name)
+        {
+            return map.TryGetValue(BoneKey(name), out Transform t) ? t : null;
+        }
+
+        /// <summary>
+        /// Idle pozunda (OrientSwordForIdle sonrası) eklem geometrisinden menteşe eksenlerini ölçer.
+        /// FBX kemik yerel eksenleri take'ler arasında farklı olduğundan eksen adına güvenilmez:
+        /// parmak ekleminde eksen = 01→02 ile 02→03 doğrultularının çaprazı; +açı kıvrılmadır
+        /// (tüm kliplerde tüm parmaklarda işaret doğrulandı). Üst kolda +açı = eli kaldırma (dikey),
+        /// ikincil eksende +açı = eli gövde ortasına + hafif ileri itme; bilekte +açı = avucu öne kırma.
+        /// Eksenler bağımsız ölçülür: biri belirsizse (kol tam dikey) yalnız o eksen kapalı kalır,
+        /// elin parmakları yine de sürülür.
+        /// </summary>
+        void ProbeHandRig(Transform root)
+        {
+            if (root == null || modelRoot == null) return;
+            var map = new Dictionary<string, Transform>();
+            foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
+            {
+                string key = BoneKey(t.name);
+                if (!map.ContainsKey(key)) map[key] = t;
+            }
+            Vector3 fwd = modelRoot.forward;
+            Vector3 up = modelRoot.up;
+            for (int h = 0; h < 2; h++)
+            {
+                string s = h == 0 ? "L" : "R";
+                var hr = new HandRig();
+                handRig[h] = hr;
+                Transform hand = LookupBone(map, "hand." + s);
+                Transform forearm = LookupBone(map, "forearm." + s);
+                if (hand == null || forearm == null) continue;
+                // Üst kol (omuz): FBX FK ölçümü — guard pozunda üst kol +5..6° kaldırma eli temiz
+                // 2,1 cm yukarı taşır; ön kol kaldırması aynı açıda 2,4 cm yana yatırıp 1,4 cm kaldırıyor.
+                // İtişte de ön kol (ileri bakan) eli yana atarken üst kol içe+ileri taşır.
+                Transform upper = LookupBone(map, "upper_arm." + s);
+                if (upper != null)
+                {
+                    Vector3 fu = forearm.position - upper.position;
+                    if (fu.sqrMagnitude > 1e-8f)
+                    {
+                        fu.Normalize();
+                        Vector3 rU = Vector3.Cross(fu, up);
+                        Vector3 pU = Vector3.Cross(fu, fwd);
+                        if (rU.sqrMagnitude > 0.02f || pU.sqrMagnitude > 0.02f)
+                        {
+                            hr.upper = new BoneAxis
+                            {
+                                bone = upper,
+                                axis = rU.sqrMagnitude > 0.02f ? upper.InverseTransformDirection(rU.normalized).normalized : Vector3.zero,
+                                axis2 = pU.sqrMagnitude > 0.02f ? upper.InverseTransformDirection(pU.normalized).normalized : Vector3.zero
+                            };
+                        }
+                    }
+                }
+
+                Vector3 knuckleSum = Vector3.zero, tipSum = Vector3.zero;
+                Transform indexBase = null, pinkyBase = null;
+                int counted = 0;
+                for (int i = 0; i < 4; i++)
+                {
+                    string fn = FingerNames[i];
+                    Transform j01 = LookupBone(map, "f_" + fn + ".01." + s);
+                    Transform j02 = LookupBone(map, "f_" + fn + ".02." + s);
+                    Transform j03 = LookupBone(map, "f_" + fn + ".03." + s);
+                    if (j01 == null || j02 == null || j03 == null) continue;
+                    if (i == 0) indexBase = j01;
+                    if (i == 3) pinkyBase = j01;
+                    knuckleSum += j01.position;
+                    tipSum += j03.position;
+                    counted++;
+                    Vector3 d1 = (j02.position - j01.position).normalized;
+                    Vector3 d2 = (j03.position - j02.position).normalized;
+                    Vector3 hinge = Vector3.Cross(d1, d2);
+                    if (hinge.sqrMagnitude < 0.002f) continue;   // ~2,6°'den az kıvrım: eksen güvenilmez, o parmak atlanır
+                    hinge.Normalize();
+                    hr.finger[i * 3 + 0] = new BoneAxis { bone = j01, axis = j01.InverseTransformDirection(hinge).normalized };
+                    hr.finger[i * 3 + 1] = new BoneAxis { bone = j02, axis = j02.InverseTransformDirection(hinge).normalized };
+                    hr.finger[i * 3 + 2] = new BoneAxis { bone = j03, axis = j03.InverseTransformDirection(hinge).normalized };
+                }
+                // Bilek: eksen elin kendi doğrultusundan (parmak kökleri ortalaması - bilek) ölçülür.
+                if (counted > 0)
+                {
+                    Vector3 fh = (knuckleSum / counted) - hand.position;
+                    if (fh.sqrMagnitude > 1e-8f)
+                    {
+                        fh.Normalize();
+                        Vector3 hp = Vector3.Cross(fh, fwd);
+                        Vector3 hu = Vector3.Cross(fh, up);
+                        hr.hand = new BoneAxis
+                        {
+                            bone = hand,
+                            axis = hp.sqrMagnitude > 0.02f ? hand.InverseTransformDirection(hp.normalized).normalized : Vector3.zero,
+                            axis2 = hu.sqrMagnitude > 0.02f ? hand.InverseTransformDirection(hu.normalized).normalized : Vector3.zero
+                        };
+                    }
+                }
+                if (counted == 4 && indexBase != null && pinkyBase != null)
+                {
+                    Vector3 fingerDir = (tipSum - knuckleSum).normalized;
+                    Vector3 across = (pinkyBase.position - indexBase.position).normalized;
+                    Vector3 spread = Vector3.Cross(fingerDir, across);
+                    if (spread.sqrMagnitude > 0.05f)
+                    {
+                        spread.Normalize();   // +açı parmakları serçe tarafına açar
+                        for (int i = 0; i < 4; i++)
+                            for (int k = 0; k < 3; k++)
+                            {
+                                BoneAxis ba = hr.finger[i * 3 + k];
+                                if (ba != null && ba.bone != null) ba.axis2 = ba.bone.InverseTransformDirection(spread).normalized;
+                            }
+                    }
+                }
+                Transform t1 = LookupBone(map, "thumb.01." + s);
+                Transform t2 = LookupBone(map, "thumb.02." + s);
+                Transform t3 = LookupBone(map, "thumb.03." + s);
+                if (t1 != null && t2 != null && t3 != null)
+                {
+                    Vector3 d1 = (t2.position - t1.position).normalized;
+                    Vector3 d2 = (t3.position - t2.position).normalized;
+                    Vector3 hinge = Vector3.Cross(d1, d2);
+                    if (hinge.sqrMagnitude > 0.002f)
+                    {
+                        hinge.Normalize();
+                        hr.thumb[0] = new BoneAxis { bone = t1, axis = t1.InverseTransformDirection(hinge).normalized };
+                        hr.thumb[1] = new BoneAxis { bone = t2, axis = t2.InverseTransformDirection(hinge).normalized };
+                        hr.thumb[2] = new BoneAxis { bone = t3, axis = t3.InverseTransformDirection(hinge).normalized };
+                    }
+                }
+            }
+            layerReady = true;
+        }
+
+        /// <summary>
+        /// Kemiğin klip pozunun üstüne yerel eksende açı ekler. Klip her karede tüm kemikleri
+        /// yazdığından birikme olmaz; klip bir karede kemiği yazmazsa (eksik klip) önceki
+        /// eklenmiş açı geri alınıp taban poz korunur.
+        /// </summary>
+        static void RotateAdditive(BoneAxis ba, float deg1, float deg2)
+        {
+            if (ba == null || ba.bone == null) return;
+            Quaternion cur = ba.bone.localRotation;
+            if (cur == ba.lastWritten) cur = ba.lastBase;
+            Quaternion q = cur;
+            if (Mathf.Abs(deg1) > 0.001f && ba.axis != Vector3.zero) q = q * Quaternion.AngleAxis(deg1, ba.axis);
+            if (Mathf.Abs(deg2) > 0.001f && ba.axis2 != Vector3.zero) q = q * Quaternion.AngleAxis(deg2, ba.axis2);
+            ba.lastBase = cur;
+            ba.lastWritten = q;
+            ba.bone.localRotation = q;
+        }
+
+        void ApplyProceduralLayer(bool visibleWeapon, bool blocking, float speed, float castP, float swingP,
+            bool swingHeavy, float breath, float swayX, float swayY, float swingSign, bool live)
+        {
+            if (modelRoot == null) return;
+            float dt = Mathf.Min(Time.deltaTime, 0.05f);
+            float t = Time.unscaledTime;
+
+            // ── 1) Sönümlü durumlar (yalnız canlı oyun; debugHold deterministik kalır) ──
+            float blockRaw;
+            if (live)
+            {
+                float target = blocking ? 1f : 0f;
+                blockVel += (150f * (target - blockSpring) - 19f * blockVel) * dt;
+                blockSpring += blockVel * dt;
+                if (blockSpring < -0.06f) { blockSpring = -0.06f; blockVel = 0f; }
+                if (blockSpring > 1.22f) blockSpring = 1.22f;
+                blockRaw = blockSpring;
+
+                if (castP >= 0f) prevCast = castP;
+                else if (prevCast >= 0f) { prevCast = -1f; castSettleT = 0f; }
+                if (castSettleT >= 0f) { castSettleT += dt; if (castSettleT > CastSettleDur) castSettleT = -1f; }
+
+                if (swingP >= 0f) prevSwing = swingP;
+                else if (prevSwing >= 0f)
+                {
+                    prevSwing = -1f;
+                    swingSettleT = 0f;
+                    swingSettleDur = swingHeavy ? 0.30f : 0.20f;
+                    swingSettleSign = swingSign;
+                    swingSettleHeavy = swingHeavy;
+                }
+                if (swingSettleT >= 0f) { swingSettleT += dt; if (swingSettleT > swingSettleDur) swingSettleT = -1f; }
+
+                if (joltT >= 0f) { joltT += dt; if (joltT > joltDur) joltT = -1f; }
+                if (blockHitT >= 0f) { blockHitT += dt; if (blockHitT > 0.26f) blockHitT = -1f; }
+                if (bashT >= 0f) { bashT += dt / bashDur; if (bashT >= 1f) bashT = -1f; }
+                lastBlocking = blocking;
+            }
+            else blockRaw = blocking ? 1f : 0f;
+            float b = blockRaw;
+            float b01 = Mathf.Clamp01(b);
+
+            // ── 2) Vurguları topla (kamera uzayı; p metre, e derece: x=pitch, y=yaw, z=roll) ──
+            Vector3 p = Vector3.zero;
+            Vector3 e = Vector3.zero;
+            float lOpen = 0f, rOpen = 0f;             // parmak açılma 0..1
+            float lExtra = 0f, rExtra = 0f;           // ek kavrama (derece)
+            float lArmRaise = 0f, rArmRaise = 0f;     // omuz kaldırma (derece, dikey)
+            float lArmPush = 0f, rArmPush = 0f;       // omuz itişi (içe + hafif ileri)
+            float lHandPush = 0f, rHandPush = 0f;     // bilek itişi (avuç öne kırılır)
+            float fan = 2.2f;                         // taban yayılma: yumrukta parmaklar birbirine yapışmaz
+
+            // Bakış gecikmesi: Tick'teki taban sway'e ek, dönüşte eller hafif geride kalır
+            p.x += swayX * 0.003f;
+            p.y -= swayY * 0.002f;
+            e.x += swayY * 0.35f;
+            e.y += swayX * 0.5f;
+            e.z += -swayX * 1.4f;
+
+            // Yürüme: adım ritminde yatay salınım + her adımda hafif çöküş + gövde yatışı
+            float sp = Mathf.Clamp01(speed);
+            float walkAmt = sp * (0.55f + 0.45f * sp) * (1f - 0.6f * b01);
+            if (walkAmt > 0.001f)
+            {
+                float sw = Mathf.Sin(walkPhase);
+                float sw2 = Mathf.Sin(walkPhase * 2f);
+                float c2 = Mathf.Cos(walkPhase * 2f);
+                p += new Vector3(sw * 0.013f, (c2 * 0.5f - 0.5f) * 0.008f, -sw2 * 0.004f) * walkAmt;
+                e += new Vector3(sw2 * 0.7f, -sw * 1.2f, sw * 1.7f) * walkAmt;
+            }
+            // Nefes: yalnız dururken (yürürken/koşarken kaybolur, blokta yarıya iner)
+            float still = Mathf.Clamp01(1f - speed * 1.4f) * (1f - 0.55f * b01);
+            if (still > 0.01f)
+            {
+                float br = Mathf.Sin(t * 1.15f);
+                p.y += br * 0.0045f * still + breath * 0.6f;
+                e.x += br * 0.5f * still;
+                e.z += Mathf.Sin(t * 0.63f + 0.5f) * 0.6f * still;
+            }
+            // Blok: kalkan kolu kalkar, gövde hafif kapanır
+            if (b01 > 0.001f)
+            {
+                p += new Vector3(0f, 0.013f, 0.016f) * b;
+                e.x += -2.8f * b;
+                lArmRaise += 5.5f * b;      // kalkan kolu omuzdan ~2,3 cm kalkar (ön kol kaldırması yana kaydırıyordu)
+                rArmRaise += 4.0f * b;
+                fan += 2.0f * b01;
+            }
+
+            // Sol el büyü atışı: klip (jab.L) 0→0,25 geri çekilme, 0,25→0,45 itiş, 0,45→0,65 tutuş, 0,65→1 dönüş.
+            // Klip parmakları hep yumruk tuttuğu için "avuç açıp küreyi bırakma" katmanda yapılır.
+            float orbK = 0f, orbFlare = 0f, orbSettle = 0f;
+            if (castP >= 0f)
+            {
+                float c = Mathf.Clamp01(castP);
+                float charge = Bump(c, 0f, 0.085f, 0.27f);
+                float thrust = Smooth(0.10f, 0.33f, c) * (1f - Smooth(0.52f, 0.88f, c));
+                float hold = Smooth(0.30f, 0.42f, c) * (1f - Smooth(0.55f, 0.80f, c));
+                p += new Vector3(-0.010f, 0.004f, -0.014f) * charge
+                   + new Vector3(0.016f, 0.010f, 0.034f) * thrust
+                   + new Vector3(0.004f, 0.004f, 0.010f) * hold;
+                e += new Vector3(2.0f * charge - 3.2f * thrust - 0.8f * hold,
+                                 -2.5f * charge + 3.5f * thrust + 0.6f * hold,
+                                 -1.5f * charge + 2.2f * thrust);
+                lArmPush += 4.0f * thrust - 2.0f * charge;   // itişte el ~3,3 cm göğüs ortasına gelir, geri çekilmede hafif dışa açılır
+                lArmRaise += 1.5f * thrust;
+                lHandPush += 9.0f * thrust - 4.0f * charge;  // bilek öne kırılır: küre avuçtan ileri verilir
+                lOpen = Smooth(0.12f, 0.34f, c) * (1f - Smooth(0.58f, 0.90f, c));
+                lExtra = 6.0f * charge;
+                fan += 6.0f * lOpen;
+                orbK = Smooth(0.01f, 0.10f, c) * (1f - Smooth(0.55f, 0.92f, c));
+                float fx = (c - 0.355f) / 0.085f;
+                orbFlare = Mathf.Exp(-fx * fx);
+            }
+            if (live && castSettleT >= 0f)
+            {
+                float st = castSettleT;
+                float w = Mathf.Exp(-st * 8.5f) * Mathf.Sin(st * 40f) * 1.6f;   // tepe ≈ 1 (t≈0,05 sn)
+                p += new Vector3(0.003f, 0.004f, -0.010f) * w;
+                e += new Vector3(-1.8f * w, 0.8f * w, 1.2f * w);
+                orbSettle = Mathf.Exp(-st * 9f);
+            }
+
+            // Sağ el savurma: klip zamanı ct (hafif dilim 0..0,42 · ağır 0..1) üzerinden kurulma/kesiş zarfları
+            float ct = -1f;
+            if (swingP >= 0f)
+            {
+                ct = Mathf.Clamp01(swingP) * (swingHeavy ? 1f : 0.42f);
+                float wu, st;
+                if (swingHeavy)
+                {
+                    wu = Bump(ct, 0f, 0.10f, 0.27f);
+                    st = Bump(ct, 0.16f, 0.36f, 0.64f);
+                    p += new Vector3(-0.004f * swingSign, 0.009f, -0.016f) * wu + new Vector3(0.005f * swingSign, -0.010f, 0.030f) * st;
+                    e += new Vector3(3.2f * wu - 4.6f * st, 5.0f * swingSign * wu - 8.0f * swingSign * st, -2.8f * swingSign * wu + 4.2f * swingSign * st);
+                }
+                else
+                {
+                    wu = Bump(ct, 0f, 0.045f, 0.115f);
+                    st = Bump(ct, 0.06f, 0.20f, 0.37f);
+                    p += new Vector3(-0.008f * swingSign, 0.004f, -0.010f) * wu + new Vector3(0.010f * swingSign, -0.005f, 0.018f) * st;
+                    e += new Vector3(1.5f * wu - 2.0f * st, 5.0f * swingSign * wu - 7.0f * swingSign * st, -2.2f * swingSign * wu + 3.6f * swingSign * st);
+                }
+                rExtra = 3.0f * st;   // kabza kesiş anında daha sıkı kavranır
+            }
+            if (live && swingSettleT >= 0f)
+            {
+                float stt = swingSettleT;
+                float w = Mathf.Exp(-stt * 9.5f) * Mathf.Sin(stt * 36f) * 1.55f * (swingSettleHeavy ? 1.3f : 1f);   // tepe ≈ 1
+                p += new Vector3(0.004f * swingSettleSign, -0.002f, -0.008f) * w;
+                e += new Vector3(-1.5f * w, -2.6f * swingSettleSign * w, 1.6f * swingSettleSign * w);
+            }
+
+            // İki elli itiş (Bash): kısa kurulma → iki kol birden öne → sönüm
+            if (bashT >= 0f)
+            {
+                float bt = Mathf.Clamp01(bashT);
+                float wind = Bump(bt, 0f, 0.16f, 0.30f);
+                float push = Bump(bt, 0.14f, 0.40f, 0.86f);
+                p += new Vector3(0f, 0.005f * wind - 0.010f * push, -0.014f * wind + 0.040f * push);
+                e.x += 2.6f * wind - 4.6f * push;
+                lArmPush += 6.5f * push - 2.0f * wind;       // iki el de içe kapanıp ~3 cm yükselir, omuzlar öne gelir
+                rArmPush += 6.5f * push - 2.0f * wind;
+                // Parmak açma yalnız boş sol elde ve yalnız yumruk klibinde: sağ el palayı tutuyor,
+                // düz el kliplerinde (idle/yürüme) açma eklemleri geriye bükerdi.
+                if (currentClip == "Sword_Block" || currentClip == "Fists_Block")
+                    lOpen = Mathf.Max(lOpen, 0.40f * push);
+                fan += 5.0f * push;
+            }
+
+            // Hasar sarsıntısı (bloksuz): hızlı çarpılıp sönümlenen öteleme + titreme
+            if (live && joltT >= 0f)
+            {
+                float jt = joltT;
+                float j = Mathf.Exp(-jt * 9f);
+                // hızlı çarpılıp sönümlenen öteleme; 0,52 = (1-e^-45t)e^-12t'nin tepe değeri (t≈0,035 sn) → tepe 1
+                float shove = (1f - Mathf.Exp(-jt * 45f)) * Mathf.Exp(-jt * 12f) / 0.52f;
+                p += new Vector3(Mathf.Sin(jt * 58f) * 0.010f * j, -0.016f * shove + Mathf.Sin(jt * 47f + 1.3f) * 0.005f * j, -0.020f * shove);
+                e += new Vector3(-5.0f * shove + Mathf.Sin(jt * 41f) * 2.2f * j, Mathf.Sin(jt * 37f + 0.7f) * 1.6f * j, Mathf.Sin(jt * 44f + 0.4f) * 3.0f * j);
+            }
+            // Blok darbesi: kalkan kolu darbeyi emer, kollar yaylanır, gövde hafif geri gider
+            if (live && blockHitT >= 0f)
+            {
+                float ht = blockHitT;
+                float h = Mathf.Exp(-ht * 11f);
+                float shove = (1f - Mathf.Exp(-ht * 50f)) * Mathf.Exp(-ht * 14f) / 0.51f;   // tepe ≈ 1 (t≈0,03 sn)
+                p += new Vector3(0f, -0.005f * shove, -0.024f * shove);
+                e += new Vector3(4.2f * shove, 0f, Mathf.Sin(ht * 46f) * 2.4f * h);
+                lArmRaise += 2.0f * shove;
+                rArmRaise += 1.6f * shove;
+            }
+
+            // ── 3) Gövde: modelRoot konum + dönüş ──
+            modelRoot.localPosition += p;
+            modelRoot.localRotation = modelRoot.localRotation * Quaternion.Euler(e.x, e.y, e.z);
+
+            // ── 4) Kemikler: omuz → bilek → parmak (ebeveyn önce) ──
+            if (layerReady)
+            {
+                for (int h = 0; h < 2; h++)
+                {
+                    HandRig hr = handRig[h];
+                    if (hr == null) continue;
+                    bool isLeft = h == 0;
+                    float open = isLeft ? lOpen : rOpen;
+                    float extra = isLeft ? lExtra : rExtra;
+                    float armRaise = isLeft ? lArmRaise : rArmRaise;
+                    float armPush = isLeft ? lArmPush : rArmPush;
+                    float handPush = isLeft ? lHandPush : rHandPush;
+                    if (hr.upper != null) RotateAdditive(hr.upper, armRaise, armPush);
+                    if (hr.hand != null) RotateAdditive(hr.hand, handPush, 0f);
+                    for (int i = 0; i < 4; i++)
+                    {
+                        float fanDeg = fan * ((i - 1.5f) / 1.5f);
+                        float stagger = FingerStagger[i];
+                        for (int k = 0; k < 3; k++)
+                        {
+                            BoneAxis ba = hr.finger[i * 3 + k];
+                            if (ba == null || ba.bone == null) continue;
+                            float curl = extra * FingerMul[i] + stagger - open * OpenCurl[k];
+                            RotateAdditive(ba, curl, fanDeg);
+                        }
+                    }
+                    for (int k = 0; k < 3; k++)
+                    {
+                        BoneAxis tb = hr.thumb[k];
+                        if (tb == null || tb.bone == null) continue;
+                        RotateAdditive(tb, extra * 0.6f - open * ThumbOpen[k], 0f);
+                    }
+                }
+            }
+
+            // ── 5) Pala izi: genişlik/süre ve klip zamanına bağlı görünür yay penceresi ──
+            if (trail != null)
+            {
+                bool emit = visibleWeapon && ct >= 0f
+                    && (swingHeavy ? (ct >= 0.14f && ct <= 0.62f) : (ct >= 0.055f && ct <= 0.36f));
+                trail.emitting = emit;
+                float trailTime = swingHeavy ? 0.125f : 0.075f;
+                if (!Mathf.Approximately(trail.time, trailTime)) trail.time = trailTime;
+                float trailWidth = swingHeavy ? 0.048f : 0.032f;
+                if (!Mathf.Approximately(trail.startWidth, trailWidth)) trail.startWidth = trailWidth;
+            }
+
+            UpdateOrb(orbK, orbFlare, orbSettle);
+        }
+
+        /// <summary>
+        /// Dalga 33: küre artık sabit sinüs değil; geri çekilmede tutuşur, itiş anında (c≈0,355)
+        /// gauss flaşla büyüyüp beyaza çalar, sonra söner; atış sonrası korlar kısa süre kalır.
+        /// </summary>
+        void UpdateOrb(float k, float flare, float settle)
         {
             if (orbRoot == null || orbMaterial == null) return;
-            float k = castP >= 0f ? Mathf.Sin(Mathf.Clamp01(castP) * Mathf.PI) : 0f;
-            bool on = k > 0.04f;
+            float live = Mathf.Max(k, 0.55f * settle);
+            bool on = live > 0.03f;
             if (orbRoot.gameObject.activeSelf != on) orbRoot.gameObject.SetActive(on);
             if (!on) return;
-            float pulse = 0.55f + 0.65f * k + 0.05f * Mathf.Sin(Time.unscaledTime * 5f);
-            Color emissive = leftCastColor * pulse;
-            if (orbMaterial.HasProperty("_EmissionColor")) orbMaterial.SetColor("_EmissionColor", emissive);
-            if (orbMaterial.HasProperty("_BaseColor")) orbMaterial.SetColor("_BaseColor", Color.Lerp(leftCastColor, Color.white, 0.25f));
-            if (orbMaterial.HasProperty("_Color")) orbMaterial.SetColor("_Color", Color.Lerp(leftCastColor, Color.white, 0.25f));
-            float size = 0.048f * (0.55f + 0.55f * k);
+            float size = 0.048f * (0.42f + 0.58f * live) * (1f + 0.35f * flare);
             orbRoot.localScale = Vector3.one * size;
+            Color hot = Color.Lerp(leftCastColor, Color.white, 0.5f * flare);
+            float intensity = 0.35f + 0.80f * k + 1.25f * flare + 0.25f * settle + 0.04f * Mathf.Sin(Time.unscaledTime * 23f);
+            if (orbMaterial.HasProperty("_EmissionColor")) orbMaterial.SetColor("_EmissionColor", hot * intensity);
+            if (orbMaterial.HasProperty("_BaseColor")) orbMaterial.SetColor("_BaseColor", Color.Lerp(leftCastColor, hot, 0.5f));
+            if (orbMaterial.HasProperty("_Color")) orbMaterial.SetColor("_Color", Color.Lerp(leftCastColor, hot, 0.5f));
         }
     }
 }

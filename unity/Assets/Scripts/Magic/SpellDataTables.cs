@@ -102,14 +102,15 @@ namespace Hexwrath.Magic
         {
             new SpellFormDef { type = SpellFormType.HeavyOrb,    id = "heavyOrb",    nameTr = "Ağır Gülle",           shortTr = "Gülle",   kind = SpellFormKind.Ranged, cooldown = 0.56f, baseDamage = 34f, baseForce = 13.5f },
             new SpellFormDef { type = SpellFormType.ThinSpear,   id = "thinSpear",   nameTr = "İnce Mızrak",          shortTr = "Mızrak",  kind = SpellFormKind.Ranged, cooldown = 0.36f, baseDamage = 22f, baseForce = 8.5f },
-            new SpellFormDef { type = SpellFormType.Shockwave,   id = "shockwave",   nameTr = "Şok Dalgası",          shortTr = "Dalga",   kind = SpellFormKind.Area,   cooldown = 0.82f, baseDamage = 22f, baseForce = 15.5f },
-            new SpellFormDef { type = SpellFormType.HeavyFist,   id = "heavyFist",   nameTr = "Ağır Yumruk",          shortTr = "Yumruk",  kind = SpellFormKind.Melee,  cooldown = 0.34f, baseDamage = 42f, baseForce = 16.5f },
-            new SpellFormDef { type = SpellFormType.CleaveScythe,id = "cleaveScythe",nameTr = "Ruh Tırpanı",          shortTr = "Tırpan",  kind = SpellFormKind.Melee,  cooldown = 0.48f, baseDamage = 36f, baseForce = 13.0f },
-            new SpellFormDef { type = SpellFormType.Totem,       id = "totem",       nameTr = "Rün Totemi",           shortTr = "Totem",   kind = SpellFormKind.Summon, cooldown = 1.45f, baseDamage = 16f, baseForce = 9.0f },
+            // Faz 1 denge (v3): form makası 7,3× → 3,3× (Yumruk/Tırpan/Çekiç/Gürz kısıldı, Şok/Totem güçlendi).
+            new SpellFormDef { type = SpellFormType.Shockwave,   id = "shockwave",   nameTr = "Şok Dalgası",          shortTr = "Dalga",   kind = SpellFormKind.Area,   cooldown = 0.82f, baseDamage = 30f, baseForce = 15.5f },
+            new SpellFormDef { type = SpellFormType.HeavyFist,   id = "heavyFist",   nameTr = "Ağır Yumruk",          shortTr = "Yumruk",  kind = SpellFormKind.Melee,  cooldown = 0.34f, baseDamage = 32f, baseForce = 16.5f },
+            new SpellFormDef { type = SpellFormType.CleaveScythe,id = "cleaveScythe",nameTr = "Ruh Tırpanı",          shortTr = "Tırpan",  kind = SpellFormKind.Melee,  cooldown = 0.48f, baseDamage = 29f, baseForce = 13.0f },
+            new SpellFormDef { type = SpellFormType.Totem,       id = "totem",       nameTr = "Rün Totemi",           shortTr = "Totem",   kind = SpellFormKind.Summon, cooldown = 1.45f, baseDamage = 24f, baseForce = 9.0f },
             new SpellFormDef { type = SpellFormType.Vortex,      id = "vortex",      nameTr = "Girdap Küresi",        shortTr = "Girdap",  kind = SpellFormKind.Area,   cooldown = 0.95f, baseDamage = 14f, baseForce = 7.5f },
             new SpellFormDef { type = SpellFormType.Chain,       id = "chain",       nameTr = "Zincir",               shortTr = "Zincir",  kind = SpellFormKind.Ranged, cooldown = 0.62f, baseDamage = 26f, baseForce = 10.5f },
-            new SpellFormDef { type = SpellFormType.HammerSlam,  id = "groundSlam",  nameTr = "Yere Çakılan Çekiç",   shortTr = "Çekiç",   kind = SpellFormKind.Melee,  cooldown = 0.72f, baseDamage = 48f, baseForce = 15.0f },
-            new SpellFormDef { type = SpellFormType.ChainFlail,  id = "flail",       nameTr = "Zincirli Gürz",        shortTr = "Gürz",    kind = SpellFormKind.Melee,  cooldown = 0.58f, baseDamage = 30f, baseForce = 17.0f },
+            new SpellFormDef { type = SpellFormType.HammerSlam,  id = "groundSlam",  nameTr = "Yere Çakılan Çekiç",   shortTr = "Çekiç",   kind = SpellFormKind.Melee,  cooldown = 0.72f, baseDamage = 38f, baseForce = 15.0f },
+            new SpellFormDef { type = SpellFormType.ChainFlail,  id = "flail",       nameTr = "Zincirli Gürz",        shortTr = "Gürz",    kind = SpellFormKind.Melee,  cooldown = 0.58f, baseDamage = 26f, baseForce = 17.0f },
         };
 
         public static readonly SpellSealDef[] Seals =
@@ -202,6 +203,11 @@ namespace Hexwrath.Magic
 
         /// <summary>Form ustalığı: her seviye +%18 hasar.</summary>
         public static float FormBoonPower(int level) => 1f + 0.18f * Mathf.Max(0, level);
+
+        /// <summary>Faz 1 denge: form hasar dengesi çarpanı. Burgaç'ın nabız (13) ve içe çöküş (26) hasarları
+        /// SpellProjectile.cs'te sabit yazılıdır (o dosya başka ekin); bu yüzden Burgaç'ın +%38 dengelenmesi
+        /// form çarpanı üzerinden uygulanır — formPower hem nabız hem içe çöküş hem de öz etkilerini çarpar.</summary>
+        public static float FormBalanceMult(SpellFormType form) => form == SpellFormType.Vortex ? 1.38f : 1f;
 
         /// <summary>Form ustalığı: her seviye -%10 bekleme (alt sınır 0.4).</summary>
         public static float FormBoonCooldownMult(int level) => Mathf.Max(0.4f, 1f - 0.1f * Mathf.Max(0, level));

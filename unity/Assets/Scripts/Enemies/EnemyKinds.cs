@@ -178,17 +178,17 @@ namespace Hexwrath.Enemies
             }
         }
 
-        /// <summary>§2 çıkma olasılığı: K1 %0 · K2–3 %10 · K4–6 %18 · K7–9 %25 · her döngü +%10 (üst sınır %45).</summary>
+        /// <summary>§2 çıkma olasılığı: K1 %0 · K2–3 %12 · K4–6 %22 · K7–9 %30 · her döngü +%10 (üst sınır %50).</summary>
         public static float EliteChance(int floor, int loop)
         {
             float c;
             if (floor <= 1) c = 0f;
-            else if (floor <= 3) c = 0.10f;
-            else if (floor <= 6) c = 0.18f;
-            else if (floor <= 9) c = 0.25f;
-            else c = 0.25f;
-            c += 0.10f * Mathf.Max(0, loop - 1);
-            return Mathf.Min(0.45f, c);
+            else if (floor <= 3) c = 0.12f;
+            else if (floor <= 6) c = 0.22f;
+            else if (floor <= 9) c = 0.30f;
+            else c = 0.30f;
+            c += 0.10f * Mathf.Max(0, loop);
+            return Mathf.Min(0.50f, c);
         }
 
         /// <summary>Bu katta/biyomda doğabilecek türlerin ağırlıklı listesi (döngü ağırlığına göre).</summary>
@@ -274,7 +274,7 @@ namespace Hexwrath.Enemies
             // 4) Kırağı Kristali
             Add(new KindDef { kind = EnemyKind.FrostCrystal, nameTr = "Kırağı Kristali", archetype = EnemyArchetype.Bomber, flags = KindFlags.StaticMine | KindFlags.FrostBurst,
                 hp = 46, damage = 16, speed = 0f, range = 3.0f, windup = 0.8f, cooldown = 0f, height = 0.8f,
-                model = "Crystal2", tip = "T4", sfx = "enemy_frost_crystal_1", rune = Frost, body = BasaltDeep, armor = Bronze, minFloor = 4, maxFloor = 9, biomes = DCK | ZC });
+                model = "Crystal2", tip = "T4", sfx = "enemy_frost_crystal_1", rune = Frost, body = BasaltDeep, armor = Bronze, minFloor = 3, maxFloor = 9, biomes = DCK | ZC });
 
             // 5) Mezar Muhafızı
             Add(new KindDef { kind = EnemyKind.GraveGuard, nameTr = "Mezar Muhafızı", archetype = EnemyArchetype.Shielder, flags = KindFlags.ShieldWall,
@@ -292,7 +292,7 @@ namespace Hexwrath.Enemies
             Add(new KindDef { kind = EnemyKind.BoneCaller, nameTr = "Kemik Çağırıcı", archetype = EnemyArchetype.Caster, flags = KindFlags.SummonChannel,
                 hp = 78, damage = 12, speed = 3.2f, range = 11f, windup = 0.72f, cooldown = 2.6f, height = 1.8f,
                 model = "Skeleton_Mage", idleAnim = "Idle_Combat", walkAnim = "Walking_A", attackAnim = "Spellcast_Summon", deathAnim = "Death_A",
-                tip = "T7", sfx = "enemy_bone_caller_1", rune = Bone, body = Bone, armor = Bronze, minFloor = 4, maxFloor = 99, biomes = YKK | ZM | ZC });
+                tip = "T7", sfx = "enemy_bone_caller_1", rune = Bone, body = Bone, armor = Bronze, minFloor = 3, maxFloor = 99, biomes = YKK | ZM | ZC });
 
             // 8) Kemik Sürüsü
             Add(new KindDef { kind = EnemyKind.BoneSwarm, nameTr = "Kemik Sürüsü", archetype = EnemyArchetype.Runner, flags = KindFlags.Swarm,

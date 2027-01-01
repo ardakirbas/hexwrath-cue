@@ -615,12 +615,26 @@ namespace Hexwrath.Tests
             Assert.GreaterOrEqual(boot.Rooms.RunEndStats().Length, 3, "istatistik satırları");
             yield return null;
             yield return null;
-            // §20d: kırık yetmezse DİRİL kilitli (K1 ölümünde kazanç 1 < 5)
-            Assert.IsFalse(boot.Rooms.CanRevive, "kırık yetmezse dirilememeli");
-            Assert.IsTrue(boot.Rooms.GetRunEndSummary().SecondaryLocked, "DİRİL butonu kilitli görünmeli");
-            Assert.IsFalse(boot.Rooms.ReviveRun(), "kilitliyken dirilme olmamalı");
+            // v2: ilk run (hiç bitmemiş hesap) dirilmesi ÜCRETSİZ — K1 ölümünde DİRİL açık ve kırık düşmez
+            Assert.IsTrue(boot.Rooms.CanRevive, "ilk run ölümünde ücretsiz dirilme açık olmalı");
+            var sumFirst = boot.Rooms.GetRunEndSummary();
+            Assert.IsTrue(sumFirst.ShowSecondary && !sumFirst.SecondaryLocked, "DİRİL ÜCRETSİZ görünür ve açık");
+            Assert.IsTrue(sumFirst.Secondary.Contains("ÜCRETSİZ"), "buton ücretsiz yazmalı");
+            int shardsFirst = Hexwrath.Core.MetaProgress.Data.shards;
+            Assert.IsTrue(boot.Rooms.ReviveRun(), "ücretsiz dirilme başarılı olmalı");
             yield return null;
-            // K6: kazanç 6 ≥ 5 → DİRİL ◆5 açık (temiz run, K6'dan başla)
+            Assert.IsFalse(boot.Rooms.RunOver, "dirilince ekran kapanmalı");
+            Assert.AreEqual(combat.MaxHp * 0.5f, combat.Hp, 0.01f, "dirilince HP %50 olmalı");
+            Assert.AreEqual(shardsFirst, Hexwrath.Core.MetaProgress.Data.shards, "ücretsiz dirilme kırık düşmemeli");
+            // İkinci ölüm: dirilme hakkı bitti
+            combat.Hp = 5f;
+            combat.TakeDamage(20f, player.transform.position + Vector3.forward);
+            yield return null;
+            Assert.IsTrue(boot.Rooms.RunOver, "ikinci ölümde run sonu");
+            Assert.IsFalse(boot.Rooms.GetRunEndSummary().ShowSecondary, "kullanıldıktan sonra DİRİL gizli");
+            Assert.IsFalse(boot.Rooms.CanRevive, "run başına 1 dirilme");
+            yield return null;
+            // K6 (ikinci run, artık ücretsiz değil): kazanç 9 ≥ 3 → DİRİL ◆3 açık
             boot.Rooms.StartNewRun();
             yield return null;
             boot.Rooms.ApplySave(new RunSaveData { floorIndex = 6, floorSeed = 12345, playerHealth = 100f, playerMaxHealth = 100f });
@@ -631,8 +645,9 @@ namespace Hexwrath.Tests
             yield return null;
             Assert.IsTrue(boot.Rooms.CanRevive, "K6'da DİRİL açık olmalı");
             var sumBefore = boot.Rooms.GetRunEndSummary();
-            Assert.IsTrue(sumBefore.ShowSecondary && !sumBefore.SecondaryLocked, "DİRİL ◆5 görünür ve açık");
-            Assert.IsTrue(sumBefore.Secondary.Contains("5"), "buton bedeli yazmalı");
+            Assert.IsTrue(sumBefore.ShowSecondary && !sumBefore.SecondaryLocked, "DİRİL ◆3 görünür ve açık");
+            Assert.IsTrue(sumBefore.Secondary.Contains("3"), "buton bedeli yazmalı");
+            Assert.IsFalse(sumBefore.Secondary.Contains("ÜCRETSİZ"), "ilk run değil, ücretsiz olmamalı");
             int shardsBefore = Hexwrath.Core.MetaProgress.Data.shards;
             int gainedBefore = boot.Rooms.RunShardsGained;
             Assert.IsTrue(boot.Rooms.ReviveRun(), "dirilme başarılı olmalı");
@@ -640,8 +655,8 @@ namespace Hexwrath.Tests
             Assert.IsFalse(boot.Rooms.RunOver, "dirilince ekran kapanmalı");
             Assert.AreEqual(combat.MaxHp * 0.5f, combat.Hp, 0.01f, "dirilince HP %50 olmalı");
             Assert.AreEqual(0, combat.EssenceCharges, "Öz Yükü sıfırlanmalı");
-            Assert.AreEqual(shardsBefore - 5, Hexwrath.Core.MetaProgress.Data.shards, "5 kırık düşülmeli");
-            Assert.AreEqual(gainedBefore - 5, boot.Rooms.RunShardsGained, "kazanç satırından 5 düşülmeli");
+            Assert.AreEqual(shardsBefore - 3, Hexwrath.Core.MetaProgress.Data.shards, "3 kırık düşülmeli");
+            Assert.AreEqual(gainedBefore - 3, boot.Rooms.RunShardsGained, "kazanç satırından 3 düşülmeli");
             Assert.IsTrue(boot.Rooms.ReviveUsed, "run başına 1 kez");
             Vector3 p = player.transform.position;
             Assert.Less(Vector3.Distance(new Vector3(p.x, 0.1f, p.z), boot.PlayerSpawnPoint), 0.6f, "doğuş noktasına dönmeli");
@@ -650,8 +665,8 @@ namespace Hexwrath.Tests
             combat.TakeDamage(20f, player.transform.position + Vector3.forward);
             yield return null;
             Assert.IsTrue(boot.Rooms.RunOver, "ikinci ölümde run sonu");
-            Assert.AreEqual(shardsBefore - 5, Hexwrath.Core.MetaProgress.Data.shards, "ikinci ölümde kırık eklenmemeli");
-            Assert.AreEqual(gainedBefore - 5, boot.Rooms.RunShardsGained, "kazanç değişmemeli");
+            Assert.AreEqual(shardsBefore - 3, Hexwrath.Core.MetaProgress.Data.shards, "ikinci ölümde kırık eklenmemeli");
+            Assert.AreEqual(gainedBefore - 3, boot.Rooms.RunShardsGained, "kazanç değişmemeli");
             var sumAfter = boot.Rooms.GetRunEndSummary();
             Assert.IsFalse(sumAfter.ShowSecondary, "kullanıldıktan sonra DİRİL gizli");
             Assert.IsFalse(boot.Rooms.ReviveRun(), "ikinci dirilme olmamalı");
@@ -687,7 +702,7 @@ namespace Hexwrath.Tests
             Assert.IsTrue(boot.Rooms.TutorialRoomActive, "ilk run ilk savaş odası öğretici olmalı");
             Assert.IsTrue(boot.Combat.EssenceChargeSuppressed, "Öz Yükü kapalı");
             Assert.AreEqual(0, boot.AliveEnemies, "koşucular gecikmeli gelir");
-            // O1: oda açılışından 0,8 sn sonra, ilk koşucu görünmeden
+            // O1: oda açılışından 0,3 sn sonra (v2), ilk koşucu 1,4 sn'de görünür
             yield return new WaitForSeconds(0.9f);
             Assert.IsTrue(Tips.Seen("tut_savur"), "O1 bayrağı yazılmalı");
             Assert.IsTrue(boot.Hud.TipVisible, "O1 görünmeli");
@@ -712,8 +727,9 @@ namespace Hexwrath.Tests
             boot.Rooms.NotifyWallSlam(r0);
             yield return new WaitForSeconds(0.45f);
             Assert.IsTrue(Tips.Seen("tut_duvar"), "O3 bayrağı yazılmalı");
-            // Temizlik: kor yok, kapı 0,6 sn sonra, Öz Yükü yeniden açık
+            // Temizlik: kor yok, kapı 0,6 sn sonra, Öz Yükü yeniden açık, can dolu
             int embers = boot.Rooms.Embers;
+            combat.Hp = 30f;
             var snap = new System.Collections.Generic.List<EnemyBody>(boot.Enemies);
             foreach (var e in snap) if (e != null && !e.Dead) e.TakeHit(999f, Vector3.forward, 3f, e.AimPoint, 1f);
             yield return new WaitForSeconds(0.9f);
@@ -721,6 +737,7 @@ namespace Hexwrath.Tests
             Assert.AreEqual(embers, boot.Rooms.Embers, "öğreticide kor verilmez");
             Assert.IsFalse(boot.Rooms.TutorialRoomActive, "öğretici bitti");
             Assert.IsFalse(boot.Combat.EssenceChargeSuppressed, "Öz Yükü yeniden açık");
+            Assert.AreEqual(combat.MaxHp, combat.Hp, 0.01f, "öğretici sonunda can doldurulur (v2)");
             // İkinci run: öğretici tekrar etmez (normal savaş odası)
             boot.Rooms.StartNewRun();
             yield return null;
@@ -916,11 +933,12 @@ namespace Hexwrath.Tests
             Assert.AreEqual(RoomKind.Altar, boot.Rooms.CurrentKind);
             Assert.IsTrue(boot.Rooms.ChoiceOpen, "odaya girince kaideler kurulmalı (panel yok)");
             Assert.IsNotNull(boot.Rooms.Pedestals);
-            Assert.AreEqual(3, boot.Rooms.Options.Count, "sunak 3 armağan");
-            Assert.AreEqual(3, boot.Rooms.Pedestals.items.Count, "3 seçenek kaidesi");
+            Assert.AreEqual(4, boot.Rooms.Options.Count, "K1 sunağı: 3 armağan + KURBAN (v2)");
+            Assert.AreEqual(4, boot.Rooms.Pedestals.items.Count, "4 seçenek kaidesi");
             StringAssert.StartsWith("ÖZ ·", boot.Rooms.Options[0].title, "1. kaide kilitli öz");
             StringAssert.StartsWith("FORM ·", boot.Rooms.Options[1].title, "2. kaide kilitli form");
             StringAssert.StartsWith("MÜHÜR ·", boot.Rooms.Options[2].title, "3. kaide kilitli mühür");
+            Assert.AreEqual("KURBAN", boot.Rooms.Options[3].title, "K1 sunağında ek KURBAN (+40 can) kaidesi");
             Assert.IsNull(boot.Rooms.Pedestals.exitPedestal, "sunakta çıkış kaidesi yok");
             Assert.IsFalse(boot.Rooms.RoomCleared, "seçimden önce oda temiz sayılmaz");
             for (int s = 0; s < 4; s++) if (boot.Arena.IsDoorLinked(s)) Assert.IsFalse(boot.Arena.IsDoorOpen(s), "seçimden önce kapılar kapalı");
@@ -941,15 +959,21 @@ namespace Hexwrath.Tests
             Assert.AreEqual("SEÇ", boot.Controls.GrabText.text, "kaide öncelikli bağlam düğmesi");
             Assert.IsTrue(boot.Hud.PromptText.text.Contains(p0.title), "ipucu kaide başlığını göstermeli");
             int unlockedBefore = RunMods.UnlockedEssences.Count;
-            // Sunak sırası: kilitli havuzun ilk açılmamış özü (çekilişe göre değişir)
-            EssenceType[] poolOrder = { EssenceType.Light, EssenceType.Stone, EssenceType.Lightning, EssenceType.Wind, EssenceType.Water, EssenceType.Blood, EssenceType.Acid, EssenceType.Bone, EssenceType.Time };
+            // v2: sunak sırası kilitli havuzdan rastgele — başlıktaki öz kilitli olmalı ve seçim onu açmalı
+            string shownName = boot.Rooms.Options[0].title.Substring("ÖZ · ".Length);
+            var tr = new System.Globalization.CultureInfo("tr-TR");
             EssenceType expectedEssence = EssenceType.Fire;
-            for (int i = 0; i < poolOrder.Length; i++) if (!RunMods.IsUnlocked(poolOrder[i])) { expectedEssence = poolOrder[i]; break; }
-            StringAssert.Contains(SpellData.GetEssence(expectedEssence).nameTr.ToUpper(new System.Globalization.CultureInfo("tr-TR")), boot.Rooms.Options[0].title, "ilk kaide ilk kilitli öz olmalı");
+            bool found = false;
+            foreach (EssenceType et in System.Enum.GetValues(typeof(EssenceType)))
+            {
+                if (RunMods.IsUnlocked(et)) continue;
+                if (SpellData.GetEssence(et).nameTr.ToUpper(tr) == shownName) { expectedEssence = et; found = true; break; }
+            }
+            Assert.IsTrue(found, "ilk kaide kilitli bir öz göstermeli: " + boot.Rooms.Options[0].title);
             Assert.IsTrue(boot.Rooms.TryInteractPedestal(), "kaide seçilmeli");
             yield return null;
             Assert.AreEqual(unlockedBefore + 1, RunMods.UnlockedEssences.Count, "kilitli öz açılmalı");
-            Assert.IsTrue(RunMods.IsUnlocked(expectedEssence), "ilk kilitli öz açılmalı: " + expectedEssence);
+            Assert.IsTrue(RunMods.IsUnlocked(expectedEssence), "kaidede yazan kilitli öz açılmalı: " + expectedEssence);
             Assert.IsTrue(boot.Rooms.ChoiceOpen, "seçim halesi 1,2 sn görünür (kaideler hemen kapanmaz)");
             Assert.IsFalse(boot.Rooms.RoomCleared, "kapılar 1,2 sn sonra açılır");
             yield return new WaitForSecondsRealtime(1.5f);
@@ -1019,7 +1043,7 @@ namespace Hexwrath.Tests
         }
 
         [UnityTest]
-        public IEnumerator ForgeRoom_CostsEmbers_KeepsPedestalsOpen_ExitPedestalClears()
+        public IEnumerator ForgeRoom_CostsEmbers_SinglePickClosesAndOpensDoors()
         {
             var save = new RunSaveData { floorIndex = 2, roomIndex = 0, floorSeed = 4242, playerHealth = 100f, playerMaxHealth = 100f };
             boot.Rooms.ApplySave(save);
@@ -1040,25 +1064,15 @@ namespace Hexwrath.Tests
             yield return null;
             Assert.IsTrue(boot.Rooms.ChoiceOpen, "kor yetmezse kaideler açık kalır");
             Assert.AreEqual(0, RunMods.Relics.Count);
-            // Kor ver → seçim uygulanır, kaideler yenilenir
+            // v2: Ocak ziyareti tek alım — kor ver → seçim uygulanır, kaideler kapanır, oda temizlenir, kapılar açılır
             boot.Rooms.GainEmbers(200f);
             int before = boot.Rooms.Embers;
             int cost0 = boot.Rooms.Options[0].cost;
             boot.Rooms.Choose(0);
             yield return null;
             Assert.AreEqual(before - cost0, boot.Rooms.Embers, "kor fiyatı düşülmeli");
-            Assert.IsTrue(boot.Rooms.ChoiceOpen, "ocakta kaideler açık kalır");
-            Assert.IsFalse(boot.Rooms.RoomCleared, "çıkış kaidesine kadar temizlenmez");
-            // ÇIK kaidesi
-            var exitPed = boot.Rooms.Pedestals.exitPedestal;
-            player.Teleport(exitPed.transform.position + new Vector3(0f, 0.1f, 1.4f), 180f);
-            yield return null;
-            yield return null;
-            Assert.AreEqual(exitPed, boot.Rooms.FocusPedestal, "çıkış kaidesine odaklanmalı");
-            Assert.IsTrue(boot.Rooms.TryInteractPedestal(), "çıkış kaidesi");
-            yield return null;
-            Assert.IsTrue(boot.Rooms.RoomCleared, "çıkış kaidesi odayı temizler");
-            Assert.IsFalse(boot.Rooms.ChoiceOpen, "kaideler kapanır");
+            Assert.IsFalse(boot.Rooms.ChoiceOpen, "tek alımdan sonra kaideler kapanır");
+            Assert.IsTrue(boot.Rooms.RoomCleared, "tek alımdan sonra oda temiz");
             for (int s = 0; s < 4; s++) if (boot.Arena.IsDoorLinked(s)) Assert.IsTrue(boot.Arena.IsDoorOpen(s), "kapılar açılır");
         }
 
@@ -1492,7 +1506,7 @@ namespace Hexwrath.Tests
             yield return null;
             Assert.IsTrue(boot.Rooms.JumpToKind(RoomKind.Altar), "sunak odası");
             yield return null;
-            Assert.AreEqual(3, boot.Rooms.Pedestals.items.Count, "3 kaide");
+            Assert.AreEqual(4, boot.Rooms.Pedestals.items.Count, "K1 sunağı 4 kaide (3 armağan + KURBAN)");
             int formsBefore = RunMods.UnlockedForms.Count;
             var pForm = boot.Rooms.Pedestals.items[1];
             player.Teleport(pForm.transform.position + new Vector3(0f, 0.1f, 1.4f), 180f);

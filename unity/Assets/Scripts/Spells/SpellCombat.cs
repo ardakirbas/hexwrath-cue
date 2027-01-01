@@ -45,7 +45,7 @@ namespace Hexwrath.Spells
             return c;
         }
         public static float ApplyHit(PlayerCombat owner, EnemyBody enemy, CraftedSpell spell, float damage, Vector3 dir, float force,
-            bool allowChain = true, bool fromProjectile = false, float wallSlamMult = -1f, bool signature = true)
+            bool allowChain = true, bool fromProjectile = false, float wallSlamMult = -1f, bool signature = true, float extraPierce = 0f)
         {
             if (enemy == null || enemy.Dead) return 0f;
             var boot = owner != null ? owner.Bootstrap : Phase1Bootstrap.Instance;
@@ -153,9 +153,16 @@ namespace Hexwrath.Spells
 
             float formPower = owner != null ? owner.FormPower(spell) : 1f;
             float dmg = damage * mult * formPower;
+            // Oyma 3: öz kuralı — o özün her vuruşu ×2 hasar verir ve düşmanı yakar (istiflenmez, süre tazelenir)
+            float carve = Hexwrath.Core.MetaProgress.CarvedRuleDamageMult(es);
+            if (carve > 1f)
+            {
+                dmg *= carve;
+                enemy.SetMark(StatusMark.Burn, 3.0f);
+            }
             float slamMult = wallSlamMult >= 0f ? wallSlamMult : (spell.seal == SpellSealType.HeavyMass ? 1.4f : 1f);
 
-            float pierce = EssenceSignature.ArmorPierce(es, spell.form);   // §21 Boşluk: zırhın %50'sini (melee %75) deler
+            float pierce = Mathf.Clamp01(EssenceSignature.ArmorPierce(es, spell.form) + extraPierce);   // §21 Boşluk: zırhın %50'sini (melee %75) deler + ağır silah aşındırması
             enemy.TakeHit(dmg, dir, force * fMult, enemy.AimPoint, slamMult, pierce);
             if (owner != null)
             {

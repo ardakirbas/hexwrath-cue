@@ -21,21 +21,22 @@ namespace Hexwrath.Spells
         public const float LightningRange = 3f;
         public const float LightningRatio = 0.40f;
 
-        /// <summary>Formun imza gücü (21c: menzilli 1,0; alan 0,6; melee 1,0–1,3; totem 0,5; zincir 0,8).</summary>
+        /// <summary>Formun imza gücü. Faz 1 denge (v3): melee 1,0–1,1 / totem 0,7 → Yumruk imzası Totem'in 2,6 katı
+        /// olmaktan çıktı (1,57×); alan formları 0,7, zincir 0,9.</summary>
         public static float Guc(SpellFormType form)
         {
             switch (form)
             {
                 case SpellFormType.HeavyOrb: return 1.0f;
                 case SpellFormType.ThinSpear: return 1.0f;
-                case SpellFormType.Shockwave: return 0.6f;
-                case SpellFormType.Vortex: return 0.6f;
-                case SpellFormType.Chain: return 0.8f;
-                case SpellFormType.Totem: return 0.5f;
-                case SpellFormType.HeavyFist: return 1.3f;
-                case SpellFormType.CleaveScythe: return 1.1f;
-                case SpellFormType.HammerSlam: return 1.2f;
-                case SpellFormType.ChainFlail: return 1.2f;
+                case SpellFormType.Shockwave: return 0.7f;
+                case SpellFormType.Vortex: return 0.7f;
+                case SpellFormType.Chain: return 0.9f;
+                case SpellFormType.Totem: return 0.7f;
+                case SpellFormType.HeavyFist: return 1.1f;
+                case SpellFormType.CleaveScythe: return 1.0f;
+                case SpellFormType.HammerSlam: return 1.05f;
+                case SpellFormType.ChainFlail: return 1.05f;
                 default: return 1.0f;
             }
         }

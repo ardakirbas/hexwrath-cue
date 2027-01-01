@@ -65,14 +65,14 @@ namespace Hexwrath.Tests
             }
             Check(SpellFormType.HeavyOrb, "heavyOrb", 0.56f, 34f, 13.5f);
             Check(SpellFormType.ThinSpear, "thinSpear", 0.36f, 22f, 8.5f);
-            Check(SpellFormType.Shockwave, "shockwave", 0.82f, 22f, 15.5f);
-            Check(SpellFormType.HeavyFist, "heavyFist", 0.34f, 42f, 16.5f);
-            Check(SpellFormType.CleaveScythe, "cleaveScythe", 0.48f, 36f, 13.0f);
-            Check(SpellFormType.Totem, "totem", 1.45f, 16f, 9.0f);
+            Check(SpellFormType.Shockwave, "shockwave", 0.82f, 30f, 15.5f);     // v2 denge: 22 → 30
+            Check(SpellFormType.HeavyFist, "heavyFist", 0.34f, 32f, 16.5f);      // v2 denge: 42 → 32
+            Check(SpellFormType.CleaveScythe, "cleaveScythe", 0.48f, 29f, 13.0f); // v2 denge: 36 → 29
+            Check(SpellFormType.Totem, "totem", 1.45f, 24f, 9.0f);               // v2 denge: 16 → 24
             Check(SpellFormType.Vortex, "vortex", 0.95f, 14f, 7.5f);
             Check(SpellFormType.Chain, "chain", 0.62f, 26f, 10.5f);
-            Check(SpellFormType.HammerSlam, "groundSlam", 0.72f, 48f, 15.0f);
-            Check(SpellFormType.ChainFlail, "flail", 0.58f, 30f, 17.0f);
+            Check(SpellFormType.HammerSlam, "groundSlam", 0.72f, 38f, 15.0f);    // v2 denge: 48 → 38
+            Check(SpellFormType.ChainFlail, "flail", 0.58f, 26f, 17.0f);         // v2 denge: 30 → 26
         }
 
         [Test]
